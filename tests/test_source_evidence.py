@@ -3,7 +3,7 @@ from tribolab.multicalc import METHODS,LEGACY_METHODS,DEV2_METHODS,make_report,v
 from tribolab.source_evidence import SOURCE_EVIDENCE
 from test_method_evidence import fixture
 def test_evidence_locators_and_blocks():
-    assert len(SOURCE_EVIDENCE)==11
+    assert len(SOURCE_EVIDENCE)==19
     for mid,e in SOURCE_EVIDENCE.items():
         assert METHODS[mid]['source_evidence']==e
         assert e['edition'] and e['locator'] and e['finding'] and e['remaining'] and e['url'].startswith('https://')

@@ -306,6 +306,38 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт',timeout=30000)
     expect(page.get_by_test_id('sweep-result').locator('tbody tr')).to_have_count(4)
     expect(page.get_by_label('Начало диапазона',exact=True)).to_have_value('250')
+    # Separate calendar operation, never use a sealed grease life as an
+    # approved replenishment interval. All input values explicitly synthetic.
+    page.get_by_role('button',name='Снять выбор',exact=True).click()
+    page.get_by_label('Поиск метода',exact=True).fill('PLAN-WORK')
+    plan=page.locator('.method').filter(has_text='PLAN-WORK');plan.locator('.methodlabel input').check()
+    for label,value in [('Интервал в моточасах · h','600'),('Средняя наработка в сутки · h','16'),('Годовая наработка · h','5000'),('Доза одной опоры · g','12'),('Число одинаковых опор · 1','2'),('Цикл ППР, календарные сутки · day','14'),('Основание дозы и интервала','Synthetic arithmetic QA only')]:
+        plan.get_by_label(label,exact=True).fill(value)
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="PLAN-WORK"] h3')).to_contain_text('600')
+    page.get_by_label('Дата последнего обслуживания',exact=True).fill('2026-01-01')
+    page.get_by_label('Горизонт, календарных дней',exact=True).fill('150')
+    page.get_by_text('Подтверждаю допущения календарного сценария.',exact=True).click()
+    page.get_by_role('button',name='Построить календарь',exact=True).click()
+    cal=page.get_by_test_id('calendar-result')
+    expect(cal).to_contain_text('Операций: 8',timeout=30000)
+    expect(cal).to_contain_text('расход 96 г')
+    expect(cal.locator('tbody tr')).to_have_count(4)
+    page.get_by_label('Режим планирования',exact=True).select_option('ppr')
+    page.get_by_text('Подтверждаю допущения календарного сценария.',exact=True).click()
+    page.get_by_role('button',name='Построить календарь',exact=True).click()
+    expect(cal).to_contain_text('Операций: 10',timeout=30000)
+    expect(cal).to_contain_text('расход 120 г')
+    expect(cal.locator('tbody tr')).to_have_count(5)
+    cal.screenshot(path=str(output/'13-calendar-ppr.png'))
+    with page.expect_download() as calendar_dl:page.get_by_role('button',name='Экспорт календаря JSON',exact=True).click()
+    cal_path=output/'calendar.json';calendar_dl.value.save_as(str(cal_path))
+    cal_data=json.loads(cal_path.read_text(encoding='utf-8'));assert cal_data['total_g']==120 and cal_data['schedule_spacing_days']==28
+    page.get_by_label('Горизонт, календарных дней',exact=True).fill('100')
+    expect(cal).to_have_count(0)
+    page.get_by_label('Импорт календаря JSON',exact=True).set_input_files(str(cal_path))
+    expect(cal.locator('tbody tr')).to_have_count(5,timeout=30000)
+    expect(page.get_by_label('Горизонт, календарных дней',exact=True)).to_have_value('150')
     page.get_by_role('button',name='3D-стенд',exact=True).click()
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4');expect(page.locator('[data-dose=ring]')).to_contain_text('16,56')
     expect(page.locator('.scene canvas')).to_have_count(2);page.wait_for_timeout(500)
@@ -318,7 +350,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
