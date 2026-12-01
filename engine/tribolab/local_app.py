@@ -7,18 +7,25 @@ from urllib.parse import urlsplit
 from uuid import UUID
 import webbrowser
 import sys
+import re
+from threading import Thread
 from . import VERSION
 from .protocol import canonical, parse
 from .stand import APP_VERSION, StandInput, ProjectInput, ProjectStore, make_stand, check_stand
+from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
+from .engineering_store import EngineeringStore, SaveReport, SaveCatalog
+from .desktop import RawImport
 
 ASSETS = Path(__file__).with_name('static')
+WORKSPACE = Path(__file__).with_name('workspace')
 MIME = {'/':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/scene.js':'text/javascript; charset=utf-8'}
-MAX_BODY = 256*1024
+MAX_BODY = 1024*1024
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
     def __init__(self, store, port=0):
         self.store = store
+        self.engineering = EngineeringStore(store.path.with_name(store.path.stem+"-engineering.sqlite3"))
         self.token = token_urlsafe(32)
         super().__init__(('127.0.0.1',port), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -50,11 +57,24 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if not self.authorize(path.startswith('/api/')): return
         try:
+            if path in ('/workspace','/workspace/'):
+                if not (WORKSPACE/'index.html').is_file():
+                    self.response(503,{'error':'Workspace frontend is not built'}); return
+                self.response(200,(WORKSPACE/'index.html').read_bytes().replace(b'__LOCAL_TOKEN__',self.server.token.encode('ascii')),'text/html; charset=utf-8'); return
+            if re.fullmatch(r'/workspace/assets/[A-Za-z0-9_.-]+\.(js|css)',path):
+                file=WORKSPACE/'assets'/path.rsplit('/',1)[1]
+                if not file.is_file(): self.response(404,{'error':'Asset not found'}); return
+                self.response(200,file.read_bytes(),'text/javascript; charset=utf-8' if file.suffix=='.js' else 'text/css; charset=utf-8'); return
             if path in MIME:
                 file=ASSETS/('index.html' if path=='/' else path[1:]); body=file.read_bytes()
                 if path=='/': body=body.replace(b'__LOCAL_TOKEN__',self.server.token.encode('ascii'))
                 self.response(200,body,MIME[path]); return
-            if path=='/api/health': result={'app_version':APP_VERSION,'engine_version':VERSION,'level':'L1','geometry':'G1','offline':True}
+            if path=='/api/methods': result=list(METHODS.values())
+            elif path=='/api/catalog': result=self.server.engineering.catalog()
+            elif path=='/api/calculations': result=self.server.engineering.list()
+            elif path.startswith('/api/calculations/'):
+                result=self.server.engineering.load(str(UUID(path.split('/')[-1])))
+            elif path=='/api/health': result={'app_version':APP_VERSION,'engine_version':VERSION,'level':'L1','geometry':'G1','offline':True}
             elif path=='/api/projects': result=self.server.store.list()
             elif path.startswith('/api/projects/'):
                 pid=str(UUID(path.split('/')[-1])); result=self.server.store.load(pid)
@@ -69,20 +89,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
         try:
             length=int(self.headers.get('Content-Length','-1'))
-            if not 0<length<=MAX_BODY:
+            limit=256*1024 if path in ('/api/run','/api/projects','/api/verify') else MAX_BODY
+            if not 0<length<=limit:
                 self.response(413,{'error':'Body exceeds limit or missing'}); return
             self.connection.settimeout(10)
             data=parse(self.rfile.read(length)); canonical(data)
             if path=='/api/run': result=make_stand(StandInput.model_validate(data))
             elif path=='/api/verify': result=check_stand(data)
-            else: result=self.server.store.save(ProjectInput.model_validate(data))
-            self.response(201 if path=='/api/projects' else 200,result)
+            elif path=='/api/projects': result=self.server.store.save(ProjectInput.model_validate(data))
+            elif path=='/api/calculate': result=make_report(MultiInput.model_validate(data))
+            elif path=='/api/calc-verify': result=verify_report(data)
+            elif path=='/api/calc-import': result=verify_report(parse(RawImport.model_validate(data).raw.encode('utf-8')))
+            elif path=='/api/stand-import': result=check_stand(parse(RawImport.model_validate(data).raw.encode('utf-8')))
+            elif path=='/api/calculations': result=self.server.engineering.save(SaveReport.model_validate(data))
+            else: result=self.server.engineering.save_catalog(SaveCatalog.model_validate(data))
+            self.response(201 if path in ('/api/projects','/api/calculations','/api/catalog') else 200,result)
         except (ValueError,TypeError,OverflowError,UnicodeError,RecursionError,TimeoutError) as e:
             self.response(400,{'error':str(e)[:800]})
         except Exception:
@@ -98,11 +125,20 @@ def main():
     p.add_argument('--db',type=Path,default=Path.home()/'.tribolab3d'/'projects.sqlite3')
     p.add_argument('--port',type=int,default=0)
     p.add_argument('--no-browser',action='store_true')
+    p.add_argument('--managed',action='store_true',help='Exit when the desktop parent closes stdin')
+    p.add_argument('--workspace',action='store_true',help='Open the P2 frontend when built')
     args=p.parse_args()
     with LocalServer(ProjectStore(args.db),args.port) as server:
         print(f'TriboLab {APP_VERSION}: {server.url}',flush=True)
         print(f'Local DB: {server.store.path}',flush=True)
-        if not args.no_browser: webbrowser.open(server.url)
+        if args.managed:
+            # Parent lifetime is represented by its open stdin pipe. EOF stops the worker.
+            def watch_parent():
+                try:
+                    while sys.stdin.read(4096): pass
+                finally: server.shutdown()
+            Thread(target=watch_parent,daemon=True).start()
+        if not args.no_browser: webbrowser.open(server.url+('/workspace/' if args.workspace else '/'))
         try: server.serve_forever()
         except KeyboardInterrupt: pass
 

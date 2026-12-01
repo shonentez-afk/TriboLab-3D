@@ -1,16 +1,6 @@
 name: BL1 functional stand
+# Historical fallback build: P2 CI runs its source-browser regression.
 on:
-  push:
-    branches: [main, 'feature/**']
-    paths-ignore:
-      - 'START_NEW_CHAT_RU.md'
-      - 'README.md'
-      - 'docs/PROJECT_STATE_RU.md'
-      - 'docs/ROADMAP_RU.md'
-      - 'docs/OPEN_QUESTIONS_RU.md'
-      - 'docs/PASS_LOG_RU.md'
-      - 'docs/DEVELOPMENT_PASSES_RU.md'
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

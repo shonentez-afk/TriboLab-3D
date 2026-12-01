@@ -1,8 +1,10 @@
 import json
 from .protocol import Request, Snapshot
 from .model import DoseRequest, DoseResult
+from .multicalc import MultiInput, Bearing, Grease
+from .desktop import Envelope
 
 def main():
-    print(json.dumps({cls.__name__:cls.model_json_schema() for cls in (Request,DoseRequest,DoseResult,Snapshot)},ensure_ascii=False,indent=2,sort_keys=True))
+    print(json.dumps({cls.__name__:cls.model_json_schema() for cls in (Request,DoseRequest,DoseResult,Snapshot,MultiInput,Bearing,Grease,Envelope)},ensure_ascii=False,indent=2,sort_keys=True))
 
 if __name__=='__main__': main()

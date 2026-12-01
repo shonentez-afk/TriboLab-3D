@@ -5,3 +5,8 @@ __pycache__/
 node_modules/
 dist/
 artifacts/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/sidecar/
+engine/tribolab/workspace/
+*.egg-info/
+build/

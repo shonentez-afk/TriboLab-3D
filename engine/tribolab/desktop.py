@@ -1,0 +1,90 @@
+"""Native desktop stdio boundary; never opens a listening socket.
+
+Request JSONL protocol 1. Only named operations, no request-supplied paths or
+commands. Closing stdin terminates the worker. Legacy stand schema stays v1.
+"""
+import argparse
+import sys
+from pathlib import Path
+from uuid import UUID
+from pydantic import Field
+from . import VERSION
+from .units import StrictModel
+from .protocol import canonical, parse, error, handle as foundation_handle, MAX_LINE
+from .stand import StandInput, ProjectInput, ProjectStore, make_stand, check_stand
+from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
+from .engineering_store import EngineeringStore, SaveReport, SaveCatalog
+
+class Envelope(StrictModel):
+    protocol: int
+    request_id: str = Field(min_length=1,max_length=128)
+    method: str = Field(min_length=1,max_length=64)
+    params: dict = Field(default_factory=dict)
+
+class Identifier(StrictModel):
+    id: str
+
+class RawImport(StrictModel):
+    raw: str = Field(max_length=512*1024)
+
+class DesktopService:
+    def __init__(self, root):
+        root=Path(root)
+        self.stand=ProjectStore(root/'projects.sqlite3')
+        self.engineering=EngineeringStore(root/'projects-engineering.sqlite3')
+
+    def dispatch(self, method, p):
+        if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list'):
+            if p: raise ValueError('This operation accepts no parameters')
+            if method=='desktop.hello':return dict(protocol=1,engine_version=VERSION,revision=REV,transport='stdio',level='L1',geometry='G1',methods=len(METHODS))
+            if method=='method.list':return list(METHODS.values())
+            if method=='catalog.list':return self.engineering.catalog()
+            if method=='report.list':return self.engineering.list()
+            return self.stand.list()
+        if method=='report.calculate':return make_report(MultiInput.model_validate(p))
+        if method=='report.verify':return verify_report(p)
+        if method=='report.import':return verify_report(parse(RawImport.model_validate(p).raw.encode('utf-8')))
+        if method=='report.save':return self.engineering.save(SaveReport.model_validate(p))
+        if method=='report.load':return self.engineering.load(str(UUID(Identifier.model_validate(p).id)))
+        if method=='catalog.save':return self.engineering.save_catalog(SaveCatalog.model_validate(p))
+        if method=='stand.calculate':return make_stand(StandInput.model_validate(p))
+        if method=='stand.verify':return check_stand(p)
+        if method=='stand.import':return check_stand(parse(RawImport.model_validate(p).raw.encode('utf-8')))
+        if method=='stand.save':return self.stand.save(ProjectInput.model_validate(p))
+        if method=='stand.load':return self.stand.load(str(UUID(Identifier.model_validate(p).id)))
+        raise ValueError('Unsupported desktop operation')
+
+    def handle(self,line):
+        rid=None
+        try:
+            if len(line)>MAX_LINE:raise ValueError('Request too large')
+            obj=parse(line);canonical(obj)
+            if isinstance(obj,dict) and isinstance(obj.get('request_id'),str):rid=obj['request_id'][:128]
+            if not isinstance(obj,dict) or type(obj.get('protocol')) is not int or obj.get('protocol')!=1:return error(rid,'unsupported_protocol','Expected protocol 1')
+            env=Envelope.model_validate(obj)
+            if env.method in ('hello','calculate','snapshot.make','snapshot.verify'):return foundation_handle(line)
+            res=self.dispatch(env.method,env.params)
+            out=dict(protocol=1,request_id=env.request_id,ok=True,result=res)
+            if len(canonical(out))>MAX_LINE:raise ValueError('Response exceeds limit')
+            return out
+        except KeyError:return error(rid,'not_found','Object not found')
+        except (ValueError,TypeError,OverflowError,UnicodeError,RecursionError) as e:return error(rid,'invalid_request',str(e)[:800])
+        except Exception:return error(rid,'internal_error','Calculation or local storage failure')
+
+def serve(source,sink,svc):
+    while True:
+        line=source.readline(MAX_LINE+1)
+        if not line:break
+        if len(line)>MAX_LINE:
+            while line and not line.endswith(b'\n'):line=source.readline(MAX_LINE+1)
+            res=error(None,'invalid_request','Request too large')
+        else:res=svc.handle(line)
+        sink.write(canonical(res)+b'\n');sink.flush()
+
+def main():
+    p=argparse.ArgumentParser(description='TriboLab 3D native stdio worker')
+    p.add_argument('--db-root',type=Path,default=Path.home()/'.tribolab3d')
+    args=p.parse_args()
+    serve(sys.stdin.buffer,sys.stdout.buffer,DesktopService(args.db_root))
+
+if __name__=='__main__':main()

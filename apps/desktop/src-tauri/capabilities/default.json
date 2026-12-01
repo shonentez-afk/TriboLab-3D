@@ -1,0 +1,1 @@
+{"identifier":"main-capability","description":"Main local application; no filesystem or shell plugins exposed to renderer.","windows":["main"],"permissions":["core:default"]}

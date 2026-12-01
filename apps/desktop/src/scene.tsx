@@ -1,0 +1,33 @@
+import {useEffect,useRef,useState} from 'react';
+import * as THREE from 'three';
+import type {StandInput} from './types';
+export type CameraState={yaw:number;pitch:number;zoom:number};
+type Props={input:StandInput;fill:number|null;cut:boolean;outer:boolean;playing:boolean;camera:CameraState;onCamera:(s:CameraState)=>void;label:string};
+function annulus(r1:number,r2:number,width:number,angle:number,start:number){
+  const shape=new THREE.Shape();shape.absarc(0,0,r2,start,start+angle,false);shape.lineTo(r1*Math.cos(start+angle),r1*Math.sin(start+angle));shape.absarc(0,0,r1,start+angle,start,true);shape.closePath();
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,curveSegments:56});geo.translate(0,0,-width/2);return geo;
+}
+function release(group:THREE.Object3D){group.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.dispose();}});group.clear();}
+export function BearingScene(p:Props){
+  const host=useRef<HTMLDivElement>(null),latest=useRef(p),refs=useRef<{scene:THREE.Scene;model:THREE.Group;shaft:THREE.Group;rollers:THREE.Group;outer:THREE.Mesh;renderer:THREE.WebGLRenderer}|null>(null);latest.current=p;
+  const [unavailable,setUnavailable]=useState(false);
+  useEffect(()=>{
+    const el=host.current!;let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch{setUnavailable(true);return;}
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(0xe9eef4);renderer.domElement.setAttribute('aria-label',p.label);el.appendChild(renderer.domElement);
+    const scene=new THREE.Scene(),model=new THREE.Group(),shaft=new THREE.Group(),rollers=new THREE.Group();scene.add(model);model.add(shaft,rollers);
+    const placeholder=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial());model.add(placeholder);refs.current={scene,model,shaft,rollers,outer:placeholder,renderer};
+    const cam=new THREE.PerspectiveCamera(36,1,.1,100);scene.add(new THREE.HemisphereLight(0xffffff,0x596a84,2.1));const l=new THREE.DirectionalLight(0xfff8ea,2.8);l.position.set(3,5,6);scene.add(l);const back=new THREE.DirectionalLight(0xb9d9ff,1.5);back.position.set(-4,-2,3);scene.add(back);
+    const resize=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();};const ro=new ResizeObserver(resize);ro.observe(el);resize();
+    let last=0,frame=0;const tick=(now:number)=>{const a=latest.current;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(a.playing){const speed=Math.min(a.input.rpm/60,3)*Math.PI*2;shaft.rotation.z+=dt*speed;rollers.rotation.z+=dt*speed*.38;}const c=a.camera;cam.position.set(Math.sin(c.yaw)*Math.cos(c.pitch)*c.zoom,Math.sin(c.pitch)*c.zoom,Math.cos(c.yaw)*Math.cos(c.pitch)*c.zoom);cam.lookAt(0,0,0);renderer.render(scene,cam);frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
+    let drag=false,x=0,y=0;const down=(e:PointerEvent)=>{drag=true;x=e.clientX;y=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};const move=(e:PointerEvent)=>{if(!drag)return;const c=latest.current.camera;latest.current.onCamera({...c,yaw:c.yaw+(e.clientX-x)*.008,pitch:Math.max(-1.25,Math.min(1.25,c.pitch+(e.clientY-y)*.008))});x=e.clientX;y=e.clientY;};const up=()=>{drag=false;};const wheel=(e:WheelEvent)=>{e.preventDefault();const c=latest.current.camera;latest.current.onCamera({...c,zoom:Math.max(3,Math.min(9,c.zoom+e.deltaY*.004))});};const canvas=renderer.domElement;canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
+    return()=>{cancelAnimationFrame(frame);ro.disconnect();release(scene);renderer.dispose();canvas.remove();refs.current=null;};
+  },[]);
+  useEffect(()=>{const r=refs.current;if(!r)return;release(r.shaft);release(r.rollers);for(const o of [...r.model.children])if(o!==r.shaft&&o!==r.rollers){release(o);r.model.remove(o);}
+    const D=p.input.outer_mm,d=p.input.bore_mm,B=p.input.width_mm;const radius=1,bore=d/D,width=2*B/D,gap=radius-bore,t=gap*.20,rollerRadius=gap*.22,rm=(radius+bore)/2;
+    const metal=(c:number)=>new THREE.MeshStandardMaterial({color:c,metalness:.65,roughness:.27});const add=(parent:THREE.Group,geo:THREE.BufferGeometry,mat:THREE.Material)=>{const mesh=new THREE.Mesh(geo,mat);parent.add(mesh);return mesh;};
+    add(r.shaft,annulus(bore,bore+t,width,Math.PI*2,0),metal(0x9ca9b9));if(p.outer)add(r.model,annulus(radius-t,radius,width,p.cut?Math.PI*1.52:Math.PI*2,p.cut?Math.PI*.14:0),metal(0x62758c));
+    for(let row=0;row<2;row++)for(let i=0;i<15;i++){const a=i*2*Math.PI/15+row*.1;const len=width*.39;const profile=[];for(let j=0;j<=12;j++){const v=j/12;profile.push(new THREE.Vector2(rollerRadius*(.77+.23*Math.sin(Math.PI*v)),(v-.5)*len));}const m=add(r.rollers,new THREE.LatheGeometry(profile,20),metal(0xc9d2dc));m.position.set(rm*Math.cos(a),rm*Math.sin(a),(row?1:-1)*width*.24);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3((row?1:-1)*Math.cos(a)*.24,(row?1:-1)*Math.sin(a)*.24,1).normalize());}
+    if(p.fill!==null&&p.fill>0){const f=Math.min(1,p.fill/100);const angle=Math.max(.02,Math.PI*2*f);add(r.model,annulus(bore+t*.97,radius-t*.97,width*.92,angle,-Math.PI/2-angle/2),new THREE.MeshStandardMaterial({color:0xc98626,roughness:.64,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide}));}
+  },[p.input.bore_mm,p.input.outer_mm,p.input.width_mm,p.fill,p.cut,p.outer]);
+  return <div className="scene" ref={host} data-testid="scene">{unavailable&&<div className="note">WebGL2 недоступен. Численные результаты сохранены.</div>}</div>;
+}

@@ -1,0 +1,143 @@
+name: P2 engineering desktop
+on:
+  push:
+    branches: ['feature/**', main]
+    paths:
+      - 'apps/desktop/**'
+      - 'engine/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'requirements-prototype.txt'
+      - 'pyproject.toml'
+      - '.github/workflows/p2-desktop.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: P2 source and renderer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: engine
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Python dependencies and regression
+        run: |
+          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
+          python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Frontend dependencies and production build
+        working-directory: apps/desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Stage browser QA assets
+        run: python -c "from pathlib import Path; import shutil; shutil.copytree('apps/desktop/dist','engine/tribolab/workspace',dirs_exist_ok=True); Path('artifacts').mkdir(exist_ok=True)"
+      - name: Install Chromium Linux
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium Windows
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+      - name: P2 browser end to end
+        run: python scripts/e2e_workspace.py --output artifacts/p2-browser
+      - name: Preserve BL1 browser regression
+        run: python scripts/e2e_stand.py --output artifacts/bl1-browser
+      - name: Schema and Python wheel
+        run: |
+          python -m tribolab.schema > artifacts/schema.json
+          python -m pip wheel . --no-deps -w artifacts/wheel
+          python -m pip freeze > artifacts/dependencies.txt
+      - name: Upload source QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-source-${{ matrix.os }}
+          path: |
+            artifacts/
+            apps/desktop/package-lock.json
+          if-no-files-found: warn
+  desktop:
+    name: Tauri WebView2 Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: engine
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rust MSVC
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Python engine regression and build
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0
+          python -m pytest -q --junitxml=artifacts/pytest.xml
+          python scripts/make_icon.py
+          python -m PyInstaller --clean --noconfirm --onedir --name tribolab-engine --paths engine scripts/run_desktop_engine.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force apps/desktop/src-tauri/sidecar | Out-Null
+          Copy-Item -Recurse dist/tribolab-engine apps/desktop/src-tauri/sidecar/tribolab-engine
+      - name: Frontend and NSIS offline installer
+        working-directory: apps/desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run tauri build -- --bundles nsis
+      - name: Install actual Windows bundle
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
+          if (!$setup) { throw 'NSIS installer not found' }
+          $dest = Join-Path $env:RUNNER_TEMP 'TriboLabDesktop'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList @('/S',"/D=$dest") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $exe = Join-Path $dest 'tribolab3d.exe'
+          if (!(Test-Path $exe)) { throw "Installed binary missing: $exe" }
+          if (!(Test-Path (Join-Path $dest 'sidecar/tribolab-engine/tribolab-engine.exe'))) { throw 'Installed engine resource missing' }
+          "TRIBOLAB_TEST_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Actual WebView2 desktop E2E
+        shell: pwsh
+        run: python scripts/e2e_workspace.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-webview2
+      - name: Collect native installer with checksum
+        shell: pwsh
+        run: |
+          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.exe
+          (Get-FileHash artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.sha256
+          python -m pip freeze > artifacts/dependencies.txt
+      - name: Upload native diagnostics and generated locks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-native-diagnostics
+          path: |
+            artifacts/pytest.xml
+            artifacts/native-webview2/
+            artifacts/dependencies.txt
+            apps/desktop/package-lock.json
+            apps/desktop/src-tauri/Cargo.lock
+          if-no-files-found: warn
+      - name: Upload tested installer candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TriboLab3D-P2-dev1-Tauri-Windows-x64
+          path: artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.*
+          if-no-files-found: error

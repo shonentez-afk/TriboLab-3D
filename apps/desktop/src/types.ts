@@ -1,0 +1,15 @@
+export type Tri = boolean|null;
+export type Bearing={designation:string;family:string;bore_mm:number|null;outer_mm:number|null;width_mm:number|null;width_kind:string;construction:string;serviceable:Tri;side:Tri;ring:Tri;metal_cage:Tri;housing_applicable:Tri;single_row_deep_groove:Tri;reference:string};
+export type Grease={name:string;nlgi:string|null;penetration:number|null;density:number|null;base_oil:string;thickener:string;nu40:number|null;nu100:number|null;t_min:number|null;t_max:number|null;reference:string};
+export type Param=number|string|null;
+export type FieldSpec={key:string;label:string;type:'number'|'choice'|'text';unit?:string;min?:number;max?:number;default:Param;options?:string[]};
+export type Method={id:string;name:string;kind:string;unit:string;basis:string;formula:string;review:string;source_url:string|null;source_location:string;notes:string;fields:FieldSpec[];needs:string[];revision:string};
+export type Selection={id:string;params:Record<string,Param>;conditions_confirmed:boolean};
+export type CalcInput={bearing:Bearing;grease:Grease;rpm:number|null;temperature_c:number|null;same_grease:Tri;grease_compatible:Tri;methods:Selection[]};
+export type Result={method_id:string;kind:string;basis:string;unit:string;value:number|null;status:string;formula:string;notes:string[];trace:Record<string,unknown>[];source_url:string|null;source_location:string;review:string;planning?:Record<string,number>;mass_equivalent_g?:number};
+export type Report={schema:number;revision:string;input:CalcInput;results:Result[];comparisons:{kind:string;basis:string;unit:string;methods:string[];minimum:number;maximum:number}[];approved:false;source_note:string;sha256:string};
+export type Catalog={bearing:Bearing[];grease:Grease[];revisions:{id:string;kind:'bearing'|'grease';created:string;data:Bearing|Grease}[]};
+export type Entry={id:string;name:string;created?:string;created_utc?:string;digest:string};
+export type StandInput={designation:string;bore_mm:number;outer_mm:number;width_mm:number;initial_mass_g:number;density_g_cm3:number;capacity_cm3:number;rpm:number;temperature_c:number;serviceable:boolean;open_bearing:boolean;side_possible:boolean;ring_possible:boolean};
+export type Dose={status:string;dose:{value:number;unit:string}|null;formula:string|null;fill:{total_mass_g:number;requested_fill_percent:number;requested_volume_cm3:number;capacity_cm3:number;overflow_cm3:number}|null;warnings:string[]};
+export type Stand={input:StandInput;cases:Record<'side'|'ring',{result:Dose}>;sha256:string;model_level:string;geometry_level:string};
