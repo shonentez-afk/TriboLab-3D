@@ -1,6 +1,24 @@
 # Реестр расчётных методов (черновой backlog)
 
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Последний код `fdbbfbf2895436c1c306623f2a908e350a20e06c`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
+
+### P2-B: точные справочные исполнения SKF, не расчётные нормы
+`fdbbfbf2895436c1c306623f2a908e350a20e06c`: engine/tribolab/oem_catalog.py and UI "Справочник точных исполнений OEM". Two exact product snapshots (manufacturer indexed web text, checked 01.12.2026):
+- [SNL 512-610 VU](https://www.skf.com/group/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20512-610%20VU?failover=true): seat diameter/width 110/48 mm, envelope L/W/H 255/105/134 mm, axis height 70, bolt centres 210, foot height 30; initial 20%/40% 80/135 g. Catalog escape hole J_V=37 mm, H_V=24 mm, thread 1/8-27 NPSF, actual working route UNKNOWN. 
+- [SNL 513-611](https://www.skf.com/ee/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20513-611): seat 120/51 mm, envelope 275/110/149 mm, axis height 80, bolt centres 230, foot height 30; initial 20%/40% 100/160 g. Escape-hole data not retrieved, not declared absent. Both show relube thread 1/8-27 NPSF and supplied AH 1/8-27 PTF fitting; no actual installed fitting inference.
+Visually checked [SKF 6112/1 EN p.28 table 1 and fig.3](https://cdn.skfmediahub.skf.com/api/public/0901d196801106cc/pdf_preview_medium/0901d196801106cc_pdf_preview_medium.pdf#page=28): older family designations SNL 512-610 90/150 g and SNL 513-611 110/180 g respectively; 20%/40% free housing space, bearing fully filled. Historical values remain separate, not treated as equivalent current revision/variant. [SKF 13186/1 EN Feb 2015 p.78 table 11](https://cdn.skfmediahub.skf.com/api/public/0901d196803969af/pdf_preview_medium/0901d196803969af_pdf_preview_medium.pdf#page=82) contextual text: typical lithium grease density ~0.95 g/cm3, open bearing, standard seals; labyrinth/taconite excluded, sealed bearing needs adjustment. PDF image unavailable (cache miss), so this contextual record text-only; it is not automatic exact model approval. No source images/full tables redistributed.
+Reference snapshots are read-only, not user DB/backup/export contents; a user can explicitly start an unconfirmed draft transferring designation/family/source only, origin unknown, bearing_ref null, no ports, no volume, no grease/mass or seal inference. Current G1 shape stays illustrative, exact dimensions are reference text only. No new method or change to old hashes. Added Python tests and actual browser draft/unknown-state checks; [Actions 46598487095](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095) in progress.
+
+### Следующий порядок
+- Current accepted diagnostic dev5 installer remains [artifact 15462485527](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46595612734/artifacts/15462485527) (ZIP 317555294 bytes, GitHub artifact SHA `1639c45076c3cf07d1771af37c58ed6af7c468b6c7a88805f5797fea57867394`). New candidates not accepted until exact install file comparison and all native gates PASS.
+- Check live [Actions 46598299921](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598299921), [Actions 46598487095](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095); download evidence and verify SHA/CRC; repair any failure without disabling gate. 100 method cards / 89 conditional / 11 blocked / 49 handbook sections unchanged; prior Pint 82 formulas, 7 manual transfers, 27 secondary fields, 180 conversions remain.
+- Complete clean offline Windows without prior WebView2/Python, actual Radeon 780M and Office visual via PHYSICAL_ACCEPTANCE_RU. Need genuine visual NKE p.151–154 / fig.9.3 (original PDF retrieval remains unresolved, do not enable table 9.4 or promote source status), expanded OEM data/rights and remaining license/system-runtime proof. P2 OPEN, P3 NOT STARTED; no main merge.
+
+---
+
+
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Последний код `ab8cc7320e2fe474b0139b66ad4170ea4f4d936f`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
 
 ## P2-A: independent output coverage
