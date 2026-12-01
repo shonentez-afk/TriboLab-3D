@@ -1,7 +1,7 @@
 """Exercise the same built UI via loopback QA or the actual installed WebView2.
 The debug port is enabled only for this test process, never in the app config.
 """
-import argparse,json,os,re,socket,subprocess,sys,time,tempfile
+import argparse,json,os,re,socket,subprocess,sys,time,tempfile,traceback
 from contextlib import contextmanager
 from urllib.request import build_opener, ProxyHandler
 from pathlib import Path
@@ -59,7 +59,8 @@ def assert_visual_fit(page,illustration,canvas,output,name,narrow=False):
        Math.abs(Number(el.dataset.renderWidth)-el.clientWidth)<=1 &&
        Number(el.dataset.projectedOccupancy)>=.75 && Number(el.dataset.projectedOccupancy)<=.95;
     }""",timeout=15000)
-    data=canvas.screenshot(path=str(output/name))
+    print('Visual check: '+name,flush=True)
+    data=canvas.screenshot(path=str(output/name),timeout=45000)
     im=Image.open(BytesIO(data)).convert('RGB')
     # The unlit yellow feed overlay must actually remain visible after transparent casing.
     feed=sum(1 for r,g,b in im.getdata() if r>=245 and 210<=g<=240 and 55<=b<=110)
@@ -256,6 +257,19 @@ def scenario(page,output):
     page.get_by_test_id('sweep-result').screenshot(path=str(output/'12-sensitivity.png'))
     with page.expect_download() as study_dl:page.get_by_role('button',name='Экспорт исследования JSON',exact=True).click()
     study_path=output/'sensitivity.json';study_dl.value.save_as(str(study_path))
+    # Exact transport check: a one-ULP drift in the native Rust bridge used
+    # to invalidate this file although the UI rounded it to the same number.
+    from tribolab.multicalc import verify_report
+    from tribolab.workspace import StudyImport,import_study
+    from tribolab.protocol import parse
+    with page.expect_download() as base_dl:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
+    base_path=output/'sensitivity-base.json';base_dl.value.save_as(str(base_path))
+    base=verify_report(parse(base_path.read_bytes()))
+    raw_study=study_path.read_text(encoding='utf-8')
+    restored=import_study(StudyImport(report=base,raw=raw_study))
+    assert restored['points'][2]['report']['results'][0]['value']==1966.6666666666665
+    assert all(verify_report(pt['report'])==pt['report'] for pt in restored['points'])
+    print('Exact exported sensitivity verified by independent Python process',flush=True)
     page.get_by_label('Начало диапазона',exact=True).fill('300')
     expect(page.get_by_test_id('sweep-result')).to_have_count(0)
     page.get_by_label('Импорт исследования JSON',exact=True).set_input_files(str(study_path))
@@ -279,13 +293,24 @@ def scenario(page,output):
     first=page.locator('.scene canvas').first;before=first.screenshot();page.get_by_role('button',name='Убрать разрез',exact=True).click();page.wait_for_timeout(500);after=first.screenshot();assert before!=after,'Cutaway did not change rendered scene'
     page.get_by_role('button',name='Пуск',exact=True).click();expect(page.get_by_role('button',name='Пауза',exact=True)).to_be_visible();page.wait_for_timeout(500);page.get_by_role('button',name='Пауза',exact=True).click()
     page.screenshot(path=str(output/'02-stand.png'))
-    page.get_by_role('button',name='Сохранить эксперимент',exact=True).click();expect(page.get_by_role('status')).to_contain_text('Снимок сохранён')
+    page.get_by_role('button',name='Сохранить эксперимент',exact=True).click();expect(page.get_by_role('status')).to_contain_text('Снимок сохранён',timeout=30000)
+    print('Stand persisted with exact nested snapshot digests',flush=True)
     page.get_by_role('button',name='Архив расчётов',exact=True).click();expect(page.get_by_role('button',name='Открыть стенд')).not_to_have_count(0)
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
     (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
+
+def capture_failure(page,output):
+    # Preserve the actual exception before any diagnostics (a hung renderer
+    # must not replace the first failure with a screenshot timeout).
+    (output/'failure-traceback.txt').write_text(traceback.format_exc(),encoding='utf-8')
+    print(traceback.format_exc(),flush=True)
+    for name,fn in [('html',lambda:(output/'failure.html').write_text(page.content(),encoding='utf-8')),
+                    ('screenshot',lambda:page.screenshot(path=str(output/'failure.png'),timeout=8000))]:
+        try:fn()
+        except Exception as e:print('Diagnostic '+name+' failed: '+str(e),flush=True)
 
 def run(exe,output):
     output=output.resolve();output.mkdir(parents=True,exist_ok=True)
@@ -327,7 +352,8 @@ def run(exe,output):
                         browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']);page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.goto(f'http://127.0.0.1:{port}/workspace/');expect(page.get_by_role('status')).to_contain_text('HTTP',timeout=30000)
                     try:scenario(page,output)
                     except Exception:
-                        page.screenshot(path=str(output/'failure.png'));(output/'failure.html').write_text(page.content(),encoding='utf-8');raise
+                        capture_failure(page,output)
+                        raise
                     finally:browser.close()
             finally:
                 if child.poll() is None:

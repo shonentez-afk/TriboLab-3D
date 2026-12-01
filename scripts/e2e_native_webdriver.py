@@ -23,7 +23,7 @@ from selenium.webdriver.edge.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from playwright.sync_api import sync_playwright,expect
-from e2e_workspace import scenario,free_port,diagnostic_endpoint
+from e2e_workspace import scenario,free_port,diagnostic_endpoint,capture_failure
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -162,10 +162,7 @@ def attach(exe,driver,output,profile,full):
                         expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
                         page.screenshot(path=str(output/'restart-persisted-passport.png'))
                 except Exception:
-                    try:
-                        page.screenshot(path=str(output/'failure.png'))
-                        (output/'failure.html').write_text(page.content(),encoding='utf-8')
-                    except Exception:pass
+                    capture_failure(page,output)
                     raise
                 # No driver quit, browser.close or taskkill before this check.
                 # A normal WM_CLOSE must end the installed host AND sidecar.
