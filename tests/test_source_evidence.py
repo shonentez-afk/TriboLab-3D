@@ -31,3 +31,78 @@ def test_skf_published_geometry_and_rounding():
     rounded=3.14/4000*102*(300**2-140**2)-36.5/.0078
     assert round(rounded)==957
     assert verify_report(report)==report
+
+
+# Independent transcription of the Fersa original indexed table 9.5, not a
+# value derived from NKE_SERIES. Revisions and stored hashes stay unchanged.
+NKE_TABLE_95={
+    'ball:160/60/62':(75,18),'ball:63':(65,18),'ball:64':(55,18),
+    'angular:72 B':(65,18),'angular:73 B/32/33':(55,18),
+    'angular:QJ2':(65,18),'angular:QJ3':(55,18),
+    'self_aligning:12/22':(75,18),'self_aligning:13/23':(65,18),
+    'cylindrical:N10/N2/N2E':(75,18),'cylindrical:N3/N3E':(65,18),'cylindrical:N4':(55,18),
+    'tapered:302/320/322':(20,7),'tapered:303/313':(18,7),'tapered:323':(15,7),
+    'spherical:222':(20,7),'spherical:223':(15,7),
+}
+
+def test_nke_original_indexed_table_all_groups():
+    from tribolab.multicalc import NKE_SERIES,BEARINGS,GREASES,MultiInput
+    import pytest
+    assert NKE_SERIES==NKE_TABLE_95
+    for series,(a,beta) in NKE_TABLE_95.items():
+        family=series.split(':')[0]
+        bearing={**BEARINGS[0],'designation':'Synthetic NKE table control '+series,
+                 'family':family,'width_kind':'T' if family=='tapered' else 'B',
+                 'bore_mm':100.,'outer_mm':180.,'width_mm':46.,'serviceable':True}
+        x=MultiInput.model_validate(dict(bearing=bearing,grease=GREASES[0],rpm=500.,temperature_c=70.,
+            assembly={'family':'bare'},methods=[dict(id='T-NKE-LIFE',params={'series':series},conditions_confirmed=True)]))
+        r=make_report(x);v=r['results'][0]
+        assert v['status']=='conditional',v
+        # At d=100, n=500, 10^6/(n sqrt(d)) = 200 exactly.
+        assert v['value']==pytest.approx(200*a-100*beta),series
+        assert v['unit']=='h'
+        assert verify_report(r)==r
+
+def test_nke_original_temperature_rule_and_calendar_doses():
+    from tribolab.multicalc import BEARINGS,GREASES,MultiInput
+    import pytest
+    b={**BEARINGS[0],'serviceable':True,'construction':'open'}
+    g={**GREASES[0],'base_oil':'Минеральное'}
+    params={'series':'spherical:222','initial_fraction':.5,'environment_factor':1.,
+            'reading_ref':'NKE fifth edition pp.152–153; synthetic arithmetic QA'}
+    methods=[dict(id='T-NKE-INITIAL',params=params,conditions_confirmed=True)]
+    for T,expected,factor in [(70,1650,1.),(85,825,.5),(100,412.5,.25),(115,206.25,.125)]:
+        x=MultiInput.model_validate(dict(bearing=b,grease=g,rpm=500.,temperature_c=T,
+                                        assembly={'family':'bare'},methods=methods))
+        r=make_report(x);v=r['results'][0]
+        assert v['status']=='conditional' and v['value']==pytest.approx(expected)
+        assert v['trace'][-1]['F_T']==factor
+        assert verify_report(r)==r
+    x=MultiInput.model_validate(dict(bearing=b,grease=g,rpm=500.,temperature_c=70.,
+        assembly={'family':'bare'},methods=[dict(id='Q-NKE-'+code,params={},conditions_confirmed=True) for code in ('W','M','Y')]))
+    r=make_report(x)
+    assert [v['value'] for v in r['results']]==pytest.approx([16.56,24.84,33.12])
+    assert all(v['unit']=='g' and v['status']=='conditional' for v in r['results'])
+    assert not r['comparisons'] # three different calendar operations/bases
+    assert verify_report(r)==r
+    # Positive resource and temperature-domain checks are retained.
+    for T,n,series in [(85,500,'spherical:222'),(70,100000,'spherical:222'),(70,500,'ball:63')]:
+        x=MultiInput.model_validate(dict(bearing=b,grease=g,rpm=n,temperature_c=T,assembly={'family':'bare'},
+          methods=[dict(id='T-NKE-LIFE',params={'series':series},conditions_confirmed=True)]))
+        v=make_report(x)['results'][0]
+        assert v['value'] is None and v['status']!='conditional',v
+
+def test_nke_source_replacement_does_not_promote_review():
+    from tribolab.multicalc import METHODS
+    for mid in ('T-NKE-LIFE','T-NKE-INITIAL','Q-NKE-W','Q-NKE-M','Q-NKE-Y'):
+        e=SOURCE_EVIDENCE[mid]
+        assert e['url'].startswith('https://www.fersa.com/')
+        assert e['level']=='text_only'
+        assert METHODS[mid]['review']=='methodology_draft'
+        assert 'визуальная' in e['remaining']
+        # Existing calculated reports must still use the revision-bound
+        # source_url, not the supplementary locator.
+        x,_=fixture(mid)
+        r=make_report(x)
+        assert r['results'][0]['source_url']!=e['url']
+        assert verify_report(r)==r

@@ -219,7 +219,7 @@ def attach(exe,driver,output,profile,full):
                 except Exception:
                     (output/'close-failure.json').write_text(json.dumps({'host_exit':child.poll(),'processes':processes(exe),'windows':windows_for(child.pid)},ensure_ascii=False,indent=2),encoding='utf-8')
                     raise
-            (output/'normal-exit.json').write_text(json.dumps({'status':'success','host_exit':child.returncode,'worker_exit_codes':codes,'sidecar_remaining':False,'runtime':caps.get('browserVersion'),'close':'WM_CLOSE main window'},encoding='utf-8')
+            (output/'normal-exit.json').write_text(json.dumps({'status':'success','host_exit':child.returncode,'worker_exit_codes':codes,'sidecar_remaining':False,'runtime':caps.get('browserVersion'),'close':'WM_CLOSE main window'},ensure_ascii=False,indent=2),encoding='utf-8')
         finally:
             if d:
                 try:d.quit()
