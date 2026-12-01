@@ -7,8 +7,22 @@ function mesh(g:THREE.Object3D,geo:THREE.BufferGeometry,m:THREE.Material,x=0,y=0
 function ring(ri:number,ro:number,w:number,cut:boolean){const s=new THREE.Shape();const start=cut?Math.PI*.2:0,end=start+Math.PI*(cut?1.52:2);s.absarc(0,0,ro,start,end,false);s.lineTo(ri*Math.cos(end),ri*Math.sin(end));s.absarc(0,0,ri,end,start,true);s.closePath();const geo=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false,curveSegments:56});geo.translate(0,0,-w/2);return geo;}
 function cylinder(g:THREE.Object3D,a:THREE.Vector3,b:THREE.Vector3,r:number,color:number,r2=r){const dir=b.clone().sub(a);if(dir.length()<1e-6)return;const m=mesh(g,new THREE.CylinderGeometry(r2,r,dir.length(),16),mat(color));m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return m;}
 const v=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
-function path(g:THREE.Object3D,points:THREE.Vector3[],color:number,confirmed:boolean){for(let i=1;i<points.length;i++){if(confirmed)cylinder(g,points[i-1],points[i],.023,color);else{const a=points[i-1],b=points[i],l=a.distanceTo(b),n=Math.max(2,Math.ceil(l/.14));for(let j=0;j<n;j+=2)cylinder(g,a.clone().lerp(b,j/n),a.clone().lerp(b,Math.min(1,(j+1)/n)),.017,color);}}const a=points[points.length-2],b=points[points.length-1],dir=b.clone().sub(a).normalize();cylinder(g,b.clone().addScaledVector(dir,-.15),b,.073,color,.005);}
-export function buildHousing(g:THREE.Group,a:Assembly,bore:number,w:number,cut:boolean,route:PortRoute|'unknown',automatic:boolean,sealed:boolean,fills:Record<string,number>){
+function path(g:THREE.Object3D,points:THREE.Vector3[],color:number,confirmed:boolean,cut:boolean){
+ // Two-pass high-contrast schematic line. Overlay only in cutaway, not a physical field.
+ const segment=(a:THREE.Vector3,b:THREE.Vector3,r:number)=>{
+   const outline=cylinder(g,a,b,r*1.65,0x26343e),line=cylinder(g,a,b,r,color);
+   for(const [m,order] of [[outline,20],[line,21]] as const)if(m){m.renderOrder=order;if(cut){const material=m.material as THREE.Material;material.depthTest=false;material.depthWrite=false;}}
+ };
+ for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   if(confirmed)segment(a,b,.038);
+   else{const n=Math.max(2,Math.ceil(a.distanceTo(b)/.15));for(let j=0;j<n;j+=2)segment(a.clone().lerp(b,j/n),a.clone().lerp(b,Math.min(1,(j+1)/n)),.032);}
+ }
+ const a=points[points.length-2],b=points[points.length-1],dir=b.clone().sub(a).normalize();
+ const arrow=cylinder(g,b.clone().addScaledVector(dir,-.20),b,.105,color,.005);
+ if(arrow&&cut){arrow.renderOrder=22;const material=arrow.material as THREE.Material;material.depthTest=false;material.depthWrite=false;}
+}
+export function buildHousing(g:THREE.Group,a:Assembly,bore:number,w:number,cut:boolean,route:PortRoute|'unknown',automatic:boolean,sealed:boolean,fills:Record<string,number>,outerMm:number){
  const housed=a.family!=='bare'&&a.family!=='unknown',R=housed?1.32:1.04,H=Math.max(w+.76,1.3),half=H/2, shellColor=0x456473,sealColor=0x26343e;
  const casing=mat(shellColor,cut?.72:1),steel=mat(0x9ca9b9),baseMat=mat(0x435f70),gold=0xd99425;
  const shaft=mesh(g,new THREE.CylinderGeometry(Math.max(.05,bore*.96),Math.max(.05,bore*.96),H+1.4,48),steel);shaft.rotation.x=Math.PI/2;
@@ -46,14 +60,18 @@ export function buildHousing(g:THREE.Group,a:Assembly,bore:number,w:number,cut:b
   escape:{p:v(.66,-R*.8,half*.7),axis:v(.45,-.89,0),target:v(.45,-.69,half*.6)}
  };
  // A removed bearing has no housing-mounted nipple; show external symbolic direction only.
- if(!housed){if(route!=='unknown'){const e=ends[route];path(g,[e.p.clone().add(v(0,.45,0)),e.target],gold,false);}return;}
- for(const r of Object.keys(ends) as PortRoute[]){const e=ends[r],p=a.ports[r],state=p?.reference?.trim()?p.state:'unknown';if(state==='not_present'||state==='unknown'&&r!==route)continue;
+ if(!housed){if(route!=='unknown'){const e=ends[route];path(g,[e.p.clone().add(v(0,.45,0)),e.target],gold,false,cut);}return;}
+ for(const r of Object.keys(ends) as PortRoute[]){const anchor=ends[r],p=a.ports[r],state=p?.reference?.trim()?p.state:'unknown';if(state==='not_present'||state==='unknown'&&r!==route)continue;
+  // Known coordinates are local to the bearing centre. Display them only when
+  // a complete sourced position+axis exists; otherwise use a schematic anchor.
+  const sourcePose=state!=='unknown'&&!!p?.reference.trim()&&p.position_mm?.length===3&&p.axis?.length===3;
+  const e=sourcePose?{...anchor,p:v(p!.position_mm![1],p!.position_mm![2],p!.position_mm![0]).multiplyScalar(2/outerMm),axis:v(p!.axis![1],p!.axis![2],p!.axis![0]).normalize()}:anchor;
   const end=e.p.clone().addScaledVector(e.axis,state==='plugged'||state==='prepared'?.08:.18);const color=state==='installed'?0x148b83:state==='plugged'?0x8c4b35:state==='prepared'?0x76838c:0x9c8b73;
   cylinder(g,e.p,end,.075,color,.063);cylinder(g,end,end.clone().addScaledVector(e.axis,.08),.09,color,.045);
   if(r===route&&state!=='plugged'&&state!=='prepared'){
-   const p2=e.p.clone().lerp(e.target,.55);p2.x=.06;path(g,[end,p2,e.target],gold,state==='installed');
-   if(automatic){const pump=v(-1.75,1.75,0);mesh(g,new THREE.BoxGeometry(.48,.6,.48),mat(0x295970),pump.x,pump.y,pump.z);path(g,[pump,v(-1.75,2.1,0),v(e.p.x,2.1,e.p.z),end],0x277da3,state==='installed');}
+   const p2=e.p.clone().lerp(e.target,.55);p2.x=.06;path(g,[end,p2,e.target],0xe9a51b,false,cut);
+   if(automatic){const pump=v(-1.75,1.75,0);mesh(g,new THREE.BoxGeometry(.48,.6,.48),mat(0x295970),pump.x,pump.y,pump.z);path(g,[pump,v(-1.75,2.1,0),v(e.p.x,2.1,e.p.z),end],0x1b8cbd,false,cut);}
   }
-  if(r==='escape'&&state==='installed')path(g,[e.target,e.p,end.clone().addScaledVector(e.axis,.3)],0x8b632d,true);
+  if(r==='escape'&&state==='installed')path(g,[e.target,e.p,end.clone().addScaledVector(e.axis,.3)],0xb77414,false,cut);
  }
 }

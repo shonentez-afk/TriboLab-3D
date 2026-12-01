@@ -10,16 +10,27 @@ function annulus(r1:number,r2:number,width:number,angle:number,start:number){
 }
 function release(group:THREE.Object3D){group.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)m.dispose();}});group.clear();}
 export function BearingScene(p:Props){
-  const host=useRef<HTMLDivElement>(null),latest=useRef(p),refs=useRef<{scene:THREE.Scene;model:THREE.Group;shaft:THREE.Group;rollers:THREE.Group;outer:THREE.Mesh;renderer:THREE.WebGLRenderer}|null>(null);latest.current=p;
+  const host=useRef<HTMLDivElement>(null),latest=useRef(p),refs=useRef<{scene:THREE.Scene;model:THREE.Group;shaft:THREE.Group;rollers:THREE.Group;outer:THREE.Mesh;renderer:THREE.WebGLRenderer;bounds:THREE.Sphere;box:THREE.Box3}|null>(null);latest.current=p;
   const [unavailable,setUnavailable]=useState(false);
   useEffect(()=>{
     const el=host.current!;let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch{setUnavailable(true);return;}
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(0xe9eef4);renderer.domElement.setAttribute('aria-label',p.label);el.appendChild(renderer.domElement);
     const scene=new THREE.Scene(),model=new THREE.Group(),shaft=new THREE.Group(),rollers=new THREE.Group();scene.add(model);model.add(shaft,rollers);
-    const placeholder=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial());model.add(placeholder);refs.current={scene,model,shaft,rollers,outer:placeholder,renderer};
+    const placeholder=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial());model.add(placeholder);refs.current={scene,model,shaft,rollers,outer:placeholder,renderer,bounds:new THREE.Sphere(new THREE.Vector3(),1),box:new THREE.Box3()};
     const cam=new THREE.PerspectiveCamera(36,1,.1,100);scene.add(new THREE.HemisphereLight(0xffffff,0x596a84,2.1));const l=new THREE.DirectionalLight(0xfff8ea,2.8);l.position.set(3,5,6);scene.add(l);const back=new THREE.DirectionalLight(0xb9d9ff,1.5);back.position.set(-4,-2,3);scene.add(back);
     const resize=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();};const ro=new ResizeObserver(resize);ro.observe(el);resize();
-    let last=0,frame=0;const tick=(now:number)=>{const a=latest.current;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(a.playing){const speed=Math.min(a.input.rpm/60,3)*Math.PI*2;shaft.rotation.z+=dt*speed;rollers.rotation.z+=dt*speed*.38;}const c=a.camera;cam.position.set(Math.sin(c.yaw)*Math.cos(c.pitch)*c.zoom,Math.sin(c.pitch)*c.zoom,Math.cos(c.yaw)*Math.cos(c.pitch)*c.zoom);cam.lookAt(0,0,0);renderer.render(scene,cam);frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
+    let last=0,frame=0;const tick=(now:number)=>{const a=latest.current;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(a.playing){const speed=Math.min(a.input.rpm/60,3)*Math.PI*2;shaft.rotation.z+=dt*speed;rollers.rotation.z+=dt*speed*.38;}const c=a.camera,bounds=refs.current!.bounds;
+      // Fit the whole G1 assembly in both axes; zoom is relative to the fitted view.
+      const halfV=THREE.MathUtils.degToRad(cam.fov/2),halfH=Math.atan(Math.tan(halfV)*cam.aspect);
+      const distance=Math.max(.2,bounds.radius)/Math.sin(Math.min(halfV,halfH))*1.16*(c.zoom/4.7);
+      cam.position.set(Math.sin(c.yaw)*Math.cos(c.pitch)*distance,Math.sin(c.pitch)*distance,Math.cos(c.yaw)*Math.cos(c.pitch)*distance);
+      cam.position.add(bounds.center);cam.lookAt(bounds.center);cam.near=Math.max(.001,distance/1000);cam.far=Math.max(100,distance+bounds.radius*4);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+      const box=refs.current!.box;
+      let fits=!box.isEmpty();
+      if(fits)for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+        const v=new THREE.Vector3(x,y,z).project(cam);if(Math.abs(v.x)>1||Math.abs(v.y)>1||Math.abs(v.z)>1)fits=false;
+      }
+      el.dataset.autoFit=String(fits);renderer.render(scene,cam);frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
     let drag=false,x=0,y=0;const down=(e:PointerEvent)=>{drag=true;x=e.clientX;y=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};const move=(e:PointerEvent)=>{if(!drag)return;const c=latest.current.camera;latest.current.onCamera({...c,yaw:c.yaw+(e.clientX-x)*.008,pitch:Math.max(-1.25,Math.min(1.25,c.pitch+(e.clientY-y)*.008))});x=e.clientX;y=e.clientY;};const up=()=>{drag=false;};const wheel=(e:WheelEvent)=>{e.preventDefault();const c=latest.current.camera;latest.current.onCamera({...c,zoom:Math.max(3,Math.min(9,c.zoom+e.deltaY*.004))});};const canvas=renderer.domElement;canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
     return()=>{cancelAnimationFrame(frame);ro.disconnect();release(scene);renderer.dispose();canvas.remove();refs.current=null;};
   },[]);
@@ -29,8 +40,11 @@ export function BearingScene(p:Props){
     add(r.shaft,annulus(bore,bore+t,width,Math.PI*2,0),metal(0x9ca9b9));if(p.outer)add(r.model,annulus(radius-t,radius,width,p.cut?Math.PI*1.52:Math.PI*2,p.cut?Math.PI*.14:0),metal(0x62758c));
     const family=p.family||'spherical',rows=family==='spherical'||family==='self_aligning'?2:1,balls=['ball','angular','self_aligning','thrust'].includes(family);
     for(let row=0;row<rows;row++)for(let i=0;i<15;i++){const a=i*2*Math.PI/15+row*.1;const len=width*(rows===2?.39:.76);const profile=[];for(let j=0;j<=12;j++){const v=j/12;profile.push(new THREE.Vector2(rollerRadius*(.77+.23*Math.sin(Math.PI*v)),(v-.5)*len));}const m=add(r.rollers,balls?new THREE.SphereGeometry(Math.min(rollerRadius,width*.28),18,12):new THREE.LatheGeometry(profile,20),metal(0xc9d2dc));m.position.set(rm*Math.cos(a),rm*Math.sin(a),rows===2?(row?1:-1)*width*.24:0);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3((row?1:-1)*Math.cos(a)*.24,(row?1:-1)*Math.sin(a)*.24,1).normalize());}
-    if(p.assembly){const housing=new THREE.Group();r.model.add(housing);buildHousing(housing,p.assembly,bore,width,p.cut,p.route??'unknown',p.automatic??false,p.sealed??false,p.zoneFills??{});}
+    if(p.assembly){const housing=new THREE.Group();r.model.add(housing);buildHousing(housing,p.assembly,bore,width,p.cut,p.route??'unknown',p.automatic??false,p.sealed??false,p.zoneFills??{},D);}
     if(p.fill!==null&&p.fill>0){const f=Math.min(1,p.fill/100);const angle=Math.max(.02,Math.PI*2*f);add(r.model,annulus(bore+t*.97,radius-t*.97,width*.92,angle,-Math.PI/2-angle/2),new THREE.MeshStandardMaterial({color:0xc98626,roughness:.64,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide}));}
+    r.model.updateMatrixWorld(true);
+    r.box.setFromObject(r.model);
+    if(!r.box.isEmpty())r.box.getBoundingSphere(r.bounds);
   },[p.input.bore_mm,p.input.outer_mm,p.input.width_mm,p.fill,p.cut,p.outer,p.assembly,p.route,p.family,p.automatic,p.sealed,p.zoneFills]);
   return <div className="scene" ref={host} data-testid="scene">{unavailable&&<div className="note">WebGL2 недоступен. Численные результаты сохранены.</div>}</div>;
 }

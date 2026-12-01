@@ -160,11 +160,31 @@ def scenario(page,output):
     page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-RING')
     expect(illustration).to_have_attribute('data-route','ring');page.wait_for_timeout(500)
     canvas.screenshot(path=str(output/'08-housing-ring.png'));assert canvas.screenshot()!=before,'Different routes must alter render'
+    expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
+    # Responsive render check (browser viewport/emulation, not Radeon hardware).
+    original_view=page.viewport_size or page.evaluate("({width:innerWidth,height:innerHeight})")
+    page.set_viewport_size({"width":780,"height":920})
+    expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
+    canvas.screenshot(path=str(output/'09-housing-ring-narrow.png'))
+    page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-SIDE')
+    expect(illustration).to_have_attribute('data-route','side_left')
+    expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
+    canvas.screenshot(path=str(output/'10-housing-side-narrow.png'))
+    page.set_viewport_size(original_view)
+    page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
+    page.get_by_role('button',name='Зафиксировать сценарий B',exact=True).click()
+    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    page.get_by_label('Метод сценария A',exact=True).select_option('Q-HOUSING-RING')
+    page.get_by_label('Метод сценария B',exact=True).select_option('Q-HOUSING-RING')
+    expect(page.get_by_test_id('scenario-result-A')).to_contain_text('198')
+    expect(page.get_by_test_id('scenario-result-B')).to_contain_text('out_of_domain')
+    page.screenshot(path=str(output/'11-independent-scenarios.png'))
+    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
     form.get_by_role('button',name='Сохранить ревизию узла').click()
     expect(page.get_by_role('status')).to_contain_text('Ревизия узла сохранена')
     page.get_by_role('button',name='Каталоги',exact=True).click()
@@ -180,7 +200,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow','independent immutable A/B scenarios','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def run(exe,output):
