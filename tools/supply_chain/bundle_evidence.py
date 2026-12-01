@@ -1,0 +1,200 @@
+"""Collect real packaging inputs, license notices and installed file hashes.
+No license inference, source redistribution, signature bypass, or claim that
+the lock graph is the complete binary SBOM. CI only; never scan user data.
+"""
+import argparse
+from importlib import metadata
+import json
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tomllib
+from audit import ROOT,digest,pins,normal,save
+
+DESKTOP=ROOT/'apps/desktop'
+TAURI=DESKTOP/'src-tauri'
+SIDECAR=TAURI/'sidecar'
+NOTICE=SIDECAR/'third-party'
+MAX_NOTICE=2*1024*1024
+
+def safe_file(path,root):
+    if not path.is_file() or path.is_symlink():return False
+    try:path.resolve().relative_to(root.resolve())
+    except ValueError:return False
+    return True
+
+def notice_name(path):
+    name=path.name.lower()
+    return bool(re.match(r'^(license|licence|copying|copyright|notice|authors|patents)(?:$|[._ -])',name))
+
+def root_notices(root,declared=None):
+    if not root.is_dir():raise ValueError('Package source root missing')
+    out={p for p in root.iterdir() if notice_name(p) and safe_file(p,root)}
+    for directory in (root/'licenses',root/'LICENSES'):
+        if directory.is_dir() and not directory.is_symlink():
+            for p in directory.rglob('*'):
+                if safe_file(p,root):out.add(p)
+    if declared:
+        f=root/declared
+        if safe_file(f,root):out.add(f)
+    return sorted(out)
+
+class Notices:
+    def __init__(self,root):
+        self.root=root
+        self.root.mkdir(parents=True,exist_ok=False)
+        self.rows=[]
+    def record(self,ecosystem,name,version,declared,scope,base,paths,reference=None):
+        # Local package paths are not exposed in the public evidence.
+        ident=f'{ecosystem}/{re.sub(r"[^a-zA-Z0-9._-]","_",name)}/{re.sub(r"[^a-zA-Z0-9._-]","_",version)}'
+        dest=self.root/ident
+        records=[]
+        for f in sorted(set(paths)):
+            if not safe_file(f,base):raise ValueError('License path escaped package root')
+            rel=f.relative_to(base).as_posix()
+            if f.stat().st_size>MAX_NOTICE:raise ValueError('Notice unexpectedly large: '+name+' '+rel)
+            # Original bytes, no normalization or replacement by SPDX guesses.
+            dst=dest/rel;dst.parent.mkdir(parents=True,exist_ok=True)
+            if dst.exists() and digest(dst)!=digest(f):raise ValueError('Notice collision')
+            shutil.copyfile(f,dst)
+            records.append(dict(package_path=rel,bundle_path=dst.relative_to(self.root).as_posix(),sha256=digest(dst),size_bytes=dst.stat().st_size))
+        self.rows.append(dict(ecosystem=ecosystem,name=name,version=version,declared_license=declared or None,scope=scope,
+                              reference=reference,notice_files=records,
+                              evidence_status='original_notice_collected' if records else 'text_missing_review_required'))
+    def index(self):
+        rows=sorted(self.rows,key=lambda r:(r['ecosystem'],r['name'],r['version'],r['scope']))
+        return dict(schema='tribolab-third-party-evidence/1',count=len(rows),with_original_notices=sum(bool(r['notice_files']) for r in rows),
+                    notice_file_count=sum(len(r['notice_files']) for r in rows),
+                    gaps=[dict(ecosystem=r['ecosystem'],name=r['name'],version=r['version'],reason='missing text or declaration')
+                          for r in rows if not r['notice_files'] or not r['declared_license']],
+                    components=rows,legal_approval=False,
+                    scope='Python runtime pins + PyInstaller bootloader + CPython notices; installed npm production graph; Cargo normal target dependency graph. Not an exact linked binary SBOM, not license clearance.',
+                    separate_review=['Vendored native libraries inside wheels and Python DLLs','Microsoft WebView2 offline redistributable terms and installed shared runtime','NSIS installer and plugins, Microsoft runtime DLLs','Fonts embedded in exported PDF','Application, OEM data, documentation and imagery rights','Dual-license selection and obligation compliance'])
+
+def prepare(output):
+    if NOTICE.exists():raise ValueError('Notice staging directory already exists; use clean checkout/build')
+    out=Notices(NOTICE)
+    expected=pins((ROOT/'requirements-prototype.txt').read_text(encoding='utf-8'))
+    for name in sorted(set(expected)|{'pyinstaller'}):
+        d=metadata.distribution(name)
+        if name in expected and d.version!=expected[name]:raise ValueError('Python runtime dependency drift: '+name)
+        base=Path(d.locate_file('')).resolve()
+        files=[]
+        for f in d.files or []:
+            rel=Path(str(f))
+            if '..' in rel.parts:continue
+            if (notice_name(rel) or any(x.lower()=='licenses' for x in rel.parts[:-1])):
+                p=Path(d.locate_file(f)).resolve()
+                if safe_file(p,base):files.append(p)
+        out.record('pypi',name,d.version,d.metadata.get('License-Expression') or d.metadata.get('License'),
+                   'bootloader/build tool (PyInstaller)' if name=='pyinstaller' else 'verified runtime wheel candidate',
+                   base,files,'https://pypi.org/project/'+name+'/'+d.version+'/')
+    base=Path(sys.base_prefix)
+    out.record('runtime','cpython',sys.version.split()[0],'See original Python license',
+               'interpreter and standard library distribution',base,root_notices(base),'https://www.python.org/')
+    lock=json.loads((DESKTOP/'package-lock.json').read_text(encoding='utf-8'))
+    for rel,item in sorted(lock['packages'].items()):
+        if not rel or item.get('dev'):continue
+        base=DESKTOP/rel
+        package=json.loads((base/'package.json').read_text(encoding='utf-8'))
+        if package['version']!=item['version']:raise ValueError('npm production package drift: '+rel)
+        out.record('npm',package['name'],package['version'],package.get('license') or item.get('license'),
+                   'installed production dependency, not proof of inclusion in JS bundle',base,root_notices(base),item.get('resolved'))
+    cargo=json.loads(subprocess.run(['cargo','metadata','--locked','--format-version','1','--filter-platform','x86_64-pc-windows-msvc'],
+        cwd=TAURI,check=True,timeout=300,capture_output=True,encoding='utf-8').stdout)
+    resolve=cargo['resolve'];nodes={n['id']:n for n in resolve['nodes']};pkgs={p['id']:p for p in cargo['packages']}
+    root=resolve['root']
+    if root not in nodes:raise ValueError('Missing Cargo app root')
+    pending=[root];seen=set()
+    # Follow normal dependency edges of the filtered Windows graph. Some
+    # proc-macro crates are build-time; this is deliberately not link proof.
+    while pending:
+        ident=pending.pop()
+        if ident in seen:continue
+        seen.add(ident)
+        pending.extend(d['pkg'] for d in nodes[ident]['deps'] if any(k['kind'] is None for k in d['dep_kinds']))
+    for ident in sorted(seen-{root}):
+        p=pkgs[ident]
+        if not str(p.get('source') or '').startswith('registry+'):raise ValueError('Unexpected nonregistry Cargo package')
+        base=Path(p['manifest_path']).parent
+        out.record('cargo',p['name'],p['version'],p.get('license'),'Windows normal dependency graph, not exact static linkage',base,
+                   root_notices(base,p.get('license_file')),p.get('repository') or p.get('source'))
+    index=out.index()
+    save(NOTICE/'notice-index.json',index)
+    (NOTICE/'README.txt').write_text(
+        'TriboLab 3D - third-party source notices and evidence\n\n'
+        'Original license/notice bytes from packaging inputs. See notice-index.json for provenance, scope and gaps.\n'
+        'A dependency graph does not prove that every component is linked into the installed application.\n'
+        'This collection is not a legal opinion, license selection or redistribution clearance.\n'
+        'Microsoft WebView2/VC runtime, NSIS/plugin, native vendored libraries, font embedding and OEM data rights require separate review.\n',
+        encoding='utf-8')
+    output.mkdir(parents=True,exist_ok=True)
+    save(output/'third-party-index.json',index)
+    # This full directory is included through existing sidecar/ resources.
+    print(f"Third-party input evidence: {index['count']} components, {index['notice_file_count']} original notice files, {len(index['gaps'])} review gaps (not legal approval)")
+
+def tree_files(root):
+    root=root.resolve()
+    if not root.is_dir():raise ValueError('Inventory root missing')
+    entries={};folded=set()
+    for path in sorted(root.rglob('*')):
+        s=path.lstat()
+        if path.is_symlink() or getattr(s,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0):
+            raise ValueError('Link/reparse point in application tree')
+        if path.is_dir():continue
+        if not path.is_file():raise ValueError('Non-regular file in application tree')
+        rel=path.relative_to(root).as_posix()
+        if rel.casefold() in folded:raise ValueError('Case-colliding application paths')
+        folded.add(rel.casefold())
+        entries[rel]=dict(size_bytes=s.st_size,sha256=digest(path))
+        if len(entries)>20000:raise ValueError('Unexpected application file count')
+    return entries
+
+def compare_install(build_host,build_sidecar,installed):
+    expected={'tribolab3d.exe':dict(size_bytes=build_host.stat().st_size,sha256=digest(build_host))}
+    expected.update({'sidecar/'+k:v for k,v in tree_files(build_sidecar).items()})
+    actual=tree_files(installed)
+    missing=sorted(expected.keys()-actual.keys())
+    mismatches=sorted(k for k in expected.keys()&actual.keys() if expected[k]!=actual[k])
+    extra=sorted(actual.keys()-expected.keys())
+    extra_sidecar=[k for k in extra if k.startswith('sidecar/')]
+    return dict(schema='tribolab-installed-files/1',verified=not(missing or mismatches or extra_sidecar),
+                expected_count=len(expected),installed_count=len(actual),installed_bytes=sum(v['size_bytes'] for v in actual.values()),
+                binary_file_count=sum(Path(k).suffix.lower() in ('.exe','.dll','.pyd') for k in actual),
+                missing=missing,mismatches=mismatches,extra_sidecar=extra_sidecar,
+                other_installer_files=extra,files=[dict(path=k,**v) for k,v in sorted(actual.items())],
+                scope='Actual clean CI install directory only; SHA and sizes, not an inventory of shared Windows/WebView2 runtime or statically linked dependencies.')
+
+def verify(installed,setup,output):
+    output.mkdir(parents=True,exist_ok=True)
+    v=compare_install(TAURI/'target/release/tribolab3d.exe',SIDECAR,installed)
+    v['installer']=dict(filename=setup.name,size_bytes=setup.stat().st_size,sha256=digest(setup))
+    index=json.loads((NOTICE/'notice-index.json').read_text(encoding='utf-8'))
+    v['notice_components']=index['count'];v['notice_review_gaps']=len(index['gaps'])
+    v['notice_files']=index['notice_file_count'];v['legal_approval']=False
+    # Verify each notice inside the build index, not just tree-to-tree match.
+    for r in index['components']:
+        for f in r['notice_files']:
+            p=installed/'sidecar/third-party'/f['bundle_path']
+            if not safe_file(p,installed) or digest(p)!=f['sha256'] or p.stat().st_size!=f['size_bytes']:
+                v['verified']=False;v['mismatches'].append('notice index: '+f['bundle_path'])
+    save(output/'installed-files.json',v)
+    if not v['verified']:raise ValueError('Installed application files differ from build; see installed-files.json')
+    # PyInstaller's own pinned archive reader; read-only listing, no extraction.
+    engine=installed/'sidecar/tribolab-engine/tribolab-engine.exe'
+    proc=subprocess.run(['pyi-archive_viewer','-l','-r','-b',str(engine)],check=True,timeout=120,capture_output=True)
+    raw=proc.stdout.decode('utf-8',errors='replace')
+    if 'tribolab.desktop' not in raw or 'tribolab.multicalc' not in raw:raise ValueError('Engine modules absent from embedded archive listing')
+    (output/'engine-archive.txt').write_text(raw,encoding='utf-8')
+    print(f"Actual installed file verification: {v['expected_count']} expected payload files match, {v['installed_count']} installed files total, {v['binary_file_count']} binary files; notices preserved")
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('mode',choices=('prepare','verify'));p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--installed',type=Path);p.add_argument('--setup',type=Path);a=p.parse_args()
+    if a.mode=='prepare':prepare(a.output.resolve())
+    else:
+        if a.installed is None or a.setup is None:raise ValueError('Verify needs installed directory and exact setup file')
+        verify(a.installed.resolve(),a.setup.resolve(),a.output.resolve())

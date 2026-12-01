@@ -175,6 +175,12 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
+      - name: Collect original third-party notices and packaging evidence
+        run: |
+          python tools/supply_chain/test_bundle_evidence.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/supply_chain/bundle_evidence.py prepare --output artifacts/bundle-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify pinned NSIS plugin archive and DLLs
         shell: pwsh
         run: ./scripts/prepare_nsis_plugin.ps1 -Evidence (Join-Path $PWD 'artifacts/nsis-plugin.json')
@@ -200,6 +206,15 @@ jobs:
           if (!(Test-Path $exe)) { throw "Installed binary missing: $exe" }
           if (!(Test-Path (Join-Path $dest 'sidecar/tribolab-engine/tribolab-engine.exe'))) { throw 'Installed engine resource missing' }
           "TRIBOLAB_TEST_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Verify exact installed payload and embedded engine inventory (mandatory)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
+          python tools/supply_chain/bundle_evidence.py verify --installed (Split-Path $env:TRIBOLAB_TEST_EXE) --setup $setup.FullName --output artifacts/bundle-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $items=@($setup.FullName,$env:TRIBOLAB_TEST_EXE,(Join-Path (Split-Path $env:TRIBOLAB_TEST_EXE) 'sidecar/tribolab-engine/tribolab-engine.exe'))
+          $records=@(foreach($item in $items){$sig=Get-AuthenticodeSignature -FilePath $item;@{file=(Split-Path $item -Leaf);status=[string]$sig.Status;signer=if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{$null}}})
+          $records|ConvertTo-Json -Depth 4|Set-Content artifacts/bundle-evidence/authenticode.json -Encoding utf8
       - name: Installed engine stdio smoke
         shell: pwsh
         run: python scripts/check_installed_engine.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-engine.json
@@ -242,6 +257,7 @@ jobs:
             artifacts/nsis-plugin.json
             artifacts/runtime-lock.json
             artifacts/native-uninstall.json
+            artifacts/bundle-evidence/
             artifacts/method-evidence/
             artifacts/dependencies.txt
             apps/desktop/package-lock.json
