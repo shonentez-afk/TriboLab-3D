@@ -1,5 +1,14 @@
 # UX-7 — заключительный проход интерфейса P2 (01.12.2026)
 
+## Актуализация 01.12.2026 — UX-6 CI PASS / UX-7 внесён
+
+Код UX-6 `56b9331a61e111f7585509af33a8f1c9ac008b0e`, [Actions 46627796592](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46627796592) all 4 jobs SUCCESS. Three QA ZIP + installer independently SHA/CRC verified; 391/391 pytest, 37 P2+14 BL1 source each OS, 37 installed native checks, new-profile draft restart, 523/523 expected files, 245 components/433 notices/0 gaps, restart/uninstall PASS. [Последний принятый и byte-verified кандидат 15478036646](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46627796592/artifacts/15478036646), ZIP 317661871 bytes SHA `1378b34e742a8baa83c2f98a8c76f11736674719771553e1cfdd767714d18478`, EXE 317583835 bytes SHA `c35d921c4f8a14d432bd54f2b08e387b7c6d89aa573f20d5d140cd8dff2b1572` matches inner .sha256 and verified native diagnostics 15477182612. Physical NOT RUN.
+
+UX-7 code `979745190bc7a399c681c700413e7117fe5252ab` in branch; [Actions 46634403347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46634403347) at handoff: Frontend dependency lock verification: success; P2 source and renderer (ubuntu-24.04): in_progress; P2 source and renderer (windows-latest): in_progress; Tauri WebView2 Windows x64: in_progress. Grouped navigation + mobile keyboard menu, transfer hub + plan P3–P6, visible wide 3D, history context, fix independent draft preservation on snapshot-only package import and historical catalogue apply guards. New positive compatible interval group/HTML/CSV and populated 48-screen-width matrix with actual canvas bounds, no whole-window horizontal overflow. Existing scientific core/formats and all prior tests retained. [Requirements and evidence](P2_UX_V2_RU.md), [UX-7 acceptance](UX7_ACCEPTANCE_RU.md). Next: verify this full run, inspect actual matrix/screenshots/diagnostics and address any failures before recommending new installer. Exact shared dependency contract, direct external source link opening, full workspace autosave beyond editable draft, source/OEM and physical/legal/signing gates remain open. No P3 before P2 acceptance; no main merge/public release.
+
+---
+
+
 ## База
 
 HEAD before changes `c5960ac92383fd4b33fe61cc57355f88a2fca585`; UX-6 `56b9331a61e111f7585509af33a8f1c9ac008b0e` / [Actions 46627796592](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46627796592) all 4 jobs SUCCESS. Three QA ZIPs and installer bytes verified independently (see handoff). 391 Python tests, 37 P2 + 14 BL1 source scenarios, 37 actual installed WebView2 scenarios and restart recovery. P2 remains OPEN; UX-7 does not imply scientific or legal approval.
