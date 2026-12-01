@@ -937,6 +937,21 @@ def scenario(page,output):
     expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
     page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    # Restore populated A/B + teaching stand without a current passport,
+    # then open the positive comparison passport for the layout matrix.
+    # This leaves the editable recovery intact and exercises actual content.
+    pair_only=pack_project(ProjectPack(current=None,A=package['A'],B=package['B'],stand=package['stand'],sweep=None,calendar=None))
+    pair_only_path=output/'ux7-independent-snapshots.json';pair_only_path.write_text(json.dumps(pair_only,ensure_ascii=False),encoding='utf-8')
+    page.get_by_role('button',name='Пакет проекта',exact=True).click()
+    page.get_by_text('Заменить текущие рабочие снимки импортируемым пакетом',exact=False).click()
+    page.get_by_label('Импорт пакета проекта JSON',exact=True).set_input_files(str(pair_only_path))
+    expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт')
+    expect(page.get_by_test_id('scenario-result-A')).to_be_visible()
+    expect(page.get_by_test_id('scenario-result-B')).to_be_visible()
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
+    page.get_by_label('Импорт паспорта JSON',exact=True).set_input_files(str(interval_path))
+    expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     # Comprehensive navigation/layout regression at the four widths specified
     # in the v2 design. Tables may scroll locally, never the whole document.
     # This is CSS-viewport testing, not actual Windows display/DPI or AMD QA.
@@ -956,8 +971,11 @@ def scenario(page,output):
         if active.count()==1 and active.get_attribute('data-page')==id:return
         if width<=520:
             menu=page.get_by_role('button',name='Меню разделов',exact=True)
-            if menu.get_attribute('aria-expanded')!='true':menu.click()
-        page.locator('nav').get_by_role('button',name=label,exact=True).click()
+            if menu.get_attribute('aria-expanded')!='true':menu.press('Enter')
+            expect(menu).to_have_attribute('aria-expanded','true')
+            page.locator('nav').get_by_role('button',name=label,exact=True).press('Enter')
+        else:
+            page.locator('nav').get_by_role('button',name=label,exact=True).click()
         expect(page.locator('nav [aria-current="page"]')).to_have_attribute('data-page',id)
     for width,height in [(1366,768),(1024,768),(780,920),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
@@ -965,17 +983,27 @@ def scenario(page,output):
             nav_to(id,label,width)
             expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible(timeout=30000)
             expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+            # Navigation starts at the top even after a long scrolled page.
             page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2 && Math.abs(window.scrollX)<=1 && Math.abs(window.scrollY)<=2',timeout=10000)
+            if id=='stand':
+                page.get_by_role('button',name='Текущий узел',exact=True).click()
+                expect(page.get_by_test_id('node-stand').locator('canvas')).to_have_count(1)
+            if id=='scenarios':
+                expect(page.get_by_test_id('scenario-result-A')).to_be_visible()
+                expect(page.get_by_test_id('scenario-result-B')).to_be_visible()
+            if id=='compare':
+                expect(page.get_by_test_id('comparison-workspace').get_by_test_id('compatible-row')).to_have_count(2)
             metrics=page.evaluate("""() => {
               const root=document.documentElement, main=document.querySelector('main');
               const r=main.getBoundingClientRect();
               return {width:innerWidth,height:innerHeight,documentWidth:root.scrollWidth,mainLeft:r.left,mainRight:r.right,scrollY:scrollY,navCount:document.querySelectorAll('nav .nav').length,
                 canvases:[...main.querySelectorAll('canvas')].filter(el=>el.getClientRects().length).map(el=>{const b=el.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width};})};
             }""")
+            assert metrics['width']==width and metrics['height']==height and metrics['documentWidth']<=width+2,(id,width,metrics)
             assert metrics['navCount']==12 and metrics['mainLeft']>=-1 and metrics['mainRight']<=width+2,(id,width,metrics)
             assert all(c['left']>=-1 and c['right']<=width+2 and c['width']>0 for c in metrics['canvases']),(id,width,metrics)
             layout_checks.append(dict(page=id,**metrics))
-            if width in (1366,390) and id in ('home','calc','stand','sources','project','roadmap'):
+            if width in (1366,390) and id in ('home','node','calc','compare','stand','scenarios','sources','project','roadmap'):
                 page.screenshot(path=str(output/f'ux7-{width}-{id}.png'),full_page=False)
             if id=='roadmap':
                 expect(page.get_by_test_id('future-phase')).to_have_count(4)
@@ -984,6 +1012,13 @@ def scenario(page,output):
                 expect(page.get_by_test_id('development-roadmap').get_by_role('button')).to_have_count(1)
             if width==390:
                 expect(page.get_by_role('button',name='Меню разделов',exact=True)).to_have_attribute('aria-expanded','false')
+            if id=='stand':
+                page.get_by_role('button',name='Учебный стенд подачи',exact=True).click()
+                expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
+                page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2')
+                canvas_bounds=page.locator('main canvas').evaluate_all('(els)=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};})')
+                assert len(canvas_bounds)==2 and all(c['left']>=-1 and c['right']<=width+2 and c['width']>0 for c in canvas_bounds),(width,canvas_bounds)
+                layout_checks[-1]['teaching_canvases']=canvas_bounds
     page.set_viewport_size(viewport_before)
     assert not page_errors,page_errors
     (output/'ux7-layout-matrix.json').write_text(json.dumps(dict(status='success',kind='CSS viewport regression, not physical display/GPU',checks=layout_checks,page_errors=page_errors),ensure_ascii=False,indent=2),encoding='utf-8')
