@@ -18,19 +18,25 @@ export function BearingScene(p:Props){
     const scene=new THREE.Scene(),model=new THREE.Group(),shaft=new THREE.Group(),rollers=new THREE.Group();scene.add(model);model.add(shaft,rollers);
     const placeholder=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial());model.add(placeholder);refs.current={scene,model,shaft,rollers,outer:placeholder,renderer,bounds:new THREE.Sphere(new THREE.Vector3(),1),box:new THREE.Box3()};
     const cam=new THREE.PerspectiveCamera(36,1,.1,100);scene.add(new THREE.HemisphereLight(0xffffff,0x596a84,2.1));const l=new THREE.DirectionalLight(0xfff8ea,2.8);l.position.set(3,5,6);scene.add(l);const back=new THREE.DirectionalLight(0xb9d9ff,1.5);back.position.set(-4,-2,3);scene.add(back);
-    const resize=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();};const ro=new ResizeObserver(resize);ro.observe(el);resize();
+    const resize=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h,false);cam.aspect=w/h;el.dataset.renderWidth=String(w);el.dataset.renderHeight=String(h);cam.updateProjectionMatrix();};const ro=new ResizeObserver(resize);ro.observe(el);resize();
     let last=0,frame=0;const tick=(now:number)=>{const a=latest.current;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(a.playing){const speed=Math.min(a.input.rpm/60,3)*Math.PI*2;shaft.rotation.z+=dt*speed;rollers.rotation.z+=dt*speed*.38;}const c=a.camera,bounds=refs.current!.bounds;
-      // Fit the whole G1 assembly in both axes; zoom is relative to the fitted view.
-      const halfV=THREE.MathUtils.degToRad(cam.fov/2),halfH=Math.atan(Math.tan(halfV)*cam.aspect);
-      const distance=Math.max(.2,bounds.radius)/Math.sin(Math.min(halfV,halfH))*1.16*(c.zoom/4.7);
-      cam.position.set(Math.sin(c.yaw)*Math.cos(c.pitch)*distance,Math.sin(c.pitch)*distance,Math.cos(c.yaw)*Math.cos(c.pitch)*distance);
-      cam.position.add(bounds.center);cam.lookAt(bounds.center);cam.near=Math.max(.001,distance/1000);cam.far=Math.max(100,distance+bounds.radius*4);cam.updateProjectionMatrix();cam.updateMatrixWorld();
-      const box=refs.current!.box;
-      let fits=!box.isEmpty();
-      if(fits)for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
-        const v=new THREE.Vector3(x,y,z).project(cam);if(Math.abs(v.x)>1||Math.abs(v.y)>1||Math.abs(v.z)>1)fits=false;
+      // Exact conservative perspective fit of all eight bounding-box corners
+      // along the chosen view, with margin. The sphere fit was overconservative.
+      const box=refs.current!.box,dir=new THREE.Vector3(Math.sin(c.yaw)*Math.cos(c.pitch),Math.sin(c.pitch),Math.cos(c.yaw)*Math.cos(c.pitch));
+      const right=new THREE.Vector3(0,1,0).cross(dir).normalize(),up=dir.clone().cross(right).normalize();
+      const tv=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),th=tv*cam.aspect,margin=.88;
+      let distance=.2;
+      if(!box.isEmpty())for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+        const v=new THREE.Vector3(x,y,z).sub(bounds.center);
+        distance=Math.max(distance,v.dot(dir)+Math.max(Math.abs(v.dot(right))/(margin*th),Math.abs(v.dot(up))/(margin*tv))+.015);
       }
-      el.dataset.autoFit=String(fits);renderer.render(scene,cam);frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
+      distance=Math.max(distance,.2)*(c.zoom/4.7);
+      cam.position.copy(bounds.center).addScaledVector(dir,distance);cam.lookAt(bounds.center);cam.near=Math.max(.001,distance/1000);cam.far=Math.max(100,distance+bounds.radius*4);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+      let fits=!box.isEmpty(),minX=1,maxX=-1,minY=1,maxY=-1;
+      if(fits)for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+        const v=new THREE.Vector3(x,y,z).project(cam);minX=Math.min(minX,v.x);maxX=Math.max(maxX,v.x);minY=Math.min(minY,v.y);maxY=Math.max(maxY,v.y);if(Math.abs(v.x)>1||Math.abs(v.y)>1||Math.abs(v.z)>1)fits=false;
+      }
+      el.dataset.autoFit=String(fits);el.dataset.projectedOccupancy=String(Math.max(maxX-minX,maxY-minY)/2);renderer.render(scene,cam);frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
     let drag=false,x=0,y=0;const down=(e:PointerEvent)=>{drag=true;x=e.clientX;y=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);};const move=(e:PointerEvent)=>{if(!drag)return;const c=latest.current.camera;latest.current.onCamera({...c,yaw:c.yaw+(e.clientX-x)*.008,pitch:Math.max(-1.25,Math.min(1.25,c.pitch+(e.clientY-y)*.008))});x=e.clientX;y=e.clientY;};const up=()=>{drag=false;};const wheel=(e:WheelEvent)=>{e.preventDefault();const c=latest.current.camera;latest.current.onCamera({...c,zoom:Math.max(3,Math.min(9,c.zoom+e.deltaY*.004))});};const canvas=renderer.domElement;canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
     return()=>{cancelAnimationFrame(frame);ro.disconnect();release(scene);renderer.dispose();canvas.remove();refs.current=null;};
   },[]);

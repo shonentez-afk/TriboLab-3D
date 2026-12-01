@@ -5,6 +5,8 @@ import argparse,json,os,re,socket,subprocess,sys,time,tempfile
 from contextlib import contextmanager
 from urllib.request import build_opener, ProxyHandler
 from pathlib import Path
+from io import BytesIO
+from PIL import Image
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -43,6 +45,29 @@ def diagnostic_endpoint(port):
         data=json.loads(res.read(65536))
     return data
 
+
+def assert_visual_fit(page,illustration,canvas,output,name,narrow=False):
+    scene=illustration.get_by_test_id('scene')
+    expect(scene).to_have_attribute('data-auto-fit','true')
+    # A previous false-positive had an 1120px canvas at a 780px viewport.
+    # Check CSS layout and actual renderer resize before taking the image.
+    page.wait_for_function("""() => {
+      const el=document.querySelector('[data-testid="method-illustration"] .scene');
+      if(!el)return false;
+      const r=el.getBoundingClientRect();
+      return document.documentElement.scrollWidth<=innerWidth+2 && r.width<=innerWidth && r.left>=-1 && r.right<=innerWidth+1 &&
+       Math.abs(Number(el.dataset.renderWidth)-el.clientWidth)<=1 &&
+       Number(el.dataset.projectedOccupancy)>=.75 && Number(el.dataset.projectedOccupancy)<=.95;
+    }""",timeout=15000)
+    data=canvas.screenshot(path=str(output/name))
+    im=Image.open(BytesIO(data)).convert('RGB')
+    # The unlit yellow feed overlay must actually remain visible after transparent casing.
+    feed=sum(1 for r,g,b in im.getdata() if r>=245 and 210<=g<=240 and 55<=b<=110)
+    assert feed>=20,(name,feed)
+    if narrow:
+        assert im.width<=780*1.5+2,(name,im.size)
+        assert canvas.bounding_box()['width']<=780,(name,canvas.bounding_box())
+    return data
 
 def scenario(page,output):
     page.set_default_timeout(20000)
@@ -155,21 +180,22 @@ def scenario(page,output):
     expect(illustration).to_have_attribute('data-template','split')
     expect(illustration).to_have_attribute('data-route','side_left')
     canvas=illustration.locator('canvas');expect(canvas).to_be_visible();page.wait_for_timeout(500)
-    canvas.screenshot(path=str(output/'07-housing-side.png'))
-    before=canvas.screenshot()
+    before=assert_visual_fit(page,illustration,canvas,output,'07-housing-side.png')
     page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-RING')
     expect(illustration).to_have_attribute('data-route','ring');page.wait_for_timeout(500)
-    canvas.screenshot(path=str(output/'08-housing-ring.png'));assert canvas.screenshot()!=before,'Different routes must alter render'
+    after=assert_visual_fit(page,illustration,canvas,output,'08-housing-ring.png');assert after!=before,'Different routes must alter render'
     expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
     # Responsive render check (browser viewport/emulation, not Radeon hardware).
     original_view=page.viewport_size or page.evaluate("({width:innerWidth,height:innerHeight})")
     page.set_viewport_size({"width":780,"height":920})
     expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
-    canvas.screenshot(path=str(output/'09-housing-ring-narrow.png'))
+    assert_visual_fit(page,illustration,canvas,output,'09-housing-ring-narrow.png',True)
+    page.screenshot(path=str(output/'09a-full-window-narrow.png'))
     page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-SIDE')
     expect(illustration).to_have_attribute('data-route','side_left')
     expect(illustration.get_by_test_id('scene')).to_have_attribute('data-auto-fit','true')
-    canvas.screenshot(path=str(output/'10-housing-side-narrow.png'))
+    assert_visual_fit(page,illustration,canvas,output,'10-housing-side-narrow.png',True)
+    page.screenshot(path=str(output/'10a-full-window-narrow.png'))
     page.set_viewport_size(original_view)
     page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
@@ -227,7 +253,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow','independent immutable A/B scenarios + export/import','NKE sweep through Python core','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios + export/import','NKE sweep through Python core','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def run(exe,output):
