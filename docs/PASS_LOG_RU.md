@@ -1,5 +1,14 @@
 # Журнал функциональных проходов
 
+## Актуализация 01.12.2026 — UX-2 CI PASS / UX-3 внесён
+
+Код UX-2 `059dc2dfb6a0d1cb020127410d9606468a92a2bc`, [Actions 46621117018](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46621117018) все 4 jobs SUCCESS. Скачаны/проверены SHA+CRC Ubuntu/Windows/native QA ZIP; 377/377 pytest на всех трёх, 31 P2 + 14 BL1 source, 31 native UI checks, installed 523/523 expected, 245 components/433 notices/0 gaps, restart/uninstall PASS. [CI-кандидат 15472164793](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46621117018/artifacts/15472164793), ZIP SHA `4d6cc9853b1e215d575ffab3c493e75ae2a95ed2b38bc7a280a5427b10784b1f` from API, EXE SHA `e3fdb80d93c05b2338d5a2c9aae15ba65da75da9439db3cda29bde8ba8b86467` from independently verified native diagnostic 15472579049; actual installer bytes not verified this pass. Physical acceptance not run. No artifact mixing.
+
+UX-3: selected-only working forms remain visible through filters, bounded candidates/page 8, operation-specific renewal/purge, local field status not domain verdict, true inline result from Python, top action bar and full results before 3D. Pure helper tsc strict and 100 actual registry fixtures/380 field specs locally checked; new complete UI/CI pending. Six short-form actual arithmetic/guard tests added, all previous E2E preserved. Details [P2_UX_V2_RU.md](P2_UX_V2_RU.md). No formula/protocol/OEM/database schema changes. Next after green UX-3: UX-4 library/filters/source cards. Full UX-v2, draft persistence, shared dependency contract, offline/AMD/Excel, legal/signature and NKE original OPEN. P2 OPEN / P3 NOT STARTED / no public release / no main merge.
+
+---
+
+
 ## CI после исправления каталожного обмена — точка передачи
 
 Код `059dc2dfb6a0d1cb020127410d9606468a92a2bc`, [Actions 46621117018](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46621117018) — при фиксации: Frontend dependency lock verification: success; Tauri WebView2 Windows x64: in_progress; P2 source and renderer (ubuntu-24.04): in_progress; P2 source and renderer (windows-latest): in_progress. Полный PASS нового кода не подтверждён; проверять live статус, логи и артефакты. Сохранены все проверки, ожидается 377 Python-тестов (375 прежних + 2 новых). Не начинать UX-3 до зелёного gate UX-2. Последний полностью зелёный UX-1: 54fa7a8 / 46617825398 / 15470539268.

@@ -4,9 +4,9 @@ import type {CalcInput,Selection} from './types';
 export const operations:Record<string,{name:string;help:string;kinds:string[]}>={
   initial:{name:'Первичная заправка',help:'Заполнение нового или очищенного узла по зонам.',kinds:['initial_mass','initial_volume','factory_fill_mass','free_volume','seal_fill_mass']},
   relube:{name:'Пополнение',help:'Доза на одну операцию по подтверждённому пути подачи.',kinds:['relube_mass','relube_volume']},
-  renewal:{name:'Замена смазки',help:'Обновление или полная замена; для вытеснения нужен подтверждённый отвод.',kinds:['initial_mass','maintenance_review']},
+  renewal:{name:'Замена смазки',help:'Удаление старой смазки, вытеснение, контроль обновления и специальные режимы; для вытеснения нужен подтверждённый отвод.',kinds:['initial_mass','maintenance_review']},
   interval:{name:'Периодичность',help:'Интервал пополнения с учётом условий эксплуатации.',kinds:['relube_interval']},
-  life:{name:'Ресурс заводской смазки',help:'Ресурс не равен интервалу пополнения и не разрешает досмазывать закрытый подшипник.',kinds:['sealed_grease_life','grease_service_life']},
+  life:{name:'Ресурс заводской смазки',help:'Ресурс заводской смазки и отдельные справочные модели ресурса; не интервал пополнения и не разрешение досмазывать закрытый подшипник.',kinds:['sealed_grease_life','grease_service_life']},
   auto:{name:'Автоматическая подача',help:'Расход, объёмная или массовая интенсивность, доза на цикл.',kinds:['average_feed','average_feed_volume','daily_feed_mass','continuous_feed_mass','continuous_feed_volume','stroke_count']},
 };
 
