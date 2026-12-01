@@ -1,5 +1,14 @@
 # Журнал функциональных проходов
 
+## Актуализация 01.12.2026 — UX-3 CI PASS / UX-4 внесён
+
+Код UX-3 `476a30ad2464f02ea9cd143b30e67e2bcd1a47e4`, [Actions 46622722273](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46622722273) all 4 jobs SUCCESS; три QA ZIP independently SHA/CRC verified; 377/377 pytest, 33 P2+14 BL1 source each OS, 33 installed native UI checks, 523/523 expected files, 245 components/433 notices/0 gaps, restart/uninstall PASS. [CI-кандидат UX-3 15474681116](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46622722273/artifacts/15474681116), ZIP 317647258 bytes SHA `4aa80101757483de26a3e25472770df720f236900f91334215f1deff5a20b7a2` (API/log), EXE 317569234 bytes SHA `96bcc3ec86762a35e4db9935856cb995d7414a8b5bfce47436b25b388c429a66` (verified native diagnostics 15475155425). Connector downloaded installer, local byte verification blocked by container ClientError; do not claim independent installer SHA/CRC. UX-2 46621117018/15472164793 remains last fully byte-verified physical candidate; verify actual UX-3 download before physical test; don't mix. Physical offline/AMD/Excel NOT RUN.
+
+UX-4 code `68a1fcad41ba498d251637659c08fa3dd69c5adc` in working branch; [Actions 46624161743](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46624161743) at handoff: Frontend dependency lock verification: success; P2 source and renderer (ubuntu-24.04): success; Tauri WebView2 Windows x64: in_progress; P2 source and renderer (windows-latest): success. Library all 100, 14 source families, 10/page, 7 combined filters incl distinct review/evidence, exact source/fields, explicit same-draft selection, historical read-only and 11 blocked preserved. Local pure helper 106 assertion groups passed against 100 actual fixture cards; full UI/native CI not yet accepted. [Requirements and evidence](P2_UX_V2_RU.md). No formula/source/protocol/schema/OEM changes. Next after green UX-4: UX-5 comparison and actual 3D/A-B; then UX-6 history/drafts, UX-7 acceptance. P2 OPEN / P3 NOT STARTED / no public release / no main merge. Licenses, signing, source and physical gates OPEN.
+
+---
+
+
 ## CI UX-3 — точка передачи
 
 Код `476a30ad2464f02ea9cd143b30e67e2bcd1a47e4`, [Actions 46622722273](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46622722273) — при фиксации: Frontend dependency lock verification: success; Tauri WebView2 Windows x64: in_progress; P2 source and renderer (windows-latest): in_progress; P2 source and renderer (ubuntu-24.04): in_progress. Проверить live статус, все логи/артефакты и полный PASS; не ослаблять QA. Новый frontend/installer пока не принят; UX-4 только после успешной проверки.
