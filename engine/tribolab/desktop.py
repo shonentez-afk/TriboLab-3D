@@ -14,7 +14,8 @@ from .protocol import canonical, parse, error, handle as foundation_handle, MAX_
 from .stand import StandInput, ProjectInput, ProjectStore, make_stand, check_stand
 from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
 from .assembly import ASSEMBLY_REV
-from .workspace import SweepRequest,CalendarRequest,sweep,calendar
+from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
+from .export_xlsx import report_xlsx
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 
 class Envelope(StrictModel):
@@ -47,6 +48,8 @@ class DesktopService:
         if method=='report.sweep':return sweep(SweepRequest.model_validate(p))
         if method=='plan.calendar':return calendar(CalendarRequest.model_validate(p))
         if method=='report.calculate':return make_report(MultiInput.model_validate(p))
+        if method=='study.import':return import_study(StudyImport.model_validate(p))
+        if method=='report.xlsx':return report_xlsx(p)
         if method=='report.verify':return verify_report(p)
         if method=='report.import':return verify_report(parse(RawImport.model_validate(p).raw.encode('utf-8')))
         if method=='report.save':return self.engineering.save(SaveReport.model_validate(p))

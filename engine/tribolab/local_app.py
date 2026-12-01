@@ -15,7 +15,8 @@ from .stand import APP_VERSION, StandInput, ProjectInput, ProjectStore, make_sta
 from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 from .desktop import RawImport
-from .workspace import SweepRequest,CalendarRequest,sweep,calendar
+from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
+from .export_xlsx import report_xlsx
 
 ASSETS = Path(__file__).with_name('static')
 WORKSPACE = Path(__file__).with_name('workspace')
@@ -91,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -108,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path=='/api/calculate': result=make_report(MultiInput.model_validate(data))
             elif path=='/api/report-sweep': result=sweep(SweepRequest.model_validate(data))
             elif path=='/api/plan-calendar': result=calendar(CalendarRequest.model_validate(data))
+            elif path=='/api/study-import': result=import_study(StudyImport.model_validate(data))
+            elif path=='/api/report-xlsx': result=report_xlsx(data)
             elif path=='/api/calc-verify': result=verify_report(data)
             elif path=='/api/calc-import': result=verify_report(parse(RawImport.model_validate(data).raw.encode('utf-8')))
             elif path=='/api/catalog-import': result=self.server.engineering.import_catalog(CatalogBundle.model_validate(parse(RawImport.model_validate(data).raw.encode('utf-8'))))

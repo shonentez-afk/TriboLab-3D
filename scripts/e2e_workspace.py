@@ -254,6 +254,25 @@ def scenario(page,output):
     expect(page.get_by_test_id('sweep-result')).to_be_visible(timeout=30000)
     expect(page.get_by_test_id('sweep-result').locator('tbody tr')).to_have_count(4)
     page.get_by_test_id('sweep-result').screenshot(path=str(output/'12-sensitivity.png'))
+    with page.expect_download() as study_dl:page.get_by_role('button',name='Экспорт исследования JSON',exact=True).click()
+    study_path=output/'sensitivity.json';study_dl.value.save_as(str(study_path))
+    page.get_by_label('Начало диапазона',exact=True).fill('300')
+    expect(page.get_by_test_id('sweep-result')).to_have_count(0)
+    page.get_by_label('Импорт исследования JSON',exact=True).set_input_files(str(study_path))
+    expect(page.get_by_test_id('sweep-result').locator('tbody tr')).to_have_count(4)
+    expect(page.get_by_label('Начало диапазона',exact=True)).to_have_value('250')
+    study=json.loads(study_path.read_text(encoding='utf-8'));study['points'][0]['x']=999
+    bad_study=output/'sensitivity-tampered.json';bad_study.write_text(json.dumps(study),encoding='utf-8')
+    page.get_by_label('Импорт исследования JSON',exact=True).set_input_files(str(bad_study))
+    expect(page.locator('.study-panel [role="alert"]')).to_be_visible()
+    expect(page.get_by_test_id('sweep-result').locator('tbody tr')).to_have_count(4)
+    with page.expect_download() as xlsx_dl:page.get_by_role('button',name='Паспорт XLSX',exact=True).click()
+    xlsx_path=output/'passport.xlsx';xlsx_dl.value.save_as(str(xlsx_path))
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+    with ZipFile(xlsx_path) as z:
+        assert z.testzip() is None
+        assert len(ET.fromstring(z.read('xl/workbook.xml')).findall('.//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}sheet'))==5
     page.get_by_role('button',name='3D-стенд',exact=True).click()
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4');expect(page.locator('[data-dose=ring]')).to_contain_text('16,56')
     expect(page.locator('.scene canvas')).to_have_count(2);page.wait_for_timeout(500)

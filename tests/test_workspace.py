@@ -74,3 +74,46 @@ def test_stdio_dispatch_study(tmp_path):
     assert result['schema']=='tribolab-sweep/1'
     r=report('PLAN-WORK',PLAN)
     assert svc.dispatch('plan.calendar',plan_request(r).model_dump())['total_g']==96
+
+
+def test_study_roundtrip_and_tamper(tmp_path):
+    svc=DesktopService(tmp_path)
+    r=report('T-NKE-LIFE',{'series':'spherical:222'})
+    st=sweep(request(r))
+    assert svc.dispatch('study.import',dict(report=r,raw=json.dumps(st)))==st
+    bad=deepcopy(st);bad['points'][1]['report']['results'][0]['value']=123
+    with pytest.raises(ValueError):svc.dispatch('study.import',dict(report=r,raw=json.dumps(bad)))
+    other=report('PLAN-WORK',PLAN)
+    with pytest.raises(ValueError):svc.dispatch('study.import',dict(report=other,raw=json.dumps(st)))
+    cal=calendar(plan_request(other))
+    assert svc.dispatch('study.import',dict(report=other,raw=json.dumps(cal)))==cal
+    bad=deepcopy(cal);bad['events'][0]['total_g']=999
+    with pytest.raises(ValueError):svc.dispatch('study.import',dict(report=other,raw=json.dumps(bad)))
+    with pytest.raises(ValueError):svc.dispatch('study.import',dict(report=r,raw='{"schema":1,"schema":2}'))
+
+def test_xlsx_verified_numeric_text_and_historical(tmp_path):
+    from base64 import b64decode
+    from io import BytesIO
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+    svc=DesktopService(tmp_path)
+    r=report('PLAN-WORK',{**PLAN,'basis_ref':'=2+2'})
+    x=svc.dispatch('report.xlsx',r)
+    raw=b64decode(x['content_base64'])
+    assert x['sha256']==sha256(raw).hexdigest() and x['report_sha256']==r['sha256']
+    ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    with ZipFile(BytesIO(raw)) as z:
+        assert z.testzip() is None
+        for name in z.namelist():ET.fromstring(z.read(name))
+        book=ET.fromstring(z.read('xl/workbook.xml'))
+        assert len(book.findall('.//s:sheet',ns))==5
+        inputs=ET.fromstring(z.read('xl/worksheets/sheet2.xml'))
+        assert any(c.get('t')=='inlineStr' and c.findtext('.//s:t',namespaces=ns)=='=2+2' for c in inputs.findall('.//s:c',ns))
+        results=ET.fromstring(z.read('xl/worksheets/sheet3.xml'))
+        c=results.find('.//s:c[@r="C2"]',ns)
+        assert c is not None and float(c.findtext('s:v',namespaces=ns))==r['results'][0]['value']
+        assert not any(ET.fromstring(z.read(n)).findall('.//s:f',ns) for n in z.namelist() if n.startswith('xl/worksheets/'))
+    old=json.loads((Path(__file__).parent/'fixtures/p2_dev3_reference.json').read_text(encoding='utf-8'))
+    assert svc.dispatch('report.xlsx',old)['report_sha256']==old['sha256']
+    bad=deepcopy(r);bad['results'][0]['value']=123
+    with pytest.raises(ValueError):svc.dispatch('report.xlsx',bad)

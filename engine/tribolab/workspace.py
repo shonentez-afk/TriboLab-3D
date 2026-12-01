@@ -8,7 +8,8 @@ from hashlib import sha256
 from typing import Literal
 from pydantic import Field
 from .units import StrictModel
-from .protocol import canonical,MAX_LINE
+from .protocol import canonical,MAX_LINE,parse
+from .stand import _same_json
 from .multicalc import MultiInput,make_report,verify_report
 from .assembly import ASSEMBLY_REV
 
@@ -102,3 +103,31 @@ def calendar(request):
                        source_note=p['basis_ref'],approved=False,
                        assumptions='Равномерная наработка по календарным дням; начало отсчёта — дата последнего обслуживания. Дробные дни условны, простоев и сменного графика нет. События до конца горизонта включительно. Не задание на реальном оборудовании.',
                        events=events))
+
+class StudyImport(StrictModel):
+    report:dict
+    raw:str=Field(max_length=768*1024)
+
+def import_study(request):
+    """Reconstruct only with the recorded base and known v1 study semantics.
+    Never treat imported calculated numbers or a hash alone as authority."""
+    base=verify_report(request.report)
+    obj=parse(request.raw.encode('utf-8'))
+    if not isinstance(obj,dict) or obj.get('base_sha256')!=base['sha256']:
+        raise ValueError('Исследование относится к другому паспорту')
+    try:
+        if obj.get('schema')=='tribolab-sweep/1':
+            pts=obj['points']
+            if not isinstance(pts,list) or not 2<=len(pts)<=31:raise ValueError('Некорректное число точек')
+            expected=sweep(SweepRequest(report=base,method_id=obj['method_id'],axis=obj['axis'],
+                            start=pts[0]['x'],end=pts[-1]['x'],points=len(pts),range_confirmed=True))
+        elif obj.get('schema')=='tribolab-calendar/1':
+            expected=calendar(CalendarRequest(report=base,last_service_date=obj['last_service_date'],
+                              horizon_days=obj['horizon_days'],mode=obj['mode'],assumptions_confirmed=True))
+        else:
+            raise ValueError('Неизвестная версия исследования')
+    except (KeyError,TypeError,IndexError) as e:
+        raise ValueError('Повреждённая структура исследования') from e
+    if not _same_json(obj,expected):
+        raise ValueError('Содержимое или контрольная сумма исследования не совпадают')
+    return expected
