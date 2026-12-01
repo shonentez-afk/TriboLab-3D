@@ -7,7 +7,7 @@ export async function rpc<T>(method:string,params:object={}):Promise<T>{
   // Source-browser QA only. The native build never uses HTTP.
   const token=document.querySelector<HTMLMetaElement>('meta[name=tribolab-token]')?.content;
   if(!token||token==='__LOCAL_TOKEN__')throw Error('Запустите настольное приложение или диагностический сервер.');
-  if(method==='desktop.hello')return {transport:'diagnostic-http',revision:'p2-0.2.0-dev2',level:'L1',geometry:'G1'} as T;
+  if(method==='desktop.hello')return {transport:'diagnostic-http',revision:'p2-0.2.0-dev4',level:'L1',geometry:'G1'} as T;
   const load=method==='report.load'||method==='stand.load';const path=load?`${method==='report.load'?'/api/calculations':'/api/projects'}/${encodeURIComponent((params as {id:string}).id)}`:routes[method];
   if(!path)throw Error('Недоступная операция');const post=!(method.endsWith('.list')||method==='catalog.export'||load);
   const res=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store'});const obj=await res.json();if(!res.ok)throw Error(obj.error||`HTTP ${res.status}`);return obj as T;

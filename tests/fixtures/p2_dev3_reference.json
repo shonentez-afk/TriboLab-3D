@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "revision": "p2-0.2.0-dev3",
+  "input": {
+    "bearing": {
+      "designation": "22220",
+      "family": "spherical",
+      "bore_mm": 100.0,
+      "outer_mm": 180.0,
+      "width_mm": 46.0,
+      "width_kind": "B",
+      "construction": "open",
+      "serviceable": true,
+      "side": true,
+      "ring": true,
+      "metal_cage": null,
+      "housing_applicable": true,
+      "single_row_deep_groove": null,
+      "reference": "Учебный габаритный пример из методички; фактическое исполнение/OEM не подтверждено"
+    },
+    "grease": {
+      "name": "Учебный NLGI 2",
+      "nlgi": "2",
+      "penetration": null,
+      "penetration_min": null,
+      "penetration_max": null,
+      "penetration_standard": "",
+      "density": 0.9,
+      "base_oil": "",
+      "thickener": "",
+      "nu40": null,
+      "nu100": null,
+      "t_min": null,
+      "t_max": null,
+      "reference": "Условный материал, не TDS реальной марки"
+    },
+    "rpm": 500.0,
+    "temperature_c": 60.0,
+    "same_grease": null,
+    "grease_compatible": null,
+    "methods": [
+      {
+        "id": "Q-SKF-SIDE",
+        "params": {},
+        "conditions_confirmed": true
+      },
+      {
+        "id": "Q-SKF-RING",
+        "params": {},
+        "conditions_confirmed": true
+      }
+    ]
+  },
+  "results": [
+    {
+      "method_id": "Q-SKF-SIDE",
+      "revision": "p2-0.2.0-dev3",
+      "kind": "relube_mass",
+      "basis": "open:side",
+      "unit": "g",
+      "source_url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf",
+      "source_location": "B.4 p.113; SKF Installation and Maintenance Guide p.100, fig.10/11",
+      "review": "methodology_draft",
+      "formula": "G=0.005 D B",
+      "status": "conditional",
+      "value": 41.4,
+      "trace": [
+        {
+          "D": 180.0,
+          "B": 46.0,
+          "k": 0.005
+        }
+      ],
+      "notes": [
+        "B/T/H по типу; путь подачи должен быть подтверждён.",
+        "Не утверждённая производственная норма."
+      ],
+      "production_approved": false
+    },
+    {
+      "method_id": "Q-SKF-RING",
+      "revision": "p2-0.2.0-dev3",
+      "kind": "relube_mass",
+      "basis": "open:ring",
+      "unit": "g",
+      "source_url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf",
+      "source_location": "B.4 p.113; SKF Installation and Maintenance Guide p.100, fig.10/11",
+      "review": "methodology_draft",
+      "formula": "G=0.002 D B",
+      "status": "conditional",
+      "value": 16.56,
+      "trace": [
+        {
+          "D": 180.0,
+          "B": 46.0,
+          "k": 0.002
+        }
+      ],
+      "notes": [
+        "B/T/H по типу; путь подачи должен быть подтверждён.",
+        "Не утверждённая производственная норма."
+      ],
+      "production_approved": false
+    }
+  ],
+  "comparisons": [],
+  "approved": false,
+  "source_note": "Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника.",
+  "sha256": "72b626efc1fafa1f37740ce9749e4b75b980856909be2a44d6558fb09f442b52"
+}

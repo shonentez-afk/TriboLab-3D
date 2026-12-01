@@ -174,8 +174,8 @@ jobs:
       - name: Collect native installer with checksum
         shell: pwsh
         run: |
-          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev3_Windows_x64_setup.exe
-          (Get-FileHash artifacts/TriboLab3D_P2_dev3_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev3_Windows_x64_setup.sha256
+          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe
+          (Get-FileHash artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.sha256
           python -m pip freeze > artifacts/dependencies.txt
       - name: Upload native diagnostics and generated locks
         if: always()
@@ -194,6 +194,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: TriboLab3D-P2-dev3-Tauri-Windows-x64
-          path: artifacts/TriboLab3D_P2_dev3_Windows_x64_setup.*
+          name: TriboLab3D-P2-dev4-Tauri-Windows-x64
+          path: artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.*
           if-no-files-found: error

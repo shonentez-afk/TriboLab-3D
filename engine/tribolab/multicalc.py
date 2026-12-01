@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 from .units import StrictModel
 from .protocol import canonical
 from .stand import _same_json
+from .assembly import Assembly, ASSEMBLY_REV, scene_binding, check_context, zone_fills
 
 LEGACY_REV = 'p2-0.2.0-dev1'
 DEV2_REV = 'p2-0.2.0-dev2'
@@ -152,6 +153,7 @@ class MultiInput(StrictModel):
     same_grease:bool|None=None
     grease_compatible:bool|None=None
     methods:list[Selection]=Field(min_length=1,max_length=64)
+    assembly:Assembly|None=None
     @model_validator(mode='after')
     def ids(self):
         if len(set(s.id for s in self.methods))!=len(self.methods):raise ValueError('Duplicate method')
@@ -180,13 +182,17 @@ def params(card, raw):
     return p
 
 def run_one(x:MultiInput,s:Selection,revision=REV):
-    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:METHODS}[revision]).get(s.id)
+    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
     res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
+    if revision==ASSEMBLY_REV:res['scene']={**scene_binding(c),'route':'unknown','zone_fills':{}}
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
     b,g=x.bearing,x.grease;d,D,B=b.bore_mm,b.outer_mm,b.width_mm;n,T=x.rpm,x.temperature_c;dm=(d+D)/2;rho=g.density
     try:
         p=params(c,s.params)
+        if revision==ASSEMBLY_REV:
+            if x.assembly is None:raise Missing('Контекст узла не задан')
+            res['scene']['route']=check_context(x.assembly,x.bearing,c,s,require,Missing)
         for k in c['needs']:
             if k=='open_serviceable':
                 require(None if b.construction=='unknown' else b.construction=='open','Открытое исполнение');require(b.serviceable,'Обслуживаемый узел')
@@ -258,12 +264,15 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
         else:raise ValueError('Unimplemented active method')
         require(value is not None and isfinite(value) and value>=0,'Некорректный численный результат')
         res['value']=value
+        if revision==ASSEMBLY_REV:res['scene']['zone_fills']=zone_fills(c,p,x.assembly)
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
     except Domain as e:res['status']='out_of_domain';res['notes'].append(str(e))
     return res
 
-def make_report(x:MultiInput,revision=REV):
-    if revision not in (REV,DEV2_REV,LEGACY_REV):raise ValueError('Unsupported report revision')
+def make_report(x:MultiInput,revision=None):
+    revision=revision or (ASSEMBLY_REV if x.assembly is not None else REV)
+    if (revision==ASSEMBLY_REV)!=(x.assembly is not None):raise ValueError('Assembly context/revision mismatch')
+    if revision not in (REV,DEV2_REV,LEGACY_REV,ASSEMBLY_REV):raise ValueError('Unsupported report revision')
     if revision==LEGACY_REV and x.grease.nlgi not in (None,*NLGI_RANGES):raise ValueError('Unsupported legacy material class')
     results=[run_one(x,s,revision) for s in x.methods]
     # Compare only genuinely identical bases and units; never auto-rank feed paths.
@@ -272,13 +281,14 @@ def make_report(x:MultiInput,revision=REV):
         if r['value'] is not None:groups.setdefault((r['kind'],r['basis'],r['unit']),[]).append(r)
     comparisons=[dict(kind=k[0],basis=k[1],unit=k[2],methods=[r['method_id'] for r in v],minimum=min(r['value'] for r in v),maximum=max(r['value'] for r in v)) for k,v in groups.items() if len(v)>1]
     inp=x.model_dump(mode='json')
+    if revision!=ASSEMBLY_REV:inp.pop('assembly')
     if revision==LEGACY_REV:
         for k in ('penetration_min','penetration_max','penetration_standard'):inp['grease'].pop(k)
     data=dict(schema=1,revision=revision,input=inp,results=results,comparisons=comparisons,approved=False,source_note='Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника.')
     return {**data,'sha256':sha256(canonical(data)).hexdigest()}
 
 def verify_report(obj):
-    if not isinstance(obj,dict) or obj.get('revision') not in (REV,DEV2_REV,LEGACY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
+    if not isinstance(obj,dict) or obj.get('revision') not in (REV,DEV2_REV,LEGACY_REV,ASSEMBLY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
     expected=make_report(MultiInput.model_validate(obj.get('input')),obj['revision']);canonical(obj)
     if not _same_json(obj,expected):raise ValueError('Report hash or recalculated content mismatch')
     return expected

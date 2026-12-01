@@ -63,6 +63,7 @@ def scenario(page,output):
     with page.expect_download() as dl:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
     path=output/'report.json';dl.value.save_as(str(path));payload=json.loads(path.read_text(encoding='utf-8'));assert payload['approved'] is False
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
     # set_input_files bypasses the enabled actionability check. Wait for the archive load.
     expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
     expect(page.locator('input[type=file]').first).to_be_enabled()
@@ -70,6 +71,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     payload['results'][0]['value']=999;bad=output/'tampered.json';bad.write_text(json.dumps(payload,ensure_ascii=False),encoding='utf-8')
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
     # set_input_files bypasses the enabled actionability check. Wait for the archive load.
     expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
     expect(page.locator('input[type=file]').first).to_be_enabled()
@@ -84,6 +86,7 @@ def scenario(page,output):
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
     # dev2 exact replay after the handbook expansion.
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
     expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
     legacy_input=page.get_by_label('Импорт паспорта JSON',exact=True)
     legacy_input.set_input_files(str(ROOT/'tests/fixtures/p2_dev2_reference.json'))
@@ -120,6 +123,52 @@ def scenario(page,output):
     expect(catfile).to_be_enabled();catfile.set_input_files(str(catpath));expect(page.get_by_role('status')).to_contain_text('добавлено 1')
     expect(grease.get_by_role('button',name='QA imported revision',exact=True)).to_be_visible()
     page.screenshot(path=str(output/'05-catalog.png'))
+    # P2-B: one actual assembly, explicit side/ring paths, independent capacities.
+    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
+    page.get_by_role('button',name='Снять выбор',exact=True).click()
+    page.get_by_label('Поиск метода',exact=True).fill('Q-HOUSING-')
+    form=page.locator('.assembly-form')
+    form.get_by_label('Конструкция узла',exact=True).select_option('split')
+    form.get_by_label('Корпус / точное исполнение',exact=True).fill('QA split 22220')
+    form.get_by_label('Происхождение данных узла',exact=True).select_option('assumed')
+    form.get_by_label('Источник узла / допущение',exact=True).fill('Synthetic illustration test; not OEM')
+    form.get_by_role('button',name='Подтвердить связь с текущим подшипником').click()
+    form.get_by_label('Уплотнения корпуса',exact=True).select_option('labyrinth')
+    form.get_by_label('Предпочтительный маршрут к подшипнику',exact=True).select_option('side_left')
+    form.get_by_label('Свободный объём подшипника, см³',exact=True).fill('200')
+    form.get_by_label('Полость корпуса слева, см³',exact=True).fill('40')
+    form.get_by_label('Полость корпуса справа, см³',exact=True).fill('60')
+    for route in ['Боковой вход · левый','Через кольцо','Отвод старой смазки']:
+        form.get_by_label('Источник: '+route,exact=True).fill('Synthetic fixture: internal route confirmed')
+        form.get_by_label('Состояние: '+route,exact=True).select_option('installed')
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        card=page.locator('.method').filter(has_text=mid)
+        card.locator('.methodlabel input').check()
+    form.get_by_role('button',name='Подставить известные объёмы в выбранные методы').click()
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        page.locator('.method').filter(has_text=mid).get_by_label('Условия и источник применимы к этому сценарию').check()
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
+    expect(page.locator('[data-method="Q-HOUSING-RING"] h3')).to_contain_text('198')
+    illustration=page.get_by_test_id('method-illustration')
+    page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-SIDE')
+    expect(illustration).to_have_attribute('data-template','split')
+    expect(illustration).to_have_attribute('data-route','side_left')
+    canvas=illustration.locator('canvas');expect(canvas).to_be_visible();page.wait_for_timeout(500)
+    canvas.screenshot(path=str(output/'07-housing-side.png'))
+    before=canvas.screenshot()
+    page.get_by_label('Методика для 3D-иллюстрации',exact=True).select_option('Q-HOUSING-RING')
+    expect(illustration).to_have_attribute('data-route','ring');page.wait_for_timeout(500)
+    canvas.screenshot(path=str(output/'08-housing-ring.png'));assert canvas.screenshot()!=before,'Different routes must alter render'
+    # A plugged route must block the calculation even with a visible illustration.
+    form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
+    expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
+    form.get_by_role('button',name='Сохранить ревизию узла').click()
+    expect(page.get_by_role('status')).to_contain_text('Ревизия узла сохранена')
+    page.get_by_role('button',name='Каталоги',exact=True).click()
+    expect(page.get_by_role('button',name='QA split 22220 · 22220',exact=True)).to_be_visible()
     page.get_by_role('button',name='3D-стенд',exact=True).click()
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4');expect(page.locator('[data-dose=ring]')).to_contain_text('16,56')
     expect(page.locator('.scene canvas')).to_have_count(2);page.wait_for_timeout(500)
@@ -131,7 +180,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def run(exe,output):

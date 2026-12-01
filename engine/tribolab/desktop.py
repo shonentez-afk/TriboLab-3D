@@ -13,6 +13,7 @@ from .units import StrictModel
 from .protocol import canonical, parse, error, handle as foundation_handle, MAX_LINE
 from .stand import StandInput, ProjectInput, ProjectStore, make_stand, check_stand
 from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
+from .assembly import ASSEMBLY_REV
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 
 class Envelope(StrictModel):
@@ -36,7 +37,7 @@ class DesktopService:
     def dispatch(self, method, p):
         if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list','catalog.export'):
             if p: raise ValueError('This operation accepts no parameters')
-            if method=='desktop.hello':return dict(protocol=1,engine_version=VERSION,revision=REV,transport='stdio',level='L1',geometry='G1',methods=len(METHODS))
+            if method=='desktop.hello':return dict(protocol=1,engine_version=VERSION,revision=ASSEMBLY_REV,method_revision=REV,transport='stdio',level='L1',geometry='G1',methods=len(METHODS))
             if method=='method.list':return list(METHODS.values())
             if method=='catalog.list':return self.engineering.catalog()
             if method=='catalog.export':return self.engineering.export_catalog()

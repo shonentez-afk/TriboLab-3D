@@ -9,19 +9,20 @@ from typing import Literal
 from .units import StrictModel
 from .multicalc import Bearing,Grease,verify_report,BEARINGS,GREASES
 from .protocol import canonical,parse
+from .assembly import Assembly,TEMPLATES
 
 class SaveReport(StrictModel):
     name:str=Field(min_length=1,max_length=100)
     report:dict
 class SaveCatalog(StrictModel):
-    kind:Literal['bearing','grease']
+    kind:Literal['bearing','grease','assembly']
     data:dict
 class CatalogBundle(StrictModel):
     schema_version: int = Field(ge=1,le=1)
     items: list[SaveCatalog] = Field(max_length=500)
 
 def normalized(p:SaveCatalog):
-    return (Bearing if p.kind=='bearing' else Grease).model_validate(p.data).model_dump(mode='json')
+    return {'bearing':Bearing,'grease':Grease,'assembly':Assembly}[p.kind].model_validate(p.data).model_dump(mode='json')
 
 class EngineeringStore:
     def __init__(self,path):
@@ -54,7 +55,7 @@ class EngineeringStore:
         return {**row,'report':s}
     def catalog(self):
         with self.connect() as c:rows=[dict(r) for r in c.execute('SELECT * FROM catalog ORDER BY created DESC,id DESC LIMIT 500')]
-        return {'bearing':BEARINGS,'grease':GREASES,'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
+        return {'bearing':BEARINGS,'grease':GREASES,'assembly_templates':TEMPLATES,'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
     def save_catalog(self,p:SaveCatalog):
         data=normalized(p);r=dict(id=str(uuid4()),kind=p.kind,created=datetime.now(timezone.utc).isoformat())
         with self.connect() as c:c.execute('INSERT INTO catalog VALUES(?,?,?,?)',(*r.values(),canonical(data).decode()))
