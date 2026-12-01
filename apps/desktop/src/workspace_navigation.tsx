@@ -1,0 +1,40 @@
+import {useEffect,useState} from 'react';
+export const pageTitles:Record<string,string>={home:'Рабочее место',node:'Карточка подшипникового узла',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
+const groups=[
+ {label:'Рабочая среда',items:[['home','Проекты'],['node','Узел и каталоги'],['calc','Мультикалькулятор'],['compare','Сравнение'],['stand','3D-стенд'],['scenarios','Сценарии A/B']]},
+ {label:'Справочники',items:[['sources','Реестр методов'],['catalog','Каталоги']]},
+ {label:'Данные и история',items:[['archive','Архив расчётов'],['project','Пакет проекта'],['backup','Резервная копия']]},
+ {label:'О продукте',items:[['roadmap','План развития']]},
+];
+export function WorkspaceNavigation({page,busy,native,onNavigate}:{page:string;busy:boolean;native:boolean;onNavigate:(id:string)=>void}){
+ const [menuOpen,setMenuOpen]=useState(false);
+ const current=groups.flatMap(g=>g.items).find(([id])=>id===page)?.[1]??'Рабочее место';
+ useEffect(()=>{setMenuOpen(false)},[page]);
+ return <aside><div className="brand"><div className="logo" aria-hidden="true">TL</div><div><b>TriboLab 3D</b><small>ENGINEERING LAB</small></div></div>
+ <button type="button" className="mobile-nav-toggle" aria-label="Меню разделов" aria-controls="workspace-navigation" aria-expanded={menuOpen} disabled={busy} onClick={()=>setMenuOpen(v=>!v)}><span>{current}</span><span aria-hidden="true">{menuOpen?'Свернуть':'Разделы'}</span></button>
+ <nav id="workspace-navigation" aria-label="Разделы TriboLab" className={'workspace-navigation '+(menuOpen?'expanded':'')}>{groups.map(g=><div className="navgroup" key={g.label}><p className="navlabel">{g.label}</p>{g.items.map(([id,label])=><button type="button" data-page={id} className={'nav '+(page===id?'active':'')} aria-current={page===id?'page':undefined} key={id} disabled={busy} onClick={()=>{setMenuOpen(false);onNavigate(id)}}>{label}</button>)}</div>)}</nav>
+ <div className="sidefoot"><span className="pill">P2 · C preview</span><small>{native?'Tauri · WebView2':'Диагностический браузер'}</small><small>G1 / L1 · без CFD</small></div></aside>
+}
+const transferItems=[
+ {page:'home',name:'Рабочие черновики',detail:'Незавершённые исходные данные, параметры и контрольные копии. Отдельный JSON; расчётные результаты не входят.',action:'К черновикам'},
+ {page:'archive',name:'Паспорта и снимки стенда',detail:'Проверяемый исторический JSON, собственная расчётная ревизия и SHA-256. Открытие без изменения архива.',action:'К архиву'},
+ {page:'calc',name:'Экспорт открытого паспорта',detail:'JSON, HTML, CSV, XLSX и PDF. Экспортируется именно открытый проверенный результат.',action:'К расчёту и экспорту'},
+ {page:'scenarios',name:'Независимые A/B',detail:'Два неизменяемых снимка и проверяемый обмен парой. Не учебный стенд подачи.',action:'К сценариям A/B'},
+ {page:'catalog',name:'Пользовательские каталоги',detail:'До 500 ревизий / 256 КиБ. Проверка строк, добавление без перезаписи прежних записей.',action:'К каталогам'},
+ {page:'backup',name:'Резервная копия архива',detail:'Логическая копия двух архивных SQLite-баз, предварительная проверка и объединение. Черновики экспортируются отдельно.',action:'К резервной копии'},
+];
+export function TransferHub({onNavigate}:{onNavigate:(id:string)=>void}){
+ return <section className="panel" data-testid="transfer-hub"><h2>Выберите, какие данные перенести</h2><p className="muted">У каждого формата своё назначение. Импорт и экспорт выполняются существующими проверенными операциями; предварительная проверка и подтверждение замены сохраняются.</p><div className="transfer-grid">{transferItems.map(item=><div key={item.page} className="transfer-item"><b>{item.name}</b><p>{item.detail}</p><button type="button" onClick={()=>onNavigate(item.page)}>{item.action}</button></div>)}</div></section>
+}
+const phases=[
+ {id:'P3',name:'CAD и точная геометрия',body:'Конструктор узла, STEP/IGES, проверенная геометрия G2/G3 и расчёт свободных объёмов по геометрической модели.',gate:'После обязательной приёмки P2; подтверждённая геометрия и независимые проверки размеров.'},
+ {id:'P4',name:'Реология и физические модели',body:'Модели материала, контакт, температура, кинематика и баланс смазки с явными допущениями.',gate:'Проверенные исходные данные и границы применимости каждой модели.'},
+ {id:'P5',name:'Воспроизводимый CFD-стенд',body:'Отдельные расчётные задания, сетки, реологические модели и контроль сходимости/баланса массы. Не анимация G1.',gate:'Сверка научного эталона и воспроизводимость до заявлений о прогнозе.'},
+ {id:'P6',name:'Измерения и валидация',body:'Экспериментальные данные, сопоставление моделей с измерениями, оценка точности и подтверждение области применения.',gate:'Доказательства на независимых измерениях и документированный протокол.'},
+];
+export function DevelopmentRoadmap({onNavigate}:{onNavigate:(id:string)=>void}){
+ return <section className="panel" data-testid="development-roadmap"><h2>Действующий контур и следующие этапы</h2><p className="notice">План развития, не доступные расчётные функции. P2 остаётся открытым до завершения обязательных проверок. P3 не начат; будущие режимы не подменяют результаты G1/L1.</p>
+ <div className="roadmap-current"><span className="tag">P2 · рабочий прототип</span><h3>Инженерное рабочее место</h3><p>Мультикалькулятор, каталоги, схемы G1, сравнение, паспорта и локальные черновики. Формулы условны; производственные нормы не утверждаются автоматически.</p><p><b>Открытые проверки:</b> оригиналы источников и ограничения методик, точные OEM данные, физические испытания чистой Windows без сети, Radeon 780M и Excel, права распространения и подпись установщика.</p><button type="button" onClick={()=>onNavigate('home')}>Вернуться к рабочему месту</button></div>
+ <div className="roadmap-phases">{phases.map(p=><article key={p.id} data-testid="future-phase" data-phase={p.id}><div className="sectionhead"><b>{p.id} · {p.name}</b><span className="tag">Запланировано</span></div><p>{p.body}</p><p className="muted"><b>Условие перехода:</b> {p.gate}</p></article>)}</div>
+ <p className="muted">Основание: документация проекта ROADMAP_RU.md, P2_UX_V2_RU.md и научный план CFD_RESEARCH_RU.md. Точная модель, измерения и расчётные паспорта версионируются отдельно.</p></section>
+}

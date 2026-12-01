@@ -857,7 +857,145 @@ def scenario(page,output):
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
     page.screenshot(path=str(output/'24-ux-recovered-draft.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection']},ensure_ascii=False,indent=2),encoding='utf-8')
+    # UX-7: verify the positive comparison case using the current engine,
+    # independently of the earlier side/ring exclusion test. All values are
+    # synthetic fixtures; the graph is not an approved lubrication interval.
+    from tribolab.multicalc import BEARINGS,GREASES,MultiInput,make_report
+    from tribolab.assembly import Assembly
+    interval_report=make_report(MultiInput.model_validate(dict(
+        bearing={**BEARINGS[0],'serviceable':True,'side':True,'ring':True,'metal_cage':True,'housing_applicable':True},
+        grease=GREASES[0],rpm=500,temperature_c=70,same_grease=True,grease_compatible=True,
+        assembly=Assembly().model_dump(mode='json'),methods=[
+          dict(id='T-SKF',params=dict(base_interval=1000,bf=2,environment_factor=1,allow_cold_extension='no',reading_ref='Synthetic arithmetic QA only'),conditions_confirmed=True),
+          dict(id='T-SNR',params=dict(fb=2300,te=.5,ta=.8,tt=.3,reading_ref='Synthetic arithmetic QA only'),conditions_confirmed=True),
+          dict(id='T-NKE-LIFE',params=dict(series='spherical:222'),conditions_confirmed=True),
+        ])))
+    assert all(r['status']=='conditional' for r in interval_report['results']),interval_report['results']
+    assert [r['value'] for r in interval_report['results']]==[1000,276,3300]
+    assert len(interval_report['comparisons'])==1 and interval_report['comparisons'][0]['methods']==['T-SKF','T-SNR']
+    interval_path=output/'ux7-compatible-interval-report.json'
+    interval_path.write_text(json.dumps(interval_report,ensure_ascii=False),encoding='utf-8')
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
+    page.get_by_label('Импорт паспорта JSON',exact=True).set_input_files(str(interval_path))
+    expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
+    expect(page.get_by_test_id('snapshot-view')).to_be_visible()
+    # Existing HTML/CSV exports must carry the original SHA and methods.
+    for button,filename,encoding in [('Паспорт HTML','ux7-passport.html','utf-8'),('Результаты CSV','ux7-results.csv','utf-8-sig')]:
+        with page.expect_download() as exported:
+            page.get_by_role('button',name=button,exact=True).click()
+        target=output/filename;exported.value.save_as(str(target));content=target.read_text(encoding=encoding)
+        assert interval_report['sha256'] in content and all(mid in content for mid in ['T-SKF','T-SNR','T-NKE-LIFE'])
+    page.get_by_role('button',name='Сравнение',exact=True).click()
+    work=page.get_by_test_id('comparison-workspace')
+    expect(work.get_by_test_id('comparison-sha')).to_have_text(interval_report['sha256'])
+    expect(work.get_by_test_id('compatible-group')).to_have_count(1)
+    group=work.get_by_test_id('compatible-group').first
+    expect(group.get_by_test_id('compatible-row')).to_have_count(2)
+    assert [r.get_attribute('data-method-id') for r in group.get_by_test_id('compatible-row').all()]==['T-SKF','T-SNR']
+    expect(work.get_by_test_id('comparison-result-row')).to_have_count(3)
+    expect(work.get_by_test_id('comparison-result-row').filter(has_text='T-NKE-LIFE')).to_be_visible()
+    page.screenshot(path=str(output/'25-ux7-compatible-intervals.png'))
+    # Catalogue browsing can still be used while viewing history, but no
+    # misleading apply action may mutate the read-only historical input.
+    page.get_by_role('button',name='Каталоги',exact=True).click()
+    expect(page.get_by_test_id('history-context')).to_be_visible()
+    for control in page.get_by_role('button',name='В расчёт',exact=True).all():
+        expect(control).to_be_disabled()
+    page.get_by_label('Поиск точного исполнения OEM',exact=True).fill('SNL532')
+    oem=page.get_by_test_id('oem-SNL 532')
+    oem.locator('summary').click()
+    expect(oem.get_by_role('button',name='Создать черновик узла SNL 532',exact=True)).to_be_disabled()
+    expect(page.get_by_role('button',name='Создать карточку узла',exact=True)).to_be_disabled()
+    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_be_disabled()
+    # A stand-only package never erases a separate, incomplete editable draft,
+    # including when imported while looking at a different historical report.
+    from tribolab.project_bundle import ProjectPack,pack_project
+    stand_only=pack_project(ProjectPack(current=None,A=None,B=None,stand=package['stand'],sweep=None,calendar=None))
+    stand_only_path=output/'ux7-stand-only-project.json';stand_only_path.write_text(json.dumps(stand_only,ensure_ascii=False),encoding='utf-8')
+    page.get_by_role('button',name='Пакет проекта',exact=True).click()
+    expect(page.get_by_test_id('transfer-hub').locator('.transfer-item')).to_have_count(6)
+    expect(page.get_by_label('Импорт пакета проекта JSON',exact=True)).to_be_disabled()
+    page.get_by_text('Заменить текущие рабочие снимки импортируемым пакетом',exact=False).click()
+    page.get_by_label('Импорт пакета проекта JSON',exact=True).set_input_files(str(stand_only_path))
+    expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт')
+    expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
+    page.get_by_role('button',name='Проекты',exact=True).click()
+    expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
+    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+    expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
+    # Repeat from an editable draft rather than the historical view.
+    page.get_by_role('button',name='Пакет проекта',exact=True).click()
+    expect(page.get_by_label('Импорт пакета проекта JSON',exact=True)).to_be_disabled()
+    page.get_by_text('Заменить текущие рабочие снимки импортируемым пакетом',exact=False).click()
+    page.get_by_label('Импорт пакета проекта JSON',exact=True).set_input_files(str(stand_only_path))
+    expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт')
+    page.get_by_role('button',name='Проекты',exact=True).click()
+    expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
+    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    # Comprehensive navigation/layout regression at the four widths specified
+    # in the v2 design. Tables may scroll locally, never the whole document.
+    # This is CSS-viewport testing, not actual Windows display/DPI or AMD QA.
+    viewport_before=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    screens=[
+      ('home','Проекты','Рабочее место'),('node','Узел и каталоги','Карточка подшипникового узла'),
+      ('calc','Мультикалькулятор','Инженерный мультикалькулятор'),('compare','Сравнение','Сравнение результатов'),
+      ('stand','3D-стенд','Инженерный 3D-стенд'),('scenarios','Сценарии A/B','Независимые инженерные сценарии A/B'),
+      ('sources','Реестр методов','Реестр расчётных методов'),('catalog','Каталоги','Каталоги и свойства'),
+      ('archive','Архив расчётов','Воспроизводимые расчёты'),('project','Пакет проекта','Импорт и копии'),
+      ('backup','Резервная копия','Резервное копирование архива'),('roadmap','План развития','План развития'),
+    ]
+    layout_checks=[]
+    page_errors=[];page.on('pageerror',lambda exc:page_errors.append(str(exc)))
+    def nav_to(id,label,width):
+        active=page.locator('nav [aria-current="page"]')
+        if active.count()==1 and active.get_attribute('data-page')==id:return
+        if width<=520:
+            menu=page.get_by_role('button',name='Меню разделов',exact=True)
+            if menu.get_attribute('aria-expanded')!='true':menu.click()
+        page.locator('nav').get_by_role('button',name=label,exact=True).click()
+        expect(page.locator('nav [aria-current="page"]')).to_have_attribute('data-page',id)
+    for width,height in [(1366,768),(1024,768),(780,920),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        for id,label,heading in screens:
+            nav_to(id,label,width)
+            expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible(timeout=30000)
+            expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2 && Math.abs(window.scrollX)<=1 && Math.abs(window.scrollY)<=2',timeout=10000)
+            metrics=page.evaluate("""() => {
+              const root=document.documentElement, main=document.querySelector('main');
+              const r=main.getBoundingClientRect();
+              return {width:innerWidth,height:innerHeight,documentWidth:root.scrollWidth,mainLeft:r.left,mainRight:r.right,scrollY:scrollY,navCount:document.querySelectorAll('nav .nav').length,
+                canvases:[...main.querySelectorAll('canvas')].filter(el=>el.getClientRects().length).map(el=>{const b=el.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width};})};
+            }""")
+            assert metrics['navCount']==12 and metrics['mainLeft']>=-1 and metrics['mainRight']<=width+2,(id,width,metrics)
+            assert all(c['left']>=-1 and c['right']<=width+2 and c['width']>0 for c in metrics['canvases']),(id,width,metrics)
+            layout_checks.append(dict(page=id,**metrics))
+            if width in (1366,390) and id in ('home','calc','stand','sources','project','roadmap'):
+                page.screenshot(path=str(output/f'ux7-{width}-{id}.png'),full_page=False)
+            if id=='roadmap':
+                expect(page.get_by_test_id('future-phase')).to_have_count(4)
+                assert [p.get_attribute('data-phase') for p in page.get_by_test_id('future-phase').all()]==['P3','P4','P5','P6']
+                expect(page.get_by_test_id('development-roadmap')).to_contain_text('P3 не начат')
+                expect(page.get_by_test_id('development-roadmap').get_by_role('button')).to_have_count(1)
+            if width==390:
+                expect(page.get_by_role('button',name='Меню разделов',exact=True)).to_have_attribute('aria-expanded','false')
+    page.set_viewport_size(viewport_before)
+    assert not page_errors,page_errors
+    (output/'ux7-layout-matrix.json').write_text(json.dumps(dict(status='success',kind='CSS viewport regression, not physical display/GPU',checks=layout_checks,page_errors=page_errors),ensure_ascii=False,indent=2),encoding='utf-8')
+    assert len(layout_checks)==48
+    # Opening help/transfer screens never changes the recovered draft.
+    page.get_by_role('button',name='Проекты',exact=True).click()
+    expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
+    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+    expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','UX-7 all 12 navigation screens at four CSS widths (48 checks), keyboard focus/navigation labels, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):

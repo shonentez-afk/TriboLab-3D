@@ -2,7 +2,7 @@ import {useState} from 'react';
 import type {OEMHousing} from './types';
 const labels:Record<string,string>={seat_diameter:'Диаметр посадки',seat_width:'Ширина посадки',center_height:'Высота оси',overall_length:'Длина',overall_width:'Ширина',overall_height:'Высота',bolt_centres:'Межосевое расстояние болтов',foot_height:'Высота основания'};
 
-export function OEMHousingReferences({rows,onDraft}:{rows:OEMHousing[];onDraft:(r:OEMHousing)=>void}){
+export function OEMHousingReferences({rows,onDraft,readOnly=false}:{rows:OEMHousing[];onDraft:(r:OEMHousing)=>void;readOnly?:boolean}){
  const [query,setQuery]=useState('');
  const norm=(s:string)=>s.toLowerCase().replace(/\s+/g,'').replace(/[–—]/g,'-');
  const needle=norm(query);
@@ -19,5 +19,5 @@ export function OEMHousingReferences({rows,onDraft}:{rows:OEMHousing[];onDraft:(
  <p>{r.catalog_escape_hole?'Каталожное отверстие отвода: '+r.catalog_escape_hole.thread+', J_V='+r.catalog_escape_hole.J_V_mm+' мм, H_V='+r.catalog_escape_hole.H_V_mm+' мм. Состояние неизвестно.':'Данные об отверстии отвода в карточке не получены. Неизвестно, а не отсутствует.'}</p>
  <p><b>Историческая справка (не эквивалентное исполнение):</b> {r.historical.designation} · {r.historical.housing_fraction_20} / {r.historical.housing_fraction_40} г · {r.historical.edition}, {r.historical.locator}.</p>
  <p>{r.applicability}</p><p className="muted" style={{overflowWrap:'anywhere'}}>Текущий источник: {r.source_url}</p><p className="muted" style={{overflowWrap:'anywhere'}}>Исторический источник: {r.historical.source_url}</p><p className="muted" style={{overflowWrap:'anywhere'}}>Контекст: {r.context.edition}, {r.context.locator}; {r.context.description} {r.context.source_url}</p>
- <button onClick={()=>onDraft(r)}>Создать черновик узла {r.designation}</button><p className="muted">Будут перенесены только обозначение, тип корпуса и источник. Связь с подшипником, объёмы, смазка, маршруты и условия не подтверждаются автоматически.</p></details>)}</section>
+ <button disabled={readOnly} onClick={()=>onDraft(r)}>Создать черновик узла {r.designation}</button>{readOnly&&<p className="muted">Сначала вернитесь к рабочему черновику или явно скопируйте открытый паспорт.</p>}<p className="muted">Будут перенесены только обозначение, тип корпуса и источник. Связь с подшипником, объёмы, смазка, маршруты и условия не подтверждаются автоматически.</p></details>)}</section>
 }
