@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 from hashlib import sha256
 import pytest
-from tribolab.multicalc import METHODS, LEGACY_METHODS, LEGACY_REV, REV, BEARINGS, GREASES, Grease, MultiInput, make_report, verify_report
+from tribolab.multicalc import METHODS, LEGACY_METHODS, LEGACY_REV, DEV2_METHODS, DEV2_REV, REV, BEARINGS, GREASES, Grease, MultiInput, make_report, verify_report
 from tribolab.engineering_store import CatalogBundle, EngineeringStore, SaveCatalog, SaveReport
 from tribolab.desktop import DesktopService
 from tribolab.protocol import canonical
@@ -63,7 +63,7 @@ def test_precision_manual():
 def test_actual_dev1_ci_fixture_and_legacy_blocked():
     p=Path(__file__).parent/'fixtures'/'p2_dev1_ci_report.json';old=json.loads(p.read_text(encoding='utf-8'))
     assert verify_report(old)['sha256']=='561aa7c7c413c2e1d70f006405563c9ab003dc9d04a40837be4587c0e5e9a5b0'
-    assert old['revision']==LEGACY_REV and len(LEGACY_METHODS)==45 and len(METHODS)==49
+    assert old['revision']==LEGACY_REV and len(LEGACY_METHODS)==45 and len(DEV2_METHODS)==49 and len(METHODS)>49
     x=MultiInput.model_validate({**old['input'],'methods':[{'id':'Q-NACHI-INIT','params':{},'conditions_confirmed':True}]})
     oldblock=make_report(x,LEGACY_REV);assert oldblock['results'][0]['status']=='blocked_source'
     assert verify_report(oldblock)==oldblock

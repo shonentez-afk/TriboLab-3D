@@ -82,6 +82,24 @@ def scenario(page,output):
     legacy_input.set_input_files(str(ROOT/'tests/fixtures/p2_dev1_ci_report.json'))
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
+    # dev2 exact replay after the handbook expansion.
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+    legacy_input=page.get_by_label('Импорт паспорта JSON',exact=True)
+    legacy_input.set_input_files(str(ROOT/'tests/fixtures/p2_dev2_reference.json'))
+    expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
+    # New handbook card: grams and cm3 remain separate; no implicit density.
+    page.get_by_role('button',name='Снять выбор',exact=True).click()
+    page.get_by_label('Поиск метода',exact=True).fill('Q-KLUBER')
+    newmethod=page.locator('.method').filter(has=page.get_by_text('Klüber/GfT: объём по категории интервала',exact=True))
+    newmethod.locator('.methodlabel input').check()
+    newmethod.get_by_label('Категория интервала',exact=True).select_option('month')
+    newmethod.get_by_label('Интервал обоснован',exact=True).select_option('yes')
+    newmethod.get_by_label('Источник: редакция, страница, строка/график и условия',exact=True).fill('QA §14 Klüber B013002002 p.13, synthetic exercise')
+    newmethod.get_by_label('Условия и источник применимы к этому сценарию').check()
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="Q-KLUBER"] h3')).to_contain_text('24,84')
+    page.screenshot(path=str(output/'06-handbook-volume.png'))
     page.get_by_role('button',name='Каталоги',exact=True).click();grease=page.locator('.panel').filter(has_text='Смазочные материалы')
     grease.get_by_label('Марка',exact=True).fill('QA NLGI 2');grease.get_by_label('Пенетрация 60 ходов, 0,1 мм',exact=True).fill('280');grease.get_by_role('button',name='Сохранить ревизию').click()
     expect(page.get_by_role('status')).to_contain_text('Ревизия материала сохранена')
@@ -113,7 +131,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1 replay','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def run(exe,output):

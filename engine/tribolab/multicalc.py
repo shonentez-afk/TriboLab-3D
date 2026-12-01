@@ -12,7 +12,8 @@ from .protocol import canonical
 from .stand import _same_json
 
 LEGACY_REV = 'p2-0.2.0-dev1'
-REV = 'p2-0.2.0-dev2'
+DEV2_REV = 'p2-0.2.0-dev2'
+REV = 'p2-0.2.0-dev3'
 SK = 'https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf'
 SRB = 'https://www.skf.com/binaries/pub12/Images/0901d196808a4ad1-Spherical-roller-bearings_18406-EN_tcm_12-480491.pdf'
 ST = 'https://www.stle.org/files/TLTArchives/2009/04_April/Best_Practices.aspx'
@@ -84,7 +85,11 @@ NEW=[
  card('T-NTN-MANUAL','NTN: интервал по ручному считыванию диаграммы','relube_interval','h',NTN,'2203E, §11.3.3, fig.11.2 A-118, пример A-119','n₀=fL fC n_lim; t=t₀ (2/3)^(max(T−80,0)/10)',[num('n_limit','Допустимая скорость из каталога','rpm',.01,1e7),num('f_load','fL с графика 9.1','1',.0001,1),num('f_contact','fC с графика 9.2','1',.0001,1),num('base_interval','t₀, вручную с fig.11.2','h',300,30000),choice('ultage','Серия ULTAGE',['no','yes']),proof],basis='interval:open:manual',status='manual_source',needs=('rpm_positive','open_serviceable'),notes='Проверена оригинальная страница и пример 6206: 10560/3600=2.93, около 5500 ч. ULTAGE требует консультации NTN; исключён. Консервативная общая область реализации: d 20–280 мм, радиальные типы, n₀/n 0.7–20, коэффициенты ≤1. Кривая не оцифрована.'),
  card('Q-SKF-PRECISION-MANUAL','SKF: первичная заправка прецизионного подшипника','initial_volume','cm3',PREC,'SKF Super-precision bearings, Selecting a suitable grease / Initial grease fill','G=K G_ref',[num('v_ref','G_ref по таблице точного исполнения','cm3',.000001,1e8),num('k','K по диаграмме для n·dm','1',.000001,10),proof],basis='precision:initial_fill',status='manual_source',needs=('open_serviceable',),notes='Только подтверждённые открытые прецизионные angular/cylindrical в текущем модуле. G_ref и K вводятся по каталогу; никакой встроенной вымышленной кривой. Масса при известной плотности отдельно.'),
 ]
-METHODS={**LEGACY_METHODS, **{c['id']:{**c,'revision':REV} for c in NEW}}
+DEV2_METHODS={**LEGACY_METHODS, **{c['id']:{**c,'revision':DEV2_REV} for c in NEW}}
+from .handbook_methods import cards as handbook_cards, execute as handbook_execute
+METHODS={**DEV2_METHODS, **{c['id']:c for c in handbook_cards(card,num,choice,field_text,REV)}}
+from .handbook_coverage import sections as handbook_sections, SCENES
+METHODS={mid:{**c,'handbook_sections':handbook_sections(mid),'planned_scene':SCENES[mid]} for mid,c in METHODS.items()}
 
 
 class Bearing(StrictModel):
@@ -175,7 +180,7 @@ def params(card, raw):
     return p
 
 def run_one(x:MultiInput,s:Selection,revision=REV):
-    c=(LEGACY_METHODS if revision==LEGACY_REV else METHODS).get(s.id)
+    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
     res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
@@ -197,7 +202,9 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
         if (g.t_min is not None and T<g.t_min) or (g.t_max is not None and T>g.t_max):raise Domain('Температура вне указанного рабочего диапазона смазки')
         if not s.conditions_confirmed and c['review']!='analytical': raise Missing('Подтвердите применимость исходной методики к сценарию')
         id=s.id; trace=res['trace']; h=c['handler']; value=None
-        if id in ('Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'):
+        if h.startswith('handbook:'):
+            value=handbook_execute(x,c,p,res,require,Missing)
+        elif id in ('Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'):
             k={'Q-SKF-SIDE':.005,'Q-SKF-RING':.002,'Q-SKF-SEALED-SRB':.0015}[id];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
         elif id=='Q-SKF-VOL':value=pi/4000*B*(D*D-d*d)-p['mass_kg']/.0078;require(value>0,'Масса несовместима с габаритным объёмом');trace.append(dict(d=d,D=D,B=B,M=p['mass_kg'],steel_density=7.8))
         elif id in ('Q-FILL','Q-RENEW'):
@@ -256,7 +263,7 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
     return res
 
 def make_report(x:MultiInput,revision=REV):
-    if revision not in (REV,LEGACY_REV):raise ValueError('Unsupported report revision')
+    if revision not in (REV,DEV2_REV,LEGACY_REV):raise ValueError('Unsupported report revision')
     if revision==LEGACY_REV and x.grease.nlgi not in (None,*NLGI_RANGES):raise ValueError('Unsupported legacy material class')
     results=[run_one(x,s,revision) for s in x.methods]
     # Compare only genuinely identical bases and units; never auto-rank feed paths.
@@ -271,7 +278,7 @@ def make_report(x:MultiInput,revision=REV):
     return {**data,'sha256':sha256(canonical(data)).hexdigest()}
 
 def verify_report(obj):
-    if not isinstance(obj,dict) or obj.get('revision') not in (REV,LEGACY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
+    if not isinstance(obj,dict) or obj.get('revision') not in (REV,DEV2_REV,LEGACY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
     expected=make_report(MultiInput.model_validate(obj.get('input')),obj['revision']);canonical(obj)
     if not _same_json(obj,expected):raise ValueError('Report hash or recalculated content mismatch')
     return expected

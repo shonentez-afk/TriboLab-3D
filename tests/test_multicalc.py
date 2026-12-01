@@ -19,7 +19,7 @@ def test_golden(id,params,expected):
     r=result(id,params);assert r['status']=='conditional',r;assert r['value']==pytest.approx(expected);assert not r['production_approved']
 
 def test_source_unit_and_block():
-    for id in ('Q-STLE-W','Q-STLE-M','Q-STLE-Y','T-NTN','L-SKF-GPF','OEM'):
+    for id in ('Q-STLE-W','Q-STLE-M','Q-STLE-Y','T-NTN','OEM'):
         r=result(id);assert r['status']=='blocked_source' and r['value'] is None
 
 def test_scope():
