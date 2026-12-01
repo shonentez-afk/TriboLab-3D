@@ -5,9 +5,10 @@ type Axis='rpm'|'temperature_c'|'housing_temp';
 const axes:Record<string,Axis[]>={'T-NKE-LIFE':['rpm'],'T-NKE-INITIAL':['rpm','temperature_c'],'T-STLE-CATEGORIES':['rpm','housing_temp'],'L-NSK-GENERAL':['rpm','temperature_c'],'L-NSK-WIDE':['rpm','temperature_c'],'L-NACHI':['rpm','temperature_c'],'L-JTEKT':['rpm','temperature_c']};
 const names:Record<Axis,string>={rpm:'Частота вращения, об/мин',temperature_c:'Температура подшипника, °C',housing_temp:'Температура корпуса STLE, °C'};
 const fmt=(x:number|null)=>x==null?'—':x.toLocaleString('ru-RU',{maximumFractionDigits:4});
-type Sweep={schema:string;base_sha256:string;sha256:string;method_id:string;axis:Axis;unit:string;kind:string;assumptions:string;points:{x:number;report:Report}[]};
-type Calendar={last_service_date:string;horizon_days:number;schema:string;base_sha256:string;sha256:string;assumptions:string;mode:string;hours_per_day:number;schedule_spacing_days:number;total_operations:number;events_per_support:number;total_g:number;modeled_hours:number;annual_hours_reference:number;events:{number:number;date:string;elapsed_days:number;operating_hours:number;dose_per_support_g:number;total_g:number;cumulative_g:number}[]};
-type Props={report:Report;download:(name:string,data:string,mime:string)=>void};
+export type Sweep={schema:string;base_sha256:string;sha256:string;method_id:string;axis:Axis;unit:string;kind:string;assumptions:string;points:{x:number;report:Report}[]};
+export type Calendar={last_service_date:string;horizon_days:number;schema:string;base_sha256:string;sha256:string;assumptions:string;mode:string;hours_per_day:number;schedule_spacing_days:number;total_operations:number;events_per_support:number;total_g:number;modeled_hours:number;annual_hours_reference:number;events:{number:number;date:string;elapsed_days:number;operating_hours:number;dose_per_support_g:number;total_g:number;cumulative_g:number}[]};
+export type StudySet={sweep:Sweep|null;calendar:Calendar|null};
+type Props={report:Report;download:(name:string,data:string,mime:string)=>void;saved:StudySet;onSweep:(v:Sweep|null)=>void;onCalendar:(v:Calendar|null)=>void};
 function SweepGraph({study}:{study:Sweep}){
  const W=640,H=230,left=76,top=18,right=20,bottom=44;
  const a=study.points[0].x,b=study.points[study.points.length-1].x;
@@ -23,10 +24,11 @@ function SweepGraph({study}:{study:Sweep}){
  </svg>;
 }
 function Field({label,value,set,min,max}:{label:string;value:string;set:(v:string)=>void;min?:number;max?:number}){return <label className="field"><span>{label}</span><input aria-label={label} type="number" step="any" min={min} max={max} value={value} onChange={e=>set(e.target.value)}/></label>}
-export function StudyPanel({report,download}:Props){
+export function StudyPanel({report,download,saved,onSweep,onCalendar}:Props){
  const eligible=report.results.filter(r=>r.value!==null&&r.status==='conditional'&&axes[r.method_id]);
- const [mid,setMid]=useState(eligible[0]?.method_id??''),[axis,setAxis]=useState<Axis>('rpm'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[count,setCount]=useState('7'),[confirmed,setConfirmed]=useState(false),[sweep,setSweep]=useState<Sweep|null>(null);
- const [date,setDate]=useState(''),[horizon,setHorizon]=useState('365'),[mode,setMode]=useState('interval'),[calendarConfirmed,setCalendarConfirmed]=useState(false),[cal,setCal]=useState<Calendar|null>(null);
+ const sweep=saved.sweep,cal=saved.calendar,setSweep=onSweep,setCal=onCalendar;
+ const [mid,setMid]=useState(sweep?.method_id??eligible[0]?.method_id??''),[axis,setAxis]=useState<Axis>(sweep?.axis??'rpm'),[start,setStart]=useState(sweep?String(sweep.points[0].x):''),[end,setEnd]=useState(sweep?String(sweep.points[sweep.points.length-1].x):''),[count,setCount]=useState(sweep?String(sweep.points.length):'7'),[confirmed,setConfirmed]=useState(!!sweep);
+ const [date,setDate]=useState(cal?.last_service_date??''),[horizon,setHorizon]=useState(cal?String(cal.horizon_days):'365'),[mode,setMode]=useState(cal?.mode??'interval'),[calendarConfirmed,setCalendarConfirmed]=useState(!!cal);
  const [busy,setBusy]=useState(false),[err,setErr]=useState('');
  const current=report.revision==='p2-0.2.0-dev4',work=report.results.some(r=>r.method_id==='PLAN-WORK'&&r.status==='conditional'&&r.value!==null);
  async function execute(fn:()=>Promise<void>){if(busy)return;setBusy(true);setErr('');try{await fn()}catch(e){setErr(String(e instanceof Error?e.message:e))}finally{setBusy(false)}}
