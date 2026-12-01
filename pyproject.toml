@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tribolab-foundation"
+version = "0.1.0.dev1"
+requires-python = ">=3.12,<3.14"
+dependencies = ["pydantic>=2.10,<3"]
+
+[project.scripts]
+tribolab-sidecar = "tribolab.protocol:main"
+tribolab-schema = "tribolab.schema:main"
+
+[tool.setuptools.packages.find]
+where = ["engine"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["engine"]
+testpaths = ["tests"]
+addopts = "-ra"

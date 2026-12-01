@@ -1,0 +1,36 @@
+name: BL1 foundation smoke
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONPATH: engine
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install 'pydantic>=2.10,<3' 'pytest>=8,<10'
+      - run: python -m pytest -q
+      - run: npx --yes --package typescript@5.9.3 tsc -p packages/contracts/tsconfig.json
+      - run: python -c "from pathlib import Path; Path('artifacts').mkdir(exist_ok=True)"
+      - run: python -m tribolab.schema > artifacts/schema.json
+      - run: python examples/demo.py > artifacts/demo.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bl1-foundation-${{ matrix.os }}
+          path: artifacts/
