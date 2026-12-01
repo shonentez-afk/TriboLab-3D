@@ -1,5 +1,11 @@
 # TriboLab 3D — старт нового чата (2026-12-01)
-Рабочая ветка `feature/bl1-foundation-20261201`; код `698c7d7f4b6c3ae58efe3c40492f4edfa8b70d47` (P2-A/C evidence gate). Сначала сверить HEAD и live Actions. Не менять main. P2 ещё не принят.
+Рабочая ветка `feature/bl1-foundation-20261201`; код `c4e70de25d33f452a4839b4a42fd8b7cb35456c2` (P2-A/C evidence gate). Сначала сверить HEAD и live Actions. Не менять main. P2 ещё не принят.
+
+## Последний контроль P2-A/C — 01.12.2026
+
+- [46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322): Ubuntu 308 passed, 1 failed. Все 100 независимых контрольных карточек прошли; ошибочная общая проверка требовала раздел методички даже для `CONTACT` и `OIL-GEAR-JOURNAL-SEAL`, хотя они вне 49 разделов (P4/P6). Исправлено [c4e70de25d33f](https://github.com/shonentez-afk/TriboLab-3D/commit/c4e70de25d33f452a4839b4a42fd8b7cb35456c2): 98 карточек обязаны иметь разделы 1–49, две исключённые обязаны оставаться blocked_source и future_research; в экспорт добавлено поле scope. Формулы, блокировки и исторические паспорта не изменены. Повторный [CI 46584118703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703) запущен, проверить завершение и evidence JSON/CSV.
+- P2-C studies 065a9d758176: Ubuntu [46583676531](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583676531) SUCCESS, 208 pytest; Windows browser/native ещё проверяются. P2-D 8373e24a67b5: [46583409482](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583409482) обе source jobs SUCCESS, native installer в работе. Не объявлять P2 принятым до полного gate. Реальные offline и Radeon 780M не испытаны.
+
 ## Срез P2-C/D и проверки (2026-12-01; актуальнее исторических записей ниже)
 
 - P2-C preview [4270227c76e8](https://github.com/shonentez-afk/TriboLab-3D/commit/4270227c76e8a5392c47f54d70e6e4b93cb7e3a8): независимые A/B-паспорта и сборки, экспорт/импорт пары JSON, CSV, графики разрешённых ядром групп (вид/основание/единица), метаданные полей и источников. Автокадрирование G1 по bounding box/sphere, широкое и узкое окно, контрастная пунктирная трасса с приоритетом в разрезе. Координаты и ось из карточки отображаются при наличии источника; остальные anchors и внутренние трассы явно условны. Не вычислять реальные полости/течение из mesh.
