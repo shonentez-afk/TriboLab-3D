@@ -16,6 +16,7 @@ from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
 from .assembly import ASSEMBLY_REV
 from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
 from .export_xlsx import report_xlsx
+from .export_pdf import report_pdf
 from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
 from .backup import BackupService,BackupImport,BackupMerge
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
@@ -60,6 +61,7 @@ class DesktopService:
         if method=='project.import':return open_project(ProjectImport.model_validate(p))
         if method=='study.import':return import_study(StudyImport.model_validate(p))
         if method=='report.xlsx':return report_xlsx(p)
+        if method=='report.pdf':return report_pdf(p)
         if method=='report.verify':return verify_report(p)
         if method=='report.import':return verify_report(parse(RawImport.model_validate(p).raw.encode('utf-8')))
         if method=='report.save':return self.engineering.save(SaveReport.model_validate(p))

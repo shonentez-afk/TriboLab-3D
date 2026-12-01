@@ -287,6 +287,13 @@ def scenario(page,output):
     with ZipFile(xlsx_path) as z:
         assert z.testzip() is None
         assert len(ET.fromstring(z.read('xl/workbook.xml')).findall('.//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}sheet'))==5
+    with page.expect_download() as pdf_dl:page.get_by_role('button',name='Паспорт PDF',exact=True).click()
+    pdf_path=output/'passport.pdf';pdf_dl.value.save_as(str(pdf_path))
+    from pypdf import PdfReader
+    reader=PdfReader(pdf_path);pdf_text='\n'.join(p.extract_text() for p in reader.pages)
+    assert 'Инженерный паспорт расчёта' in pdf_text and 'T-NKE-LIFE' in pdf_text
+    assert base['sha256'] in pdf_text and '3300' in pdf_text and 'НЕ УТВЕРЖДЁННАЯ НОРМА' in pdf_text
+    print('Offline PDF exported and parsed independently: '+str(len(reader.pages))+' pages',flush=True)
     # The bundle includes all currently verified snapshots. Navigation must
     # preserve the study; reject tamper before changing any current state.
     page.get_by_role('button',name='Пакет проекта',exact=True).click()
@@ -370,7 +377,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
     expect(preview).to_have_count(0)
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
