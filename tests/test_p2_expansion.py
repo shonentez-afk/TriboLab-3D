@@ -101,6 +101,54 @@ def test_catalog_exchange_transaction_and_dedup(tmp_path):
     assert b.export_catalog()==a.export_catalog()
 
 
+def test_catalog_exchange_canonical_order_with_timestamp_ties(tmp_path,monkeypatch):
+    # Reproduce native Windows CI failure deterministically, without sleeping or
+    # depending on OS clock precision / randomly generated UUIDs.
+    from datetime import datetime,timezone
+    from uuid import UUID
+    from tribolab import engineering_store as module
+    class FrozenClock:
+        @staticmethod
+        def now(tz):
+            return datetime(2026,12,1,9,0,0,tzinfo=timezone.utc)
+    ids=iter(UUID(int=n) for n in (1,2,4,3,6,5))
+    monkeypatch.setattr(module,'datetime',FrozenClock)
+    monkeypatch.setattr(module,'uuid4',lambda:next(ids))
+    a=EngineeringStore(tmp_path/'a.db');b=EngineeringStore(tmp_path/'b.db');c=EngineeringStore(tmp_path/'c.db')
+    good=[dict(kind='bearing',data=BEARINGS[0]),dict(kind='grease',data=GREASES[4])]
+    pack=CatalogBundle.model_validate(dict(schema_version=1,items=good))
+    assert a.import_catalog(pack)['added']==2
+    before=a.export_catalog()
+    assert [row['kind'] for row in before['items']]==['bearing','grease']
+    assert b.import_catalog(CatalogBundle.model_validate(before))['added']==2
+    # Both imports have exactly the same timestamp; UUID ordering is opposite.
+    assert len({row['created'] for row in a.catalog()['revisions']+b.catalog()['revisions']})==1
+    assert canonical(b.export_catalog())==canonical(before)
+    assert c.import_catalog(CatalogBundle.model_validate(dict(schema_version=1,items=list(reversed(good)))))['added']==2
+    assert canonical(c.export_catalog())==canonical(before)
+    assert b.import_catalog(pack)=={'added':0,'skipped':2,'total':2}
+    assert canonical(b.export_catalog())==canonical(before)
+
+
+def test_catalog_export_preserves_rows_and_metadata(tmp_path):
+    store=EngineeringStore(tmp_path/'catalog.db')
+    # Separate explicit saves may create identical revisions; exchange exports all
+    # saved rows, while import still deduplicates by normalized kind/data.
+    saved=[store.save_catalog(SaveCatalog(kind='grease',data=GREASES[4])),
+           store.save_catalog(SaveCatalog(kind='bearing',data=BEARINGS[0])),
+           store.save_catalog(SaveCatalog(kind='grease',data=GREASES[4]))]
+    before=store.catalog()['revisions']
+    bundle=store.export_catalog()
+    assert [r['kind'] for r in bundle['items']]==['bearing','grease','grease']
+    assert bundle['items'][1]==bundle['items'][2]
+    assert len({r['id'] for r in saved})==3
+    assert store.catalog()['revisions']==before
+    assert store.export_catalog()==bundle
+    dest=EngineeringStore(tmp_path/'dest.db')
+    assert dest.import_catalog(CatalogBundle.model_validate(bundle))=={'added':2,'skipped':1,'total':3}
+    assert len(dest.catalog()['revisions'])==2
+
+
 def test_catalog_stdio_and_raw_duplicate_key(tmp_path):
     service=DesktopService(tmp_path/'catalog')
     def call(method,params):

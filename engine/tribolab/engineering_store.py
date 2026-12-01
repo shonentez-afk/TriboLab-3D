@@ -63,11 +63,17 @@ class EngineeringStore:
         return {**r,'data':data}
 
     def export_catalog(self):
-        """Export all user revisions, not the bundled seed catalogue. No silent truncation."""
+        """Export all user revisions in reproducible content order; no silent truncation."""
         with self.connect() as c:
-            rows=c.execute('SELECT kind,payload FROM catalog ORDER BY created,id LIMIT 501').fetchall()
+            rows=c.execute('SELECT kind,payload FROM catalog LIMIT 501').fetchall()
         if len(rows)>500:raise ValueError('Каталог превышает лимит 500 ревизий для одного пакета; данные сохранены в БД')
         items=[dict(kind=r['kind'],data=normalized(SaveCatalog(kind=r['kind'],data=parse(r['payload'].encode())))) for r in rows]
+        # An exchange bundle carries kind/data only, not revision UUIDs or creation times.
+        # Windows can create multiple rows at the same instant; a re-import allocates
+        # fresh UUIDs and timestamps. Sorting by these DB-specific values made the same
+        # catalogue export in a different order. Sort normalized content instead.
+        # Preserve every saved row, including identical separately saved revisions.
+        items.sort(key=lambda item:(item['kind'],canonical(item['data'])))
         bundle=dict(schema_version=1,items=items)
         if len(canonical(bundle))>256*1024:raise ValueError('Пакет каталога превышает 256 КиБ; данные сохранены в БД')
         return bundle
