@@ -1,0 +1,22 @@
+import unittest
+from copy import deepcopy
+from audit import unit_contract,independent,conversions
+
+BASE=dict(method_id='Q-SKF-SIDE',result_kind='relube_mass',output_unit='g',actual_status='conditional',actual_value=41.4,
+    field_specs=[],input={'bearing':{'outer_mm':180.,'bore_mm':100.,'width_mm':46.},'rpm':500.,
+    'grease':{'density':.9},'methods':[{'params':{}}]})
+
+class UnitAuditTests(unittest.TestCase):
+    def test_mass_volume_semantic_mismatch(self):
+        bad={**BASE,'output_unit':'cm3'}
+        with self.assertRaises(AssertionError):unit_contract(bad)
+    def test_percent_and_ratio_not_interchangeable(self):
+        b=deepcopy(BASE);b['field_specs']=[dict(type='number',key='fraction',unit='1',min=0,max=100)]
+        b['input']['methods'][0]['params']['fraction']=30
+        with self.assertRaises(AssertionError):unit_contract(b)
+    def test_dimensioned_formula_mismatch(self):
+        self.assertAlmostEqual(independent(BASE)['independent_value'],41.4)
+        with self.assertRaises(AssertionError):independent({**BASE,'actual_value':41.5})
+    def test_conversion_contract(self):
+        self.assertGreater(len(conversions()),100)
+if __name__=='__main__':unittest.main()

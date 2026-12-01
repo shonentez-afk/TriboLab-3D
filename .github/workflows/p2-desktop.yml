@@ -7,6 +7,7 @@ on:
       - 'engine/**'
       - 'scripts/**'
       - 'tools/supply_chain/**'
+      - 'tools/unit_audit/**'
       - 'tests/**'
       - 'requirements-prototype.txt'
       - 'pyproject.toml'
@@ -74,6 +75,11 @@ jobs:
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
       - name: Method evidence (mandatory)
         run: python scripts/audit_method_evidence.py --output artifacts/method-evidence
+      - name: Independent Pint dimensional audit (mandatory source gate)
+        run: |
+          python -m pip install -c requirements-prototype.txt Pint==0.25.2
+          python tools/unit_audit/test_audit.py
+          python tools/unit_audit/audit.py --evidence artifacts/method-evidence/method-evidence.json --output artifacts/unit-audit.json
       - uses: actions/download-artifact@v4
         with:
           name: p2-frontend-lock
