@@ -3,6 +3,7 @@ No license inference, source redistribution, signature bypass, or claim that
 the lock graph is the complete binary SBOM. CI only; never scan user data.
 """
 import argparse
+from hashlib import sha256
 from importlib import metadata
 import json
 from pathlib import Path
@@ -153,15 +154,48 @@ def tree_files(root):
         if len(entries)>20000:raise ValueError('Unexpected application file count')
     return entries
 
-def compare_install(build_host,build_sidecar,installed):
-    expected={'tribolab3d.exe':dict(size_bytes=build_host.stat().st_size,sha256=digest(build_host))}
+# Tauri CLI 2.13.0 restores its original executable after packaging.
+# crates/tauri-bundler/src/bundle.rs at tag tauri-cli-v2.13.0:
+# patch_binary replaces the first UNK marker by NSS, then the original
+# is copied back. Reconstruct only that exact documented transformation.
+# Do NOT mask checksums, PE resources, signatures, or any other byte changes.
+TAURI_UNKNOWN=b'__TAURI_BUNDLE_TYPE_VAR_UNK'
+TAURI_NSIS=b'__TAURI_BUNDLE_TYPE_VAR_NSS'
+TAURI_PATCH_SOURCE='https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle.rs'
+
+def expected_nsis_host(data):
+    offset=data.find(TAURI_UNKNOWN)
+    if offset<0:raise ValueError('Tauri NSIS original marker absent; inspect bundler revision, do not bypass gate')
+    if data.find(TAURI_UNKNOWN,offset+len(TAURI_UNKNOWN))>=0:
+        raise ValueError('Multiple Tauri markers; exact transformation ambiguous')
+    return data[:offset]+TAURI_NSIS+data[offset+len(TAURI_UNKNOWN):],offset
+
+def host_evidence(build_host,installed_host,allow_nsis_marker=False):
+    original=build_host.read_bytes()
+    base=dict(size_bytes=len(original),sha256=sha256(original).hexdigest())
+    record=dict(original=base,mode='exact',source=None,marker_offset=None,matched=False)
+    if not installed_host.is_file():return base,record
+    observed=installed_host.read_bytes()
+    record['observed']=dict(size_bytes=len(observed),sha256=sha256(observed).hexdigest())
+    if not allow_nsis_marker:
+        record['matched']=observed==original
+        return base,record
+    expected,offset=expected_nsis_host(original)
+    expected_info=dict(size_bytes=len(expected),sha256=sha256(expected).hexdigest())
+    record.update(mode='exact_tauri_nsis_marker',source=TAURI_PATCH_SOURCE,marker_offset=offset,
+                  expected=expected_info,matched=observed==expected)
+    return expected_info,record
+
+def compare_install(build_host,build_sidecar,installed,*,allow_nsis_marker=False):
+    expected_host,host=host_evidence(build_host,installed/'tribolab3d.exe',allow_nsis_marker)
+    expected={'tribolab3d.exe':expected_host}
     expected.update({'sidecar/'+k:v for k,v in tree_files(build_sidecar).items()})
     actual=tree_files(installed)
     missing=sorted(expected.keys()-actual.keys())
     mismatches=sorted(k for k in expected.keys()&actual.keys() if expected[k]!=actual[k])
     extra=sorted(actual.keys()-expected.keys())
     extra_sidecar=[k for k in extra if k.startswith('sidecar/')]
-    return dict(schema='tribolab-installed-files/1',verified=not(missing or mismatches or extra_sidecar),
+    return dict(schema='tribolab-installed-files/2',verified=host['matched'] and not(missing or mismatches or extra_sidecar),host_comparison=host,
                 expected_count=len(expected),installed_count=len(actual),installed_bytes=sum(v['size_bytes'] for v in actual.values()),
                 binary_file_count=sum(Path(k).suffix.lower() in ('.exe','.dll','.pyd') for k in actual),
                 missing=missing,mismatches=mismatches,extra_sidecar=extra_sidecar,
@@ -170,7 +204,11 @@ def compare_install(build_host,build_sidecar,installed):
 
 def verify(installed,setup,output):
     output.mkdir(parents=True,exist_ok=True)
-    v=compare_install(TAURI/'target/release/tribolab3d.exe',SIDECAR,installed)
+    package=json.loads((DESKTOP/'package-lock.json').read_text(encoding='utf-8'))
+    cli=package['packages']['node_modules/@tauri-apps/cli']['version']
+    if cli!='2.13.0':raise ValueError('Re-review exact Tauri bundler transformation before changing pinned CLI')
+    v=compare_install(TAURI/'target/release/tribolab3d.exe',SIDECAR,installed,allow_nsis_marker=True)
+    v['tauri_cli']=cli
     v['installer']=dict(filename=setup.name,size_bytes=setup.stat().st_size,sha256=digest(setup))
     index=json.loads((NOTICE/'notice-index.json').read_text(encoding='utf-8'))
     v['notice_components']=index['count'];v['notice_review_gaps']=len(index['gaps'])
