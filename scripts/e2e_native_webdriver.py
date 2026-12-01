@@ -36,29 +36,69 @@ def processes(exe):
     prefix=str(exe.parent.resolve()).casefold()+os.sep
     return [x for x in entries if (x.get('ExecutablePath') or '').casefold().startswith(prefix)]
 
-def graceful_close(pid):
+def windows_for(pid):
     from ctypes import wintypes
     user32=ctypes.WinDLL('user32',use_last_error=True)
     cb=ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
     user32.GetWindowThreadProcessId.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD)]
     user32.GetWindowThreadProcessId.restype=wintypes.DWORD
-    user32.IsWindowVisible.argtypes=[wintypes.HWND]
-    user32.IsWindowVisible.restype=wintypes.BOOL
-    user32.EnumWindows.argtypes=[cb,wintypes.LPARAM]
-    user32.EnumWindows.restype=wintypes.BOOL
-    user32.PostMessageW.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
-    user32.PostMessageW.restype=wintypes.BOOL
+    user32.IsWindowVisible.argtypes=[wintypes.HWND];user32.IsWindowVisible.restype=wintypes.BOOL
+    user32.IsHungAppWindow.argtypes=[wintypes.HWND];user32.IsHungAppWindow.restype=wintypes.BOOL
+    user32.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
+    user32.GetClassNameW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
+    user32.EnumWindows.argtypes=[cb,wintypes.LPARAM];user32.EnumWindows.restype=wintypes.BOOL
     windows=[]
     @cb
     def collect(hwnd,_):
         p=wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd,ctypes.byref(p))
-        if p.value==pid and user32.IsWindowVisible(hwnd):windows.append(hwnd)
+        if p.value==pid:
+            title=ctypes.create_unicode_buffer(512);cls=ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(hwnd,title,len(title));user32.GetClassNameW(hwnd,cls,len(cls))
+            windows.append(dict(hwnd=int(hwnd),title=title.value,window_class=cls.value,visible=bool(user32.IsWindowVisible(hwnd)),hung=bool(user32.IsHungAppWindow(hwnd))))
         return True
-    user32.EnumWindows(collect,0)
-    if not windows:raise AssertionError('No visible native application window')
-    for hwnd in windows:
-        if not user32.PostMessageW(hwnd,0x0010,0,0):raise ctypes.WinError(ctypes.get_last_error())
+    if not user32.EnumWindows(collect,0):raise ctypes.WinError(ctypes.get_last_error())
+    return windows
+
+def graceful_close(pid,output):
+    from ctypes import wintypes
+    user32=ctypes.WinDLL('user32',use_last_error=True)
+    user32.PostMessageW.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+    user32.PostMessageW.restype=wintypes.BOOL
+    windows=windows_for(pid)
+    (output/'windows-before-close.json').write_text(json.dumps(windows,ensure_ascii=False,indent=2),encoding='utf-8')
+    main=[w for w in windows if w['visible'] and w['title']=='TriboLab 3D | Engineering Lab']
+    assert len(main)==1,windows
+    if not user32.PostMessageW(main[0]['hwnd'],0x0010,0,0):raise ctypes.WinError(ctypes.get_last_error())
+    (output/'close-request.json').write_text(json.dumps({'message':'WM_CLOSE','window':main[0],'pid':pid}),encoding='utf-8')
+
+@contextmanager
+def worker_exit_handles(entries):
+    from ctypes import wintypes
+    k=ctypes.WinDLL('kernel32',use_last_error=True)
+    k.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD];k.OpenProcess.restype=wintypes.HANDLE
+    k.GetExitCodeProcess.argtypes=[wintypes.HANDLE,ctypes.POINTER(wintypes.DWORD)];k.GetExitCodeProcess.restype=wintypes.BOOL
+    k.WaitForSingleObject.argtypes=[wintypes.HANDLE,wintypes.DWORD];k.WaitForSingleObject.restype=wintypes.DWORD
+    k.CloseHandle.argtypes=[wintypes.HANDLE];k.CloseHandle.restype=wintypes.BOOL
+    handles={}
+    try:
+        for e in entries:
+            if e['Name']!='tribolab-engine.exe':continue
+            pid=e['ProcessId'];h=k.OpenProcess(0x00100000|0x1000,False,pid)
+            if not h:raise ctypes.WinError(ctypes.get_last_error())
+            handles[pid]=h
+        assert handles,'No installed worker before close'
+        def exit_codes():
+            codes={}
+            for pid,h in handles.items():
+                assert k.WaitForSingleObject(h,10000)==0,('Worker did not exit',pid)
+                code=wintypes.DWORD()
+                if not k.GetExitCodeProcess(h,ctypes.byref(code)):raise ctypes.WinError(ctypes.get_last_error())
+                codes[str(pid)]=code.value
+            return codes
+        yield exit_codes
+    finally:
+        for h in handles.values():k.CloseHandle(h)
 
 def wait_exit(exe,timeout=30):
     end=time.monotonic()+timeout
@@ -164,11 +204,22 @@ def attach(exe,driver,output,profile,full):
                 except Exception:
                     capture_failure(page,output)
                     raise
-                # No driver quit, browser.close or taskkill before this check.
-                # A normal WM_CLOSE must end the installed host AND sidecar.
-                graceful_close(child.pid);child.wait(timeout=45);wait_exit(exe)
-                assert child.returncode==0,child.returncode
-            (output/'normal-exit.json').write_text(json.dumps({'status':'success','host_exit':child.returncode,'sidecar_remaining':False,'runtime':caps.get('browserVersion')}),encoding='utf-8')
+            # Disconnect only Playwright's automation transport by leaving
+            # its context, not browser.close/driver.quit. The real host and
+            # worker must still be running before the user's WM_CLOSE.
+            before=processes(exe)
+            assert child.poll() is None and any(x['ProcessId']==child.pid for x in before),before
+            (output/'processes-before-close.json').write_text(json.dumps(before,ensure_ascii=False,indent=2),encoding='utf-8')
+            with worker_exit_handles(before) as worker_codes:
+                graceful_close(child.pid,output)
+                try:
+                    child.wait(timeout=60);wait_exit(exe)
+                    codes=worker_codes()
+                    assert child.returncode==0 and all(v==0 for v in codes.values()),(child.returncode,codes)
+                except Exception:
+                    (output/'close-failure.json').write_text(json.dumps({'host_exit':child.poll(),'processes':processes(exe),'windows':windows_for(child.pid)},ensure_ascii=False,indent=2),encoding='utf-8')
+                    raise
+            (output/'normal-exit.json').write_text(json.dumps({'status':'success','host_exit':child.returncode,'worker_exit_codes':codes,'sidecar_remaining':False,'runtime':caps.get('browserVersion'),'close':'WM_CLOSE main window'},encoding='utf-8')
         finally:
             if d:
                 try:d.quit()
