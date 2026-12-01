@@ -44,4 +44,12 @@ async fn desktop_rpc(app:AppHandle,state:State<'_,Bridge>,request:Value)->Result
     let db=app.path().home_dir().map_err(|e|e.to_string())?.join(".tribolab3d");
     let inner=state.0.clone();tauri::async_runtime::spawn_blocking(move||process_request(inner,exe,db,request)).await.map_err(|e|e.to_string())?
 }
-fn main(){tauri::Builder::default().manage(Bridge::default()).invoke_handler(tauri::generate_handler![desktop_rpc]).run(tauri::generate_context!()).expect("TriboLab desktop startup failed");}
+fn main(){
+    let app=tauri::Builder::default().manage(Bridge::default()).invoke_handler(tauri::generate_handler![desktop_rpc]).build(tauri::generate_context!()).expect("TriboLab desktop startup failed");
+    app.run(|app,event|{
+        if let tauri::RunEvent::Exit=event {
+            let state=app.state::<Bridge>();
+            if let Ok(mut slot)=state.0.lock(){*slot=None;};
+        }
+    });
+}

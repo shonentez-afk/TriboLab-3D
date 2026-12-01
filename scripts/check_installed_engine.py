@@ -13,7 +13,8 @@ def check(exe,output):
     if not engine.is_file():raise RuntimeError('Installed engine not found')
     old=json.loads((ROOT/'tests/fixtures/p2_dev1_ci_report.json').read_text(encoding='utf-8'))
     old2=json.loads((ROOT/'tests/fixtures/p2_dev2_reference.json').read_text(encoding='utf-8'))
-    ops=[('desktop.hello',{}),('method.list',{}),('report.import',{'raw':json.dumps(old,ensure_ascii=False)}),('report.calculate',old['input']),('catalog.list',{}),('report.import',{'raw':json.dumps(old2,ensure_ascii=False)})]
+    old3=json.loads((ROOT/'tests/fixtures/p2_dev3_reference.json').read_text(encoding='utf-8'))
+    ops=[('desktop.hello',{}),('method.list',{}),('report.import',{'raw':json.dumps(old,ensure_ascii=False)}),('report.calculate',old['input']),('catalog.list',{}),('report.import',{'raw':json.dumps(old2,ensure_ascii=False)}),('report.import',{'raw':json.dumps(old3,ensure_ascii=False)})]
     lines=[json.dumps(dict(protocol=1,request_id=str(i),method=m,params=p),ensure_ascii=False).encode('utf-8') for i,(m,p) in enumerate(ops)]
     with tempfile.TemporaryDirectory(prefix='tribolab-engine-qa-') as tmp:
         db=Path(tmp)/'кириллица'
@@ -24,13 +25,14 @@ def check(exe,output):
         assert rows[0]['result']['transport']=='stdio'
         assert len(rows[1]['result'])==rows[0]['result']['methods'] and len(rows[1]['result'])>=87
         assert rows[5]['result']['sha256']==old2['sha256']
+        assert rows[6]['result']['sha256']==old3['sha256']
         assert rows[2]['result']['sha256']==old['sha256']
         values={x['method_id']:x['value'] for x in rows[3]['result']['results']}
         assert abs(values['Q-SKF-SIDE']-41.4)<1e-8 and abs(values['Q-SKF-RING']-16.56)<1e-8
         assert len(rows[4]['result']['grease'])>=6
         assert (db/'projects.sqlite3').is_file() and (db/'projects-engineering.sqlite3').is_file()
     output.parent.mkdir(exist_ok=True,parents=True)
-    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2 passport exact replay','SKF side/ring','catalog','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
+    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2/dev3 passport exact replay','SKF side/ring','catalog','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();check(a.exe,a.output)

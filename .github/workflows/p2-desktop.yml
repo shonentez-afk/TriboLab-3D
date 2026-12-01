@@ -130,7 +130,7 @@ jobs:
       - name: Python engine regression and build
         shell: pwsh
         run: |
-          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0
+          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0 selenium==4.38.0
           python -m pytest -q --junitxml=artifacts/pytest.xml
           python scripts/make_icon.py
           python -m PyInstaller --clean --noconfirm --onedir --name tribolab-engine --paths engine scripts/run_desktop_engine.py
@@ -158,7 +158,7 @@ jobs:
         run: |
           $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
           if (!$setup) { throw 'NSIS installer not found' }
-          $dest = Join-Path $env:RUNNER_TEMP 'TriboLabDesktop'
+          $dest = Join-Path $env:RUNNER_TEMP 'TriboLabDesktop-кириллица'
           $p = Start-Process -FilePath $setup.FullName -ArgumentList @('/S',"/D=$dest") -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
           $exe = Join-Path $dest 'tribolab3d.exe'
@@ -168,9 +168,24 @@ jobs:
       - name: Installed engine stdio smoke
         shell: pwsh
         run: python scripts/check_installed_engine.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-engine.json
-      - name: Actual WebView2 desktop E2E
+      - name: Resolve matching signed Microsoft Edge WebDriver for installed WebView2
         shell: pwsh
-        run: python scripts/e2e_workspace.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-webview2
+        run: ./scripts/install_webview_driver.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'tribolab-webdriver') -Evidence (Join-Path $PWD 'artifacts/webview-driver.json')
+      - name: Actual WebView2 desktop E2E (official WebDriver launch)
+        shell: pwsh
+        run: python scripts/e2e_native_webdriver.py --exe "$env:TRIBOLAB_TEST_EXE" --driver "$env:TRIBOLAB_EDGE_DRIVER" --output artifacts/native-webview2
+      - name: Uninstall actual Windows bundle
+        if: always() && env.TRIBOLAB_TEST_EXE != ''
+        shell: pwsh
+        run: |
+          $dest = Split-Path $env:TRIBOLAB_TEST_EXE
+          $uninstaller = Join-Path $dest 'uninstall.exe'
+          if (!(Test-Path $uninstaller)) { throw "Uninstaller missing" }
+          $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Uninstaller exit $($p.ExitCode)" }
+          if (Test-Path $env:TRIBOLAB_TEST_EXE) { throw "Application remains after uninstall" }
+          if (Test-Path (Join-Path $dest 'sidecar/tribolab-engine/tribolab-engine.exe')) { throw "Engine remains after uninstall" }
+          @{status='success'; app_removed=$true; engine_removed=$true; user_data_policy='retained unless explicitly deleted'} | ConvertTo-Json | Set-Content artifacts/native-uninstall.json -Encoding utf8
       - name: Collect native installer with checksum
         shell: pwsh
         run: |
@@ -186,6 +201,8 @@ jobs:
             artifacts/pytest.xml
             artifacts/native-webview2/
             artifacts/native-engine.json
+            artifacts/webview-driver.json
+            artifacts/native-uninstall.json
             artifacts/dependencies.txt
             apps/desktop/package-lock.json
             apps/desktop/src-tauri/Cargo.lock
