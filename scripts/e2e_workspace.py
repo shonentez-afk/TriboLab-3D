@@ -353,7 +353,20 @@ def scenario(page,output):
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4');expect(page.locator('[data-dose=ring]')).to_contain_text('16,56')
     expect(page.locator('.scene canvas')).to_have_count(2);page.wait_for_timeout(500)
     first=page.locator('.scene canvas').first;before=first.screenshot();page.get_by_role('button',name='Убрать разрез',exact=True).click();page.wait_for_timeout(500);after=first.screenshot();assert before!=after,'Cutaway did not change rendered scene'
-    page.get_by_role('button',name='Пуск',exact=True).click();expect(page.get_by_role('button',name='Пауза',exact=True)).to_be_visible();page.wait_for_timeout(500);page.get_by_role('button',name='Пауза',exact=True).click()
+    diagnostic=page.get_by_test_id('scene-diagnostics').first
+    expect(diagnostic.locator('summary')).to_contain_text('WebGL2')
+    diagnostic.locator('summary').click()
+    page.get_by_role('button',name='Пуск',exact=True).click();expect(page.get_by_role('button',name='Пауза',exact=True)).to_be_visible()
+    expect(diagnostic.get_by_test_id('render-sample')).to_contain_text('Последний завершённый замер',timeout=30000)
+    page.get_by_role('button',name='Пауза',exact=True).click()
+    with page.expect_download() as render_dl:diagnostic.get_by_role('button',name='Экспорт диагностики 3D JSON').click()
+    render_path=output/'render-diagnostics.json';render_dl.value.save_as(str(render_path))
+    rd=json.loads(render_path.read_text(encoding='utf-8'));assert rd['schema']=='tribolab-render-diagnostics/1' and rd['context']=='WebGL2' and rd['geometry']=='G1'
+    assert rd['canvas_px']['width']>0 and rd['canvas_px']['height']>0 and not rd['context_lost']
+    assert rd['sample']['elapsed_ms']>=3000 and rd['sample']['interval_count']>0 and rd['sample']['p95_ms']>0
+    assert rd['renderer'] and rd['version']
+    diagnostic.screenshot(path=str(output/'15-render-diagnostics.png'))
+    diagnostic.locator('summary').click()
     page.screenshot(path=str(output/'02-stand.png'))
     page.get_by_role('button',name='Сохранить эксперимент',exact=True).click();expect(page.get_by_role('status')).to_contain_text('Снимок сохранён',timeout=30000)
     print('Stand persisted with exact nested snapshot digests',flush=True)
@@ -381,7 +394,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
     expect(preview).to_have_count(0)
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
