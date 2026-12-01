@@ -31,3 +31,6 @@
 
 /* Keep navigation reachable on short desktop windows with the extra workspace. */
 .shell>aside{overflow-y:auto;min-height:0}.shell>aside .nav{flex-shrink:0}@media(max-width:860px){.shell>aside{overflow-y:visible}}
+
+/* UX-6: draft recovery is not a calculated passport. */
+.draft-status{border:1px solid #d5dfe6;background:#f8fafc;padding:8px 12px;border-radius:6px;margin-bottom:12px;color:#496175;font-size:12px;overflow-wrap:anywhere}.draft-status[data-state=saved] b{color:#176d72}.draft-status[data-state=error]{background:#f4f1e8;border-left:3px solid #c89446}.draft-status .actions{margin-top:5px}.draft-editor{border:0;padding:0;margin:0;min-width:0}.draft-list .draft-checkpoint{gap:12px;flex-wrap:wrap}.draft-checkpoint>div{min-width:0;overflow-wrap:anywhere}.draft-checkpoint .actions{margin:0}

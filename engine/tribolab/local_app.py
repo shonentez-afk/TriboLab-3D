@@ -20,6 +20,7 @@ from .export_xlsx import report_xlsx
 from .export_pdf import report_pdf
 from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
 from .backup import BackupService,BackupImport,BackupMerge
+from .draft_store import DraftStore
 
 ASSETS = Path(__file__).with_name('static')
 WORKSPACE = Path(__file__).with_name('workspace')
@@ -32,6 +33,7 @@ class LocalServer(ThreadingHTTPServer):
         self.store = store
         self.engineering = EngineeringStore(store.path.with_name(store.path.stem+"-engineering.sqlite3"))
         self.backup = BackupService(self.engineering,self.store)
+        self.drafts = DraftStore(store.path.with_name(store.path.stem+'-drafts.sqlite3'))
         self.token = token_urlsafe(32)
         super().__init__(('127.0.0.1',port), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -75,7 +77,9 @@ class Handler(BaseHTTPRequestHandler):
                 file=ASSETS/('index.html' if path=='/' else path[1:]); body=file.read_bytes()
                 if path=='/': body=body.replace(b'__LOCAL_TOKEN__',self.server.token.encode('ascii'))
                 self.response(200,body,MIME[path]); return
-            if path=='/api/methods': result=list(METHODS.values())
+            if path=='/api/draft-recovery': result=self.server.drafts.dispatch('draft.recovery.get',{})
+            elif path=='/api/draft-list': result=self.server.drafts.dispatch('draft.list',{})
+            elif path=='/api/methods': result=list(METHODS.values())
             elif path=='/api/catalog': result=self.server.engineering.catalog()
             elif path=='/api/catalog-export': result=self.server.engineering.export_catalog()
             elif path=='/api/calculations': result=self.server.engineering.list()
@@ -96,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -107,7 +111,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.response(413,{'error':'Body exceeds limit or missing'}); return
             self.connection.settimeout(10)
             data=parse(self.rfile.read(length)); canonical(data)
-            if path=='/api/run': result=make_stand(StandInput.model_validate(data))
+            draft_routes={'/api/draft-recovery':'draft.recovery.put','/api/draft-checkpoint':'draft.checkpoint','/api/draft-load':'draft.load','/api/draft-pack':'draft.pack','/api/draft-import':'draft.import'}
+            if path in draft_routes:result=self.server.drafts.dispatch(draft_routes[path],data)
+            elif path=='/api/run': result=make_stand(StandInput.model_validate(data))
             elif path=='/api/verify': result=check_stand(data)
             elif path=='/api/projects': result=self.server.store.save(ProjectInput.model_validate(data))
             elif path=='/api/calculate': result=make_report(MultiInput.model_validate(data))

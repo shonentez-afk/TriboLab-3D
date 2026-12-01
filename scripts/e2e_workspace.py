@@ -257,6 +257,9 @@ def scenario(page,output):
     legacy_input=page.get_by_label('Импорт паспорта JSON',exact=True)
     legacy_input.set_input_files(str(ROOT/'tests/fixtures/p2_dev2_reference.json'))
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
+    # Historical passports are read-only; explicitly copy before editing.
+    expect(page.get_by_role('button',name='Снять выбор',exact=True)).to_be_disabled()
+    page.get_by_role('button',name='Копировать в черновик',exact=True).click()
     # New handbook card: grams and cm3 remain separate; no implicit density.
     page.get_by_role('button',name='Снять выбор',exact=True).click()
     page.get_by_label('Поиск метода',exact=True).fill('Q-KLUBER')
@@ -557,6 +560,7 @@ def scenario(page,output):
     expect(page.get_by_label('Начало диапазона',exact=True)).to_have_value('250')
     # Separate calendar operation, never use a sealed grease life as an
     # approved replenishment interval. All input values explicitly synthetic.
+    page.get_by_role('button',name='Копировать в черновик',exact=True).click()
     page.get_by_role('button',name='Снять выбор',exact=True).click()
     page.get_by_label('Поиск метода',exact=True).fill('PLAN-WORK')
     plan=page.locator('.method').filter(has_text='PLAN-WORK');plan.locator('.methodlabel input').click();expect(plan.locator('.methodlabel input')).to_be_checked()
@@ -791,7 +795,57 @@ def scenario(page,output):
     expect(detail.get_by_test_id('library-toggle-method')).to_be_disabled()
     expect(detail).to_contain_text('только после явного создания черновика')
 
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged']},ensure_ascii=False,indent=2),encoding='utf-8')
+    # UX-6: return from immutable history to the prior working draft. No
+    # stored result or confirmation becomes an authorization in recovery.
+    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
+    expect(page.get_by_role('button',name='Снять выбор',exact=True)).to_be_disabled()
+    page.get_by_role('button',name='Вернуться к рабочему черновику',exact=True).click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('6206')
+    page.get_by_label('Обозначение',exact=True).fill('QA-DRAFT-RECOVERY')
+    page.get_by_label('B, мм',exact=True).fill('')
+    page.get_by_role('button',name='К расчёту',exact=True).click()
+    page.get_by_label('Операция смазывания',exact=True).select_option('life')
+    expect(page.locator('#results')).to_have_count(0)
+    page.get_by_role('button',name='Проекты',exact=True).click()
+    page.get_by_label('Название рабочего черновика',exact=True).fill('QA неполный черновик')
+    expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
+    page.get_by_role('button',name='Сохранить контрольную копию',exact=True).click()
+    expect(page.get_by_test_id('draft-checkpoint').filter(has_text='QA неполный черновик')).to_have_count(1)
+    with page.expect_download() as draft_dl:
+        page.get_by_role('button',name='Экспорт черновика JSON',exact=True).click()
+    draft_path=output/'editable-draft.json';draft_dl.value.save_as(str(draft_path))
+    from tribolab.draft_store import DraftImport,import_draft
+    saved_draft=import_draft(DraftImport(raw=draft_path.read_text(encoding='utf-8')))
+    assert saved_draft['draft']['input']['bearing']['width_mm'] is None
+    assert saved_draft['draft']['input']['bearing']['designation']=='QA-DRAFT-RECOVERY'
+    assert all(not x['conditions_confirmed'] for x in saved_draft['draft']['input']['methods'])
+    assert 'results' not in saved_draft['draft']['input']
+    # Browser reload also exercises backend recovery. Native test additionally
+    # closes the installed EXE and starts with a fresh WebView2 profile.
+    page.reload()
+    expect(page.get_by_role('heading',name='Рабочее место',exact=True)).to_be_visible(timeout=45000)
+    expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик',timeout=45000)
+    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+    expect(page.get_by_label('Материал применим к модели',exact=True)).to_have_value('?')
+    page.get_by_role('button',name='К расчёту',exact=True).click()
+    expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value('life')
+    expect(page.locator('#results')).to_have_count(0)
+    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
+    # Tampered import must leave both the saved copy and the active draft intact.
+    page.get_by_role('button',name='Проекты',exact=True).click()
+    page.get_by_text('Подтверждаю замену текущего черновика и открытого результата',exact=False).click()
+    bad_draft=output/'editable-draft-tampered.json';obj=json.loads(draft_path.read_text(encoding='utf-8'));obj['draft']['input']['bearing']['designation']='TAMPER';bad_draft.write_text(json.dumps(obj,ensure_ascii=False),encoding='utf-8')
+    page.get_by_label('Импорт черновика JSON',exact=True).set_input_files(str(bad_draft))
+    expect(page.get_by_role('status')).to_contain_text('Ошибка')
+    expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
+    expect(page.locator('fieldset.workspace')).to_be_enabled()
+    page.get_by_label('Импорт черновика JSON',exact=True).set_input_files(str(draft_path))
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
+    expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
+    page.screenshot(path=str(output/'24-ux-recovered-draft.png'))
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
