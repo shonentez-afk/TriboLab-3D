@@ -17,6 +17,7 @@ from .assembly import ASSEMBLY_REV
 from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
 from .export_xlsx import report_xlsx
 from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
+from .backup import BackupService,BackupImport,BackupMerge
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 
 class Envelope(StrictModel):
@@ -36,6 +37,7 @@ class DesktopService:
         root=Path(root)
         self.stand=ProjectStore(root/'projects.sqlite3')
         self.engineering=EngineeringStore(root/'projects-engineering.sqlite3')
+        self.backup=BackupService(self.engineering,self.stand)
 
     def dispatch(self, method, p):
         if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list','catalog.export'):
@@ -46,6 +48,11 @@ class DesktopService:
             if method=='catalog.export':return self.engineering.export_catalog()
             if method=='report.list':return self.engineering.list()
             return self.stand.list()
+        if method=='backup.export':
+            if p:raise ValueError('Backup export accepts no parameters')
+            return self.backup.export()
+        if method=='backup.preview':return self.backup.preview(BackupImport.model_validate(p))
+        if method=='backup.merge':return self.backup.merge(BackupMerge.model_validate(p))
         if method=='report.sweep':return sweep(SweepRequest.model_validate(p))
         if method=='plan.calendar':return calendar(CalendarRequest.model_validate(p))
         if method=='report.calculate':return make_report(MultiInput.model_validate(p))

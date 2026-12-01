@@ -18,6 +18,7 @@ from .desktop import RawImport
 from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
 from .export_xlsx import report_xlsx
 from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
+from .backup import BackupService,BackupImport,BackupMerge
 
 ASSETS = Path(__file__).with_name('static')
 WORKSPACE = Path(__file__).with_name('workspace')
@@ -29,6 +30,7 @@ class LocalServer(ThreadingHTTPServer):
     def __init__(self, store, port=0):
         self.store = store
         self.engineering = EngineeringStore(store.path.with_name(store.path.stem+"-engineering.sqlite3"))
+        self.backup = BackupService(self.engineering,self.store)
         self.token = token_urlsafe(32)
         super().__init__(('127.0.0.1',port), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -93,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -110,6 +112,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path=='/api/calculate': result=make_report(MultiInput.model_validate(data))
             elif path=='/api/report-sweep': result=sweep(SweepRequest.model_validate(data))
             elif path=='/api/plan-calendar': result=calendar(CalendarRequest.model_validate(data))
+            elif path=='/api/backup-export':
+                if data:raise ValueError('Backup export accepts no parameters')
+                result=self.server.backup.export()
+            elif path=='/api/backup-preview': result=self.server.backup.preview(BackupImport.model_validate(data))
+            elif path=='/api/backup-merge': result=self.server.backup.merge(BackupMerge.model_validate(data))
             elif path=='/api/project-pack': result=pack_project(ProjectPack.model_validate(data))
             elif path=='/api/project-import': result=open_project(ProjectImport.model_validate(data))
             elif path=='/api/study-import': result=import_study(StudyImport.model_validate(data))

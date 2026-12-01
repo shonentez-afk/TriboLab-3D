@@ -1,0 +1,94 @@
+from copy import deepcopy
+from datetime import datetime,timezone
+from hashlib import sha256
+from pathlib import Path
+from base64 import b64encode
+import gzip
+import json
+from uuid import uuid4
+import pytest
+from tribolab.desktop import DesktopService
+from tribolab.multicalc import BEARINGS
+from tribolab.protocol import canonical
+from tribolab.stand import StandInput,make_stand
+from tribolab.backup import SCHEMA,unpack
+from test_workspace import report
+
+def filled(root):
+    svc=DesktopService(root)
+    old=json.loads((Path(__file__).parent/'fixtures/p2_dev3_reference.json').read_text(encoding='utf-8'))
+    svc.dispatch('report.save',{'name':'Исторический паспорт','report':old})
+    svc.dispatch('report.save',{'name':'Новая оценка','report':report('T-NKE-LIFE',{'series':'spherical:222'})})
+    svc.dispatch('stand.save',{'name':'Стенд','stand':make_stand(StandInput())})
+    svc.dispatch('catalog.save',{'kind':'bearing','data':BEARINGS[0]})
+    return svc
+
+def raw(v):return canonical(v).decode('utf-8')
+def merge(svc,v,confirmed=True,digest=None):
+    return svc.dispatch('backup.merge',dict(raw=raw(v),expected_sha256=digest or v['sha256'],confirmed=confirmed))
+
+def repack(rows):
+    body=canonical(dict(schema=SCHEMA,tables=rows))
+    return dict(schema=SCHEMA,codec='gzip+base64',sha256=sha256(body).hexdigest(),counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(gzip.compress(body,mtime=0)).decode())
+
+def test_backup_full_roundtrip_identity_and_no_duplicate(tmp_path):
+    a=filled(tmp_path/'источник');b=DesktopService(tmp_path/'приёмник')
+    out=a.dispatch('backup.export',{})
+    assert out['counts']=={'calculations':2,'catalog':1,'projects':1}
+    p=b.dispatch('backup.preview',{'raw':raw(out)})
+    assert p['plan']['calculations']=={'add':2,'skip':0} and not b.engineering.list() and not b.stand.list()
+    with pytest.raises(ValueError):merge(b,out,False)
+    with pytest.raises(ValueError):merge(b,out,digest='0'*64)
+    assert not b.engineering.list()
+    assert merge(b,out)['plan']==p['plan']
+    assert b.dispatch('backup.export',{})==out
+    assert b.engineering.list()==a.engineering.list() and b.stand.list()==a.stand.list()
+    assert merge(b,out)['plan']['calculations']=={'add':0,'skip':2}
+    assert b.dispatch('backup.export',{})==out
+    for r in a.engineering.list():assert a.engineering.load(r['id'])==b.engineering.load(r['id'])
+
+def test_backup_tamper_conflict_and_atomic_failure(tmp_path):
+    a=filled(tmp_path/'source');b=filled(tmp_path/'target')
+    out=a.dispatch('backup.export',{});before=b.dispatch('backup.export',{})
+    bad=deepcopy(out);bad['sha256']='0'*64
+    with pytest.raises(ValueError):merge(b,bad)
+    _,rows,_=unpack(raw(out))
+    rows['calculations'][0]['digest']='0'*64
+    with pytest.raises(ValueError):merge(b,repack(rows))
+    _,rows,_=unpack(raw(out))
+    _,existing,_=unpack(raw(before))
+    rows['projects'][0]['id']=existing['projects'][0]['id']
+    rows['projects'][0]['name']='Конфликт'
+    with pytest.raises(ValueError,match='Конфликт UUID'):merge(b,repack(rows))
+    assert b.dispatch('backup.export',{})==before
+    # A real SQLite error late in the last table must roll back earlier
+    # inserts to the other database; a trusted local trigger simulates it.
+    with b.stand.connect() as c:c.execute("CREATE TRIGGER reject_restore BEFORE INSERT ON projects BEGIN SELECT RAISE(ABORT,'test rollback'); END")
+    import sqlite3
+    with pytest.raises(sqlite3.IntegrityError):merge(b,out)
+    assert b.dispatch('backup.export',{})==before
+
+def test_backup_not_limited_to_ui_archive_and_catalog(tmp_path):
+    a=filled(tmp_path/'source')
+    with a.engineering.connect() as c:
+        r=dict(c.execute('SELECT * FROM calculations LIMIT 1').fetchone())
+        cat=dict(c.execute('SELECT * FROM catalog LIMIT 1').fetchone())
+        c.executemany('INSERT INTO calculations VALUES(?,?,?,?,?)',[(str(uuid4()),r['name'],r['created'],r['digest'],r['payload']) for _ in range(201)])
+        c.executemany('INSERT INTO catalog VALUES(?,?,?,?)',[(str(uuid4()),cat['kind'],cat['created'],cat['payload']) for _ in range(501)])
+    out=a.dispatch('backup.export',{})
+    assert out['counts']=={'calculations':203,'catalog':502,'projects':1}
+    assert len(a.engineering.list())==200 and len(a.engineering.catalog()['revisions'])==500
+    b=DesktopService(tmp_path/'new')
+    merge(b,out)
+    assert b.dispatch('backup.export',{})==out
+
+def test_backup_rejects_extra_gzip_members_bad_counts_and_duplicate_ids(tmp_path):
+    a=filled(tmp_path/'source');out=a.dispatch('backup.export',{})
+    from base64 import b64decode
+    bad=deepcopy(out);bad['content_base64']=b64encode(b64decode(out['content_base64'])+gzip.compress(b'x')).decode()
+    with pytest.raises(ValueError):unpack(raw(bad))
+    bad=deepcopy(out);bad['counts']['catalog']=False
+    with pytest.raises(ValueError):unpack(raw(bad))
+    _,rows,_=unpack(raw(out));rows['catalog'].append(deepcopy(rows['catalog'][0]))
+    with pytest.raises(ValueError,match='Повтор UUID'):unpack(raw(repack(rows)))
+    with pytest.raises(ValueError):unpack('{"schema":1,"schema":2}')
