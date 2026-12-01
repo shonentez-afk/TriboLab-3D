@@ -11,8 +11,8 @@
 | O07 | Реология и пенетрация | получить измерения/источники; не выводить HB из NLGI |
 | O08 | Research V&V/solver/ресурсы | R0–R7, uncertainty, data, benchmark; WES закрытый, не обещать точное воспроизведение |
 | O09 | Проект и хранение | SQLite v1 и exact version; миграции, резервные копии, большие артефакты и safety |
-| O10 | UI QA | P1 14 E2E passed; P2 Linux 11+14 passed, Windows E2E race fix c2eaf47; native/AMD OPEN |
+| O10 | UI QA | P1 14 E2E passed; P2 repeat Windows/Linux 89+11+14 PASS, run 46571481326; native/AMD OPEN |
 
-| O11 | P2 CI и native installer | [46571481326](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326) — проверить фактический финал. Не выдавать setup до успешного installed WebView2 E2E |
+| O11 | P2 CI и native installer | [46571481326](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326) — source jobs both SUCCESS; native in progress. Не выдавать setup до успешного installed WebView2 E2E |
 | O12 | P2 методики и каталог | 45 карточек, 23 условных / 22 blocked_source; STLE quantity units конфликт grams/oz vs cm³, NACHI scope/figures, NKE original, NSK source extraction, SKF exact original. Никаких production approvals |
 | O13 | P2 хранение/GUI | отдельная SQLite v1 calculations/catalog, старые проекты сохранены; миграции/.tribolab ZIP, расширение каталога, actual Windows UX и dependency locks открыты |

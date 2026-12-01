@@ -2,7 +2,7 @@
 
 Независимая инженерная среда расчёта, сравнения и виртуальных испытаний трибологических систем. Первый объект — подшипники качения с пластичной смазкой; расширения — зубчатые передачи, подшипники скольжения, уплотнения, каналы, централизованная смазка.
 
-**Статус:** P2 / 0.2.0-dev1 — крупный функциональный кандидат, Linux CI пройден; Windows E2E исправлен и повторяется, native Tauri ещё проверяется. Не аттестованный комплекс.
+**Статус:** P2 / 0.2.0-dev1 — крупный функциональный кандидат, Windows/Linux source/renderer CI пройден; native Tauri ещё проверяется. Не аттестованный комплекс.
 
 ## Документы проекта
 
@@ -39,4 +39,4 @@ BL1.2: 22220, две конструкции подачи, 41,4/16,56 г, уче�
 Код 4db00380c149707ad602af49f2b0a5e68c59c9e3, 61 локальный тест и по 61 на Windows/Linux. [CI SUCCESS](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455) · [Portable EXE ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15447939927). Весь архив распаковать, запустить TriboLab3D.exe. Внешний браузер WebGL2, локальная SQLite, исходники start_stand.cmd. Не native installer. G1/L1 учебная схема, не научная модель. Следующий крупный проход P2 после приёмки; актуальный статус в PROJECT_STATE.
 
 ## Текущий проход P2
-[Отчёт P2](docs/P2_REPORT_RU.md) · [Актуальное состояние](docs/PROJECT_STATE_RU.md) · [CI после исправления](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326). 45 карточек / 23 условно вычислимых / 22 blocked_source. React/Three.js + Tauri/WebView2 + Python stdio; SQLite, каталог, паспорт, A/B. P1 сохранён для регрессии. На момент этой записи Linux CI успешен, повторная Windows/native приёмка не завершена.
+[Отчёт P2](docs/P2_REPORT_RU.md) · [Актуальное состояние](docs/PROJECT_STATE_RU.md) · [CI после исправления](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326). 45 карточек / 23 условно вычислимых / 22 blocked_source. React/Three.js + Tauri/WebView2 + Python stdio; SQLite, каталог, паспорт, A/B. P1 сохранён для регрессии. Windows/Linux source CI повторно SUCCESS, native приёмка не завершена.
