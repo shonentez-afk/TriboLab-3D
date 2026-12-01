@@ -150,8 +150,22 @@ def scenario(page,output):
     expect(catfile).to_be_enabled();catfile.set_input_files(str(catpath));expect(page.get_by_role('status')).to_contain_text('добавлено 1')
     expect(grease.get_by_role('button',name='QA imported revision',exact=True)).to_be_visible()
     page.screenshot(path=str(output/'05-catalog.png'))
+    # Read-only exact OEM product evidence must not authorize a real assembly.
+    oem=page.get_by_test_id('oem-SNL 512-610 VU')
+    expect(oem.locator('summary')).to_contain_text('80 / 135')
+    oem.locator('summary').click()
+    expect(oem).to_contain_text('90 / 150')
+    expect(oem).to_contain_text('Состояние неизвестно')
+    page.screenshot(path=str(output/'16-oem-reference.png'))
+    oem.get_by_role('button',name='Создать черновик узла SNL 512-610 VU',exact=True).click()
+    form=page.locator('.assembly-form')
+    expect(form.get_by_label('Корпус / точное исполнение',exact=True)).to_have_value('SNL 512-610 VU')
+    expect(form.get_by_label('Происхождение данных узла',exact=True)).to_have_value('unknown')
+    expect(form.get_by_label('Полость корпуса слева, см³',exact=True)).to_have_value('')
+    expect(form.get_by_label('Состояние: Отвод старой смазки',exact=True)).to_have_value('unknown')
+    expect(form).to_contain_text('Связь: не подтверждена')
+    form.get_by_label('Конструкция узла',exact=True).select_option('bare')
     # P2-B: one actual assembly, explicit side/ring paths, independent capacities.
-    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
     page.get_by_role('button',name='Снять выбор',exact=True).click()
     page.get_by_label('Поиск метода',exact=True).fill('Q-HOUSING-')
     form=page.locator('.assembly-form')
@@ -394,7 +408,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
     expect(preview).to_have_count(0)
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):

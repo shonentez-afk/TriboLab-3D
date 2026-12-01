@@ -10,6 +10,7 @@ from .units import StrictModel
 from .multicalc import Bearing,Grease,verify_report,BEARINGS,GREASES
 from .protocol import canonical,parse
 from .assembly import Assembly,TEMPLATES
+from .oem_catalog import housing_references
 
 class SaveReport(StrictModel):
     name:str=Field(min_length=1,max_length=100)
@@ -55,7 +56,7 @@ class EngineeringStore:
         return {**row,'report':s}
     def catalog(self):
         with self.connect() as c:rows=[dict(r) for r in c.execute('SELECT * FROM catalog ORDER BY created DESC,id DESC LIMIT 500')]
-        return {'bearing':BEARINGS,'grease':GREASES,'assembly_templates':TEMPLATES,'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
+        return {'bearing':BEARINGS,'grease':GREASES,'assembly_templates':TEMPLATES,'oem_housings':housing_references(),'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
     def save_catalog(self,p:SaveCatalog):
         data=normalized(p);r=dict(id=str(uuid4()),kind=p.kind,created=datetime.now(timezone.utc).isoformat())
         with self.connect() as c:c.execute('INSERT INTO catalog VALUES(?,?,?,?)',(*r.values(),canonical(data).decode()))
