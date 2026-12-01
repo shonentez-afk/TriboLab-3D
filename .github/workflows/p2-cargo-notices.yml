@@ -1,0 +1,32 @@
+name: P2 exact Cargo notice recovery
+on:
+  push:
+    branches: ['feature/**', main]
+    paths:
+      - 'tools/supply_chain/recover_notices.py'
+      - 'tools/supply_chain/test_recover_notices.py'
+      - '.github/workflows/p2-cargo-notices.yml'
+      - 'apps/desktop/src-tauri/Cargo.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact source identity guard tests
+        working-directory: tools/supply_chain
+        run: python -m unittest -v test_recover_notices
+      - name: Recover original notices from checksum-bound source releases
+        run: python tools/supply_chain/recover_notices.py --output recovered-notices
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-cargo-notice-evidence
+          path: recovered-notices/
+          if-no-files-found: warn
