@@ -17,6 +17,13 @@ class UnitAuditTests(unittest.TestCase):
     def test_dimensioned_formula_mismatch(self):
         self.assertAlmostEqual(independent(BASE)['independent_value'],41.4)
         with self.assertRaises(AssertionError):independent({**BASE,'actual_value':41.5})
+    def test_no_silent_active_coverage_gap(self):
+        with self.assertRaises(AssertionError):independent({**BASE,'method_id':'UNKNOWN-ACTIVE'})
+        self.assertIsNone(independent({**BASE,'actual_status':'blocked_source','actual_value':None}))
+    def test_manual_transfer_distinct_from_formula(self):
+        b=deepcopy(BASE);b['method_id']='Q-OEM-RELUBE';b['input']['methods'][0]['params']['value']=41.4
+        self.assertEqual(independent(b)['check_type'],'manual_source_transfer')
+        with self.assertRaises(AssertionError):independent({**b,'actual_value':42.})
     def test_conversion_contract(self):
         self.assertGreater(len(conversions()),100)
 if __name__=='__main__':unittest.main()

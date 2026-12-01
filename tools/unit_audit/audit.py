@@ -142,6 +142,13 @@ def conversions():
     # vs rpm, or calendar days vs operating hours; semantics stay explicit.
     return checked
 
+# These are deliberately separated from formula reconstruction. A pass-through
+# checks quantity/value preservation, NOT the OEM result or its nomogram.
+MANUAL_VALUE={
+    'Q-FAG-LIMITED':'value','Q-OEM-INITIAL':'value','Q-OEM-RELUBE':'value',
+    'Q-OEM-SEAL':'value','Q-TIMKEN-RESULT':'value','T-OEM-RELUBE':'value',
+    'T-NACHI':'base_interval',
+}
 def independent(m):
     """Dimensionful equations for selected non-blocked cards.
     All numbers come from the supplied fixture or explicit known arithmetic,
@@ -155,9 +162,25 @@ def independent(m):
     def f(k):return quantity(p[k],'%').to('dimensionless')
     def x(k,u):return quantity(p[k],u)
     v=None
+    mode='dimensional_formula'
+    def ratio(q):return q.to('dimensionless').magnitude
+    def temp_from_zero(floor=None):
+        # Empirical fits are specified with numerical Celsius relative to
+        # 0 °C. Do not silently substitute absolute Kelvin.
+        t=quantity(inp['temperature_c'],'degC')
+        if floor is not None:t=quantity(max(floor,t.magnitude),'degC')
+        return (t-Q(0,'degC')).to('kelvin')
+    def half_factor(reference,allow_cold=False):
+        delta=ratio((quantity(inp['temperature_c'],'degC')-Q(reference,'degC'))/Q(15,'delta_degC'))
+        return 2**(-delta) if delta>=0 else (min(2,2**(-delta)) if allow_cold else 1)
+    def stle_base():
+        return Q(14e6,'hour*revolution/minute*millimeter**0.5')/(n*d**.5)-Q(4,'hour/millimeter')*d
     mass_coeff={'Q-SKF-SIDE':.005,'Q-SKF-RING':.002,'Q-SKF-SEALED-SRB':.0015,
                 'Q-NKE-W':.002,'Q-NKE-M':.003,'Q-NKE-Y':.004,'Q-FAG-STANDSTILL':.01}
-    if mid in mass_coeff:v=Q(mass_coeff[mid],'gram/millimeter**2')*D*B
+    if mid in MANUAL_VALUE:
+        v=x(MANUAL_VALUE[mid],m['output_unit'])
+        mode='manual_source_transfer'
+    elif mid in mass_coeff:v=Q(mass_coeff[mid],'gram/millimeter**2')*D*B
     elif mid=='Q-NACHI-RELUB':v=Q(.005,'gram/millimeter**2')*D*x('inner_width','mm')
     elif mid=='Q-SKF-VOL':v=pi/4*B*(D**2-d**2)-x('mass_kg','kg')/Q(7.8,'gram/centimeter**3')
     elif mid in ('Q-HOUSING-SIDE','Q-HOUSING-RING'):
@@ -208,29 +231,92 @@ def independent(m):
     elif mid=='T-JTEKT-MANUAL':v=x('base_interval','h')*p['a']
     elif mid=='L-SKF-GPF':v=x('base_interval','h')*p['load_factor']
     elif mid=='L-SKF-GPF-L1':v=x('l10','h')/2.7
-    if v is None:return None
+    elif mid in ('Q-FAG','Q-NSK-SAF','Q-KLUBER'):
+        c={'week':.002,'month':.003,'year':.004,'conservative':.005,'special':.001}[p['period']]
+        unit='centimeter**3' if mid=='Q-KLUBER' else 'gram'
+        v=Q(c,unit+'/millimeter**2')*D*B
+    elif mid=='Q-KLUBER-STANDSTILL':v=Q(.01,'centimeter**3/millimeter**2')*D*B
+    elif mid in ('Q-NACHI-INIT','Q-NACHI-INIT-CONVERT'):
+        k=900 if b['family'] in ('ball','angular','self_aligning') else 350
+        v=Q(1/k,'gram/millimeter**2.5')*d**2.5
+        if mid.endswith('CONVERT'):v=v*rho()/Q(.9,'gram/centimeter**3')
+    elif mid in ('Q-SNR-INIT','Q-SNR-INIT-VOLUME'):
+        unit='gram' if mid=='Q-SNR-INIT' else 'centimeter**3'
+        v=Q(.005,unit+'/millimeter**2')*D*B*(1.2 if p['increase']=='plus20' else 1)
+    elif mid in ('L-NSK-GENERAL','L-NSK-WIDE','L-NACHI'):
+        r=max(.25,ratio(n/x('nmax','rpm')))
+        if mid=='L-NACHI':
+            t=temp_from_zero(30)
+            exponent=ratio(Q(.018*r-.025,'1/kelvin')*t)-2.77*r+6.3
+        else:
+            a,beta,c,e=(6.54,2.6,.025,.012) if mid.endswith('GENERAL') else (6.12,1.4,.018,.006)
+            exponent=a-beta*r-ratio(Q(c-e*r,'1/kelvin')*temp_from_zero(70))
+        v=Q(10**exponent,'hour')
+    elif mid=='L-JTEKT':
+        ndm=max(n*(D+d)/2,Q(125000,'rpm*millimeter'))
+        load=max(.04,p['load_ratio'])
+        exponent=(6.10-ratio(Q(4.4e-6,'1/(revolution/minute*millimeter)')*ndm)
+                  -3.125*(load-.04)-ratio((Q(.021,'1/kelvin')-Q(1.8e-8,'1/(revolution/minute*millimeter*kelvin)')*ndm)*temp_from_zero(50)))
+        v=Q(10**exponent,'hour')
+    elif mid=='PLAN-SKF-RENEW':v=Q(max(0,p['limit']-p['done']),'dimensionless')
+    elif mid in ('T-GFT-INTERVAL','T-GFT-KLUBER'):
+        v=x('f10','h')*prod(p[k] for k in ('f1','f2','f5','f6'))
+        if mid=='T-GFT-INTERVAL':v=v*f('fraction')
+    elif mid=='T-KLUBER-F10Q':
+        v=x('f10','h')*prod(p[k] for k in ('kn','kb','f1','f2','f3','f4','f5','f6'))
+    elif mid=='T-NSK':v=x('base_interval','h')*half_factor(70)*p['kp']
+    elif mid=='T-NTN-MANUAL':
+        delta=ratio((quantity(inp['temperature_c'],'degC')-Q(80,'degC'))/Q(10,'delta_degC'))
+        v=x('base_interval','h')*(2/3)**max(0,delta)
+    elif mid in ('T-SCHAEFFLER','T-SCHAEFFLER-LIFE'):
+        v=x('base_interval','h')*prod(p[k] for k in ('kt','kp','kr','ku','ks'))
+        if mid=='T-SCHAEFFLER':v=v*.5
+    elif mid=='T-SKF':
+        v=x('base_interval','h')*half_factor(70,p['allow_cold_extension']=='yes' and b['family']!='thrust')*p['environment_factor']
+    elif mid=='T-SKF-CHECKED':
+        full=p['row']=='cyl_full'
+        ft=half_factor(70,p['cold_extension']=='yes' and not full and b['family']!='thrust')
+        v=x('base_interval','h')*ft*p['environment_factor']*(.5 if p['orientation']=='vertical' else 1)*(.5 if d>Q(300,'mm') else 1)*(.5 if p['cage_reduction']=='yes' else 1)*(.1 if full else 1)
+    elif mid=='T-SKF-PRECISION-MANUAL':v=x('base_interval','h')*prod(p['c'+str(i)] for i in range(1,9))
+    elif mid=='T-STLE':
+        factor={'ball':10,'cylindrical':5,'spherical':1}[b['family']]
+        v=stle_base()*factor*prod(p[k] for k in ('f_temp','f_dust','f_moisture','f_vibration','f_position'))
+    elif mid=='T-STLE-CATEGORIES':
+        fd={'ball':10,'cylindrical':5,'needle':5,'tapered':1,'spherical':1}[b['family']]
+        th=x('housing_temp','°C')
+        ft=1 if th<Q(65.6,'degC') else .5 if th<Q(79.4,'degC') else .2 if th<Q(93.3,'degC') else .1
+        fc={'light_nonabrasive':1,'heavy_nonabrasive':.7,'light_abrasive':.4,'heavy_abrasive':.2}[p['dust']]
+        fm={'below80':1,'80to90':.7,'condensation':.4,'water':.1}[p['moisture']]
+        velocity=x('peak_vibration','mm/s')
+        fv=1 if velocity<Q(5.08,'millimeter/second') else .6 if velocity<Q(10.16,'millimeter/second') else .3
+        fp={'horizontal':1,'45deg':.5,'vertical':.3}[p['orientation']]
+        v=stle_base()*fd*ft*fc*fm*fv*fp
+    if v is None:raise AssertionError(mid+' active result has no independent check')
     value=v.to(ALIASES[m['output_unit']]).magnitude
     close(value,m['actual_value'],mid,rel=1e-9,abs_=1e-7)
     return dict(method_id=mid,unit=m['output_unit'],independent_value=value,engine_value=m['actual_value'],
-                input_semantics='canonical fixture; algebraic dimensional check only')
+                check_type=mode,input_semantics='canonical fixture; manual transfer or algebraic dimensional check only')
 
 def audit(evidence):
     methods=evidence['methods']
     if evidence['count']!=100 or len(methods)!=100 or len({m['method_id'] for m in methods})!=100:
         raise AssertionError('Unexpected method inventory')
     contracts=[unit_contract(m) for m in methods]
-    dimensional=[r for m in methods if (r:=independent(m)) is not None]
+    checks=[r for m in methods if (r:=independent(m)) is not None]
+    dimensional=[r for r in checks if r['check_type']=='dimensional_formula']
+    manual=[r for r in checks if r['check_type']=='manual_source_transfer']
+    assert len(checks)==89 and len(dimensional)==82 and len(manual)==7
     conv=conversions()
-    return dict(schema='tribolab-unit-audit/1',pint_version=version('pint'),revision='p2-0.2.0-dev5',
+    return dict(schema='tribolab-unit-audit/2',pint_version=version('pint'),revision='p2-0.2.0-dev5',
                 method_contracts=len(contracts),numeric_field_contracts=sum(len(c['numeric_fields']) for c in contracts),
                 blocked=sum(c['status']=='blocked_source' for c in contracts),
-                independent_formula_checks=len(dimensional),conversion_checks=len(conv),
-                contracts=contracts,independent_formulas=dimensional,conversions=conv,
-                scope='QA-only; unit metadata and selected independent dimensional algebra, not all empirical formulas or physical validation; no passport revision changes')
+                active_output_checks=len(checks),independent_formula_checks=len(dimensional),manual_source_transfer_checks=len(manual),conversion_checks=len(conv),
+                contracts=contracts,independent_formulas=dimensional,manual_source_transfers=manual,conversions=conv,
+                scope='QA-only; dimensional formula reproduction or manual value transfer for every active fixture. Not independent original-source, applicability, nomogram or physical validation; no passport revision changes')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--evidence',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     result=audit(json.loads(a.evidence.read_text(encoding='utf-8')))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8')
-    print('Pint QA:',result['method_contracts'],'cards;',result['numeric_field_contracts'],'numeric fields;',result['independent_formula_checks'],'independent formulas;',result['conversion_checks'],'conversions')
+    print('Pint QA:',result['method_contracts'],'cards;',result['numeric_field_contracts'],'numeric fields;',result['independent_formula_checks'],'dimensional formulas;',result['manual_source_transfer_checks'],'manual transfers;',result['conversion_checks'],'conversions')
