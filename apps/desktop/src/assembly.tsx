@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useMemo,useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Assembly,AssemblyFamily,Port,PortRoute,PortState,Method,CalcInput,AssemblyTemplate,Bearing,Result} from './types';
 import {BearingScene} from './scene';
@@ -50,8 +50,8 @@ export function illustrationFor(m:Method|undefined,a:Assembly,result?:Result){
 }
 export type SharedIllustrationView={camera:CameraState;onCamera:(v:CameraState)=>void;cut:boolean;outer:boolean;playing:boolean};
 export function MethodIllustration({method,input,result,sharedView,diagnosticDownload}:{method:Method|undefined;input:CalcInput;result?:Result;sharedView?:SharedIllustrationView;diagnosticDownload?:(name:string,data:string,mime:string)=>void}){
- const a=input.assembly??emptyAssembly(), b=input.bearing;
- const info=illustrationFor(method,a,result); const [localCamera,setLocalCamera]=useState<CameraState>({yaw:.85,pitch:.42,zoom:4.7}),[localCut,setCut]=useState(true),[localOuter,setOuter]=useState(true),[localPlaying,setPlaying]=useState(false);
+ const a=useMemo(()=>input.assembly??emptyAssembly(),[input.assembly]), b=input.bearing;
+ const info=useMemo(()=>illustrationFor(method,a,result),[method,a,result]); const [localCamera,setLocalCamera]=useState<CameraState>({yaw:.85,pitch:.42,zoom:4.7}),[localCut,setCut]=useState(true),[localOuter,setOuter]=useState(true),[localPlaying,setPlaying]=useState(false);
  const camera=sharedView?.camera??localCamera,setCamera=sharedView?.onCamera??setLocalCamera,cut=sharedView?.cut??localCut,outer=sharedView?.outer??localOuter,playing=sharedView?.playing??localPlaying;
  const D=b.outer_mm,d=b.bore_mm,B=b.width_mm;
  const valid=D!=null&&d!=null&&B!=null&&D>d&&d>0&&B>0&&[D,d,B].every(Number.isFinite);
@@ -59,8 +59,10 @@ export function MethodIllustration({method,input,result,sharedView,diagnosticDow
  const route=confirmedRoute&&confirmedRoute!=='unknown'&&confirmedRoute!=='side'?confirmedRoute as PortRoute:info.route;
  const state=route==='unknown'?'unknown':a.ports[route]?.state??'unknown';
  const pathShown=route==='unknown'?'Маршрут не выбран':state==='plugged'?'Заглушенный вход: '+routeNames[route]:state==='installed'&&a.ports[route as PortRoute]?.reference.trim()&&!info.hypothetical&&(!result||result.scene?.route===route)?'Подтверждён вводом: '+routeNames[route]:'Условный пример: '+routeNames[route];
- const fills=result?.status==='conditional'?result.scene?.zone_fills??{}:{};
- const drawAssembly:Assembly=info.hypothetical?{...emptyAssembly(),family:info.family}:a;
+ // Keep geometry inputs referentially stable while orbiting/zooming either
+ // view. BearingScene's rebuild effect depends on assembly and zoneFills.
+ const fills=useMemo(()=>result?.status==='conditional'?result.scene?.zone_fills??{}:{},[result]);
+ const drawAssembly:Assembly=useMemo(()=>info.hypothetical?{...emptyAssembly(),family:info.family}:a,[a,info.hypothetical,info.family]);
  return <section className="panel method-illustration" data-testid="method-illustration" data-template={info.family} data-route={route} data-linked={String(!!sharedView)} data-camera-yaw={camera.yaw} data-camera-pitch={camera.pitch} data-camera-zoom={camera.zoom} data-cut={String(cut)} data-outer={String(outer)} data-playing={String(playing)}><div className="sectionhead"><h2>3D-иллюстрация · {result?.method_id||method?.id||'размеры'}</h2><span className="tag">{sceneName[info.group]||info.group}</span></div>
  <p className="notice">{familyNames[info.family]}. {info.missingHousing?'Метод требует корпуса: пока показан только условный образец, выберите фактический узел. ':''}{pathShown}. {Object.entries(drawAssembly.ports).some(([,p])=>p?.reference.trim()&&p.position_mm&&p.axis)?'Для точек с указанными координатами и осью использован ввод из карточки; остальные расположены условно. ':'Положение тавотниц и отвода условное: координаты и ось не подтверждены. '}Пунктир — условная трасса канала, не CFD и не измерение объёма.</p>
  {valid&&info.group!=='future_research'?<BearingScene label={'Иллюстрация '+(result?.method_id||method?.id||'узла')} diagnosticDownload={diagnosticDownload} input={{designation:b.designation,bore_mm:d!,outer_mm:D!,width_mm:B!,initial_mass_g:0,density_g_cm3:1,capacity_cm3:1,rpm:Math.max(0,input.rpm??0),temperature_c:input.temperature_c??20,serviceable:b.serviceable===true,open_bearing:b.construction==='open',side_possible:b.side===true,ring_possible:b.ring===true}} fill={fills.bearing_internal??null} zoneFills={fills} cut={cut} outer={outer} playing={playing} camera={camera} onCamera={setCamera} assembly={drawAssembly} route={route} family={b.family} automatic={info.group==='automatic_feed'} sealed={b.construction==='sealed'||info.group==='sealed_bearing'}/>:<p className="muted">Для отображения нужны корректные габариты подшипника и поддерживаемая задача G1.</p>}

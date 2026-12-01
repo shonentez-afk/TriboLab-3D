@@ -28,3 +28,6 @@
 
 /* UX-5: keep the current node, teaching stand and independent reports distinct. */
 .comparison-sha{overflow-wrap:anywhere;word-break:break-all}.comparison-table{min-width:650px}.comparison-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-input-table{min-width:650px;table-layout:fixed}.scenario-input-table th:first-child{width:20%}.scenario-input-table th:last-child{width:16%}.scenario-input-table pre{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:0}.scenario-input-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-card .scenario-result{overflow-wrap:anywhere}.stand-tabs .actions{margin-top:0}.stand-tabs button[aria-pressed=true]{border-color:#1b7779}.compare-chart b{overflow-wrap:anywhere}.compare-row span{overflow-wrap:anywhere}.scenario-card .confirm{min-width:0}
+
+/* Keep navigation reachable on short desktop windows with the extra workspace. */
+.shell>aside{overflow-y:auto;min-height:0}.shell>aside .nav{flex-shrink:0}@media(max-width:860px){.shell>aside{overflow-y:visible}}
