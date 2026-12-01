@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribolab-foundation"
-version = "0.1.0.dev1"
+version = "0.1.0.dev2"
 requires-python = ">=3.12,<3.14"
 dependencies = ["pydantic>=2.10,<3"]
 
 [project.scripts]
 tribolab-sidecar = "tribolab.protocol:main"
 tribolab-schema = "tribolab.schema:main"
+tribolab-stand = "tribolab.local_app:main"
 
 [tool.setuptools.packages.find]
 where = ["engine"]
@@ -22,3 +23,6 @@ test = ["pytest>=8,<10"]
 pythonpath = ["engine"]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.setuptools.package-data]
+tribolab = ["static/*.html", "static/*.css", "static/*.js"]

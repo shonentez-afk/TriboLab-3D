@@ -1,0 +1,2 @@
+# Tested local runtime. Not a complete transitive lock or offline wheelhouse.
+pydantic==2.13.5

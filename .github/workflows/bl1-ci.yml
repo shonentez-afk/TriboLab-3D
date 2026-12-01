@@ -1,4 +1,4 @@
-name: BL1 foundation smoke
+name: BL1 functional stand
 on:
   push:
     branches: [main, 'feature/**']
@@ -7,12 +7,14 @@ on:
 permissions:
   contents: read
 jobs:
-  smoke:
+  verification:
+    name: Foundation and browser (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     env:
       PYTHONPATH: engine
       PYTHONUTF8: '1'
@@ -24,13 +26,73 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install 'pydantic>=2.10,<3' 'pytest>=8,<10'
-      - run: python -m pytest -q
-      - run: npx --yes --package typescript@5.9.3 tsc -p packages/contracts/tsconfig.json
-      - run: python -c "from pathlib import Path; Path('artifacts').mkdir(exist_ok=True)"
-      - run: python -m tribolab.schema > artifacts/schema.json
-      - run: python examples/demo.py > artifacts/demo.json
-      - uses: actions/upload-artifact@v4
+      - name: Install pinned prototype dependencies
+        run: python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
+      - name: Python tests
+        run: python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: TypeScript contract and JavaScript syntax
+        shell: bash
+        run: |
+          npx --yes --package typescript@5.9.3 tsc -p packages/contracts/tsconfig.json
+          node --input-type=module --check < engine/tribolab/static/app.js
+          node --input-type=module --check < engine/tribolab/static/scene.js
+      - name: Schema and demo
+        run: |
+          python -m tribolab.schema > artifacts/schema.json
+          python examples/demo.py > artifacts/demo.json
+      - name: Install Chromium and Linux dependencies
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium on Windows
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+      - name: Source browser E2E
+        run: python scripts/e2e_stand.py --output artifacts/source-browser
+      - name: Build Python wheel
+        run: python -m pip wheel . --no-deps -w artifacts/wheel
+      - name: Save dependency inventory
+        run: python -m pip freeze > artifacts/dependencies.txt
+      - name: Build Windows portable executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install pyinstaller==6.16.0
+          python -m PyInstaller --clean --noconfirm --onedir --name TriboLab3D --paths engine --add-data 'engine/tribolab/static:tribolab/static' scripts/run_stand.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item docs/PORTABLE_WINDOWS_RU.md dist/TriboLab3D/README_RU.md
+      - name: Test packaged Windows EXE with Cyrillic database path
+        if: runner.os == 'Windows'
+        run: python scripts/e2e_stand.py --exe dist/TriboLab3D/TriboLab3D.exe --output artifacts/portable-browser
+      - name: Collect verified Windows portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/TriboLab3D -DestinationPath artifacts/TriboLab3D_BL1_dev2_Windows_x64.zip
+          (Get-FileHash artifacts/TriboLab3D_BL1_dev2_Windows_x64.zip -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_BL1_dev2_Windows_x64.sha256
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: bl1-foundation-${{ matrix.os }}
-          path: artifacts/
+          name: bl1-diagnostics-${{ matrix.os }}
+          path: |
+            artifacts/pytest.xml
+            artifacts/source-browser/
+            artifacts/portable-browser/
+            artifacts/schema.json
+            artifacts/demo.json
+            artifacts/dependencies.txt
+          if-no-files-found: warn
+      - name: Upload verified wheel
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bl1-wheel-${{ matrix.os }}
+          path: artifacts/wheel/
+          if-no-files-found: error
+      - name: Upload tested Windows portable package
+        if: success() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TriboLab3D-BL1-dev2-Windows-x64
+          path: artifacts/TriboLab3D_BL1_dev2_Windows_x64.*
+          if-no-files-found: error
