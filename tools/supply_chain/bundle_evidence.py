@@ -12,8 +12,10 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import tomllib
 from audit import ROOT,digest,pins,normal,save
+from recover_notices import main as recover_exact_notices, TARGETS
 
 DESKTOP=ROOT/'apps/desktop'
 TAURI=DESKTOP/'src-tauri'
@@ -67,8 +69,10 @@ class Notices:
                               evidence_status='original_notice_collected' if records else 'text_missing_review_required'))
     def index(self):
         rows=sorted(self.rows,key=lambda r:(r['ecosystem'],r['name'],r['version'],r['scope']))
-        return dict(schema='tribolab-third-party-evidence/1',count=len(rows),with_original_notices=sum(bool(r['notice_files']) for r in rows),
+        return dict(schema='tribolab-third-party-evidence/2',count=len(rows),with_original_notices=sum(bool(r['notice_files']) for r in rows),
                     notice_file_count=sum(len(r['notice_files']) for r in rows),
+                    release_bound_recoveries=sum('source_recovery' in r for r in rows),
+                    source_availability_review_required=[r['name'] for r in rows if r.get('source_recovery',{}).get('source_availability_review_required')],
                     gaps=[dict(ecosystem=r['ecosystem'],name=r['name'],version=r['version'],reason='missing text or declaration')
                           for r in rows if not r['notice_files'] or not r['declared_license']],
                     components=rows,legal_approval=False,
@@ -117,12 +121,38 @@ def prepare(output):
         if ident in seen:continue
         seen.add(ident)
         pending.extend(d['pkg'] for d in nodes[ident]['deps'] if any(k['kind'] is None for k in d['dep_kinds']))
-    for ident in sorted(seen-{root}):
-        p=pkgs[ident]
-        if not str(p.get('source') or '').startswith('registry+'):raise ValueError('Unexpected nonregistry Cargo package')
-        base=Path(p['manifest_path']).parent
-        out.record('cargo',p['name'],p['version'],p.get('license'),'Windows normal dependency graph, not exact static linkage',base,
-                   root_notices(base,p.get('license_file')),p.get('repository') or p.get('source'))
+    # Independent recovery uses the Cargo.lock archive SHA, exact upstream
+    # commit, and accepted original-text SHA. Only the five reviewed versions
+    # receive this additional evidence, with original provenance preserved.
+    with tempfile.TemporaryDirectory(prefix='tribolab-cargo-notices-') as td:
+        recovered_base=Path(td)
+        recovered={(r['name'],r['version']):r for r in recover_exact_notices(recovered_base)}
+        recovered_used=set()
+        for ident in sorted(seen-{root}):
+            p=pkgs[ident]
+            if not str(p.get('source') or '').startswith('registry+'):raise ValueError('Unexpected nonregistry Cargo package')
+            base=Path(p['manifest_path']).parent
+            key=(p['name'],p['version'])
+            paths=root_notices(base,p.get('license_file'))
+            if key not in recovered:
+                out.record('cargo',p['name'],p['version'],p.get('license'),'Windows normal dependency graph, not exact static linkage',base,
+                           paths,p.get('repository') or p.get('source'))
+                continue
+            row=recovered[key]
+            if p.get('license')!=row['declared_license']:raise ValueError('Recovered notice license identity drift')
+            stage=recovered_base/(p['name']+'-'+p['version'])
+            files=[stage/f['file'] for f in row['files']]+[stage/'provenance.json']
+            # Preserve package-local notices too if future packaging includes
+            # them; do not silently prefer our recovered texts over originals.
+            for f in paths:
+                dst=stage/'package-original'/f.relative_to(base)
+                dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(f,dst);files.append(dst)
+            out.record('cargo',p['name'],p['version'],p.get('license'),'Windows normal dependency graph; exact release-bound supplemental notices, not linkage proof',stage,
+                       files,row['repository']+'/tree/'+row['commit'])
+            out.rows[-1]['source_recovery']=row
+            out.rows[-1]['evidence_status']='release_bound_notice_collected'
+            recovered_used.add(key)
+        if recovered_used!=set(TARGETS):raise ValueError('Reviewed recovered notice set no longer matches runtime graph; review dependency change')
     index=out.index()
     save(NOTICE/'notice-index.json',index)
     (NOTICE/'README.txt').write_text(
@@ -213,6 +243,8 @@ def verify(installed,setup,output):
     index=json.loads((NOTICE/'notice-index.json').read_text(encoding='utf-8'))
     v['notice_components']=index['count'];v['notice_review_gaps']=len(index['gaps'])
     v['notice_files']=index['notice_file_count'];v['legal_approval']=False
+    v['release_bound_recoveries']=index['release_bound_recoveries']
+    v['source_availability_review_required']=index['source_availability_review_required']
     # Verify each notice inside the build index, not just tree-to-tree match.
     for r in index['components']:
         for f in r['notice_files']:

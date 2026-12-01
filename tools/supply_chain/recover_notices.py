@@ -25,6 +25,15 @@ TARGETS={
  ('webview2-com-sys','0.39.1'):('wravery/webview2-rs','MIT','crates/bindings'),
  ('webview2-com-macros','0.8.1'):('wravery/webview2-rs','MIT','crates/callback-macros'),
 }
+# Independently recovered and SHA/CRC-checked artifact 15462513709
+# (Actions 46599738327). Do not silently refresh these accepted identities.
+ACCEPTED={
+ ('alloc-stdlib','0.3.0'):('0a81fd6928ea3b33c8cd484aa4575d50ffb98012',{'UPSTREAM-LICENSE.txt':'c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae'}),
+ ('selectors','0.41.0'):('34d25f741765a0bdb894f8271852e633299352d8',{'SOURCE-NOTICE.txt':'766674381e88a468d55e07de3596987391cf0e8beebe51baf4fddf11078785b3','MPL-2.0.txt':'3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04'}),
+ ('webview2-com','0.39.1'):('edc2caf886175ccaebe86078c9cfe1ae2a187328',{'UPSTREAM-LICENSE.txt':'0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73'}),
+ ('webview2-com-sys','0.39.1'):('edc2caf886175ccaebe86078c9cfe1ae2a187328',{'UPSTREAM-LICENSE.txt':'0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73'}),
+ ('webview2-com-macros','0.8.1'):('dffa41a8a46d3f5565eefbff2de57d38d399f158',{'UPSTREAM-LICENSE.txt':'0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73'}),
+}
 REGISTRY='registry+https://github.com/rust-lang/crates.io-index'
 MPL_URL='https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt'
 MAX_ARCHIVE=64*1024*1024
@@ -83,6 +92,15 @@ def store(path,raw,url,role):
     path.write_bytes(raw)
     return dict(file=path.name,sha256=sha256(raw).hexdigest(),size_bytes=len(raw),source_url=url,role=role)
 
+def verify_accepted(row):
+    key=(row['name'],row['version'])
+    if key not in ACCEPTED:raise ValueError('Unreviewed release')
+    commit,files=ACCEPTED[key]
+    actual={f['file']:f['sha256'] for f in row['files']}
+    if row['commit']!=commit or len(actual)!=len(row['files']) or files!=actual:
+        raise ValueError('Exact accepted upstream notice identity drift: '+row['name'])
+    return row
+
 def main(output):
     lock=tomllib.loads((ROOT/'apps/desktop/src-tauri/Cargo.lock').read_text(encoding='utf-8'))
     rows=[]
@@ -118,10 +136,12 @@ def main(output):
             if license_id=='BSD-3-Clause' and b'Redistribution and use' not in raw:raise ValueError('Unexpected BSD text')
             row['files'].append(store(base/'UPSTREAM-LICENSE.txt',raw,upstream+'LICENSE','original_upstream_license_at_release_commit'))
             row['scope']='Original root license bound to verified release commit, not full redistribution approval'
+        verify_accepted(row)
         save(base/'provenance.json',row);rows.append(row)
         print(name,version,commit,len(row['files']),'texts verified')
     save(output/'recovery-index.json',dict(schema='tribolab-cargo-notice-recovery/1',count=len(rows),records=rows,legal_approval=False))
     print('Exact-version notice recovery completed; legal approval remains false')
+    return rows
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);a=p.parse_args();main(a.output.resolve())
