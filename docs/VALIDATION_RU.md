@@ -1,4 +1,8 @@
 # Verification, validation and uncertainty
+
+## Dev4 regression gate
+202 local pytest: 181 previous +21 assembly; exact dev3 replay fixture, 216/198g control and distinct route, unknown/plugged/prepared/missing state, volume mismatch, wrong bearing, seal vs bearing, purge escape, catalogue round-trip, tamper and stdio. Added E2E archive synchronization and housing route switch, canvas screenshot difference, plugged input calculation block, catalogue. CI https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791; source/actual native not yet accepted. No claims of physical volume/flow validation.
+
 Цель — не абсолютная точность, а подтверждённая область использования каждой модели. Уровни L1/L2/L3 не являются автоматическими уровнями достоверности.
 
 ## V&V

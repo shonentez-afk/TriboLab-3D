@@ -1,5 +1,9 @@
 # Архитектура TriboLab 3D — проект ADR-001
 
+## Dev4 assembly context
+Assembly/BearingRef/Port context added (semantic fields, explicit evidence, capacity/route guards), method registry still dev3, report p2-0.2.0-dev4 with assembly and scene. Legacy dev1/dev2/dev3 exact replay when no assembly. New UI always passes context. Six own housing templates, bare/unknown, Three.js rendering is independent of calculation. Same SQLite catalogue store, new kind assembly, JSON batch validation. CAD and exact geometry in P3. No new native HTTP/API. CI https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791.
+
+
 ## Целевой формат
 Windows x64 offline-first, Web Lite позднее, Research как опциональный внешний worker Linux/WSL2. Один пользователь, локальное хранение; нет обязательного облака, CUDA, платного API. UI на русском, локализация en предусмотрена. Целевой тестовый ПК Ryzen 7 8745HS/Radeon 780M/32 GB; подтвердить измерениями.
 

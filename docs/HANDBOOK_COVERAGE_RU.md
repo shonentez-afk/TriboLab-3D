@@ -1,5 +1,9 @@
 # Матрица покрытия методички — P2-A dev3
 
+## P2-B dev4 implementation status
+Method-to-planned_scene mapping unchanged; all 100 cards now have a selectable illustration type in UI (research extensions show limitation). 6 generic housing types + bare/unknown, independent ports/zones/volumes and scene metadata. P2-A residual column remains valid, no upgrade to source-verified status. Actual rendered quality and end-to-end UI pending CI https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791; detailed variants, actual catalogue dimensions and comparison scenes OPEN. 202 local tests. Historical matrix below remains the P2-A audit.
+
+
 Источник: `Metodika_smazki_podshipnikov_illyustratsii.docx`, SHA-256 `466f4ddc74c9ed30ded7ace6c44a3437d1ad5805cb9390704cc369aa09557ff2`; сверены все 49 разделов и 31 ссылка. Исходный DOCX не публикуется. Версия реестра `p2-0.2.0-dev3`.
 
 Связь раздела с карточкой не равна полной автоматизации/научной валидации. Статусы: conditional-capable = есть алгоритм/ручная операция при подтверждённых исходных данных; blocked_source = источник/область не подтверждены либо родительская карточка без собственного алгоритма. planned_scene — обязательство P2-B, не готовая 3D-модель.

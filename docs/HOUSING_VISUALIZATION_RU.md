@@ -1,4 +1,8 @@
 # P2/P3 — иллюстративные корпуса и точки смазывания
+
+## Dev4 — implemented source subset
+Semantic Assembly/Port/BearingRef, 8 template records (6 housed + bare/unknown), selectable G1 Three.js illustration per method, shaft/bearing/ports/seals/escape, cutaway, symbolic fill fractions and route; catalog save/export/import; guards, immutable report dev4, legacy replay. 202 local pytest. Real port coordinates/axis fields accepted in JSON, template anchors currently schematic and not exact geometry. Specific OEM dimensions/models, visual QA, all special subtype representations and multiple-assembly A/B still OPEN. [CI](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791) pending native/source. Exact CAD remains P3.
+
 Дата 2026-12-01. Требование владельца: в P2 калькулятору важна корректная наглядная 3D-иллюстрация, а не производственная точность CAD. Корпуса воссоздаём собственными упрощёнными моделями на основании разрешённых габаритных данных, фотографий/схем. Обязательно учитывать пресс-маслёнки (тавотницы) и назначение каждого канала. Статус: требования и проект контракта, не реализация. Не переносить полный CAD из P3 в P2.
 
 ## Объём функционального прохода

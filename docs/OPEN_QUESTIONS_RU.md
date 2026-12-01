@@ -1,3 +1,31 @@
+# Открытые вопросы и блокеры P2 dev4
+## Текущий срез P2-B dev4 (01.12.2026)
+Код 202818acc550f4e58ad298e40933864f261f9de6, 22 Git blobs сверены побайтно. 202/202 local pytest (181 P2-A +21 P2-B), schema/compileall, TS/TSX syntax 6 файлов; wheel dev4 собран до финальной доработки зон, повторить финальный wheel в CI. [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791) запущен, frontend-lock job SUCCESS; source Windows/Linux и native пока не завершены. Не считать P2 принятым. Main неизменён.
+- P2-A dev3, код 47aa9f3: 100 карточек, 89 conditional-capable, 11 blocked_source, полная трассировка всех 49 разделов и 31 ссылки исходного DOCX (SHA256 466f4ddc74c9ed30ded7ace6c44a3437d1ad5805cb9390704cc369aa09557ff2). 181 local pytest. [46580132221](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46580132221) FAILURE: frontend-lock, Python и TS/Vite прошли, source E2E обе ОС остановились на повторном импорте dev2 (UI статус остался «Архив расчётов загружен»), native CDP E2E также failed. В dev4 переход в архив после окончания загрузки + ожидание статуса в E2E. Повторную проверку не пропускать.
+- P2-B dev4: новый Assembly/Port/BearingRef + ASSEMBLY_REV p2-0.2.0-dev4; 6 собственных G1 корпусов split/pillow/flange2/flange4/take_up/machine, bare и unknown (8 шаблонных записей). Не OEM CAD, габариты подшипника из карточки, формы корпусов типовые пропорции; конкретные каталожные габариты корпуса и специальные конструкции ещё не подтверждены. Scene binding всех 100 карточек через planned_scene; выбор метода/3D-схемы, вращение, разрез, скрытие кольца. G1 uses own Three.js mesh only, no physical solver.
+- Шесть смысловых точек side_left/side_right/ring/seal_left/seal_right/escape; state installed/plugged/prepared/not_present/unknown + reference; отдельные bearing/housing left-right/seal left-right capacities, origin/evidence, связь с обозначением/типом/d/D/B текущего подшипника; координаты и ось допускаются в JSON, графическое расположение пока условное. Установка не доказывается рисунком. Запрет несовместимых путей, заглушек и неподтверждённого отвода для соответствующих операций; неизвестный объём не равен нулю. Применимость источника и bearing flags остаются отдельными проверками. Нет автоматического подтверждения OEM. Для Q-HOUSING-SIDE/RING при заданных Vb=200/Vh=100/rho=.9 контроль 216/198 g, 100% подшипника и 40/20% полости корпуса; доли рисуются только после условно допустимого расчёта, никакого объёма из mesh. Для дозы пополнения не выводить процент заполнения без исходной массы.
+- Каталог сохранённых узлов SQLite и обмен JSON с атомарным импортом/дедупликацией; новые паспорта с assembly и scene metadata, dev1/dev2/dev3 replay прежними версиями. dev3 fixture SHA256 паспорта 72b626efc1fafa1f37740ce9749e4b75b980856909be2a44d6558fb09f442b52. 21 новый тест: границы и связи, 216/198, seal, plugged/unknown, purge outlet, no housing, сохранение, tamper, stdio. UI E2E добавлен, не подтверждён до CI и осмотра реальных скриншотов.
+- P2-A остаётся открытым: 11 blocked_source (включая 2 будущих расширения и родительские aliases), точные оригинальные страницы/единицы/номограммы, области применимости и данные OEM, полный Pint, переменные режимы/нагрузки. Полное покрытие разделов не равно автоматизации/научной валидации. Не терять [HANDBOOK_COVERAGE_RU](HANDBOOK_COVERAGE_RU.md) и список ограничений.
+- P2-B остаток: source-reviewed габариты/варианты конкретных корпусов, отдельные каналы/подтипы/точные визуальные источники, подтверждение визуального UX/3D screenshot, совместимость и P2-C A/B иллюстрации для разных сборок, расширение паспорта/экспорта. Не переносить точный CAD/STEP/IGES/геометрический объём из P3, физику P4/P5. P2-C — сравнение, графики, паспорта, сценарии и планирование; P2-D — native E2E/UX/installer/offline/AMD. Не повторять неработающий CDP без изменения подхода: официальный WebDriver/tauri-driver как отдельный gate. Не выдавать installer до полного native pass.
+
+## Список gates
+| ID | Gate | Статус |
+|---|---|---|
+| O01 | P1 baseline 46568461455 | PASS, historical portable |
+| O02 | Real Windows offline/AMD 780M | OPEN |
+| O03 | Native WebView2 E2E | dev2/dev3 CDP failed; dev4 CI pending; новый WebDriver approach необходим |
+| O04 | Locks / Pint / SBOM | npm/Cargo/runtime Python pinned; full Pint/hash wheelhouse/SBOM OPEN |
+| O05 | Method source review | matrix 49 sections, 100 cards; 11 blocked incl parent/extension; exact original scope OPEN |
+| O06 | G1 housing library | dev4 source implementation; visual QA/source dimensions/actual variants OPEN; P3 precise CAD |
+| O07 | Port geometry and evidence | semantic states/routes/capacities, origin + source, linked bearing; exact positions/rendering and more variants OPEN |
+| O08 | Research V&V/R0–R7 | P4/P5, no fake physics |
+| O09 | Archive & export | dev1/dev2/dev3 replay + dev4 Assembly; full UI repeat import CI and richer passport, .tribolab ZIP/migrations OPEN |
+| O10 | P2-A source E2E | dev3 CI failure at legacy import, dev4 sequencing correction, new CI required |
+| O11 | P2-C comparison/graphs/plan | OPEN; existing report/HTML/JSON partial |
+| O12 | Data rights/real catalogue | exact OEM catalogues, licensing and TDS conflicts OPEN |
+| O13 | Native installer | dev4 run https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791, no artifact before native E2E success |
+
+## Historical notes
 # Открытые вопросы и блокеры
 
 **Уточнение CI предыдущего кода:** [46573732635](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46573732635), code+lock 71dbc7f, завершён FAILURE: source Windows и Ubuntu SUCCESS, frontend lock SUCCESS, Tauri/NSIS build и silent install SUCCESS, installed engine stdio smoke SUCCESS, actual WebView2 E2E FAILURE (CDP unavailable, urlopen timeout); публикация проверенного setup пропущена. Предыдущий 46573548770 также завершён FAILURE на WebView2 E2E при успешных source jobs. Не считать P2 принятым. Следующий инженерный gate: исправить native E2E, не включать диагностический порт в штатную сборку; затем offline/AMD.
