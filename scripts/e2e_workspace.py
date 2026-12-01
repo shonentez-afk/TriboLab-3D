@@ -622,8 +622,99 @@ def scenario(page,output):
     assert '5530,9534' in life_number,life_number
     page.get_by_test_id('calc-actionbar').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'20-ux-closed-grease-life.png'),full_page=False)
-    page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    # UX-4: the library browses the actual registry, not a second method dataset.
+    from tribolab.multicalc import METHODS
+    with page.expect_download() as dl_before:
+        page.get_by_role('button',name='Экспорт JSON',exact=True).click()
+    before_library=output/'library-before.json';dl_before.value.save_as(str(before_library))
+    before_report=json.loads(before_library.read_text(encoding='utf-8'))
+    page.get_by_role('button',name='Реестр методов',exact=True).click()
+    library=page.get_by_test_id('method-library')
+    expect(library.get_by_test_id('library-total')).to_have_text('100')
+    expect(library.get_by_test_id('library-active')).to_have_text('89')
+    expect(library.get_by_test_id('library-blocked-count')).to_have_text('11')
+    expect(library.get_by_test_id('library-selected-count')).to_have_text('1')
+    expect(library.get_by_test_id('library-count')).to_have_text('Найдено: 100 из 100')
+    # Traverse all pages and compare IDs to the real engine; no omitted cards.
+    seen=[]
+    rows=library.get_by_test_id('library-row')
+    for index in range(10):
+        expect(library.get_by_test_id('library-page')).to_have_text(f'Страница {index+1} из 10')
+        expect(rows).to_have_count(10)
+        seen.extend(row.get_attribute('data-method-id') for row in rows.all())
+        if index<9:library.get_by_role('button',name='Следующая страница библиотеки',exact=True).click()
+    assert len(seen)==len(set(seen))==100 and set(seen)==set(METHODS)
+    expect(library.get_by_role('button',name='Следующая страница библиотеки',exact=True)).to_be_disabled()
+    reset=library.get_by_role('button',name='Сбросить фильтры',exact=True)
+    search=library.get_by_label('Поиск по библиотеке',exact=True)
+    review=library.get_by_label('Статус карточки',exact=True)
+    evidence=library.get_by_label('Дополнительная сверка',exact=True)
+    reset.click()
+    review.select_option('page_reviewed')
+    expect(library.get_by_test_id('library-count')).to_have_text('Найдено: 2 из 100')
+    reset.click();evidence.select_option('page_reviewed')
+    expect(library.get_by_test_id('library-count')).to_have_text('Найдено: 7 из 100')
+    reset.click();review.select_option('blocked_source')
+    expect(library.get_by_test_id('library-count')).to_have_text('Найдено: 11 из 100')
+    search.fill('Q-STLE-W')
+    expect(rows).to_have_count(1)
+    library.get_by_role('button',name='Открыть карточку Q-STLE-W',exact=True).click()
+    detail=library.get_by_test_id('library-detail')
+    expect(detail.get_by_test_id('library-blocked')).to_be_visible()
+    expect(detail.get_by_test_id('library-toggle-method')).to_be_disabled()
+    expect(detail.get_by_test_id('library-card-review')).to_have_text('Нет проверенного источника')
+    expect(detail.get_by_test_id('library-formula')).to_have_text(METHODS['Q-STLE-W']['formula'])
+    detail.get_by_role('button',name='Закрыть карточку',exact=True).click()
+    reset.click()
+    library.get_by_label('Семейство источника',exact=True).select_option('skf')
+    library.get_by_label('Операция в библиотеке',exact=True).select_option('relube')
+    expect(library.get_by_test_id('library-count')).to_have_text('Найдено: 3 из 100')
+    assert set(row.get_attribute('data-method-id') for row in rows.all())=={'Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'}
+    reset.click();search.fill('Q-NACHI-INIT')
+    expect(library.get_by_role('button',name='Открыть карточку Q-NACHI-INIT',exact=True)).to_be_visible()
+    library.get_by_role('button',name='Открыть карточку Q-NACHI-INIT',exact=True).click()
+    original=METHODS['Q-NACHI-INIT']
+    expect(detail.get_by_test_id('library-formula')).to_have_text(original['formula'])
+    expect(detail.get_by_test_id('library-source-locator')).to_have_text(original['source_location'])
+    expect(detail.get_by_label('Ссылка первоисточника',exact=True)).to_have_value(original['source_url'])
+    assert detail.get_by_label('Ссылка первоисточника',exact=True).get_attribute('readonly') is not None
+    expect(detail.get_by_test_id('library-fields').locator('tbody tr')).to_have_count(len(original['fields']))
+    expect(detail.get_by_test_id('library-evidence')).to_be_visible()
+    page.screenshot(path=str(output/'04-registry.png'),full_page=False)
+    page.screenshot(path=str(output/'21-ux-method-source.png'),full_page=False)
+    # Browsing alone cannot discard a valid report or alter its SHA.
+    detail.get_by_role('button',name='Открыть расчёт',exact=True).click()
+    with page.expect_download() as dl_after:
+        page.get_by_role('button',name='Экспорт JSON',exact=True).click()
+    after_library=output/'library-after.json';dl_after.value.save_as(str(after_library))
+    assert json.loads(after_library.read_text(encoding='utf-8'))==before_report
+    # Add an unconfirmed candidate explicitly; filters must not remove it or
+    # mutate the already selected life method's own parameters/confirmation.
+    page.get_by_role('button',name='Реестр методов',exact=True).click()
+    search.fill('Q-SKF-SIDE')
+    library.get_by_role('button',name='Открыть карточку Q-SKF-SIDE',exact=True).click()
+    detail.get_by_test_id('library-toggle-method').click()
+    expect(library.get_by_test_id('library-selected-count')).to_have_text('2')
+    search.fill('no-such-method')
+    expect(rows).to_have_count(0)
+    expect(detail.get_by_test_id('library-outside-filter')).to_be_visible()
+    expect(library.get_by_test_id('library-selected-count')).to_have_text('2')
+    detail.get_by_role('button',name='Открыть расчёт',exact=True).click()
+    expect(page.get_by_test_id('selected-method-Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
+    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('Условия и источник применимы к этому сценарию')).to_be_checked()
+    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('P/C · 1',exact=True)).to_have_value('0.08')
+    expect(page.locator('#results')).to_have_count(0)
+    # Opening an archived report makes selection in the library read-only.
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    page.get_by_role('button',name='Открыть паспорт').first.click()
+    expect(page.get_by_test_id('snapshot-view')).to_be_visible()
+    page.get_by_role('button',name='Реестр методов',exact=True).click()
+    search.fill('Q-FILL')
+    library.get_by_role('button',name='Открыть карточку Q-FILL',exact=True).click()
+    expect(detail.get_by_test_id('library-toggle-method')).to_be_disabled()
+    expect(detail).to_contain_text('только после явного создания черновика')
+
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
