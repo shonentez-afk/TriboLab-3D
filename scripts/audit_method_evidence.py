@@ -30,11 +30,11 @@ def main(output):
           field_specs=m['fields'],requirements=m['needs'],conditions_and_limitations=m['notes'],scene=m['planned_scene'],
           expected_status='blocked_source' if mid in BLOCKED else 'conditional',expected_value=expected,
           actual_status=r['status'],actual_value=r['value'],fixture_kind='synthetic_or_handbook_arithmetic_not_OEM_approval',
-          input=report['input'],trace=r['trace'],passport_sha256=report['sha256']))
-    payload=dict(schema='tribolab-method-evidence/1',count=len(records),active=len(records)-len(BLOCKED),
+          input=report['input'],trace=r['trace'],supplemental_outputs={k:r[k] for k in ('planning','mass_equivalent_g') if k in r and r[k] is not None},passport_sha256=report['sha256']))
+    payload=dict(schema='tribolab-method-evidence/2',count=len(records),active=len(records)-len(BLOCKED),
       blocked=len(BLOCKED),disclaimer='Arithmetic/guard coverage only; original source edition, legal reuse and physical applicability are not certified by passing tests.',methods=records)
     (output/'method-evidence.json').write_bytes(canonical(payload))
-    cols=['method_id','name','card_revision','handbook_sections','scope','source_url','source_locator_as_recorded','source_review','supplemental_source_evidence','source_edition_scope_status','formula','result_kind','basis','output_unit','field_specs','requirements','conditions_and_limitations','expected_status','expected_value','actual_status','actual_value','passport_sha256']
+    cols=['method_id','name','card_revision','handbook_sections','scope','source_url','source_locator_as_recorded','source_review','supplemental_source_evidence','source_edition_scope_status','formula','result_kind','basis','output_unit','field_specs','requirements','conditions_and_limitations','expected_status','expected_value','actual_status','actual_value','supplemental_outputs','passport_sha256']
     with (output/'method-evidence.csv').open('w',encoding='utf-8-sig',newline='') as stream:
         writer=csv.DictWriter(stream,fieldnames=cols,extrasaction='ignore',delimiter=';')
         writer.writeheader()

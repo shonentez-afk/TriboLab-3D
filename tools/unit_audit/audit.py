@@ -9,7 +9,7 @@ unit convention for checking the formula, NOT evidence of OEM applicability.
 import argparse
 from importlib.metadata import version
 import json
-from math import isclose,isfinite,pi,prod
+from math import ceil,floor,isclose,isfinite,pi,prod
 from pathlib import Path
 import sys
 import pint
@@ -297,21 +297,90 @@ def independent(m):
     return dict(method_id=mid,unit=m['output_unit'],independent_value=value,engine_value=m['actual_value'],
                 check_type=mode,input_semantics='canonical fixture; manual transfer or algebraic dimensional check only')
 
+def supplemental(m):
+    """Independently verify secondary mass/planning outputs, not just scalar."""
+    mid=m['method_id'];actual=m.get('supplemental_outputs',{})
+    p=m['input']['methods'][0]['params'];g=m['input']['grease'];b=m['input']['bearing']
+    expected={}
+    def x(key,unit):return quantity(p[key],unit)
+    def row(q,unit):return (q.to(ALIASES[unit]).magnitude,unit)
+    def count(n):return (n,'1')
+    if m['actual_status']!='conditional':
+        if actual:raise AssertionError(mid+' blocked has supplemental outputs')
+        return []
+    if mid=='PLAN-AUTO':
+        q=x('dose','g')/x('interval','h')
+        expected={'planning.annual_average_g':row(q*x('operating_hours','h'),'g'),
+                  'planning.cartridge_operating_h':row(x('cartridge','g')/q,'h'),
+                  'planning.strokes_exact':count((x('dose','g')/x('stroke','g')).to('dimensionless').magnitude)}
+    elif mid=='PLAN-FEED-DAILY':
+        q=x('dose','g')/x('interval','h');duty=Q(p['hours_day'],'hour/day')
+        expected={'planning.daily_g':row(q*duty,'g/day'),
+                  'planning.cartridge_feed_hours':row(x('cartridge','g')/q,'h'),
+                  'planning.cartridge_days':row(x('cartridge','g')/q/duty,'day'),
+                  'planning.annual_average_g':row(q*x('operating_hours','h'),'g')}
+    elif mid=='PLAN-SNR-PAIR':
+        dose=x('c','g/mm2')*quantity(b['outer_mm'],'mm')*quantity(b['width_mm'],'mm')
+        interval=x('fb','h')*p['te']*p['ta']*p['tt']
+        expected={'planning.dose_g':row(dose,'g'),'planning.average_feed_g_h':row(dose/interval,'g/h')}
+    elif mid=='PLAN-STROKE':
+        per=(x('after','g')-x('before','g'))/p['strokes'];n=(x('dose','g')/per).to('dimensionless').magnitude
+        a,bn=floor(n),ceil(n)
+        expected={'planning.g_per_stroke':row(per,'g'),'planning.floor_strokes':count(a),'planning.ceil_strokes':count(bn),
+                  'planning.floor_mass':row(a*per,'g'),'planning.ceil_mass':row(bn*per,'g'),
+                  'planning.floor_within_tolerance':(bool(abs(a*per-x('dose','g'))<=x('tolerance','g')),'bool'),
+                  'planning.ceil_within_tolerance':(bool(abs(bn*per-x('dose','g'))<=x('tolerance','g')),'bool')}
+    elif mid=='PLAN-WORK':
+        duty=Q(p['hours_day'],'hour/day');days=x('interval','h')/duty;period=x('ppr_days','day')
+        cycles=floor((days/period).to('dimensionless').magnitude)
+        nops=(x('annual_hours','h')/x('interval','h')).to('dimensionless').magnitude
+        expected={'planning.interval_days':row(days,'day'),'planning.ppr_cycles':count(cycles),
+                  'planning.ppr_days':row(cycles*period,'day'),
+                  'planning.remaining_hours':row(x('interval','h')-cycles*period*duty,'h'),
+                  'planning.operations_per_support_average':count(nops),
+                  'planning.annual_average_g':row(nops*x('dose','g')*p['supports'],'g')}
+    elif mid in ('Q-KLUBER','Q-KLUBER-PURGE-VOLUME','Q-KLUBER-STANDSTILL','Q-SKF-PRECISION-MANUAL','Q-SNR-INIT-VOLUME'):
+        # The primary volume has already been independently reconstructed.
+        # Use that value, not the engine's volume, for the mass conversion.
+        if g['density'] is not None:
+            v=independent(m)['independent_value']
+            expected={'mass_equivalent_g':row(Q(v,'centimeter**3')*quantity(g['density'],'g/cm3'),'g')}
+    flat={}
+    for k,v in actual.items():
+        if k=='planning':
+            if not isinstance(v,dict):raise AssertionError(mid+' invalid planning data')
+            flat.update({'planning.'+key:value for key,value in v.items()})
+        elif k=='mass_equivalent_g':flat[k]=v
+        else:raise AssertionError(mid+' unrecognized supplemental field '+k)
+    if set(flat)!=set(expected):raise AssertionError(mid+' supplemental coverage mismatch '+str(set(flat)^set(expected)))
+    out=[]
+    for key,(value,unit) in sorted(expected.items()):
+        observed=flat[key]
+        if unit=='bool':
+            if type(observed) is not bool or observed is not value:raise AssertionError(mid+'/'+key+' wrong boolean')
+        else:
+            if type(observed) not in (int,float) or not isfinite(observed):raise AssertionError(mid+'/'+key+' wrong number')
+            close(value,observed,mid+'/'+key)
+        out.append(dict(method_id=mid,field=key,unit=unit,independent_value=value,engine_value=observed))
+    return out
+
 def audit(evidence):
     methods=evidence['methods']
-    if evidence['count']!=100 or len(methods)!=100 or len({m['method_id'] for m in methods})!=100:
+    if evidence.get('schema')!='tribolab-method-evidence/2' or evidence['count']!=100 or len(methods)!=100 or len({m['method_id'] for m in methods})!=100:
         raise AssertionError('Unexpected method inventory')
     contracts=[unit_contract(m) for m in methods]
     checks=[r for m in methods if (r:=independent(m)) is not None]
     dimensional=[r for r in checks if r['check_type']=='dimensional_formula']
     manual=[r for r in checks if r['check_type']=='manual_source_transfer']
     assert len(checks)==89 and len(dimensional)==82 and len(manual)==7
+    extra=[r for m in methods for r in supplemental(m)]
+    assert len(extra)==27
     conv=conversions()
-    return dict(schema='tribolab-unit-audit/2',pint_version=version('pint'),revision='p2-0.2.0-dev5',
+    return dict(schema='tribolab-unit-audit/3',pint_version=version('pint'),revision='p2-0.2.0-dev5',
                 method_contracts=len(contracts),numeric_field_contracts=sum(len(c['numeric_fields']) for c in contracts),
                 blocked=sum(c['status']=='blocked_source' for c in contracts),
-                active_output_checks=len(checks),independent_formula_checks=len(dimensional),manual_source_transfer_checks=len(manual),conversion_checks=len(conv),
-                contracts=contracts,independent_formulas=dimensional,manual_source_transfers=manual,conversions=conv,
+                active_output_checks=len(checks),independent_formula_checks=len(dimensional),manual_source_transfer_checks=len(manual),supplemental_output_checks=len(extra),conversion_checks=len(conv),
+                contracts=contracts,independent_formulas=dimensional,manual_source_transfers=manual,supplemental_outputs=extra,conversions=conv,
                 scope='QA-only; dimensional formula reproduction or manual value transfer for every active fixture. Not independent original-source, applicability, nomogram or physical validation; no passport revision changes')
 
 if __name__=='__main__':
@@ -319,4 +388,4 @@ if __name__=='__main__':
     result=audit(json.loads(a.evidence.read_text(encoding='utf-8')))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8')
-    print('Pint QA:',result['method_contracts'],'cards;',result['numeric_field_contracts'],'numeric fields;',result['independent_formula_checks'],'dimensional formulas;',result['manual_source_transfer_checks'],'manual transfers;',result['conversion_checks'],'conversions')
+    print('Pint QA:',result['method_contracts'],'cards;',result['numeric_field_contracts'],'numeric fields;',result['independent_formula_checks'],'dimensional formulas;',result['manual_source_transfer_checks'],'manual transfers;',result['supplemental_output_checks'],'secondary outputs;',result['conversion_checks'],'conversions')

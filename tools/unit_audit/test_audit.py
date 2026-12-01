@@ -1,6 +1,6 @@
 import unittest
 from copy import deepcopy
-from audit import unit_contract,independent,conversions
+from audit import unit_contract,independent,conversions,supplemental
 
 BASE=dict(method_id='Q-SKF-SIDE',result_kind='relube_mass',output_unit='g',actual_status='conditional',actual_value=41.4,
     field_specs=[],input={'bearing':{'outer_mm':180.,'bore_mm':100.,'width_mm':46.},'rpm':500.,
@@ -24,6 +24,12 @@ class UnitAuditTests(unittest.TestCase):
         b=deepcopy(BASE);b['method_id']='Q-OEM-RELUBE';b['input']['methods'][0]['params']['value']=41.4
         self.assertEqual(independent(b)['check_type'],'manual_source_transfer')
         with self.assertRaises(AssertionError):independent({**b,'actual_value':42.})
+    def test_supplemental_volume_mass_and_unexpected_field(self):
+        b=deepcopy(BASE);b['method_id']='Q-KLUBER-STANDSTILL';b['output_unit']='cm3';b['actual_value']=82.8
+        b['supplemental_outputs']={'mass_equivalent_g':74.52}
+        self.assertAlmostEqual(supplemental(b)[0]['independent_value'],74.52)
+        with self.assertRaises(AssertionError):supplemental({**b,'supplemental_outputs':{'mass_equivalent_g':82.8}})
+        with self.assertRaises(AssertionError):supplemental({**b,'supplemental_outputs':{}})
     def test_conversion_contract(self):
         self.assertGreater(len(conversions()),100)
 if __name__=='__main__':unittest.main()

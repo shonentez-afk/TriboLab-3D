@@ -5,6 +5,7 @@ from hashlib import sha256
 from threading import Thread
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
+from http.client import HTTPConnection
 import pytest
 from tribolab.protocol import canonical
 from tribolab.stand import StandInput, ProjectInput, ProjectStore, make_stand, check_stand
@@ -103,9 +104,39 @@ def test_http_guards(server):
     assert http(server,'/',headers={'Host':'evil.example'})[0]==403
     assert http(server,'/api/run',raw=b'{"rpm":1,"rpm":2}')[0]==400
     assert http(server,'/api/run',raw=b'{"rpm":NaN}')[0]==400
-    assert http(server,'/api/run',raw=b' '* (256*1024+1))[0]==413
+    # Oversized declared length must be rejected before the body is read.
+    # Do not race a large send against the deliberate early TCP close
+    # (Windows may reset unread data instead of delivering the response).
+    c=HTTPConnection('127.0.0.1',server.server_port,timeout=5)
+    try:
+        c.putrequest('POST','/api/run')
+        c.putheader('X-Tribolab-Token',server.token)
+        c.putheader('Content-Type','application/json')
+        c.putheader('Content-Length',str(256*1024+1))
+        c.endheaders()  # headers only, no oversized body
+        r=c.getresponse()
+        assert r.status==413 and b'Body exceeds limit' in r.read()
+    finally:c.close()
     assert http(server,'/api/run',{},headers={'Content-Type':'text/plain'})[0]==415
     assert http(server,'/not-found')[0]==404
+
+@pytest.mark.parametrize('path,limit',[('/api/run',256*1024),('/api/calculate',1024*1024)])
+def test_http_size_limit_before_body_and_recovery(server,path,limit):
+    for length in (limit+1,0,10**20):
+        c=HTTPConnection('127.0.0.1',server.server_port,timeout=5)
+        try:
+            c.putrequest('POST',path)
+            c.putheader('X-Tribolab-Token',server.token)
+            c.putheader('Content-Type','application/json')
+            c.putheader('Content-Length',str(length))
+            c.endheaders()
+            r=c.getresponse()
+            assert r.status==413 and b'Body exceeds limit' in r.read()
+        finally:c.close()
+    # Exact legacy limit, with valid JSON followed by legal whitespace.
+    # This proves the guard still accepts permitted bytes, not just errors.
+    assert http(server,'/api/run',raw=b'{}'+b' '*(256*1024-2))[0]==200
+    assert http(server,'/api/health')[0]==200
 
 
 def javascript_numbers(v):
