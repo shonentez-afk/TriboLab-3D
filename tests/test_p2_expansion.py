@@ -115,3 +115,39 @@ def test_catalog_stdio_and_raw_duplicate_key(tmp_path):
 @pytest.mark.parametrize('bad_version',[True,1.0,'1',2])
 def test_catalog_schema_version_strict(bad_version):
     with pytest.raises(ValueError):CatalogBundle.model_validate({'schema_version':bad_version,'items':[]})
+
+
+def test_legacy_recovery_after_rejected_import_over_stdio(tmp_path):
+    service=DesktopService(tmp_path/'legacy')
+    raw=(Path(__file__).parent/'fixtures'/'p2_dev1_ci_report.json').read_text(encoding='utf-8')
+    damaged=json.loads(raw);damaged['results'][0]['value']=999
+    def send(text,request_id):
+        return service.handle(canonical({'protocol':1,'request_id':request_id,'method':'report.import','params':{'raw':text}}))
+    assert not send(json.dumps(damaged),'bad')['ok']
+    restored=send(raw,'old')
+    assert restored['ok'] and restored['request_id']=='old'
+    assert restored['result']['sha256']==json.loads(raw)['sha256']
+
+
+def test_legacy_recovery_after_rejected_import_over_http(tmp_path):
+    from threading import Thread
+    from urllib.request import Request,build_opener,ProxyHandler
+    from urllib.error import HTTPError
+    from tribolab.local_app import LocalServer
+    # The HTTP transport is a source/browser diagnostic adapter, never native IPC.
+    raw=(Path(__file__).parent/'fixtures'/'p2_dev1_ci_report.json').read_text(encoding='utf-8')
+    from tribolab.stand import ProjectStore
+    store=ProjectStore(tmp_path/'projects.sqlite3')
+    server=LocalServer(store,0)
+    thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    opener=build_opener(ProxyHandler({}))
+    def send(text):
+        req=Request(server.url+'/api/calc-import',data=canonical({'raw':text}),headers={'Content-Type':'application/json','X-Tribolab-Token':server.token})
+        with opener.open(req,timeout=5) as res:return json.loads(res.read())
+    try:
+        damaged=json.loads(raw);damaged['results'][0]['value']=999
+        with pytest.raises(HTTPError) as err:send(json.dumps(damaged))
+        assert err.value.code==400
+        restored=send(raw)
+        assert restored['sha256']==json.loads(raw)['sha256']
+    finally:server.shutdown();server.server_close();thread.join(timeout=3)

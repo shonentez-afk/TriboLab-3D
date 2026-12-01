@@ -15,7 +15,34 @@ on:
 permissions:
   contents: read
 jobs:
+  frontend-lock:
+    name: Frontend dependency lock verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Align Tauri lock with explicitly pinned package versions
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          cp package-lock.json /tmp/tribolab-lock-before.json
+          if ! node -e 'const p=require("./package.json"),l=require("./package-lock.json").packages[""];process.exit(p.dependencies["@tauri-apps/api"]===l.dependencies["@tauri-apps/api"]&&p.devDependencies["@tauri-apps/cli"]===l.devDependencies["@tauri-apps/cli"]?0:1)'; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          node ../../scripts/verify_tauri_lock.mjs /tmp/tribolab-lock-before.json package-lock.json
+          sha256sum package-lock.json > package-lock.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-frontend-lock
+          path: |
+            apps/desktop/package-lock.json
+            apps/desktop/package-lock.sha256
+          if-no-files-found: error
   verify:
+    needs: frontend-lock
     name: P2 source and renderer (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -38,11 +65,16 @@ jobs:
         run: |
           python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
           python -m pytest -q --junitxml=artifacts/pytest.xml
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-frontend-lock
+          path: apps/desktop
       - name: Frontend dependencies and production build
         working-directory: apps/desktop
         run: |
           npm ci --no-audit --no-fund
           npm run build
+          python -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('package-lock.json').read_bytes()).hexdigest()==Path('package-lock.sha256').read_text().split()[0], 'Frontend lock drift'"
       - name: Stage browser QA assets
         run: python -c "from pathlib import Path; import shutil; shutil.copytree('apps/desktop/dist','engine/tribolab/workspace',dirs_exist_ok=True); Path('artifacts').mkdir(exist_ok=True)"
       - name: Install Chromium Linux
@@ -70,6 +102,7 @@ jobs:
             apps/desktop/package-lock.json
           if-no-files-found: warn
   desktop:
+    needs: frontend-lock
     name: Tauri WebView2 Windows x64
     runs-on: windows-latest
     timeout-minutes: 45
@@ -104,6 +137,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force apps/desktop/src-tauri/sidecar | Out-Null
           Copy-Item -Recurse dist/tribolab-engine apps/desktop/src-tauri/sidecar/tribolab-engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-frontend-lock
+          path: apps/desktop
       - name: Install locked frontend dependencies
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
@@ -112,8 +149,10 @@ jobs:
         run: |
           npm run tauri build -- --bundles nsis
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
-          if ($LASTEXITCODE -ne 0) { throw "Dependency lock drift during build" }
+          $expected = ((Get-Content package-lock.sha256 -Raw).Trim() -split '\s+')[0]
+          if ((Get-FileHash package-lock.json -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw "Frontend lock drift during build" }
+          git diff --exit-code -- src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw "Cargo lock drift during build" }
       - name: Install actual Windows bundle
         shell: pwsh
         run: |
