@@ -1,5 +1,12 @@
 # Дорожная карта TriboLab 3D
 
+## Уточнение CI в конце прохода 01.12.2026
+- [46589146347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589146347) code d7b8fda: обе source jobs SUCCESS. Ubuntu 316 passed; скачан [artifact 15457982848](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589146347/artifacts/15457982848), SHA-256 `f1f60bf0bc8976b7bcc3874a60e7945296657a4b8084606e5f21fe8a8fdf258d`, CRC OK. Проверены реальные calendar.json (PPR 28 дней, 5 событий/опору, 10 операций, 120 г на 150 дней), browser result calendar interval/PPR + reimport SUCCESS, method-evidence.json 19 supplemental records. Native job pending.
+- [46588775043](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46588775043): Rust compilation SUCCESS, EXE построен, но NSIS bundler FAIL при загрузке `nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip`: hash mismatch. Никакой tested installer не опубликован. Первопричина несовпадения байтов неизвестна. [Официальный релиз](https://github.com/tauri-apps/nsis-tauri-utils/releases/tag/nsis_tauri_utils-v0.6.1) и [исходник bundler Tauri CLI 2.13.0](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle/windows/nsis/mod.rs) независимо совпадают: ZIP SHA256 `83AEDE92017AC290A7F2BD606B01950CAB2C0E88093D5F2DC9D2AE83BD94DB96`, три DLL SHA256 тоже совпадают. [215eb3da8e54](https://github.com/shonentez-afk/TriboLab-3D/commit/215eb3da8e548874d43ba94bd05d201d04fe89c9) добавляет строго ограниченный hosted CI prefetch official ZIP с проверкой pinned SHA256 и всех трёх DLL, максимум три попытки, только verified bytes попадают в штатный cache. Tauri повторно проверяет DLL. Нет выключения hash validation/замены версии/отключения E2E; при несовпадении gate FAIL. [46589580286](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589580286) запущен, проверить live. 46588904105 и 46589146347 native jobs ещё в работе на момент записи.
+- Последний code SHA `215eb3da8e548874d43ba94bd05d201d04fe89c9`. P2 OPEN. Приоритет: подтвердить prefetch/NSIS + exact installed transport/UI lifecycle, получить accepted candidate только из native SUCCESS, далее отдельные clean offline и Radeon 780M. Не менять main, P3 не начинать.
+
+---
+
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Код `d7b8fda94ec8cd094a47327f56eaca0870eef104`. Рабочая ветка `feature/bl1-foundation-20261201`. Формулы и ревизии расчётных паспортов не изменены. 100 карточек: 89 conditional, 11 blocked; 49 разделов. P2 ещё не принят.
 
