@@ -1,0 +1,40 @@
+name: P2 dependency evidence
+on:
+  push:
+    branches: ['feature/**', main]
+    paths:
+      - 'tools/supply_chain/**'
+      - '.github/workflows/p2-supply-chain.yml'
+      - 'requirements-prototype.txt'
+      - 'pyproject.toml'
+      - 'apps/desktop/package-lock.json'
+      - 'apps/desktop/src-tauri/Cargo.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit guard regressions
+        working-directory: tools/supply_chain
+        run: python -m unittest -v test_audit
+      - name: Verify published runtime wheels and install without index
+        run: python tools/supply_chain/audit.py --output dependency-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-evidence-${{ matrix.os }}
+          path: dependency-evidence/
+          if-no-files-found: warn
