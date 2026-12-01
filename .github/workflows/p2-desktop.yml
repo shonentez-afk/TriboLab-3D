@@ -65,6 +65,7 @@ jobs:
         run: |
           python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
           python -m pytest -q --junitxml=artifacts/pytest.xml
+          python scripts/audit_method_evidence.py --output artifacts/method-evidence
       - uses: actions/download-artifact@v4
         with:
           name: p2-frontend-lock
@@ -132,6 +133,7 @@ jobs:
         run: |
           python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0 selenium==4.38.0
           python -m pytest -q --junitxml=artifacts/pytest.xml
+          python scripts/audit_method_evidence.py --output artifacts/method-evidence
           python scripts/make_icon.py
           python -m PyInstaller --clean --noconfirm --onedir --name tribolab-engine --paths engine scripts/run_desktop_engine.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -203,6 +205,7 @@ jobs:
             artifacts/native-engine.json
             artifacts/webview-driver.json
             artifacts/native-uninstall.json
+            artifacts/method-evidence/
             artifacts/dependencies.txt
             apps/desktop/package-lock.json
             apps/desktop/src-tauri/Cargo.lock
