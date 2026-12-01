@@ -79,6 +79,7 @@ def scenario(page,output):
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
     expect(page.locator('[data-method="Q-SKF-RING"] h3')).to_contain_text('16,56')
     page.screenshot(path=str(output/'01-calculator.png'),full_page=False)
+    page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     page.get_by_role('button',name='Сохранить паспорт',exact=True).click()
     expect(page.get_by_role('status')).to_contain_text('Паспорт сохранён')
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
@@ -197,6 +198,17 @@ def scenario(page,output):
     assert_visual_fit(page,illustration,canvas,output,'10-housing-side-narrow.png',True)
     page.screenshot(path=str(output/'10a-full-window-narrow.png'))
     page.set_viewport_size(original_view)
+    # Compare genuinely different assemblies, not just two methods/port states.
+    page.get_by_role('button',name='Зафиксировать сценарий B',exact=True).click()
+    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    page.get_by_label('Метод сценария A',exact=True).select_option('Q-SKF-SIDE')
+    page.get_by_label('Метод сценария B',exact=True).select_option('Q-HOUSING-RING')
+    expect(page.get_by_test_id('scenario-result-A')).to_contain_text('41,4')
+    expect(page.get_by_test_id('scenario-result-B')).to_contain_text('198')
+    expect(page.locator('.scenario-pair [data-template="bare"] canvas')).to_have_count(1)
+    expect(page.locator('.scenario-pair [data-template="split"] canvas')).to_have_count(1)
+    page.screenshot(path=str(output/'11a-bare-vs-split.png'))
+    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
     page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
@@ -253,7 +265,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть стенд').first.click();expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.screenshot(path=str(output/'03-reloaded.png'))
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios + export/import','NKE sweep through Python core','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def run(exe,output):

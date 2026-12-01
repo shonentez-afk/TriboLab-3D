@@ -184,7 +184,7 @@ jobs:
       - name: Resolve matching signed Microsoft Edge WebDriver for installed WebView2
         shell: pwsh
         run: ./scripts/install_webview_driver.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'tribolab-webdriver') -Evidence (Join-Path $PWD 'artifacts/webview-driver.json')
-      - name: Actual WebView2 desktop E2E (official WebDriver launch)
+      - name: Actual WebView2 desktop E2E (official WebDriver attach; hosted policy)
         shell: pwsh
         run: python scripts/e2e_native_webdriver.py --exe "$env:TRIBOLAB_TEST_EXE" --driver "$env:TRIBOLAB_EDGE_DRIVER" --output artifacts/native-webview2
       - name: Uninstall actual Windows bundle
