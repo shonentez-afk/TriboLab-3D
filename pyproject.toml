@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tribolab-foundation"
-version = "0.2.0.dev4"
+version = "0.2.0.dev5"
 requires-python = ">=3.12,<3.14"
 dependencies = ["pydantic>=2.10,<3", "reportlab==4.4.10", "Pillow==11.3.0", "charset-normalizer==3.4.4"]
 

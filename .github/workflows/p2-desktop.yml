@@ -6,6 +6,7 @@ on:
       - 'apps/desktop/**'
       - 'engine/**'
       - 'scripts/**'
+      - 'tools/supply_chain/**'
       - 'tests/**'
       - 'requirements-prototype.txt'
       - 'pyproject.toml'
@@ -61,8 +62,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Python QA dependencies
-        run: python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pypdf==6.21.4
+      - name: Install verified runtime from committed per-platform hash lock
+        run: python tools/supply_chain/install_locked_runtime.py --output artifacts/runtime-lock.json
+      - name: Install constrained Python QA dependencies
+        run: python -m pip install -c requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 pypdf==6.21.4
+      - name: Check runtime after QA dependency installation
+        run: python tools/supply_chain/install_locked_runtime.py --output artifacts/runtime-lock.json --check-only
       - name: Compile all Python entry points before costly build (mandatory)
         run: python -m compileall -q engine scripts tests
       - name: Python regression (mandatory)
@@ -135,8 +140,12 @@ jobs:
             ~/.cargo/git
             apps/desktop/src-tauri/target
           key: p2-windows-rust-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/Cargo.toml') }}
-      - name: Install Python native dependencies
-        run: python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pypdf==6.21.4 pyinstaller==6.16.0 selenium==4.38.0
+      - name: Install verified runtime from committed per-platform hash lock
+        run: python tools/supply_chain/install_locked_runtime.py --output artifacts/runtime-lock.json
+      - name: Install constrained native build and QA dependencies
+        run: python -m pip install -c requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 pypdf==6.21.4 pyinstaller==6.16.0 selenium==4.38.0
+      - name: Check runtime after native dependency installation
+        run: python tools/supply_chain/install_locked_runtime.py --output artifacts/runtime-lock.json --check-only
       - name: Compile all Python entry points before costly build (mandatory)
         run: python -m compileall -q engine scripts tests
       - name: Python regression (mandatory)
@@ -211,8 +220,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe
-          (Get-FileHash artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.sha256
+          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev5_Windows_x64_setup.exe
+          (Get-FileHash artifacts/TriboLab3D_P2_dev5_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev5_Windows_x64_setup.sha256
           python -m pip freeze > artifacts/dependencies.txt
       - name: Upload native diagnostics and generated locks
         if: always()
@@ -225,6 +234,7 @@ jobs:
             artifacts/native-engine.json
             artifacts/webview-driver.json
             artifacts/nsis-plugin.json
+            artifacts/runtime-lock.json
             artifacts/native-uninstall.json
             artifacts/method-evidence/
             artifacts/dependencies.txt
@@ -235,6 +245,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: TriboLab3D-P2-dev4-Tauri-Windows-x64
-          path: artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.*
+          name: TriboLab3D-P2-dev5-Tauri-Windows-x64
+          path: artifacts/TriboLab3D_P2_dev5_Windows_x64_setup.*
           if-no-files-found: error

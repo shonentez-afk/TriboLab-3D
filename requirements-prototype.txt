@@ -1,5 +1,5 @@
 # Runtime dependency versions observed on both successful P2 CI platforms.
-# Packaging/test/build dependencies are separate; not a hash-locked wheelhouse.
+# Runtime is hash-locked per OS/CPython 3.12 x64 in tools/supply_chain/locks/. Packaging/test/build dependencies remain separate.
 pydantic==2.13.5
 pydantic-core==2.46.5
 annotated-types==0.8.0

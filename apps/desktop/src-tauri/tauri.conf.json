@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TriboLab 3D",
-  "version": "0.2.0-dev.4",
+  "version": "0.2.0-dev.5",
   "identifier": "com.tribolab.desktop",
   "build": {"beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
   "app": {"windows":[{"label":"main","title":"TriboLab 3D | Engineering Lab","width":1440,"height":960,"minWidth":800,"minHeight":600,"resizable":true}],"security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"}},

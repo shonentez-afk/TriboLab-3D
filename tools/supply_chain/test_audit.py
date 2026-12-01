@@ -3,8 +3,17 @@ from pathlib import Path
 import tempfile
 import unittest
 from audit import pins,verified_release_wheel,npm_components,cargo_components
+from install_locked_runtime import locked
 
 class AuditTests(unittest.TestCase):
+    def test_committed_hash_lock_guard(self):
+        from audit import ROOT
+        expected=pins((ROOT/'requirements-prototype.txt').read_text(encoding='utf-8'))
+        for path in (ROOT/'tools/supply_chain/locks').glob('*.txt'):
+            raw=path.read_text(encoding='utf-8')
+            assert len(locked(raw,expected))==len(expected)==8
+            with self.assertRaises(ValueError):locked(raw+'extra==1 --hash=sha256:'+'0'*64+'\n',expected)
+            with self.assertRaises(ValueError):locked(raw.replace('--hash=sha256:',''),expected)
     def test_strict_pin_parser(self):
         self.assertEqual(pins('Py_Test==1.0\n# note\n'),{'py-test':'1.0'})
         for value in ('pydantic>=2','abc==1\nabc==2','-r requirements.txt',''):
