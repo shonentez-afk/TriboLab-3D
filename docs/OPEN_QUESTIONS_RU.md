@@ -1,0 +1,14 @@
+# Открытые вопросы и блокеры
+Обновлять вместе с PROJECT_STATE, ROADMAP, START_NEW_CHAT, PASS_LOG после каждого прохода.
+| ID | Вопрос | Статус / следующий gate |
+|---|---|---|
+| O01 | Новый CI Windows/Linux для P1 dev2 | код bc161dc; проверять конкретный run; исправить при failure |
+| O02 | Portable EXE, чистый ПК, AMD 780M | pending browser + package CI; затем пользовательская проверка офлайн |
+| O03 | React/Three.js/Tauri vs PySide6 | целевой стек условен; diagnostic WebGL не замена ADR; выполнить spikes |
+| O04 | Pint/lock/единицы | ограниченный registry протестирован; Pint и lock не завершены |
+| O05 | SKF и другие источники/лицензии | подтвердить оригинальные нормы, права на кривые, каталоги; product license владельцем |
+| O06 | Реальный узел и G2/G3 | exact bearing/housing CAD, mass, geometry, seals, feed/drain, measured values |
+| O07 | Реология и пенетрация | получить измерения/источники; не выводить HB из NLGI |
+| O08 | Research V&V/solver/ресурсы | R0–R7, uncertainty, data, benchmark; WES закрытый, не обещать точное воспроизведение |
+| O09 | Проект и хранение | SQLite v1 и exact version; миграции, резервные копии, большие артефакты и safety |
+| O10 | UI QA | screenshots/Playwright source + portable, затем actual machine; no full native installer |

@@ -33,3 +33,6 @@ BL1.2: 22220, две конструкции подачи, 41,4/16,56 г, уче�
 Коммит кода 23658631d714a844d6bf0a65ac82898eadd18fff; 38 локальных тестов, tsc, schema/demo, wheel. [Actions 46566379343](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46566379343): Windows и Linux SUCCESS. Это smoke-test ядра, а не автономная установка или приёмка 3D. BL1.1 остаётся открытым: Pint/locking, packaging Tauri/PySide6, clean offline Windows/AMD. Далее BL1.2 — визуальный стенд G1. [Отчёт BL1.1](docs/BL1_1_REPORT_RU.md).
 
 [Оригинальная экспертиза Work — 11 файлов](docs/audit/2026-12-01/original/README.md).
+
+## Текущая рабочая ветка: функциональный проход P1
+[Регламент крупных проходов](docs/DEVELOPMENT_PASSES_RU.md) · [OPEN_QUESTIONS](docs/OPEN_QUESTIONS_RU.md) · [PASS_LOG](docs/PASS_LOG_RU.md) · [Portable Windows](docs/PORTABLE_WINDOWS_RU.md). Код dev2 bc161dc, 60 локальных тестов. Запуск исходников: установить Python 3.12/3.13 и requirements-prototype.txt, start_stand.cmd; автоматическая portable-сборка и browser QA в GitHub Actions. Не считать CI green, пока не проверен конкретный run. G1/L1, инженерная иллюстрация, не готовая научная модель.

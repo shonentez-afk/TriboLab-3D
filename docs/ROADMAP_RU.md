@@ -61,3 +61,6 @@ Early demo after BL1.2; alpha after BL4 + basic BL5; Engineering after BL8-R. No
 
 ## Фактический результат BL1.1 foundation
 38 локальных pytest, TypeScript, JSON Schema, A/B snapshot, wheel; CI 46566379343 Windows/Linux success. Дозы SKF в статусе conditional (draft), источник и actual geometry должны быть подтверждены. Осталось: dependency lock/Pint, clean offline installer/sidecar, сравнение Tauri/PySide6, AMD. Не отмечать BL1.2 как выполненный до GUI/G1.
+
+## Порядок исполнения с 01.12.2026
+[Крупные функциональные проходы P1–P6](DEVELOPMENT_PASSES_RU.md) — обязательный уровень выполнения. BL/R сохраняются как контрольные точки. P1 dev2: 60 локальных тестов, offline diagnostic A/B UI + SQLite + JSON + G1, CI expanded Windows/Linux Chromium/PyInstaller. Новый CI и реальная приёмка ещё не подтверждены. После P1 переход к P2, не дробить его на отдельные остановки по каждому методу. В конце каждого прохода обновить пять handoff-документов и факты проверок.
