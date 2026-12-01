@@ -1,0 +1,40 @@
+name: P2 physical evidence collector smoke
+on:
+  push:
+    branches: ['feature/**', main]
+    paths:
+      - 'tools/physical_acceptance/**'
+      - '.github/workflows/p2-physical-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell and run read-only hosted smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $script=Join-Path $PWD 'tools/physical_acceptance/Collect-TriboLabEvidence.ps1'
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw ($errors|Out-String)}
+          $fixture=Join-Path $env:RUNNER_TEMP 'tribolab-collector-fixture.txt'
+          Set-Content -LiteralPath $fixture -Value 'test bytes only'
+          $expected=(Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
+          $dest=Join-Path $env:RUNNER_TEMP 'tribolab-not-installed-smoke'
+          & $script -Stage before-install -OutputDir evidence -InstallDir $dest -InstallerPath $fixture -ExpectedSha256 $expected
+          $doc=Get-Content -Raw (Get-ChildItem evidence/*.json | Select-Object -First 1).FullName | ConvertFrom-Json
+          if($doc.schema -ne 'tribolab-physical-evidence/1' -or !$doc.installer.hash_matches -or $doc.installed_host.present -or $doc.offline_declared_by_operator){throw 'Invalid evidence'}
+          $rejected=$false
+          try{& $script -Stage before-install -OutputDir evidence -InstallDir $dest -InstallerPath $fixture -ExpectedSha256 ('0'*64)}catch{$rejected=$true}
+          if(!$rejected){throw 'Hash mismatch not rejected'}
+          'Hosted collector smoke only. No physical offline or Radeon acceptance.' | Set-Content evidence/scope.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physical-evidence-collector-hosted-smoke
+          path: evidence/
+          if-no-files-found: error
