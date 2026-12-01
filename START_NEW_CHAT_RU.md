@@ -1,5 +1,11 @@
 # TriboLab 3D — старт нового чата (01.12.2026)
 
+## Уточнение приёмки 01.12.2026
+Код `fdbbfbf2895436c1c306623f2a908e350a20e06c`, [Actions 46598487095](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095): обе source ОС SUCCESS. Скачан [Ubuntu QA artifact 15462099229](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095/artifacts/15462099229), SHA-256 `9cd044048c6e1cce725ae8632468d058191b628dad9b3fd27656ccda59c64140`, CRC OK. pytest.xml 375/375, 0 errors/failures/skips; browser result 28 checks PASS incl exact OEM reference and unconfirmed draft, screenshot 16-oem-reference.png visually inspected. Source evidence read-only, volumes/routes/actual association not inferred. [46598299921](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598299921) both source jobs SUCCESS. Both native builds still in progress at snapshot; exact installed NSIS host-byte comparison pending. Current accepted installer remains 46595612734/15462485527.
+
+---
+
+
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Последний код `fdbbfbf2895436c1c306623f2a908e350a20e06c`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
 

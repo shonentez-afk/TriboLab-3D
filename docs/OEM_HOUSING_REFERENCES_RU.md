@@ -1,5 +1,11 @@
 # Справочные карточки точных исполнений корпусов
 
+## Уточнение приёмки 01.12.2026
+Код `fdbbfbf2895436c1c306623f2a908e350a20e06c`, [Actions 46598487095](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095): обе source ОС SUCCESS. Скачан [Ubuntu QA artifact 15462099229](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095/artifacts/15462099229), SHA-256 `9cd044048c6e1cce725ae8632468d058191b628dad9b3fd27656ccda59c64140`, CRC OK. pytest.xml 375/375, 0 errors/failures/skips; browser result 28 checks PASS incl exact OEM reference and unconfirmed draft, screenshot 16-oem-reference.png visually inspected. Source evidence read-only, volumes/routes/actual association not inferred. [46598299921](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598299921) both source jobs SUCCESS. Both native builds still in progress at snapshot; exact installed NSIS host-byte comparison pending. Current accepted installer remains 46595612734/15462485527.
+
+---
+
+
 ### P2-B: точные справочные исполнения SKF, не расчётные нормы
 `fdbbfbf2895436c1c306623f2a908e350a20e06c`: engine/tribolab/oem_catalog.py and UI "Справочник точных исполнений OEM". Two exact product snapshots (manufacturer indexed web text, checked 01.12.2026):
 - [SNL 512-610 VU](https://www.skf.com/group/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20512-610%20VU?failover=true): seat diameter/width 110/48 mm, envelope L/W/H 255/105/134 mm, axis height 70, bolt centres 210, foot height 30; initial 20%/40% 80/135 g. Catalog escape hole J_V=37 mm, H_V=24 mm, thread 1/8-27 NPSF, actual working route UNKNOWN. 
