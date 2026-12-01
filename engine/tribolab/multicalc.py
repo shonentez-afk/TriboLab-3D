@@ -90,7 +90,8 @@ DEV2_METHODS={**LEGACY_METHODS, **{c['id']:{**c,'revision':DEV2_REV} for c in NE
 from .handbook_methods import cards as handbook_cards, execute as handbook_execute
 METHODS={**DEV2_METHODS, **{c['id']:c for c in handbook_cards(card,num,choice,field_text,REV)}}
 from .handbook_coverage import sections as handbook_sections, SCENES
-METHODS={mid:{**c,'handbook_sections':handbook_sections(mid),'planned_scene':SCENES[mid]} for mid,c in METHODS.items()}
+from .source_evidence import SOURCE_EVIDENCE
+METHODS={mid:{**c,'handbook_sections':handbook_sections(mid),'planned_scene':SCENES[mid],**({'source_evidence':SOURCE_EVIDENCE[mid]} if mid in SOURCE_EVIDENCE else {})} for mid,c in METHODS.items()}
 
 
 class Bearing(StrictModel):

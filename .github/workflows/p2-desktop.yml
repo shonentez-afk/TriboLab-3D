@@ -61,21 +61,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Python dependencies and regression
-        run: |
-          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
-          python -m pytest -q --junitxml=artifacts/pytest.xml
-          python scripts/audit_method_evidence.py --output artifacts/method-evidence
+      - name: Install Python QA dependencies
+        run: python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0
+      - name: Python regression (mandatory)
+        run: python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Method evidence (mandatory)
+        run: python scripts/audit_method_evidence.py --output artifacts/method-evidence
       - uses: actions/download-artifact@v4
         with:
           name: p2-frontend-lock
           path: apps/desktop
-      - name: Frontend dependencies and production build
+      - name: Install locked frontend dependencies
         working-directory: apps/desktop
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
-          python -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('package-lock.json').read_bytes()).hexdigest()==Path('package-lock.sha256').read_text().split()[0], 'Frontend lock drift'"
+        run: npm ci --no-audit --no-fund
+      - name: Frontend production build (mandatory)
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Verify frontend lock
+        working-directory: apps/desktop
+        run: python -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('package-lock.json').read_bytes()).hexdigest()==Path('package-lock.sha256').read_text().split()[0], 'Frontend lock drift'"
       - name: Stage browser QA assets
         run: python -c "from pathlib import Path; import shutil; shutil.copytree('apps/desktop/dist','engine/tribolab/workspace',dirs_exist_ok=True); Path('artifacts').mkdir(exist_ok=True)"
       - name: Install Chromium Linux
@@ -88,11 +92,12 @@ jobs:
         run: python scripts/e2e_workspace.py --output artifacts/p2-browser
       - name: Preserve BL1 browser regression
         run: python scripts/e2e_stand.py --output artifacts/bl1-browser
-      - name: Schema and Python wheel
-        run: |
-          python -m tribolab.schema > artifacts/schema.json
-          python -m pip wheel . --no-deps -w artifacts/wheel
-          python -m pip freeze > artifacts/dependencies.txt
+      - name: Schema
+        run: python -m tribolab.schema > artifacts/schema.json
+      - name: Python wheel
+        run: python -m pip wheel . --no-deps -w artifacts/wheel
+      - name: Record dependencies
+        run: python -m pip freeze > artifacts/dependencies.txt
       - name: Upload source QA
         if: always()
         uses: actions/upload-artifact@v4
@@ -128,13 +133,18 @@ jobs:
             ~/.cargo/git
             apps/desktop/src-tauri/target
           key: p2-windows-rust-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/Cargo.toml') }}
-      - name: Python engine regression and build
+      - name: Install Python native dependencies
+        run: python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0 selenium==4.38.0
+      - name: Python regression (mandatory)
+        run: python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Method evidence (mandatory)
+        run: python scripts/audit_method_evidence.py --output artifacts/method-evidence
+      - name: Generate icon
+        run: python scripts/make_icon.py
+      - name: Package actual Python engine
         shell: pwsh
         run: |
-          python -m pip install -r requirements-prototype.txt pytest==9.0.2 playwright==1.57.0 Pillow==11.3.0 pyinstaller==6.16.0 selenium==4.38.0
-          python -m pytest -q --junitxml=artifacts/pytest.xml
-          python scripts/audit_method_evidence.py --output artifacts/method-evidence
-          python scripts/make_icon.py
+          $ErrorActionPreference = 'Stop'
           python -m PyInstaller --clean --noconfirm --onedir --name tribolab-engine --paths engine scripts/run_desktop_engine.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force apps/desktop/src-tauri/sidecar | Out-Null
@@ -158,6 +168,7 @@ jobs:
       - name: Install actual Windows bundle
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
           if (!$setup) { throw 'NSIS installer not found' }
           $dest = Join-Path $env:RUNNER_TEMP 'TriboLabDesktop-кириллица'
@@ -180,6 +191,7 @@ jobs:
         if: always() && env.TRIBOLAB_TEST_EXE != ''
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $dest = Split-Path $env:TRIBOLAB_TEST_EXE
           $uninstaller = Join-Path $dest 'uninstall.exe'
           if (!(Test-Path $uninstaller)) { throw "Uninstaller missing" }
@@ -191,6 +203,7 @@ jobs:
       - name: Collect native installer with checksum
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe
           (Get-FileHash artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev4_Windows_x64_setup.sha256
           python -m pip freeze > artifacts/dependencies.txt
