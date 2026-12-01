@@ -1,0 +1,65 @@
+# Источники и инструменты TriboLab 3D
+Реестр кандидатов, 2026-12-01. Ссылки — точки входа, не разрешение на копирование. Код не исполнялся; версии закрепляются после spike. Для каждой библиотеки проверить LICENSE, зависимости, SPDX/SBOM, совместимость с Windows и распространением. Публичный репозиторий не хранит закрытые документы.
+
+## A. Расчётные нормы и каталоги
+| Источник | Что извлечь | Статус |
+|---|---|---|
+| [SKF Rolling bearings](https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf) 17000/1 EN B.4 | дозы, объёмы, bf, графики, ограничения | сверить оригинал и права |
+| [SKF Product Select](https://www.skf.com/) / SimPro Quick / maintenance handbook / SNL / SRB / super-precision | CAD, точные исполнения, OEM-нормы, GPF, трение | интерфейс-референс, не копировать закрытый алгоритм |
+| [Schaeffler TPI 176](https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf), FAG WL81 115, GK1, GL1, SNV | kf, ресурс, дозы, корпуса | сверка редакций |
+| [NSK](https://www.nsk.com/am-en/tools-resources/knowledge-center/bearing-abcs/grease-lubrication/) E1103c, SAF, Self-Lube | нагрузка, ресурс, дозы | проверить графики |
+| [NTN 2203E §11](https://www.ntnglobal.com/en/products/catalog/pdf/2203E_a11.pdf) | 6206 benchmark, fL/fC, T | контрольный пример |
+| [SNR Industry General Catalogue](https://www.coroll.cz/files/002_katalogy_ntn-snr/hlavni-katalog-snr-general-catalogue-aj-.pdf) | 22212 EA, Fb,c,Te,Ta,Tt | архив, проверить редакцию |
+| [NACHI technical](https://nachi-tool.jp/bearing/pdf/Tech.pdf) | количество, ресурс | сверка |
+| [NKE General Catalogue](https://www.nke.at/) 2013/06 §9 | a,b, дозы | сверка оригинала |
+| [JTEKT](https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/12-1000.html) | sealed life, nomograms, insert units | сверка |
+| [Timken Engineering](https://www.timken.com/) | OEM таблицы и калькуляторы | не реконструировать закрытые формулы |
+| [STLE TLT 2009](https://www.stle.org/files/TLTArchives/2009/04_April/Best_Practices.aspx) | PLV, F, дозы | исходная публикация |
+| [Klüber Rolling Bearings](https://www.klueber.com/) / GfT | объёмные дозы, F10 | проверить данные конкретной смазки |
+| [ABB](https://new.abb.com/motors-generators), [REITZ](https://www.reitzgroup.com/) | моторы DE/NDE, вентиляторы и блоки | точная модель/руководство |
+| [MyBearings](https://mybearings.world/data/standard-sizes/) | стартовые габариты CSV/JSON; заявлено CC BY 4.0 | проверить лицензию/версию |
+| [TraceParts](https://www.traceparts.com/), [3Dfindit](https://www.3dfindit.com/) | CAD производителей | только разрешённый импорт; не публичное зеркалирование |
+| SKF, NSK, NTN-SNR, Schaeffler medias, Timken, JTEKT, NKE | exact designation, d/D/B/T/H, mass, C/C0, speed, suffix | поля с provenance |
+| SKF/Mobil/Shell/Fuchs/Klüber/Castrol/TotalEnergies/Chevron/Petronas TDS/PDS | rho, nu40/100, NLGI, thickener, T limits, test methods | нет автоматического вывода rheology из NLGI |
+
+Методика проекта, стр. 41–43 — дополнительный индекс оригинальных источников. Страницы и коэффициенты сверяются до кодирования. При отсутствии права на цифровую кривую — ручное считывание с источником либо blocked_source.
+
+## B. Научные публикации и стандарты (кандидаты для study cards)
+- [Ishaq Khan, Maccioni, Concli, WES 2026](https://doi.org/10.5194/wes-11-3427-2026): grease VoF, tilted double-row tapered bearing, ~12.5 млн ячеек; 21/35/45% заполнения; исследовательский benchmark. Проверить supplements/data availability, точные геометрии, входы, лицензии и ограничения до заявления о воспроизведении.
+- [SKF Evolution](https://evolution.skf.com/): Grease lubrication mechanisms in rolling bearing systems; Lugt, фазы churning/channeling/bleeding, starved contacts. Книга Piet M. Lugt, Grease Lubrication in Rolling Bearings — справочная литература, не копировать.
+- [NASA NTRS](https://ntrs.nasa.gov/): Hamrock–Dowson EHL elliptical contacts, minimum/central film thickness; искать открытые оригинальные отчёты, коэффициенты и диапазоны.
+- Hertz elastic contact, Reynolds lubrication equation, Dowson–Higginson, Hamrock–Dowson: точечный/линейный контакт, fully flooded vs starved; не смешивать макро CFD и микронный EHL.
+- ASTM D341 (вязкость-температура базового масла), D445 (кинематическая вязкость), D217 (пенетрация), D2265 (каплепадение), D1831 (механическая стабильность), D1742/D6184 (маслоотделение), D1264 (водостойкость), D3336 (ресурс смазки в шариковом подшипнике), D1478 (низкотемпературный момент); DIN 51825, DIN 51821 FE9, ISO 6743-9. Проверить актуальные редакции на [ASTM](https://www.astm.org/), [ISO](https://www.iso.org/), [DIN](https://www.din.de/). Не заявлять соответствие.
+- ISO 15/355/104 (габариты семейств), ISO 281/76 (усталостный/статический расчёт отдельно от grease life), ISO 15243 (повреждения), ISO 5753-1 (зазор). Проверить лицензии и редакции.
+- Для редукторов: ISO 6336, ISO/TR 14179, AGMA, исследования Franco Concli по churning losses и gear lubrication; искать в [OpenAlex](https://openalex.org/), [Crossref](https://www.crossref.org/), [Zenodo](https://zenodo.org/), [TU repositories](https://www.base-search.net/). Отдельно проверять доступ к данным, геометрии и опыту.
+- Для подшипников скольжения: Reynolds equation, Sommerfeld number, cavitation mass-conserving Elrod-Adams, THD/TEHD; отдельные модели и эталонные задачи.
+- Для уплотнений и каналов: flow pressure drop, yield stress, wall slip, thermal boundary conditions, actual pump/doser curves. SKF Lincoln, Bijur Delimon, DropsA, perma, Graco — руководства по конкретным системам, не универсальные пределы.
+- Для верификации CFD: [NASA CFD V&V tutorial](https://www.grc.nasa.gov/www/wind/valid/tutorial/tutorial.html), ASME V&V 20 (редакцию проверить), GCI, analytical Couette/Poiseuille, dam break. Численный benchmark не заменяет экспериментальную валидацию смазки.
+
+## C. GitHub и открытый софт
+| Проект | Применение | Статус/лицензия |
+|---|---|---|
+| [moritzploss/tribology](https://github.com/moritzploss/tribology) | Hertz/EHL, rheology, учебная трибология; аудит функций и тестов | метаданные MIT, обновления 2022; кандидат |
+| [Project Chrono](https://github.com/projectchrono/chrono) | multibody/contact, dynamics | метаданные BSD-3-Clause |
+| [ROSS](https://ross.readthedocs.io/) | ротодинамика, опоры и валы | кандидат, не проверены лицензия/код |
+| [Bearing Visual Lab](https://github.com/alsoreal-maker/bearing-visual-lab) | разрезы, движение, учебный UX | повторно проверить доступность/лицензию |
+| [Uni-rolling-bearing](https://github.com/Chance-Konstruktion/Uni-rolling-bearing) | генерация bearing CAD | GPL-3.0 по концепции; повторная проверка |
+| [CadQuery](https://github.com/CadQuery/cadquery) / [OCCT](https://dev.opencascade.org/) | BRep, STEP, Boolean cavities | метаданные CadQuery не определили SPDX; читать LICENSE |
+| [FreeCAD](https://github.com/FreeCAD/FreeCAD), [build123d](https://build123d.readthedocs.io/) | альтернативный CAD | кандидат, проверить точный repo/license |
+| [Manifold](https://github.com/elalish/manifold) | robust mesh booleans | Apache-2.0 metadata |
+| [Gmsh](https://gmsh.info/), [Trimesh](https://trimesh.org/), meshio | mesh, volume, watertight | лицензии и packaging проверить |
+| [OpenFOAM](https://github.com/OpenFOAM/OpenFOAM-dev) | VoF, moving mesh, Herschel–Bulkley, thermal | определить конкретную ветвь Foundation/OpenCFD, версию и license |
+| [RheoTool](https://github.com/fppimenta/rheoTool) | GNF/viscoelastic flows | GPL-3.0 metadata, совместимость версии |
+| [DualSPHysics](https://github.com/DualSPHysics/DualSPHysics) | SPH solver | LGPL-2.1 metadata, CPU/GPU тест |
+| [SPlisHSPlasH](https://github.com/InteractiveComputerGraphics/SPlisHSPlasH) | particle fluid/rigid interaction | MIT metadata, grease rheology не гарантирована |
+| [Taichi](https://github.com/taichi-dev/taichi) | MPM/SPH prototypes CPU/Vulkan | Apache-2.0 metadata, тест AMD |
+| [Basilisk](https://basilisk.fr/) | adaptive mesh, multiphase | кандидат, license review |
+| [OpenModelica](https://github.com/OpenModelica/OpenModelica), [Elmer FEM](https://github.com/ElmerCSC/elmerfem), [FEniCSx](https://fenicsproject.org/) | thermal networks/FEM | кандидаты, license review |
+| [Three.js](https://threejs.org/), [React Three Fiber](https://r3f.docs.pmnd.rs/) | WebGL2 scene | spike |
+| [ParaView](https://www.paraview.org/), [PyVista](https://pyvista.org/), [vtk.js](https://kitware.github.io/vtk-js/) | postprocessing CFD | optional |
+| [SciPy](https://scipy.org/), NumPy, Pint, lmfit, [SALib](https://github.com/SALib/SALib) | fit, units, numerical integration, sensitivity | SALib MIT metadata; others verify versions |
+| [WebPlotDigitizer](https://automeris.io/), [Docling](https://github.com/docling-project/docling), pdfplumber | extraction/digitization assistance | verify license and exact values manually |
+| [Tauri](https://tauri.app/), React, Vite, SQLite, ECharts, pytest, Hypothesis, Playwright | app stack and QA | pin dependencies |
+
+## D. Data pipeline
+Source card: URL, owner, revision/date, page/figure, hash, allowed use, extracted fields, units, confidence, reviewer, next verification. Import staged → extraction → normalization → conflict check → review → release; no automatic scraping or publication of restricted content. OpenAlex/Crossref/Zenodo are discovery sources, not blanket permission. Separate catalog values, measured curves, inferred values and synthetic training profiles. For material fit retain raw CSV, units, T, shear history, method, fit range, residuals; NLGI alone insufficient. Real internal geometry unavailable → G1 only.
