@@ -53,3 +53,6 @@ result_kind, subject_zone, operation, feed_path, source_revision, domain predica
 | T-NTN-MANUAL | h | A-118/119 fig11.2, n0=fL*fC*nlim, manual t0, >80°C (2/3) per 10°C; ULTAGE excluded |
 | Q-SKF-PRECISION-MANUAL | cm³ | SKF super-precision web, K and Gref exact manual reading |
 Итого 49 cards, 29 вычислимых условно, 20 blocked_source (автоматический T-NTN всё ещё blocked). page_reviewed значит проверена страница, не валидация. NACHI screenshot cache miss, текст сверён; L-NACHI остаётся blocked. Legacy 45 cards/dev1 сохранены для старого паспорта, текущий revision p2-0.2.0-dev2. Все выводы conditional, не утверждённые нормы.
+
+## MethodSceneBinding для P2 (план)
+Каждый метод получает явные требуемую конструкцию/зону, route_kind, required_features, template ID/revision. Не смешивать side/ring/isolated seal. Q-HOUSING-SIDE/RING требуют отдельно V_b/V_h и совместимый путь. Пресс-маслёнка, пробка, канал и отвод имеют status/provenance; неизвестные не подменять условным G1. Не выдумывать нормы для уплотнений. Legacy replay сохраняется. См. [HOUSING_VISUALIZATION_RU](HOUSING_VISUALIZATION_RU.md).
