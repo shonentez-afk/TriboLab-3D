@@ -35,6 +35,10 @@ RECORDS=(
            dict(thread='1/8-27 NPSF',J_V_mm=37,H_V_mm=24,actual_state='unknown')),
     record('SNL 513-611','https://www.skf.com/ee/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20513-611',
            120,51,80,275,110,149,230,30,100,160,'SNL 513-611',110,180,None),
+    record('SNL 511-609','https://www.skf.com/id/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20511-609',
+           100,44,70,255,95,127,210,28,55,90,'SNL 511-609',60,100,None),
+    record('SNL 532','https://www.skf.com/ke/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20532',
+           290,114,170,550,235,344,470,60,1300,2000,'SNL 532',1300,2000,None),
 )
 
 def housing_references():

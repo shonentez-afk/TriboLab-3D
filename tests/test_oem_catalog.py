@@ -5,12 +5,14 @@ from tribolab.desktop import DesktopService
 
 def test_exact_oem_reference_values_not_inferred():
     rows=housing_references()
-    assert [r['designation'] for r in rows]==['SNL 512-610 VU','SNL 513-611']
-    assert [(r['dimensions_mm']['seat_diameter'],r['dimensions_mm']['seat_width']) for r in rows]==[(110,48),(120,51)]
-    assert [(r['fill']['housing_fraction_20'],r['fill']['housing_fraction_40']) for r in rows]==[(80,135),(100,160)]
-    assert [(r['historical']['housing_fraction_20'],r['historical']['housing_fraction_40']) for r in rows]==[(90,150),(110,180)]
+    assert [r['designation'] for r in rows]==['SNL 512-610 VU','SNL 513-611','SNL 511-609','SNL 532']
+    assert [(r['dimensions_mm']['seat_diameter'],r['dimensions_mm']['seat_width']) for r in rows]==[(110,48),(120,51),(100,44),(290,114)]
+    assert [(r['fill']['housing_fraction_20'],r['fill']['housing_fraction_40']) for r in rows]==[(80,135),(100,160),(55,90),(1300,2000)]
+    assert [(r['historical']['housing_fraction_20'],r['historical']['housing_fraction_40']) for r in rows]==[(90,150),(110,180),(60,100),(1300,2000)]
     assert rows[0]['catalog_escape_hole']['actual_state']=='unknown'
-    assert rows[1]['catalog_escape_hole'] is None
+    assert all(r['catalog_escape_hole'] is None for r in rows[1:])
+    assert [(r['dimensions_mm']['overall_length'],r['dimensions_mm']['overall_width'],r['dimensions_mm']['overall_height']) for r in rows[2:]]==[(255,95,127),(550,235,344)]
+    assert len({r['designation'] for r in rows})==len(rows)
     for r in rows:
         a=Assembly.model_validate(r['draft'])
         assert a.origin=='unknown' and a.bearing_ref is None and a.ports=={}

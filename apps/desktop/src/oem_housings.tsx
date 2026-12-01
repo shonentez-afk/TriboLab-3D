@@ -1,10 +1,18 @@
+import {useState} from 'react';
 import type {OEMHousing} from './types';
 const labels:Record<string,string>={seat_diameter:'Диаметр посадки',seat_width:'Ширина посадки',center_height:'Высота оси',overall_length:'Длина',overall_width:'Ширина',overall_height:'Высота',bolt_centres:'Межосевое расстояние болтов',foot_height:'Высота основания'};
 
 export function OEMHousingReferences({rows,onDraft}:{rows:OEMHousing[];onDraft:(r:OEMHousing)=>void}){
+ const [query,setQuery]=useState('');
+ const norm=(s:string)=>s.toLowerCase().replace(/\s+/g,'').replace(/[–—]/g,'-');
+ const needle=norm(query);
+ const visible=rows.filter(r=>norm(r.manufacturer+r.designation).includes(needle));
  return <section className="panel" data-testid="oem-housing-references"><div className="sectionhead"><h2>Справочник точных исполнений OEM · {rows.length}</h2><span className="tag">Не расчётная норма</span></div>
  <p className="notice">Данные производителя относятся к конкретному обозначению и источнику. Старые редакции показаны отдельно. Нельзя переносить массы между вариантами, определять свободный объём по габаритам или считать отверстие действующим маршрутом.</p>
- {rows.map(r=><details key={r.designation} className="note" data-testid={'oem-'+r.designation}><summary><b>{r.manufacturer} {r.designation}</b> · первоначальная заправка 20% / 40%: {r.fill.housing_fraction_20} / {r.fill.housing_fraction_40} г</summary>
+ <label className="field"><span>Поиск точного исполнения</span><input aria-label="Поиск точного исполнения OEM" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Например, SNL 532"/></label>
+ <p className="muted">Найдено {visible.length} из {rows.length}</p>
+ {!visible.length&&<p>Точное исполнение не найдено. Не подставляйте похожую модель без проверки производителя.</p>}
+ {visible.map(r=><details key={r.designation} className="note" data-testid={'oem-'+r.designation}><summary><b>{r.manufacturer} {r.designation}</b> · первоначальная заправка 20% / 40%: {r.fill.housing_fraction_20} / {r.fill.housing_fraction_40} г</summary>
  <p>{r.source_locator} · проверка {r.checked} · текст карточки производителя</p>
  <div className="tablewrap"><table><thead><tr><th>Каталожный размер</th><th>мм</th></tr></thead><tbody>{Object.entries(r.dimensions_mm).map(([k,v])=><tr key={k}><td>{labels[k]||k}</td><td>{v}</td></tr>)}</tbody></table></div>
  <p>Резьба отверстий: {r.relube_thread}. В комплекте по каталогу: {r.included_fitting}.</p>
