@@ -1,6 +1,6 @@
 [package]
 name = "tribolab3d"
-version = "0.2.0-dev.1"
+version = "0.2.0-dev.2"
 edition = "2021"
 
 [build-dependencies]

@@ -41,7 +41,7 @@ jobs:
       - name: Frontend dependencies and production build
         working-directory: apps/desktop
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
       - name: Stage browser QA assets
         run: python -c "from pathlib import Path; import shutil; shutil.copytree('apps/desktop/dist','engine/tribolab/workspace',dirs_exist_ok=True); Path('artifacts').mkdir(exist_ok=True)"
@@ -86,6 +86,14 @@ jobs:
           node-version: '22'
       - name: Rust MSVC
         run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Restore Cargo dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: p2-windows-rust-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/src-tauri/Cargo.toml') }}
       - name: Python engine regression and build
         shell: pwsh
         run: |
@@ -96,11 +104,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force apps/desktop/src-tauri/sidecar | Out-Null
           Copy-Item -Recurse dist/tribolab-engine apps/desktop/src-tauri/sidecar/tribolab-engine
+      - name: Install locked frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
       - name: Frontend and NSIS offline installer
         working-directory: apps/desktop
         run: |
-          npm install --no-audit --no-fund
           npm run tauri build -- --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw "Dependency lock drift during build" }
       - name: Install actual Windows bundle
         shell: pwsh
         run: |
@@ -113,14 +126,17 @@ jobs:
           if (!(Test-Path $exe)) { throw "Installed binary missing: $exe" }
           if (!(Test-Path (Join-Path $dest 'sidecar/tribolab-engine/tribolab-engine.exe'))) { throw 'Installed engine resource missing' }
           "TRIBOLAB_TEST_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Installed engine stdio smoke
+        shell: pwsh
+        run: python scripts/check_installed_engine.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-engine.json
       - name: Actual WebView2 desktop E2E
         shell: pwsh
         run: python scripts/e2e_workspace.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-webview2
       - name: Collect native installer with checksum
         shell: pwsh
         run: |
-          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.exe
-          (Get-FileHash artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.sha256
+          Copy-Item (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1).FullName artifacts/TriboLab3D_P2_dev2_Windows_x64_setup.exe
+          (Get-FileHash artifacts/TriboLab3D_P2_dev2_Windows_x64_setup.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts/TriboLab3D_P2_dev2_Windows_x64_setup.sha256
           python -m pip freeze > artifacts/dependencies.txt
       - name: Upload native diagnostics and generated locks
         if: always()
@@ -130,6 +146,7 @@ jobs:
           path: |
             artifacts/pytest.xml
             artifacts/native-webview2/
+            artifacts/native-engine.json
             artifacts/dependencies.txt
             apps/desktop/package-lock.json
             apps/desktop/src-tauri/Cargo.lock
@@ -138,6 +155,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: TriboLab3D-P2-dev1-Tauri-Windows-x64
-          path: artifacts/TriboLab3D_P2_dev1_Windows_x64_setup.*
+          name: TriboLab3D-P2-dev2-Tauri-Windows-x64
+          path: artifacts/TriboLab3D_P2_dev2_Windows_x64_setup.*
           if-no-files-found: error

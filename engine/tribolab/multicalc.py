@@ -11,7 +11,8 @@ from .units import StrictModel
 from .protocol import canonical
 from .stand import _same_json
 
-REV = 'p2-0.2.0-dev1'
+LEGACY_REV = 'p2-0.2.0-dev1'
+REV = 'p2-0.2.0-dev2'
 SK = 'https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf'
 SRB = 'https://www.skf.com/binaries/pub12/Images/0901d196808a4ad1-Spherical-roller-bearings_18406-EN_tcm_12-480491.pdf'
 ST = 'https://www.stle.org/files/TLTArchives/2009/04_April/Best_Practices.aspx'
@@ -25,7 +26,7 @@ def choice(key,label,values,default=None):
     return dict(key=key,label=label,type='choice',options=values,default=default)
 def field_text(key,label): return dict(key=key,label=label,type='text',default=None)
 def card(id, name, kind, unit, source, loc, formula, fields=(), *, basis='', status='text_reviewed', notes='', needs=(), handler=None):
-    return dict(id=id,name=name,kind=kind,unit=unit,source_url=source,source_location=loc,formula=formula,fields=list(fields),basis=basis or id,review=status,notes=notes,needs=list(needs),handler=handler or id,revision=REV)
+    return dict(id=id,name=name,kind=kind,unit=unit,source_url=source,source_location=loc,formula=formula,fields=list(fields),basis=basis or id,review=status,notes=notes,needs=list(needs),handler=handler or id,revision=LEGACY_REV)
 D=[]
 def add(*args,**kw): D.append(card(*args,**kw))
 for path,k in [('side',.005),('ring',.002)]:
@@ -67,7 +68,24 @@ add('T-JTEKT-MANUAL','JTEKT: интервал по диаграмме','relube_i
 for id,name,kind,source,reason in [
  ('Q-NACHI-INIT','NACHI: первичная заправка','initial_mass','https://nachi-tool.jp/bearing/pdf/Tech.pdf','Проверить точную область и плотность'),('Q-NACHI-RELUB','NACHI: пополнение','relube_mass','https://nachi-tool.jp/bearing/pdf/Tech.pdf','Подтвердить ширину внутреннего кольца'),('Q-SNR-INIT','SNR: первичная заправка','initial_mass','https://www.ntn-snr.com/','Проверить назначение +20% и отвод'),('Q-FAG','FAG: доза','relube_mass','https://www.schaeffler.com/','Сверить редакцию и категории'),('Q-NSK-SAF','NSK SAF: специальная доза','relube_mass',NS,'Точная конструкция и руководство'),('Q-KLUBER','Klüber/GfT: объём','relube_volume','https://www.klueber.com/','Сверить исходные единицы и документ'),('Q-AUTO-OEM','SKF/FAG/ABB: непрерывная подача','average_feed',SK,'Подтвердить специальные условия и коэффициенты'),('T-SCHAEFFLER','Schaeffler: ресурс и интервал','relube_interval','https://www.schaeffler.com/','Нужны графики и kf/KT/KP/KR/KU/KS'),('T-NTN','NTN: интервал','relube_interval','https://www.ntnglobal.com/en/products/catalog/pdf/2203E_a11.pdf','Нужны графики и fL/fC'),('T-NSK','NSK: открытый подшипник','relube_interval',NS,'Нужна исходная номограмма'),('T-JTEKT','JTEKT: интервал','relube_interval',JT,'Нужна проверенная номограмма'),('T-NACHI','NACHI: интервал','relube_interval','https://nachi-tool.jp/bearing/pdf/Tech.pdf','Нужна проверенная номограмма'),('T-GFT-KLUBER','GfT/Klüber: ресурс','grease_service_life','https://www.klueber.com/','Нужны FE9/F10 конкретной смазки'),('L-SKF-GPF','SKF: ресурс GPF','sealed_grease_life',SK,'Нужна применимая диаграмма GPF'),('L-NACHI','NACHI: ресурс закрытого','sealed_grease_life','https://nachi-tool.jp/bearing/pdf/Tech.pdf','Проверить формулу и область'),('Q-T-PRECISION','SKF: прецизионные','initial_mass',SK,'Нужны Vref/K и конкретный подшипник'),('OEM','REITZ/ABB/Timken: норма узла','relube_mass',None,'Требуется точная модель и OEM руководство'),('CONTACT','Hertz/EHL','contact',None,'Отдельный исследовательский проход P4'),('OIL-GEAR-JOURNAL-SEAL','Прочие трибосистемы','research',None,'Проход P6')]:
     add(id,name,kind,'',source,'Backlog исходного реестра','—',status='blocked_source',notes=reason)
-METHODS={x['id']:x for x in D}
+# Freeze the exact historical card definitions before expanding the registry.
+# Old passports are reproduced with their own revision, including blocked cards.
+LEGACY_METHODS={x['id']:x for x in D}
+NTN='https://www.ntnglobal.com/en/products/catalog/pdf/2203E_a11.pdf'
+NACHI='https://nachi-tool.jp/bearing/pdf/Tech.pdf'
+PREC='https://www.skf.com/il/products/super-precision-bearings/principles/bearing-selection-process/lubrication/suitable-grease'
+# Numerical values only; no reproduced proprietary graph or table image.
+NTN_K={'ball':(61,), 'angular':(54,33), 'cylindrical':(50,36,55,37,33,34,35), 'tapered':(46,), 'spherical':(35,28,33,31)}
+NEW=[
+ card('Q-NACHI-INIT','NACHI: первичная заправка','initial_mass','g',NACHI,'Technical Information, PDF p.258, eq.8.18–8.19; B2100E-4 same equations','Q=d^2.5/900 (шариковый) или /350 (роликовый)',[proof],basis='nachi:initial_reference',status='text_reviewed',needs=('open_serviceable','density'),notes='Расчёт при reference specific gravity 0.9; плотность 0.9 г/см³ должна быть подтверждена отдельно. Ограничено радиальными типами, проверить заполнение полости, скорость и назначение. Оригинальный текст сверен; изображение страницы пока недоступно.'),
+ card('Q-NACHI-RELUB','NACHI: пополнение по ширине внутреннего кольца','relube_mass','g',NACHI,'Technical Information, PDF p.258, eq.8.20','Q=0.005 D B_inner',[num('inner_width','Ширина именно внутреннего кольца','mm',.001,3000),proof],basis='nachi:inner_width',status='text_reviewed',needs=('open_serviceable','density'),notes='Reference specific gravity 0.9. B_inner вводится отдельно; не подменять шириной сборки T или H. Путь подачи SKF не выводится из этой формулы.'),
+ card('Q-NTN-VOL','NTN: свободный объём по массе и конструкции','free_volume','cm3',NTN,'2203E, §11.3.2, A-114, eq.11.1/table 11.4','V=K W',[num('mass_kg','Масса точного исполнения','kg',.000001,1e6),num('k_space','K по строке таблицы 11.4','cm3/kg',28,61),proof],basis='bearing:free_volume',status='page_reviewed',needs=('open_serviceable',),notes='Открытый подшипник из каталога NTN. Подтвердите тип, сепаратор и серию по таблице; 160, NU4, N4 и специальные исполнения могут быть исключены. K не выбирается по одному обозначению.'),
+ card('Q-NTN-INIT','NTN: первичная заправка подшипника','initial_mass','g',NTN,'2203E, §11.3.2, A-114, eq.11.1/table 11.4','G=ρ K W φ',[num('mass_kg','Масса точного исполнения','kg',.000001,1e6),num('k_space','K по строке таблицы 11.4','cm3/kg',28,61),num('fraction','Доля свободного объёма подшипника','%',30,40,30),proof],basis='bearing:initial_fill',status='page_reviewed',needs=('open_serviceable','density'),notes='Общее правило 30–40%; при повышенных скоростях может потребоваться меньшая доля, тогда применять отдельно подтверждённый расчёт. Корпус в этот результат не входит.'),
+ card('T-NTN-MANUAL','NTN: интервал по ручному считыванию диаграммы','relube_interval','h',NTN,'2203E, §11.3.3, fig.11.2 A-118, пример A-119','n₀=fL fC n_lim; t=t₀ (2/3)^(max(T−80,0)/10)',[num('n_limit','Допустимая скорость из каталога','rpm',.01,1e7),num('f_load','fL с графика 9.1','1',.0001,1),num('f_contact','fC с графика 9.2','1',.0001,1),num('base_interval','t₀, вручную с fig.11.2','h',300,30000),choice('ultage','Серия ULTAGE',['no','yes']),proof],basis='interval:open:manual',status='manual_source',needs=('rpm_positive','open_serviceable'),notes='Проверена оригинальная страница и пример 6206: 10560/3600=2.93, около 5500 ч. ULTAGE требует консультации NTN; исключён. Консервативная общая область реализации: d 20–280 мм, радиальные типы, n₀/n 0.7–20, коэффициенты ≤1. Кривая не оцифрована.'),
+ card('Q-SKF-PRECISION-MANUAL','SKF: первичная заправка прецизионного подшипника','initial_volume','cm3',PREC,'SKF Super-precision bearings, Selecting a suitable grease / Initial grease fill','G=K G_ref',[num('v_ref','G_ref по таблице точного исполнения','cm3',.000001,1e8),num('k','K по диаграмме для n·dm','1',.000001,10),proof],basis='precision:initial_fill',status='manual_source',needs=('open_serviceable',),notes='Только подтверждённые открытые прецизионные angular/cylindrical в текущем модуле. G_ref и K вводятся по каталогу; никакой встроенной вымышленной кривой. Масса при известной плотности отдельно.'),
+]
+METHODS={**LEGACY_METHODS, **{c['id']:{**c,'revision':REV} for c in NEW}}
+
 
 class Bearing(StrictModel):
     designation:str=Field(min_length=1,max_length=100)
@@ -92,8 +110,11 @@ class Bearing(StrictModel):
 NLGI_RANGES={'000':(445,475),'00':(400,430),'0':(355,385),'1':(310,340),'2':(265,295),'3':(220,250),'4':(175,205),'5':(130,160),'6':(85,115)}
 class Grease(StrictModel):
     name:str=Field(min_length=1,max_length=100)
-    nlgi:Literal['000','00','0','1','2','3','4','5','6']|None=None
+    nlgi:Literal['000','00','0','1','2','3','4','5','6','1-2','2-3']|None=None
     penetration:float|None=Field(default=None,ge=0,le=1000)
+    penetration_min:float|None=Field(default=None,ge=0,le=1000)
+    penetration_max:float|None=Field(default=None,ge=0,le=1000)
+    penetration_standard:str=Field(default='',max_length=150)
     density:float|None=Field(default=None,gt=.01,le=10)
     base_oil:str=Field(default='',max_length=150)
     thickener:str=Field(default='',max_length=150)
@@ -105,7 +126,13 @@ class Grease(StrictModel):
     @model_validator(mode='after')
     def check(self):
         if self.t_min is not None and self.t_max is not None and self.t_min>self.t_max: raise ValueError('min T > max T')
-        if self.nlgi and self.penetration is not None and not NLGI_RANGES[self.nlgi][0]<=self.penetration<=NLGI_RANGES[self.nlgi][1]: raise ValueError('Пенетрация после 60 ходов вне указанного NLGI; уточните метод измерения и паспорт')
+        if (self.penetration_min is None)!=(self.penetration_max is None): raise ValueError('Укажите обе границы паспортной пенетрации или оставьте обе неизвестными')
+        if self.penetration_min is not None:
+            if self.penetration_min>self.penetration_max: raise ValueError('Некорректный диапазон пенетрации')
+            if not self.penetration_standard.strip(): raise ValueError('Нужен стандарт/условия паспортной пенетрации')
+        if self.nlgi:
+            bands=[NLGI_RANGES[x] for x in self.nlgi.split('-')];lo=min(x[0] for x in bands);hi=max(x[1] for x in bands)
+            if any(not lo<=v<=hi for v in (self.penetration,self.penetration_min,self.penetration_max) if v is not None): raise ValueError('Пенетрация после 60 ходов вне указанного NLGI; уточните метод измерения и паспорт')
         return self
 
 class Selection(StrictModel):
@@ -119,7 +146,7 @@ class MultiInput(StrictModel):
     temperature_c:float=Field(ge=-100,le=500)
     same_grease:bool|None=None
     grease_compatible:bool|None=None
-    methods:list[Selection]=Field(min_length=1,max_length=48)
+    methods:list[Selection]=Field(min_length=1,max_length=64)
     @model_validator(mode='after')
     def ids(self):
         if len(set(s.id for s in self.methods))!=len(self.methods):raise ValueError('Duplicate method')
@@ -147,10 +174,10 @@ def params(card, raw):
         p[k]=v
     return p
 
-def run_one(x:MultiInput,s:Selection):
-    c=METHODS.get(s.id)
+def run_one(x:MultiInput,s:Selection,revision=REV):
+    c=(LEGACY_METHODS if revision==LEGACY_REV else METHODS).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
-    res=dict(method_id=s.id,revision=REV,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
+    res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
     b,g=x.bearing,x.grease;d,D,B=b.bore_mm,b.outer_mm,b.width_mm;n,T=x.rpm,x.temperature_c;dm=(d+D)/2;rho=g.density
     try:
@@ -191,6 +218,24 @@ def run_one(x:MultiInput,s:Selection):
             f={'ball':10,'cylindrical':5,'spherical':1}.get(b.family);require(f is not None,'Тип не поддержан текущей карточкой STLE');plv=n*dm;limit=140000 if b.family=='spherical' else 300000;require(plv<=limit,'PLV выше области');base=14e6/(n*sqrt(d))-4*d;require(base>0,'Неположительный интервал');K=f*prod(p[k] for k in ('f_temp','f_dust','f_moisture','f_vibration','f_position'));value=base*K;trace.append(dict(PLV=plv,limit=limit,F_D=f,K=K,base=base))
         elif id=='T-SKF':
             cold=p['allow_cold_extension']=='yes' and b.family!='thrust';ft=2**(-(T-70)/15) if T>=70 else (min(2,2**((70-T)/15)) if cold else 1);value=p['base_interval']*ft*p['environment_factor'];require(value<=30000,'Расчётный интервал свыше 30000 ч ненадёжен');trace.append(dict(n_dm_bf=n*dm*p['bf'],F_T=ft,F_env=p['environment_factor'],base=p['base_interval']))
+        elif id in ('Q-NACHI-INIT','Q-NACHI-RELUB'):
+            require(b.family in ('ball','angular','self_aligning','cylindrical','spherical','tapered'),'Только радиальный тип текущей карточки')
+            require(abs(rho-.9)<1e-9,'Формула NACHI приведена для specific gravity 0.9; другое значение требует отдельно подтверждённого метода')
+            if id=='Q-NACHI-INIT':
+                k=900 if b.family in ('ball','angular','self_aligning') else 350;value=d**2.5/k;trace.append(dict(d=d,k=k,reference_density=.9))
+            else:
+                w=p['inner_width'];require(w<=B,'Ширина внутреннего кольца превышает ширину радиального подшипника текущей карточки');value=.005*D*w;trace.append(dict(D=D,B_inner=w,k=.005,reference_density=.9))
+        elif id in ('Q-NTN-VOL','Q-NTN-INIT'):
+            require(p['k_space'] in NTN_K.get(b.family,()),'K не относится к допустимым значениям для данного типа; сверить точное исполнение')
+            volume=p['k_space']*p['mass_kg'];require(volume<pi/4000*B*(D*D-d*d),'Расчётный объём превышает габаритное кольцо; проверить массу и K')
+            value=volume;trace.append(dict(K=p['k_space'],W=p['mass_kg'],free_volume_cm3=volume))
+            if id=='Q-NTN-INIT':value=rho*volume*p['fraction']/100;trace.append(dict(rho=rho,phi=p['fraction']/100))
+        elif id=='T-NTN-MANUAL':
+            require(p['ultage']=='no','Для ULTAGE требуется консультация NTN');require(b.family in ('ball','cylindrical','tapered','spherical'),'Тип вне текущей области диаграммы');require(20<=d<=280,'Диаметр вне консервативного диапазона текущей карточки 20–280 мм')
+            n0=p['n_limit']*p['f_load']*p['f_contact'];ratio=n0/n;require(.7<=ratio<=20,'n0/n вне шкалы fig.11.2');ft=(2/3)**(max(T-80,0)/10);value=p['base_interval']*ft;trace.append(dict(n0=n0,ratio=ratio,F_T=ft,base_hours=p['base_interval']))
+        elif id=='Q-SKF-PRECISION-MANUAL':
+            require(b.family in ('angular','cylindrical'),'Тип вне текущей области прецизионной карточки');value=p['k']*p['v_ref'];trace.append(dict(K=p['k'],G_ref=p['v_ref'],n_dm=n*dm));
+            if rho is not None:res['mass_equivalent_g']=value*rho
         elif id=='T-JTEKT-MANUAL':
             require(T<=130,'Температура вне шкалы JTEKT');require(T>70 or p['a']==1,'При T≤70°C a=1');value=p['base_interval']*p['a'];trace.append(dict(base=p['base_interval'],a=p['a']))
         elif id=='T-SNR':value=prod(p[k] for k in ('fb','te','ta','tt'));trace.append({k:p[k] for k in ('fb','te','ta','tt')})
@@ -210,22 +255,37 @@ def run_one(x:MultiInput,s:Selection):
     except Domain as e:res['status']='out_of_domain';res['notes'].append(str(e))
     return res
 
-def make_report(x:MultiInput):
-    results=[run_one(x,s) for s in x.methods]
+def make_report(x:MultiInput,revision=REV):
+    if revision not in (REV,LEGACY_REV):raise ValueError('Unsupported report revision')
+    if revision==LEGACY_REV and x.grease.nlgi not in (None,*NLGI_RANGES):raise ValueError('Unsupported legacy material class')
+    results=[run_one(x,s,revision) for s in x.methods]
     # Compare only genuinely identical bases and units; never auto-rank feed paths.
     groups={}
     for r in results:
         if r['value'] is not None:groups.setdefault((r['kind'],r['basis'],r['unit']),[]).append(r)
     comparisons=[dict(kind=k[0],basis=k[1],unit=k[2],methods=[r['method_id'] for r in v],minimum=min(r['value'] for r in v),maximum=max(r['value'] for r in v)) for k,v in groups.items() if len(v)>1]
-    data=dict(schema=1,revision=REV,input=x.model_dump(mode='json'),results=results,comparisons=comparisons,approved=False,source_note='Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника.')
+    inp=x.model_dump(mode='json')
+    if revision==LEGACY_REV:
+        for k in ('penetration_min','penetration_max','penetration_standard'):inp['grease'].pop(k)
+    data=dict(schema=1,revision=revision,input=inp,results=results,comparisons=comparisons,approved=False,source_note='Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника.')
     return {**data,'sha256':sha256(canonical(data)).hexdigest()}
 
 def verify_report(obj):
-    if not isinstance(obj,dict) or obj.get('revision')!=REV or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
-    expected=make_report(MultiInput.model_validate(obj.get('input')));canonical(obj)
+    if not isinstance(obj,dict) or obj.get('revision') not in (REV,LEGACY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
+    expected=make_report(MultiInput.model_validate(obj.get('input')),obj['revision']);canonical(obj)
     if not _same_json(obj,expected):raise ValueError('Report hash or recalculated content mismatch')
     return expected
 
 # Small illustrative catalogue; never masquerade as exact OEM revisions.
 BEARINGS=[Bearing(designation=name,family=f,bore_mm=d,outer_mm=D,width_mm=B,construction='open',reference='Учебный габаритный пример из методички; фактическое исполнение/OEM не подтверждено').model_dump(mode='json') for name,f,d,D,B in [('22220','spherical',100,180,46),('22212 EA','spherical',60,110,28),('6206','ball',30,62,16),('NU 210','cylindrical',50,90,20)]]
 GREASES=[Grease(name='Учебный NLGI 2',nlgi='2',density=.9,reference='Условный материал, не TDS реальной марки').model_dump(mode='json'),Grease(name='WES 2026 — профиль NLGI 1',nlgi='1',density=.93,reference='DOI 10.5194/wes-11-3427-2026; 25°C; реология хранится отдельно, не универсальная').model_dump(mode='json')]
+
+# Individual source-specific material records. Do not mix values from editions.
+# A catalogue range is not a measured penetration; missing density remains None.
+for row in [
+ dict(name='SKF LGMT 2 — web 2026-12-01',nlgi='2',base_oil='Минеральное',thickener='Литиевый',nu40=110,nu100=10,t_min=-30,t_max=120,penetration_min=265,penetration_max=295,reference='SKF LGMT 2, technical data, просмотр 2026-12-01: https://www.skf.com/gr/products/lubrication-management/lubricants/general-purpose-nlgi2 ; nu100=10 в этой редакции. Типовые значения, уточнить TDS партии.'),
+ dict(name='SKF LGEP 2 — MP/P8 12045/4 EN 2024',nlgi='2',base_oil='Минеральное',thickener='Литиевый',nu40=200,nu100=18,t_min=-20,t_max=110,penetration_min=265,penetration_max=295,reference='SKF PUB MP/P8 12045/4 EN, January 2024, p.2, сверена страница: https://cdn.skfmediahub.skf.com/api/public/0901d196800628c9/pdf_preview_medium/0901d196800628c9_pdf_preview_medium.pdf ; nu100=18 в этой редакции; другие каталоги/страницы указывают 16. Не усреднять.'),
+ dict(name='SKF LGHP 2 — web 2026-12-01',nlgi='2-3',base_oil='Минеральное',thickener='Диуреа',nu40=96,nu100=10.5,t_min=-40,t_max=150,penetration_min=245,penetration_max=275,reference='SKF LGHP 2, technical data, просмотр 2026-12-01: https://www.skf.com/group/products/lubrication-management/lubricants/high-performance-high-temperature?Information=true ; NLGI 2–3 по источнику, не принудительно 2.'),
+ dict(name='SKF LGLT 2 — web NO 2026-12-01',nlgi='2',base_oil='Синтетическое PAO',thickener='Литиевый',nu40=17,nu100=3.8,t_min=-50,t_max=110,penetration_min=265,penetration_max=295,reference='SKF LGLT 2, NO technical data, просмотр 2026-12-01: https://www.skf.com/no/products/lubrication-management/lubricants/low-temperature-extremely-high-speed ; 17/3.8 в этой записи, другие SKF product pages 18/4.5; уточнить TDS поставщика.'),
+]:
+    GREASES.append(Grease(**row,penetration_standard='DIN ISO 2137, 60 ходов, 0.1 мм').model_dump(mode='json'))

@@ -1,0 +1,34 @@
+"""Check the exact installed sidecar, independently of WebView2 automation."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+from hashlib import sha256
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def check(exe,output):
+    engine=exe.resolve().parent/'sidecar'/'tribolab-engine'/'tribolab-engine.exe'
+    if not engine.is_file():raise RuntimeError('Installed engine not found')
+    old=json.loads((ROOT/'tests/fixtures/p2_dev1_ci_report.json').read_text(encoding='utf-8'))
+    ops=[('desktop.hello',{}),('method.list',{}),('report.import',{'raw':json.dumps(old,ensure_ascii=False)}),('report.calculate',old['input']),('catalog.list',{})]
+    lines=[json.dumps(dict(protocol=1,request_id=str(i),method=m,params=p),ensure_ascii=False).encode('utf-8') for i,(m,p) in enumerate(ops)]
+    with tempfile.TemporaryDirectory(prefix='tribolab-engine-qa-') as tmp:
+        db=Path(tmp)/'кириллица'
+        proc=subprocess.run([str(engine),'--db-root',str(db)],input=b'\n'.join(lines)+b'\n',stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=60)
+        assert proc.returncode==0,proc.stderr.decode('utf-8',errors='replace')
+        rows=[json.loads(line) for line in proc.stdout.splitlines()]
+        assert len(rows)==len(ops) and all(x['ok'] and x['protocol']==1 and x['request_id']==str(i) for i,x in enumerate(rows)),rows
+        assert rows[0]['result']['transport']=='stdio'
+        assert len(rows[1]['result'])==49
+        assert rows[2]['result']['sha256']==old['sha256']
+        values={x['method_id']:x['value'] for x in rows[3]['result']['results']}
+        assert abs(values['Q-SKF-SIDE']-41.4)<1e-8 and abs(values['Q-SKF-RING']-16.56)<1e-8
+        assert len(rows[4]['result']['grease'])>=6
+        assert (db/'projects.sqlite3').is_file() and (db/'projects-engineering.sqlite3').is_file()
+    output.parent.mkdir(exist_ok=True,parents=True)
+    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','49 methods','dev1 passport exact replay','SKF side/ring','catalog','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();check(a.exe,a.output)

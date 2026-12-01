@@ -16,6 +16,13 @@ class SaveReport(StrictModel):
 class SaveCatalog(StrictModel):
     kind:Literal['bearing','grease']
     data:dict
+class CatalogBundle(StrictModel):
+    schema_version: int = Field(ge=1,le=1)
+    items: list[SaveCatalog] = Field(max_length=500)
+
+def normalized(p:SaveCatalog):
+    return (Bearing if p.kind=='bearing' else Grease).model_validate(p.data).model_dump(mode='json')
+
 class EngineeringStore:
     def __init__(self,path):
         self.path=Path(path).resolve();self.path.parent.mkdir(parents=True,exist_ok=True)
@@ -49,6 +56,32 @@ class EngineeringStore:
         with self.connect() as c:rows=[dict(r) for r in c.execute('SELECT * FROM catalog ORDER BY created DESC,id DESC LIMIT 500')]
         return {'bearing':BEARINGS,'grease':GREASES,'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
     def save_catalog(self,p:SaveCatalog):
-        data=(Bearing if p.kind=='bearing' else Grease).model_validate(p.data).model_dump(mode='json');r=dict(id=str(uuid4()),kind=p.kind,created=datetime.now(timezone.utc).isoformat())
+        data=normalized(p);r=dict(id=str(uuid4()),kind=p.kind,created=datetime.now(timezone.utc).isoformat())
         with self.connect() as c:c.execute('INSERT INTO catalog VALUES(?,?,?,?)',(*r.values(),canonical(data).decode()))
         return {**r,'data':data}
+
+    def export_catalog(self):
+        """Export all user revisions, not the bundled seed catalogue. No silent truncation."""
+        with self.connect() as c:
+            rows=c.execute('SELECT kind,payload FROM catalog ORDER BY created,id LIMIT 501').fetchall()
+        if len(rows)>500:raise ValueError('Каталог превышает лимит 500 ревизий для одного пакета; данные сохранены в БД')
+        items=[dict(kind=r['kind'],data=normalized(SaveCatalog(kind=r['kind'],data=parse(r['payload'].encode())))) for r in rows]
+        bundle=dict(schema_version=1,items=items)
+        if len(canonical(bundle))>256*1024:raise ValueError('Пакет каталога превышает 256 КиБ; данные сохранены в БД')
+        return bundle
+
+    def import_catalog(self,bundle:CatalogBundle):
+        # Validate all rows and normalize old schema fields before opening a write transaction.
+        rows=[(p.kind,canonical(normalized(p)).decode()) for p in bundle.items]
+        if len(canonical(bundle.model_dump(mode='json')))>256*1024:raise ValueError('Пакет каталога превышает 256 КиБ')
+        added=skipped=0
+        with self.connect() as c:
+            c.execute('BEGIN IMMEDIATE')
+            existing=c.execute('SELECT kind,payload FROM catalog').fetchall()
+            known={(r['kind'],canonical(normalized(SaveCatalog(kind=r['kind'],data=parse(r['payload'].encode())))).decode()) for r in existing}
+            if len(existing)>500:raise ValueError('Каталог превышает лимит обмена; данные сохранены')
+            for kind,payload in rows:
+                if (kind,payload) in known:skipped+=1;continue
+                if len(existing)+added>=500:raise ValueError('После импорта каталог превысит 500 ревизий; импорт отменён')
+                c.execute('INSERT INTO catalog VALUES(?,?,?,?)',(str(uuid4()),kind,datetime.now(timezone.utc).isoformat(),payload));known.add((kind,payload));added+=1
+        return dict(added=added,skipped=skipped,total=len(rows))

@@ -13,7 +13,7 @@ from .units import StrictModel
 from .protocol import canonical, parse, error, handle as foundation_handle, MAX_LINE
 from .stand import StandInput, ProjectInput, ProjectStore, make_stand, check_stand
 from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
-from .engineering_store import EngineeringStore, SaveReport, SaveCatalog
+from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 
 class Envelope(StrictModel):
     protocol: int
@@ -34,11 +34,12 @@ class DesktopService:
         self.engineering=EngineeringStore(root/'projects-engineering.sqlite3')
 
     def dispatch(self, method, p):
-        if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list'):
+        if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list','catalog.export'):
             if p: raise ValueError('This operation accepts no parameters')
             if method=='desktop.hello':return dict(protocol=1,engine_version=VERSION,revision=REV,transport='stdio',level='L1',geometry='G1',methods=len(METHODS))
             if method=='method.list':return list(METHODS.values())
             if method=='catalog.list':return self.engineering.catalog()
+            if method=='catalog.export':return self.engineering.export_catalog()
             if method=='report.list':return self.engineering.list()
             return self.stand.list()
         if method=='report.calculate':return make_report(MultiInput.model_validate(p))
@@ -46,6 +47,7 @@ class DesktopService:
         if method=='report.import':return verify_report(parse(RawImport.model_validate(p).raw.encode('utf-8')))
         if method=='report.save':return self.engineering.save(SaveReport.model_validate(p))
         if method=='report.load':return self.engineering.load(str(UUID(Identifier.model_validate(p).id)))
+        if method=='catalog.import':return self.engineering.import_catalog(CatalogBundle.model_validate(parse(RawImport.model_validate(p).raw.encode('utf-8'))))
         if method=='catalog.save':return self.engineering.save_catalog(SaveCatalog.model_validate(p))
         if method=='stand.calculate':return make_stand(StandInput.model_validate(p))
         if method=='stand.verify':return check_stand(p)

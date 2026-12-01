@@ -1,2 +1,7 @@
-# Tested local runtime. Not a complete transitive lock or offline wheelhouse.
+# Runtime dependency versions observed on both successful P2 CI platforms.
+# Packaging/test/build dependencies are separate; not a hash-locked wheelhouse.
 pydantic==2.13.5
+pydantic-core==2.46.5
+annotated-types==0.8.0
+typing-inspection==0.4.5
+typing-extensions==4.16.0

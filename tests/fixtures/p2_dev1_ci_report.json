@@ -1,0 +1,162 @@
+{
+  "approved": false,
+  "comparisons": [],
+  "input": {
+    "bearing": {
+      "bore_mm": 100,
+      "construction": "open",
+      "designation": "22220",
+      "family": "spherical",
+      "housing_applicable": null,
+      "metal_cage": true,
+      "outer_mm": 180,
+      "reference": "Учебный пример; конструкция и режим гипотетические",
+      "ring": true,
+      "serviceable": true,
+      "side": true,
+      "single_row_deep_groove": null,
+      "width_kind": "B",
+      "width_mm": 46
+    },
+    "grease": {
+      "base_oil": "",
+      "density": 0.9,
+      "name": "Учебный NLGI 2",
+      "nlgi": "2",
+      "nu100": null,
+      "nu40": null,
+      "penetration": null,
+      "reference": "Условный материал, не TDS",
+      "t_max": null,
+      "t_min": null,
+      "thickener": ""
+    },
+    "grease_compatible": null,
+    "methods": [
+      {
+        "conditions_confirmed": true,
+        "id": "Q-SKF-SIDE",
+        "params": {}
+      },
+      {
+        "conditions_confirmed": true,
+        "id": "Q-SKF-RING",
+        "params": {}
+      },
+      {
+        "conditions_confirmed": false,
+        "id": "Q-FILL",
+        "params": {
+          "capacity": null,
+          "fraction": 30
+        }
+      },
+      {
+        "conditions_confirmed": false,
+        "id": "T-NKE-LIFE",
+        "params": {
+          "series": null
+        }
+      }
+    ],
+    "rpm": 500,
+    "same_grease": null,
+    "temperature_c": 60
+  },
+  "results": [
+    {
+      "basis": "open:side",
+      "formula": "G=0.005 D B",
+      "kind": "relube_mass",
+      "method_id": "Q-SKF-SIDE",
+      "notes": [
+        "B/T/H по типу; путь подачи должен быть подтверждён.",
+        "Не утверждённая производственная норма."
+      ],
+      "production_approved": false,
+      "review": "methodology_draft",
+      "revision": "p2-0.2.0-dev1",
+      "source_location": "B.4 p.113; SKF Installation and Maintenance Guide p.100, fig.10/11",
+      "source_url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf",
+      "status": "conditional",
+      "trace": [
+        {
+          "B": 46,
+          "D": 180,
+          "k": 0.005
+        }
+      ],
+      "unit": "g",
+      "value": 41.4
+    },
+    {
+      "basis": "open:ring",
+      "formula": "G=0.002 D B",
+      "kind": "relube_mass",
+      "method_id": "Q-SKF-RING",
+      "notes": [
+        "B/T/H по типу; путь подачи должен быть подтверждён.",
+        "Не утверждённая производственная норма."
+      ],
+      "production_approved": false,
+      "review": "methodology_draft",
+      "revision": "p2-0.2.0-dev1",
+      "source_location": "B.4 p.113; SKF Installation and Maintenance Guide p.100, fig.10/11",
+      "source_url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf",
+      "status": "conditional",
+      "trace": [
+        {
+          "B": 46,
+          "D": 180,
+          "k": 0.002
+        }
+      ],
+      "unit": "g",
+      "value": 16.56
+    },
+    {
+      "basis": "bearing:initial_fill",
+      "formula": "G=ρ V φ",
+      "kind": "initial_mass",
+      "method_id": "Q-FILL",
+      "notes": [
+        "Доля задаётся пользователем, а не выбирается автоматически.",
+        "Не утверждённая производственная норма.",
+        "Свободная ёмкость подшипника"
+      ],
+      "production_approved": false,
+      "review": "analytical",
+      "revision": "p2-0.2.0-dev1",
+      "source_location": "Баланс массы и объёма; не норма OEM",
+      "source_url": null,
+      "status": "missing_input",
+      "trace": [],
+      "unit": "g",
+      "value": null
+    },
+    {
+      "basis": "nke:base",
+      "formula": "tₙ=a·10⁶/(n√d)−bd",
+      "kind": "grease_service_life",
+      "method_id": "T-NKE-LIFE",
+      "notes": [
+        "Базовая оценка при нормальных условиях ≤70°C; при высокой T и иных условиях использовать скорректированный интервал. Это не L10.",
+        "Не утверждённая производственная норма.",
+        "Серия по таблице NKE 9.5"
+      ],
+      "production_approved": false,
+      "review": "methodology_draft",
+      "revision": "p2-0.2.0-dev1",
+      "source_location": "General Catalogue eq.9.3/table 9.5 pp.152–153",
+      "source_url": "https://www.irbis.ua/storage/downloadpdf/nke/NKE_Hauptkatalog_General_Catalogue.pdf",
+      "status": "missing_input",
+      "trace": [],
+      "unit": "h",
+      "value": null
+    }
+  ],
+  "revision": "p2-0.2.0-dev1",
+  "schema": 1,
+  "sha256": "561aa7c7c413c2e1d70f006405563c9ab003dc9d04a40837be4587c0e5e9a5b0",
+  "source_note": "Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника."
+}

@@ -1,6 +1,6 @@
 export type Tri = boolean|null;
 export type Bearing={designation:string;family:string;bore_mm:number|null;outer_mm:number|null;width_mm:number|null;width_kind:string;construction:string;serviceable:Tri;side:Tri;ring:Tri;metal_cage:Tri;housing_applicable:Tri;single_row_deep_groove:Tri;reference:string};
-export type Grease={name:string;nlgi:string|null;penetration:number|null;density:number|null;base_oil:string;thickener:string;nu40:number|null;nu100:number|null;t_min:number|null;t_max:number|null;reference:string};
+export type Grease={name:string;nlgi:string|null;penetration:number|null;penetration_min?:number|null;penetration_max?:number|null;penetration_standard?:string;density:number|null;base_oil:string;thickener:string;nu40:number|null;nu100:number|null;t_min:number|null;t_max:number|null;reference:string};
 export type Param=number|string|null;
 export type FieldSpec={key:string;label:string;type:'number'|'choice'|'text';unit?:string;min?:number;max?:number;default:Param;options?:string[]};
 export type Method={id:string;name:string;kind:string;unit:string;basis:string;formula:string;review:string;source_url:string|null;source_location:string;notes:string;fields:FieldSpec[];needs:string[];revision:string};
