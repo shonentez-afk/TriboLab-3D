@@ -1,5 +1,11 @@
 # Реестр расчётных методов (черновой backlog)
 
+## Контроль P2-C
+`tests/test_method_evidence.py`: по одному явному контролю на каждую из 100 карточек; 11 blocked_source сохраняются. `scripts/audit_method_evidence.py` создаёт полный CSV/JSON со всеми field specs, unit/basis, source locator/review, requirements/limitations, expected + actual, passport SHA. [Контракт](METHOD_EVIDENCE_RU.md); [CI 46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322). Не считать черновую ссылку подтверждённой редакцией. Недостающие номограммы/коэффициенты не подставлять. Сценарии sensitivity допускаются только для 7 explicit direct methods; calendar только PLAN-WORK. Старые паспорта сохраняют свои rules.
+
+---
+
+
 ## Текущее уточнение dev4
 100 карточек, 89 conditional-capable / 11 blocked_source, [полная матрица](HANDBOOK_COVERAGE_RU.md); scene binding G1 и context guards для new report revision. Не повышать source-review автоматически; 202 local tests, CI https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791.
 

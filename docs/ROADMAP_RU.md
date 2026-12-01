@@ -1,5 +1,20 @@
 # Дорожная карта TriboLab 3D
 
+## Актуальные gates P2
+
+| Gate | Состояние |
+|---|---|
+| P2-A | 49/49 sections traced; 100 method evidence fixtures added; 11 blocked; source review/units/full Pint OPEN |
+| P2-B | G1 responsive fit and route overlay source CI passed for 4270227; actual catalogue variants and new screenshot visual QA OPEN |
+| P2-C | A/B, compatible charts, CSV, JSON, source metadata implemented; sensitivity/calendar added 065a9d7; latest complete CI and UX pending |
+| P2-D | official WebDriver launch gate implemented; installed EXE success not established; real offline and Radeon 780M OPEN |
+| P3 | NOT STARTED; no main merge before P2 acceptance |
+
+See [P2_REPORT](P2_REPORT_RU.md), [METHOD_EVIDENCE](METHOD_EVIDENCE_RU.md), [native checklist](P2_NATIVE_ACCEPTANCE_RU.md).
+
+---
+
+
 ## Контроль P2-B dev4: актуальный срез CI и визуальной проверки (01.12.2026)
 
 - Код: `202818acc550f4e58ad298e40933864f261f9de6`; [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791). Проверка lock, Windows source и Ubuntu 24.04 source завершены SUCCESS. Локально и в исходной CI-сборке: 202 pytest. Ubuntu: 19 P2 и 14 BL1 browser checks; wheel, schema, TypeScript/Vite — PASS. Архив Ubuntu проверен по SHA256 и CRC. Windows source также SUCCESS. [Ubuntu QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455142527), [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455795065). SHA256 Ubuntu: `8d7e3c25df46ec2346126e5f6952f8aed70eb4a0c2aa854dc1c396c090d1dea0`. Windows artifact digest: `2cb58dda65ec663563887e4edd08735f36d256d2631740be3de0ce68445f9e79` (из CI metadata, архив отдельно не проверялся).

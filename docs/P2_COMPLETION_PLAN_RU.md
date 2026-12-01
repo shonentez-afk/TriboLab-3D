@@ -1,5 +1,11 @@
 # План закрытия P2 — крупные функциональные проходы
 
+## Актуализация P2-C/D
+P2-C source preview 4270227: обе ОС PASS; новый 065a9d7 sensitivity/calendar, 698c7d7 evidence gate pending. P2-D 8373e24: official Microsoft Edge WebDriver launch actual installed EXE вместо повторного CDP; source Playwright сохранён. Границы и остаток: source editions, exact OEM applicability, Pint/SBOM, rich export PDF/XLSX, study import/project bundle, visual inspection, native complete CI, clean offline and Radeon 780M. [P2_REPORT](P2_REPORT_RU.md) / [native checklist](P2_NATIVE_ACCEPTANCE_RU.md). P2 remains OPEN, main untouched, P3 not started.
+
+---
+
+
 ## Контроль P2-B dev4: актуальный срез CI и визуальной проверки (01.12.2026)
 
 - Код: `202818acc550f4e58ad298e40933864f261f9de6`; [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791). Проверка lock, Windows source и Ubuntu 24.04 source завершены SUCCESS. Локально и в исходной CI-сборке: 202 pytest. Ubuntu: 19 P2 и 14 BL1 browser checks; wheel, schema, TypeScript/Vite — PASS. Архив Ubuntu проверен по SHA256 и CRC. Windows source также SUCCESS. [Ubuntu QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455142527), [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455795065). SHA256 Ubuntu: `8d7e3c25df46ec2346126e5f6952f8aed70eb4a0c2aa854dc1c396c090d1dea0`. Windows artifact digest: `2cb58dda65ec663563887e4edd08735f36d256d2631740be3de0ce68445f9e79` (из CI metadata, архив отдельно не проверялся).

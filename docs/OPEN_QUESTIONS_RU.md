@@ -1,5 +1,17 @@
 # Открытые вопросы и блокеры P2 dev4
 
+## Приоритетные незакрытые вопросы после P2-C/D commits
+
+- O03: native CDP timeout подтверждён журналом 46581548791; official matching WebDriver gate 8373e24, результат pending. Если отказ, читать реальные msedgedriver/installer/worker логи и исправить причину, не отключать тест.
+- O05: 100 controls, 89 positive + 11 refusal planned; source evidence audit artifact pending; original edition/permissions/nomogram and source-specific limits not certified; 11 blocked remain. Full Pint, shared loads and actual catalogues remain.
+- O06/O07: auto-fit, narrow width, contrast and conditional route 4270227 source CI passed; visually inspect 07–11 screenshots before closing. Coordinates/axis require evidence; no exact OEM routing inferred.
+- O09/O11: independent A/B and CSV/JSON; latest sensitivity/calendar and method evidence tests pending. No XLSX/PDF native export yet; existing HTML printable passport, JSON and CSV. Imported old reports remain historical. Pair persists by export/import, individual reports by archive; study export JSON, study re-import/verification and durable project bundle remain.
+- O02/O13: real clean offline install on Windows with no existing runtime, actual Radeon 780M rendering/performance and hardware acceptance OPEN. CI Windows is not proof of offline hardware. [Native acceptance checklist](P2_NATIVE_ACCEPTANCE_RU.md).
+- P2 remains OPEN; continue until all gates pass, do not switch P3/main.
+
+---
+
+
 ## Контроль P2-B dev4: актуальный срез CI и визуальной проверки (01.12.2026)
 
 - Код: `202818acc550f4e58ad298e40933864f261f9de6`; [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791). Проверка lock, Windows source и Ubuntu 24.04 source завершены SUCCESS. Локально и в исходной CI-сборке: 202 pytest. Ubuntu: 19 P2 и 14 BL1 browser checks; wheel, schema, TypeScript/Vite — PASS. Архив Ubuntu проверен по SHA256 и CRC. Windows source также SUCCESS. [Ubuntu QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455142527), [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455795065). SHA256 Ubuntu: `8d7e3c25df46ec2346126e5f6952f8aed70eb4a0c2aa854dc1c396c090d1dea0`. Windows artifact digest: `2cb58dda65ec663563887e4edd08735f36d256d2631740be3de0ce68445f9e79` (из CI metadata, архив отдельно не проверялся).

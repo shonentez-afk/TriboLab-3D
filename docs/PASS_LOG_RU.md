@@ -1,4 +1,29 @@
 # Журнал функциональных проходов
+
+## Новые проходы 2026-12-01
+
+| Код | Изменение | CI |
+|---|---|---|
+| 4270227c76e8 | P2-C A/B + CSV/chart + G1 fit/overlay | 46582923939 source both SUCCESS 202 pytest each; native see live |
+| 8373e24a67b5 | P2-D official matching WebDriver + Cyrillic install and worker shutdown/uninstall | 46583409482 see live |
+| 065a9d758176 | P2-C sensitivity/calendar endpoints, tests, export | 46583676531 see live |
+| 698c7d7f4b6c | P2-A/C 100 method fixtures/evidence artifacts | 46583830322 see live |
+
+
+### CI — фактический срез на момент записи
+
+| Actions | SHA кода | Состояние jobs |
+|---|---|---|
+| [46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791) | 202818acc550 | Frontend dependency lock verification: SUCCESS; P2 source and renderer (windows-latest): SUCCESS; P2 source and renderer (ubuntu-24.04): SUCCESS; Tauri WebView2 Windows x64: FAILURE (Actual WebView2 desktop E2E: FAILURE) |
+| [46582923939](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46582923939) | 4270227c76e8 | Frontend dependency lock verification: SUCCESS; P2 source and renderer (ubuntu-24.04): SUCCESS; P2 source and renderer (windows-latest): SUCCESS; Tauri WebView2 Windows x64: IN_PROGRESS (Install actual Windows bundle: IN_PROGRESS) |
+| [46583409482](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583409482) | 8373e24a67b5 | Frontend dependency lock verification: SUCCESS; P2 source and renderer (windows-latest): SUCCESS; P2 source and renderer (ubuntu-24.04): SUCCESS; Tauri WebView2 Windows x64: IN_PROGRESS (Frontend and NSIS offline installer: IN_PROGRESS) |
+| [46583676531](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583676531) | 065a9d758176 | Frontend dependency lock verification: SUCCESS; P2 source and renderer (windows-latest): IN_PROGRESS (P2 browser end to end: IN_PROGRESS); Tauri WebView2 Windows x64: IN_PROGRESS (Frontend and NSIS offline installer: IN_PROGRESS); P2 source and renderer (ubuntu-24.04): SUCCESS |
+| [46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322) | 698c7d7f4b6c | Frontend dependency lock verification: SUCCESS; Tauri WebView2 Windows x64: IN_PROGRESS (Python engine regression and build: IN_PROGRESS); P2 source and renderer (ubuntu-24.04): FAILURE (Python dependencies and regression: FAILURE); P2 source and renderer (windows-latest): IN_PROGRESS (Frontend dependencies and production build: IN_PROGRESS) |
+
+Последние run проверять live; отсутствие SUCCESS не заменять предположением. Установщик не считать принятым до native E2E, удаления и отдельного real offline/AMD gate.
+
+---
+
 | Дата | Проход | Код | Проверки | Артефакты и состояние |
 |---|---|---|---|---|
 | 2026-12-01 | BL0 | c21502a, 57dc3d6 | originals Git SHA exact | оба Work отчёта в audit |

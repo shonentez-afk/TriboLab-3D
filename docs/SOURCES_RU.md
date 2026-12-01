@@ -1,4 +1,11 @@
 # Источники и инструменты TriboLab 3D
+
+## P2-C/D implementation evidence
+- [Microsoft official WebView2 WebDriver launch](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/webdriver), [EdgeOptions](https://learn.microsoft.com/en-us/microsoft-edge/webdriver/capabilities-edge-options), [WebView2 runtime registry](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution), [Tauri webdriver CI](https://v2.tauri.app/develop/tests/webdriver/ci/). Read for replacement of failed CDP. Runtime/driver match first three version components; SHA256 and Microsoft Authenticode recorded in CI; test not yet verified by successful native run.
+- Method source statuses unchanged. Evidence gate 698c7d7 records existing exact locator as recorded, original source edition verification status, units, guards and arithmetic controls for all 100; no automatic upgrade to reviewed/verified or dissemination of proprietary curves. See [METHOD_EVIDENCE](METHOD_EVIDENCE_RU.md).
+
+---
+
 Реестр кандидатов, 2026-12-01. Ссылки — точки входа, не разрешение на копирование. Код не исполнялся; версии закрепляются после spike. Для каждой библиотеки проверить LICENSE, зависимости, SPDX/SBOM, совместимость с Windows и распространением. Публичный репозиторий не хранит закрытые документы.
 
 ## A. Расчётные нормы и каталоги

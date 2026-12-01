@@ -1,5 +1,11 @@
 # Матрица покрытия методички — P2-A dev3
 
+## P2-C контроль всех карточек (698c7d7f4b6c)
+49 разделов / 100 карточек; матрица ниже сохранена. Добавлен отдельный регрессионный gate `tests/test_method_evidence.py` (89 численных контрольных примеров + 11 отказов, current Assembly), `scripts/audit_method_evidence.py` экспортирует 100 полных строк с source locator/review, field units, applicability, fixture input, expected/actual and SHA. CI [46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322), результат ещё подтвердить. Это арифметика, не независимая проверка всех оригиналов; статус источника не повышен. [Правила evidence](METHOD_EVIDENCE_RU.md). 4270227 source CI passed G1 A/B and responsive route; exact CAD/CFD remain out of P2. 065a9d7 adds separate studies for direct methods only and calendar on PLAN-WORK; manual chart methods not swept.
+
+---
+
+
 ## Контроль P2-B dev4: актуальный срез CI и визуальной проверки (01.12.2026)
 
 - Код: `202818acc550f4e58ad298e40933864f261f9de6`; [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791). Проверка lock, Windows source и Ubuntu 24.04 source завершены SUCCESS. Локально и в исходной CI-сборке: 202 pytest. Ubuntu: 19 P2 и 14 BL1 browser checks; wheel, schema, TypeScript/Vite — PASS. Архив Ubuntu проверен по SHA256 и CRC. Windows source также SUCCESS. [Ubuntu QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455142527), [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455795065). SHA256 Ubuntu: `8d7e3c25df46ec2346126e5f6952f8aed70eb4a0c2aa854dc1c396c090d1dea0`. Windows artifact digest: `2cb58dda65ec663563887e4edd08735f36d256d2631740be3de0ce68445f9e79` (из CI metadata, архив отдельно не проверялся).
