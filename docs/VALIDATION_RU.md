@@ -20,3 +20,6 @@ V01 SKF дозы для 6206, 22212, NU210, 22220; V02 SNR 276 ч/8.624 г; V03 
 
 ## CI / release gates
 PR: lint, typecheck, unit/golden, contracts, license scan, build. Nightly/ручной: CAD, integration, e2e, performance. Research worker отдельные reproducible cases и pinned image/version. Релиз только при подтверждённых gates, открытые ограничения в changelog; неподтверждённые функции experimental, без производственных рекомендаций. Физические эксперименты на оборудовании требуют утверждённого безопасного протокола и допуска.
+
+## Дополнение Work: проверка не равна валидации
+Независимые gates для verification (численное решение и аналитика), calibration (подбор параметров), validation (измерения hold-out), метрика+геометрия+материал+режим+uncertainty. Отдельно контролировать движущуюся сетку GCL, относительный поток, AMI, подпороговый расход HB, граничные потоки, единицы p/p_rgh/gauge. 12,45M ячеек/35 суток на 24 ядрах у авторов WES — ориентир, не требование или прогноз. Исходники закрыты, качественная проверка другого подшипника, Fr и проценты требуют уточнения, 0,98 roller scaling исследовать. L2 не выдаёт локальное давление; mass residual цель <0,1%, convergence 24/48/96. См. BENCHMARKS и CFD-отчёт. Windows offline и AMD FPS/RAM/IPC — отдельные gates, не считать локальный Linux тест их заменой.

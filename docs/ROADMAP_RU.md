@@ -43,3 +43,18 @@ Early demo after BL1.2; alpha after BL4 + basic BL5; Engineering after BL8-R. No
 3. Verify SKF original B.4 and license for reference data; golden fixture four sizes.
 4. 3D G1 22220 spike with controlled fill; clearly label schematic.
 5. Build CI zip and test on target laptop; record performance and decide baseline.
+
+## Уточнение после независимой экспертизы (приоритет над исходной трактовкой)
+- BL0: интегрировать оба отчёта, фиксировать D01–D09 как условные решения/открытые вопросы, сохранить исходные материалы вне публичной базы при неизвестных правах.
+- BL1.1: минимальные Python/TS contracts, units (Pint после проверки зависимости), handshake, snapshot, Windows/Linux smoke, два packaging spikes. Отдельно проверять clean offline Windows, путь с кириллицей, отсутствие Python, запуск/отмена/сбой sidecar, воспроизводимость и AMD 780M. Без фактического прогона не закрывать BL1.1.
+- BL1.2: один вертикальный прототип 22220 с G1 и массой/объёмом, 41,4/16,56 г, A/B paths, immutable snapshot; не ждать полного каталога/CAD/CFD. 
+- BL2–BL4: независимые карточки источников, права, результаты различного типа, nomogram digitization или blocked_source. 
+- BL5–BL8: контракты CAD и измерений, mass balance L1, UI/отчёты, Windows release.
+- BL9: реометрия, пенетрация и механическая стабильность, fit и независимые данные; R0/R1 аналитика.
+- BL10: консервативные секторы и калибровка L2, сравнение 24/48/96, альтернативы только после эталона.
+- BL11–12: тепловая сеть, маслоотделение/старение отдельно, Hertz/EHL, не выводить плёнку из G1/CFD bulk.
+- BL13.1 R2: OpenFOAM version-pinned worker, HB/VoF/AMI, лог, сетка, отмена.
+- BL13.2 R3–R4: ролик и зазор, 32224-XL аналог, качественное сравнение кадров.
+- BL13.3 R5–R6: **собственная открытая двухрядная наклонная задача**, 21/35/45%, 0/±5°, реверс, остановка, pressure, баланс. WES 2026 — качественный ориентир, точная репликация возможна только при доступе и разрешении на исходные данные.
+- BL14–15 R7: интеграция, measured hold-out, DOE/SALib, калибровка, scientific release; BL16+ остаётся.
+Параллельные линии: источники/права, инженерное ядро, G1, Windows упаковка, получение измерений, исследовательские эталоны. См. BENCHMARKS, SOLVER_SELECTION и полный CFD-отчёт. Не назначать календарные сроки без фактических измерений.
