@@ -1,5 +1,12 @@
 # Verification, validation and uncertainty
 
+## Контроль P2-B dev4: актуальный срез CI и визуальной проверки (01.12.2026)
+
+- Код: `202818acc550f4e58ad298e40933864f261f9de6`; [CI 46581548791](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791). Проверка lock, Windows source и Ubuntu 24.04 source завершены SUCCESS. Локально и в исходной CI-сборке: 202 pytest. Ubuntu: 19 P2 и 14 BL1 browser checks; wheel, schema, TypeScript/Vite — PASS. Архив Ubuntu проверен по SHA256 и CRC. Windows source также SUCCESS. [Ubuntu QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455142527), [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791/artifacts/15455795065). SHA256 Ubuntu: `8d7e3c25df46ec2346126e5f6952f8aed70eb4a0c2aa854dc1c396c090d1dea0`. Windows artifact digest: `2cb58dda65ec663563887e4edd08735f36d256d2631740be3de0ce68445f9e79` (из CI metadata, архив отдельно не проверялся).
+- Реальные снимки из Ubuntu QA: `artifacts/p2-browser/07-housing-side.png`, `08-housing-ring.png`. Проверены визуально: разъёмный корпус, вал, штуцеры и отдельные зоны видны; боковая и центральная подача различаются. **Открытые замечания:** нижняя часть основания частично обрезана, тонкие каналы местами перекрываются деталями. В P2-C требуется автоматическое кадрирование по габаритам сборки, контрастная трассировка канала и проверка разных размеров окна. Это условная иллюстрация G1, не измеренная геометрия OEM и не расчёт течения.
+- Native Tauri/WebView2 Windows x64 на момент записи IN_PROGRESS (Frontend and NSIS offline installer); готовность установщика и native E2E не подтверждены. Реальная офлайн-приёмка и Radeon 780M остаются открыты. Источники и области применения P2-A: 89/100 вычисляемых условно, 11 заблокированных; покрытие 49 разделов не означает научной валидации. Не переходить к P3: следующий крупный проход P2-C с закрытием остатка источников/визуальных замечаний P2-A/B, затем P2-D. 
+
+
 ## Dev4 regression gate
 202 local pytest: 181 previous +21 assembly; exact dev3 replay fixture, 216/198g control and distinct route, unknown/plugged/prepared/missing state, volume mismatch, wrong bearing, seal vs bearing, purge escape, catalogue round-trip, tamper and stdio. Added E2E archive synchronization and housing route switch, canvas screenshot difference, plugged input calculation block, catalogue. CI https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46581548791; source/actual native not yet accepted. No claims of physical volume/flow validation.
 
