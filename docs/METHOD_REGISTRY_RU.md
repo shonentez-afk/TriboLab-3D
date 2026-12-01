@@ -1,5 +1,5 @@
 # Реестр расчётных методов (черновой backlog)
-Основа: пособие «Расчёт количества и периодичности смазки подшипников качения», ред.1.0, 51 стр.; концепция TriboLab 3D, 29 стр. Реализован P2 dev1 (см. актуальный блок ниже); ни один метод не аттестован. Перед кодированием сверить первоисточник, редакцию, формулу, единицы, пределы и права на данные. Не использовать текст пособия как замену первоисточнику.
+Основа: пособие «Расчёт количества и периодичности смазки подшипников качения», ред.1.0, 51 стр.; концепция TriboLab 3D, 29 стр. Реализован P2 dev2 (см. актуальный блок ниже); ни один метод не аттестован. Перед кодированием сверить первоисточник, редакцию, формулу, единицы, пределы и права на данные. Не использовать текст пособия как замену первоисточнику.
 
 | ID family | Метод | Выход | Реализация |
 |---|---|---|---|
@@ -42,3 +42,14 @@ result_kind, subject_zone, operation, feed_path, source_revision, domain predica
 
 ## Состояние P2 dev1
 Исполняемый реестр: engine/tribolab/multicalc.py. 45 карточек, 23 вычислимых с conditional output, 22 blocked_source. 4 analytical, 12 methodology_draft, 4 manual_source, 3 text_reviewed. Карточка не означает независимую научную валидацию. Отчёт P2_REPORT_RU.md описывает источники и конфликты; blocked_source сохраняется в UI. Текст STLE Fig.5 расходится с объёмной трактовкой методички — Q-STLE-W/M/Y не исполняются. NACHI, NKE, NSK, SKF require exact primary-source review. Не усреднять несовместимые feed paths / result kind; подтверждение применимости пользователем не переводит draft в approved.
+
+## Реестр dev2 — новые проверяемые операции
+| ID | Результат | Источник и ограничение |
+|---|---|---|
+| Q-NACHI-INIT | g | eq.8.18–8.19, Tech.pdf p.258; 0.9 reference density, radial subset |
+| Q-NACHI-RELUB | g | eq.8.20, actual inner ring width, не автоматически B/T/H |
+| Q-NTN-VOL | cm³ | 2203E A-114 eq.11.1/table11.4, W kg, K exact source row |
+| Q-NTN-INIT | g | тот же свободный объём, 30–40%, rho known, housing separately |
+| T-NTN-MANUAL | h | A-118/119 fig11.2, n0=fL*fC*nlim, manual t0, >80°C (2/3) per 10°C; ULTAGE excluded |
+| Q-SKF-PRECISION-MANUAL | cm³ | SKF super-precision web, K and Gref exact manual reading |
+Итого 49 cards, 29 вычислимых условно, 20 blocked_source (автоматический T-NTN всё ещё blocked). page_reviewed значит проверена страница, не валидация. NACHI screenshot cache miss, текст сверён; L-NACHI остаётся blocked. Legacy 45 cards/dev1 сохранены для старого паспорта, текущий revision p2-0.2.0-dev2. Все выводы conditional, не утверждённые нормы.

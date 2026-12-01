@@ -2,7 +2,7 @@
 
 Независимая инженерная среда расчёта, сравнения и виртуальных испытаний трибологических систем. Первый объект — подшипники качения с пластичной смазкой; расширения — зубчатые передачи, подшипники скольжения, уплотнения, каналы, централизованная смазка.
 
-**Статус:** P2 / 0.2.0-dev1 — крупный функциональный кандидат, Windows/Linux source/renderer CI пройден; native Tauri ещё проверяется. Не аттестованный комплекс.
+**Статус:** P2 / 0.2.0-dev2 — расширенный инженерный кандидат, 105 локальных тестов, 49 карточек. Новый CI запущен. Предыдущий Tauri build/NSIS install прошёл, WebView2 E2E не прошёл. Не аттестованный комплекс.
 
 ## Документы проекта
 
@@ -38,5 +38,5 @@ BL1.2: 22220, две конструкции подачи, 41,4/16,56 г, уче�
 [Регламент крупных проходов](docs/DEVELOPMENT_PASSES_RU.md) · [OPEN_QUESTIONS](docs/OPEN_QUESTIONS_RU.md) · [PASS_LOG](docs/PASS_LOG_RU.md) · [Portable Windows](docs/PORTABLE_WINDOWS_RU.md).
 Код 4db00380c149707ad602af49f2b0a5e68c59c9e3, 61 локальный тест и по 61 на Windows/Linux. [CI SUCCESS](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455) · [Portable EXE ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15447939927). Весь архив распаковать, запустить TriboLab3D.exe. Внешний браузер WebGL2, локальная SQLite, исходники start_stand.cmd. Не native installer. G1/L1 учебная схема, не научная модель. Следующий крупный проход P2 после приёмки; актуальный статус в PROJECT_STATE.
 
-## Текущий проход P2
-[Отчёт P2](docs/P2_REPORT_RU.md) · [Актуальное состояние](docs/PROJECT_STATE_RU.md) · [CI после исправления](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326). 45 карточек / 23 условно вычислимых / 22 blocked_source. React/Three.js + Tauri/WebView2 + Python stdio; SQLite, каталог, паспорт, A/B. P1 сохранён для регрессии. Windows/Linux source CI повторно SUCCESS, native приёмка не завершена.
+## Текущий проход P2 dev2
+[Отчёт P2](docs/P2_REPORT_RU.md) · [Актуальное состояние](docs/PROJECT_STATE_RU.md) · [CI dev2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46572965090). 49 карточек / 29 условно вычислимых / 20 blocked_source, 105 local pytest. NTN/NACHI/SKF precision, каталог материалов и обмен JSON, legacy replay, lock files. Native installer не принят; Tauri/React/Three.js/Python stdio остаются целевым стеком. Main unchanged.
