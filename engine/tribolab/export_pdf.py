@@ -20,35 +20,54 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,LongTable,TableStyle
 from .multicalc import verify_report
 from .protocol import MAX_LINE
+from .font_embedding import load_font
 
 REG='TriboPassport'
 BOLD='TriboPassportBold'
 _lock=Lock()
+_font_evidence=None
 TEAL=colors.HexColor('#164A5A')
 TEXT=colors.HexColor('#243640')
 LIGHT=colors.HexColor('#EDF3F5')
 LINE=colors.HexColor('#D6E0E4')
 MUTED=colors.HexColor('#536A73')
 
+def font_candidates():
+    win=Path(os.environ.get('WINDIR',r'C:\Windows'))/'Fonts'
+    return [
+        (Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')),
+        (win/'arial.ttf',win/'arialbd.ttf'),
+        (win/'segoeui.ttf',win/'segoeuib.ttf'),
+    ]
+
+def checked_font_pair(candidates):
+    for regular,bold in candidates:
+        try:
+            # Parse both rights records BEFORE registration. Feed the exact
+            # checked bytes to TTFont; do not reopen paths or patch flags.
+            regular_data,regular_info=load_font(regular)
+            bold_data,bold_info=load_font(bold)
+            a,b=TTFont(REG,BytesIO(regular_data)),TTFont(BOLD,BytesIO(bold_data))
+            required=''.join(chr(c) for c in range(0x410,0x450))+'Ёё1234567890'
+            if not all(a.face.charToGlyph.get(ord(ch),0)>0 and b.face.charToGlyph.get(ord(ch),0)>0 for ch in required):
+                continue
+            if a.face.name==b.face.name:continue
+            return a,b,dict(policy='tribolab-document-subset/1',regular=regular_info,bold=bold_info,
+                            legal_approval=False)
+        except Exception:
+            # Missing/unsupported/restricted pair: try next known system pair.
+            continue
+    raise ValueError('Не найдена пара системных шрифтов с кириллицей и разрешённым fsType для встраивания подмножеств в PDF. Используйте HTML/XLSX. PDF не создан.')
+
 def fonts():
+    global _font_evidence
     with _lock:
-        if REG in pdfmetrics.getRegisteredFontNames() and BOLD in pdfmetrics.getRegisteredFontNames():return
-        win=Path(os.environ.get('WINDIR',r'C:\Windows'))/'Fonts'
-        candidates=[
-            (Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')),
-            (win/'arial.ttf',win/'arialbd.ttf'),
-            (win/'segoeui.ttf',win/'segoeuib.ttf'),
-        ]
-        for regular,bold in candidates:
-            if regular.is_file() and bold.is_file():
-                try:
-                    a,b=TTFont(REG,str(regular)),TTFont(BOLD,str(bold))
-                    if not all(ord(ch) in a.face.charToGlyph and ord(ch) in b.face.charToGlyph for ch in 'Инженерный паспорт 1234567890'):
-                        continue
-                    pdfmetrics.registerFont(a);pdfmetrics.registerFont(b)
-                    return
-                except Exception:continue
-        raise ValueError('Не найден подходящий системный шрифт с кириллицей; используйте HTML/XLSX. PDF не создан.')
+        if _font_evidence is not None and REG in pdfmetrics.getRegisteredFontNames() and BOLD in pdfmetrics.getRegisteredFontNames():
+            return _font_evidence
+        a,b,info=checked_font_pair(font_candidates())
+        pdfmetrics.registerFont(a);pdfmetrics.registerFont(b)
+        _font_evidence=info
+        return _font_evidence
 
 def display(v):
     if v is None:return 'Не задано / не рассчитано'
@@ -72,7 +91,7 @@ def flatten(v,path=''):
     else:yield path,v
 
 def report_pdf(obj):
-    r=verify_report(obj);fonts()
+    r=verify_report(obj);embedding=fonts()
     bio=BytesIO()
     doc=SimpleDocTemplate(bio,pagesize=A4,leftMargin=42,rightMargin=42,topMargin=60,bottomMargin=50,
                          title='TriboLab 3D — инженерный паспорт',author='TriboLab 3D',
@@ -115,6 +134,7 @@ def report_pdf(obj):
         ['Утверждено',r['approved']],['Уровень модели','G1 / L1 — схема, не CAD и не CFD'],
     ],[1,2.1])
     add(r['source_note'],'small')
+    add('Шрифты: '+embedding['regular']['filename']+' / '+embedding['bold']['filename']+'; fsType='+str(embedding['regular']['fs_type'])+'/'+str(embedding['bold']['fs_type'])+'. Техническая проверка разрешения подмножеств; не юридическое заключение.','small')
     add('1. Итоги расчётов','heading')
     add('Разные виды операций и статистические основания не объединяются в норму. Десятичная точка сохраняет представление чисел в JSON.','small')
     table(['Метод','Статус','Значение','Ед.'],[
@@ -145,4 +165,4 @@ def report_pdf(obj):
     data=bio.getvalue();payload=b64encode(data).decode('ascii')
     if len(payload)>MAX_LINE-4096:raise ValueError('PDF превышает лимит транспорта; разделите расчёт. Исходный паспорт не изменён.')
     return dict(filename='passport-'+r['sha256'][:12]+'.pdf',mime='application/pdf',content_base64=payload,
-                sha256=sha256(data).hexdigest(),report_sha256=r['sha256'])
+                sha256=sha256(data).hexdigest(),report_sha256=r['sha256'],font_embedding=embedding)

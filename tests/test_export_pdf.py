@@ -22,6 +22,15 @@ def text_and_verify(x,r):
     assert 'НЕ УТВЕРЖДЁННАЯ НОРМА' in text
     for v in r['results']:assert v['method_id'] in text and v['status'] in text
     assert '/EmbeddedFiles' not in reader.trailer['/Root']
+    info=x['font_embedding'];assert info['policy']=='tribolab-document-subset/1' and not info['legal_approval']
+    assert all(info[k]['fs_type'] in (0,8) and info[k]['subset_allowed'] and len(info[k]['sha256'])==64 for k in ('regular','bold'))
+    embedded=[]
+    for page in reader.pages:
+        for f in page['/Resources']['/Font'].values():
+            font=f.get_object();fd=font.get('/FontDescriptor')
+            if fd and '/FontFile2' in fd.get_object():embedded.append(font)
+    assert embedded and all('/ToUnicode' in f for f in embedded)
+    assert 'fsType=' in text
     return text
 
 def test_pdf_current_exact_and_unicode(tmp_path):
