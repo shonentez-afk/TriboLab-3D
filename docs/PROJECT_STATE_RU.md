@@ -1,5 +1,14 @@
 # Актуальное состояние — 2026-12-01
 
+## Актуализация 01.12.2026 — UX-1 CI SUCCESS / UX-2 внесён
+
+Код UX-1 `54fa7a8903e1224a1d07b6beb1ea0390a172c2fe`, [Actions 46617825398](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398) все 4 jobs SUCCESS. Native diagnostics 15472166231 скачан/CRC/SHA verified; 375/375 pytest, 30 native UI checks, installed 523/523 expected, 245 components / 433 notices / 0 gaps, restart/uninstall PASS. [CI-кандидат UX-1 15470539268](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398/artifacts/15470539268), ZIP digest `9776c69a5b30d0a103c010930051b17dc2d2951195b63355025b30dc54bc146b` from API/log, EXE digest `187305b8234bd787bc062297c723d0ed32e10afc49708d3d6befff3763093faf` from diagnostics; actual installer ZIP/EXE bytes not checked this pass. Older ef8bcd3/46600074135 remains separate fully checked archive. Physical acceptance not run.
+
+UX-2 code (HEAD of implementation commit): отдельный экран «Узел и каталоги», общий draft + сводка расчёта, явный поиск/выбор ревизий, пустые редакторы, независимый OEM reference, точная связь корпуса, блокирование stale-volume transfer, explicit rebind clears old data; material flags reset. Дополнены прежние E2E, новый CI пока не подтверждён. [UX-v2 requirements/evidence](P2_UX_V2_RU.md). Формулы, API, 100 карточек, 11 blocked, расчётные паспорта и SKF reference data неизменны. Далее сверить новый CI, исправить без отключения gate, UX-3 короткий путь расчёта по задаче. Offline/AMD/Excel, права, подпись, NKE source, точный контракт значимых полей и автосохранение OPEN; P2 OPEN/P3 NOT STARTED/no main merge.
+
+---
+
+
 ## CI первого прохода UX-v2
 
 Код `54fa7a8903e1224a1d07b6beb1ea0390a172c2fe`, [Actions 46617825398](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398): frontend dependency lock SUCCESS, три платформенных задания ещё queued при фиксации. Новый установщик не принят. Предыдущий подтверждённый код ef8bcd3 / run 46600074135 / artifact 15464221175 остаётся резервной сборкой. Дальше сначала сверить фактический CI нового кода, не отключать проверки; исправить выявленные дефекты, затем продолжать перенос UX-v2. P2 OPEN, P3 NOT STARTED.
