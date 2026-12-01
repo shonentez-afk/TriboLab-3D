@@ -79,7 +79,11 @@ def test_exact_inventory_100_cards():
     assert {m['id'] for m in METHODS.values() if m['review']=='blocked_source'}==BLOCKED
     for m in METHODS.values():
         assert m['source_location'] and m['notes'] and m['formula'] and m['basis']
-        assert m['handbook_sections'] and m['planned_scene'] and m['revision']
+        assert m['planned_scene'] and m['revision'], m['id']
+        if m['id'] in {'CONTACT','OIL-GEAR-JOURNAL-SEAL'}:
+            assert m['handbook_sections']==[] and m['planned_scene']=='future_research' and m['review']=='blocked_source',m['id']
+        else:
+            assert m['handbook_sections'] and all(1<=n<=49 for n in m['handbook_sections']),m['id']
         assert m['unit'] or m['id'] in BLOCKED
 
 @pytest.mark.parametrize('mid',sorted(CONTROLS))
