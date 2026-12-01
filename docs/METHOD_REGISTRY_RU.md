@@ -1,5 +1,14 @@
 # Реестр расчётных методов (черновой backlog)
 
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Код `d7b8fda94ec8cd094a47327f56eaca0870eef104`. Рабочая ветка `feature/bl1-foundation-20261201`. Формулы и ревизии расчётных паспортов не изменены. 100 карточек: 89 conditional, 11 blocked; 49 разделов. P2 ещё не принят.
+
+- [d7b8fda94ec8](https://github.com/shonentez-afk/TriboLab-3D/commit/d7b8fda94ec8cd094a47327f56eaca0870eef104): 8 новых supplemental source records (итого 19) без изменения исторического результата: [NSK E1103c Part A](https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e1103c_parta.pdf#page=116) A230–231 eq.11.1/11.2, figs.11.2/11.3 — официальный извлечённый текст, screenshot cache miss. Формулы, mean life, r≤1, lower clamps 0.25/70°C, upper T 110/130°C и load≈0.1Cr подтверждены; KP manual, конкретные значения Nmax, исполнение, grease, график остаются ручными. [NKE archive text mirror](https://de.scribd.com/document/449655404/NKE-Hauptkatalog-General-Catalogue-pdf) pp.152–153, eq.9.3/9.4 tables 9.5/9.6: 222/223, 50–60%, /15°C, grams weekly/monthly/yearly, оригинал производителя/изображения/редакция недоступны; mirror_text_only, не повышение review. 11 blocked сохранены. Добавлен полный browser calendar test PLAN-WORK: 600 h, 16 h/day, 2 supports, 12 g, 150 days; interval 4×2=8 operations, 96 g; PPR 14d -> spacing 28d, 5×2=10 ops,120g; export/reimport. [46589146347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589146347) в процессе; проверять результаты, не объявлять PASS до завершения.
+
+Не изменены 100 карточек, исторические расчёты и 11 блокировок. Source evidence хранится отдельно от result SHA.
+
+---
+
 ## Контроль P2-C
 `tests/test_method_evidence.py`: по одному явному контролю на каждую из 100 карточек; 11 blocked_source сохраняются. `scripts/audit_method_evidence.py` создаёт полный CSV/JSON со всеми field specs, unit/basis, source locator/review, requirements/limitations, expected + actual, passport SHA. [Контракт](METHOD_EVIDENCE_RU.md); [CI 46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322). Не считать черновую ссылку подтверждённой редакцией. Недостающие номограммы/коэффициенты не подставлять. Сценарии sensitivity допускаются только для 7 explicit direct methods; calendar только PLAN-WORK. Старые паспорта сохраняют свои rules.
 

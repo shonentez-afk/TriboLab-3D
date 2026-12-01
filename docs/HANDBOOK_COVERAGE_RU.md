@@ -1,5 +1,14 @@
 # Матрица покрытия методички — P2-A dev3
 
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Код `d7b8fda94ec8cd094a47327f56eaca0870eef104`. Рабочая ветка `feature/bl1-foundation-20261201`. Формулы и ревизии расчётных паспортов не изменены. 100 карточек: 89 conditional, 11 blocked; 49 разделов. P2 ещё не принят.
+
+- [d7b8fda94ec8](https://github.com/shonentez-afk/TriboLab-3D/commit/d7b8fda94ec8cd094a47327f56eaca0870eef104): 8 новых supplemental source records (итого 19) без изменения исторического результата: [NSK E1103c Part A](https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e1103c_parta.pdf#page=116) A230–231 eq.11.1/11.2, figs.11.2/11.3 — официальный извлечённый текст, screenshot cache miss. Формулы, mean life, r≤1, lower clamps 0.25/70°C, upper T 110/130°C и load≈0.1Cr подтверждены; KP manual, конкретные значения Nmax, исполнение, grease, график остаются ручными. [NKE archive text mirror](https://de.scribd.com/document/449655404/NKE-Hauptkatalog-General-Catalogue-pdf) pp.152–153, eq.9.3/9.4 tables 9.5/9.6: 222/223, 50–60%, /15°C, grams weekly/monthly/yearly, оригинал производителя/изображения/редакция недоступны; mirror_text_only, не повышение review. 11 blocked сохранены. Добавлен полный browser calendar test PLAN-WORK: 600 h, 16 h/day, 2 supports, 12 g, 150 days; interval 4×2=8 operations, 96 g; PPR 14d -> spacing 28d, 5×2=10 ops,120g; export/reimport. [46589146347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589146347) в процессе; проверять результаты, не объявлять PASS до завершения.
+
+Матрица 49 разделов/100 карточек без изменения формул. 89 численных + 11 expected block. 316 tests Ubuntu на 46588904105, source both PASS; новая source revision pending. Дополнительные оригиналы подтверждены на указанных уровнях, не считать full source acceptance.
+
+---
+
 ## Актуальный срез 01.12.2026 — P2 follow-up (приоритет над историей ниже)
 
 - **P2-A:** [46584118703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703): lock и обе source jobs SUCCESS. Из реально скачанного [artifact 15456123085](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703/artifacts/15456123085): SHA-256 `b9fd09cb53ee7592053703530cfabd86f1a8a71f25e3ab174668e7092cf92dff`, CRC OK, Ubuntu 309/309, evidence 100/100 (89 численных, 11 отказов), 98 карточек связаны с 49 разделами, CONTACT и OIL-GEAR-JOURNAL-SEAL вне методички. Это контроль реализации, НЕ подтверждение всех оригиналов.

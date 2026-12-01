@@ -1,5 +1,18 @@
 # Дорожная карта TriboLab 3D
 
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Код `d7b8fda94ec8cd094a47327f56eaca0870eef104`. Рабочая ветка `feature/bl1-foundation-20261201`. Формулы и ревизии расчётных паспортов не изменены. 100 карточек: 89 conditional, 11 blocked; 49 разделов. P2 ещё не принят.
+
+- [46588775043](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46588775043) (0cb1073): source Windows/Ubuntu PASS 312 tests, exact export/stand persist; native pending.
+- [46588904105](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46588904105) (d80a6b5): source Windows/Ubuntu PASS, 316 tests Ubuntu, verified project roundtrip independently by downloaded wheel. Native pending.
+- [46589146347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46589146347) (d7b8fda): NSK/NKE evidence + календарный E2E, jobs running.
+
+P2-A: 19 supplemental source records; все 100 controls, 11 blocks, originals/Pint/SBOM open. P2-B: actual installed WebView2 780px/G1 evidence, static render improved; exact catalogue/AMD open. P2-C: verified XLSX reader and active project bundle; direct PDF/full backup and Office acceptance open. P2-D: attach works; one-ULP transport fixed, latest native gate pending. P3 not started.
+
+**Следующий порядок:** 1) сверить live Actions 46589146347, 46588904105, 46588775043, реальные ZIP diagnostics; если FAIL — исправить и повторить тот же полный gate. Особенно exact import, stand.save, нормальный WM_CLOSE обоих процессов, restart persisted archives, uninstall и policy restore. 2) P2-C: прямой PDF (HTML печать пока отдельно), полный backup/restore БД/каталогов как самостоятельная безопасная операция, проверка XLSX в офисном приложении, QA calendar и bundle; не смешивать активный пакет и DB backup. 3) P2-A/B: первоисточники/единицы/области, manual nomograms, exact variants/OEM, Pint/SBOM и права. 4) аппаратный clean offline Windows/Radeon 780M отдельно. P2 OPEN, P3 не начат, main не менять.
+
+---
+
 ## Актуальный срез 01.12.2026 — P2 follow-up (приоритет над историей ниже)
 
 - **P2-A:** [46584118703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703): lock и обе source jobs SUCCESS. Из реально скачанного [artifact 15456123085](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703/artifacts/15456123085): SHA-256 `b9fd09cb53ee7592053703530cfabd86f1a8a71f25e3ab174668e7092cf92dff`, CRC OK, Ubuntu 309/309, evidence 100/100 (89 численных, 11 отказов), 98 карточек связаны с 49 разделами, CONTACT и OIL-GEAR-JOURNAL-SEAL вне методички. Это контроль реализации, НЕ подтверждение всех оригиналов.
