@@ -1,5 +1,20 @@
 # Матрица покрытия методички — P2-A dev3
 
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Последний код `ef8bcd384838685671ae1a1600da157db4b3e722`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
+
+### P2-B: расширение справочных OEM исполнений
+Code `ef8bcd384838685671ae1a1600da157db4b3e722`. Four SKF product snapshots (previous 512-610 VU, 513-611 unchanged; two new exact metric product pages reviewed 01.12.2026):
+- [SNL 511-609](https://www.skf.com/id/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20511-609): seat diameter/width 100/44 mm, axis 70, L/W/H 255/95/127, bolt centres 210, foot height 28; initial fill 20/40% = 55/90 g. Historical same basic name 60/100 g.
+- [SNL 532](https://www.skf.com/ke/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20532): seat 290/114 mm, axis 170, L/W/H 550/235/344, bolt centres 470, foot height 60; initial fill 20/40% = 1300/2000 g. Historical 1300/2000 g. 
+Both manufacturer pages show thread 1/8-27 NPSF, included AH 1/8-27 PTF. Escape-hole data not retrieved: UNKNOWN not absent. Historical [SKF 6112/1 EN p.28 table 1](https://cdn.skfmediahub.skf.com/api/public/0901d196801106cc/pdf_preview_medium/0901d196801106cc_pdf_preview_medium.pdf#page=28) visually rechecked for these rows; no equivalence between revisions assumed even if same numbers. No full OEM tables/images copied, no dimensions inferred from imperial rounded web data. Draft transfers designation/family/source only. UI search by designation/manufacturer, case/whitespace and typographic dash normalization, explicit no-match, visible count; browser tests verify 532 and 511–609 search and missing result. Native/source [Actions 46600074135](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135) pending at snapshot. 100 method cards, 89 conditional/11 blocked, 49 handbook sections and dev5 report hashes unchanged.
+
+### Следующий порядок
+1. Сверить live [Actions 46600074135](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135) and [Actions 46599957477](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46599957477); download/check latest source/native artifact, verify actual installed recovered notice set and full lifecycle; do not promote before all mandatory gates PASS. 2. Physical clean offline Windows/no prior WebView2 or Python and actual Radeon 780M/Office acceptance using updated PHYSICAL_ACCEPTANCE_RU. 3. NKE original visual pp.151–154/fig.9.3 remains blocked; need original PDF/selected pages; no enable table 9.4. Expand exact OEM entries only with source, clarify source availability/rights (MPL et al), bundled Microsoft/NSIS/native runtime/signing. P2 OPEN, P3 NOT STARTED; no main merge. Local network DNS unavailable; changes via GitHub API and CI.
+
+---
+
+
 ## Уточнение приёмки 01.12.2026
 Код `fdbbfbf2895436c1c306623f2a908e350a20e06c`, [Actions 46598487095](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095): обе source ОС SUCCESS. Скачан [Ubuntu QA artifact 15462099229](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598487095/artifacts/15462099229), SHA-256 `9cd044048c6e1cce725ae8632468d058191b628dad9b3fd27656ccda59c64140`, CRC OK. pytest.xml 375/375, 0 errors/failures/skips; browser result 28 checks PASS incl exact OEM reference and unconfirmed draft, screenshot 16-oem-reference.png visually inspected. Source evidence read-only, volumes/routes/actual association not inferred. [46598299921](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46598299921) both source jobs SUCCESS. Both native builds still in progress at snapshot; exact installed NSIS host-byte comparison pending. Current accepted installer remains 46595612734/15462485527.
 
