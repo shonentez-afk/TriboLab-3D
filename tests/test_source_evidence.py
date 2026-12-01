@@ -49,9 +49,10 @@ def test_nke_original_indexed_table_all_groups():
     from tribolab.multicalc import NKE_SERIES,BEARINGS,GREASES,MultiInput
     import pytest
     assert NKE_SERIES==NKE_TABLE_95
-    for series,(a,beta) in NKE_TABLE_95.items():
+    codes=['6020','6320','6420','7220 B','7320 B','QJ220','QJ320','1220','1320','NU1020','NU320 E','N420','30220','30320','32320','22220','22320']
+    for (series,(a,beta)),code in zip(NKE_TABLE_95.items(),codes,strict=True):
         family=series.split(':')[0]
-        bearing={**BEARINGS[0],'designation':'Synthetic NKE table control '+series,
+        bearing={**BEARINGS[0],'designation':code,
                  'family':family,'width_kind':'T' if family=='tapered' else 'B',
                  'bore_mm':100.,'outer_mm':180.,'width_mm':46.,'serviceable':True}
         x=MultiInput.model_validate(dict(bearing=bearing,grease=GREASES[0],rpm=500.,temperature_c=70.,
@@ -79,7 +80,7 @@ def test_nke_original_temperature_rule_and_calendar_doses():
         assert v['trace'][-1]['F_T']==factor
         assert verify_report(r)==r
     x=MultiInput.model_validate(dict(bearing=b,grease=g,rpm=500.,temperature_c=70.,
-        assembly={'family':'bare'},methods=[dict(id='Q-NKE-'+code,params={},conditions_confirmed=True) for code in ('W','M','Y')]))
+        assembly={'family':'bare'},methods=[dict(id='Q-NKE-'+code,params={'displacement':'outlet','displacement_ref':'Synthetic QA only'},conditions_confirmed=True) for code in ('W','M','Y')]))
     r=make_report(x)
     assert [v['value'] for v in r['results']]==pytest.approx([16.56,24.84,33.12])
     assert all(v['unit']=='g' and v['status']=='conditional' for v in r['results'])
@@ -100,9 +101,16 @@ def test_nke_source_replacement_does_not_promote_review():
         assert e['level']=='text_only'
         assert METHODS[mid]['review']=='methodology_draft'
         assert 'визуальная' in e['remaining']
-        # Existing calculated reports must still use the revision-bound
-        # source_url, not the supplementary locator.
+        # Current reports use the actual Fersa locator; old revision still
+        # uses the old recorded locator, fields and notes.
+        from tribolab.assembly import ASSEMBLY_V4_REV
+        from tribolab.multicalc import MultiInput
         x,_=fixture(mid)
         r=make_report(x)
-        assert r['results'][0]['source_url']!=e['url']
+        assert r['results'][0]['source_url']==e['url']
         assert verify_report(r)==r
+        old=x.model_dump(mode='json')
+        if mid.startswith('Q-'):
+            old['methods'][0]['params']={}
+        old=make_report(MultiInput.model_validate(old),ASSEMBLY_V4_REV)
+        assert old['results'][0]['source_url']!=e['url'] and verify_report(old)==old

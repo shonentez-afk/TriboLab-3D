@@ -11,7 +11,7 @@ from .units import StrictModel
 from .protocol import canonical,MAX_LINE,parse
 from .stand import _same_json
 from .multicalc import MultiInput,make_report,verify_report
-from .assembly import ASSEMBLY_REV
+from .assembly import ASSEMBLY_REV,ASSEMBLY_REVISIONS
 
 SWEEP_AXES={
     'T-NKE-LIFE':('rpm',),
@@ -43,20 +43,20 @@ def signed(obj):
     if len(raw)>MAX_LINE-2048:raise ValueError('Слишком большой сценарий; уменьшите число точек/горизонт')
     return {**obj,'sha256':sha256(raw).hexdigest()}
 
-def source(report,mid):
+def source(report,mid,replay=False):
     report=verify_report(report)
     selection=next((x for x in report['input']['methods'] if x['id']==mid),None)
     result=next((x for x in report['results'] if x['method_id']==mid),None)
     if selection is None or result is None or result['status']!='conditional' or result['value'] is None:
         raise ValueError('Нужен успешный исходный расчёт выбранной методики')
-    if report['revision']!=ASSEMBLY_REV:raise ValueError('Исторический паспорт сохраните без изменения; создайте новый расчёт для исследования')
+    if report['revision'] not in (ASSEMBLY_REVISIONS if replay else (ASSEMBLY_REV,)):raise ValueError('Исторический паспорт сохраните без изменения; создайте новый расчёт для исследования')
     return report,selection,result
 
-def sweep(request):
+def sweep(request,*,replay=False):
     if request.axis not in SWEEP_AXES.get(request.method_id,()):
         raise ValueError('Нет независимой формулы для этой оси; пересчитывайте ручные номограммы отдельно')
     if not request.range_confirmed:raise ValueError('Подтвердите неизменность прочих условий и применимость источника в исследуемом диапазоне')
-    base,selection,result=source(request.report,request.method_id)
+    base,selection,result=source(request.report,request.method_id,replay)
     lo,hi=(0,1e7) if request.axis=='rpm' else (-100,500)
     if not lo<=request.start<request.end<=hi:raise ValueError('Некорректный диапазон оси')
     start,end=Fraction(str(request.start)),Fraction(str(request.end))
@@ -74,9 +74,9 @@ def sweep(request):
                        assumptions='Остальные параметры фиксированы. Условная чувствительность, не норма OEM и не прогноз течения.',
                        approved=False,points=points))
 
-def calendar(request):
+def calendar(request,*,replay=False):
     if not request.assumptions_confirmed:raise ValueError('Подтвердите модель равномерной наработки и исходную дату обслуживания')
-    base,selection,result=source(request.report,'PLAN-WORK')
+    base,selection,result=source(request.report,'PLAN-WORK',replay)
     p=selection['params'];d0=date.fromisoformat(request.last_service_date)
     interval,hours_day,dose,ppr=map(lambda k:Fraction(str(p[k])),('interval','hours_day','dose','ppr_days'))
     supports=int(p['supports'])
@@ -120,10 +120,10 @@ def import_study(request):
             pts=obj['points']
             if not isinstance(pts,list) or not 2<=len(pts)<=31:raise ValueError('Некорректное число точек')
             expected=sweep(SweepRequest(report=base,method_id=obj['method_id'],axis=obj['axis'],
-                            start=pts[0]['x'],end=pts[-1]['x'],points=len(pts),range_confirmed=True))
+                            start=pts[0]['x'],end=pts[-1]['x'],points=len(pts),range_confirmed=True),replay=True)
         elif obj.get('schema')=='tribolab-calendar/1':
             expected=calendar(CalendarRequest(report=base,last_service_date=obj['last_service_date'],
-                              horizon_days=obj['horizon_days'],mode=obj['mode'],assumptions_confirmed=True))
+                              horizon_days=obj['horizon_days'],mode=obj['mode'],assumptions_confirmed=True),replay=True)
         else:
             raise ValueError('Неизвестная версия исследования')
     except (KeyError,TypeError,IndexError) as e:

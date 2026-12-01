@@ -243,6 +243,10 @@ def scenario(page,output):
     page.get_by_label('Поиск метода',exact=True).fill('T-NKE-LIFE')
     nke=page.locator('.method').filter(has_text='T-NKE-LIFE')
     nke.locator('.methodlabel input').check()
+    nke.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:223')
+    nke.get_by_label('Условия и источник применимы к этому сценарию').check()
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="T-NKE-LIFE"]')).to_contain_text('не соответствует обозначению')
     nke.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:222')
     nke.get_by_label('Условия и источник применимы к этому сценарию').check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
@@ -377,7 +381,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
     expect(preview).to_have_count(0)
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):

@@ -51,6 +51,8 @@ for mid in BLOCKED:
 def fixture(mid):
     p,expected,kw=deepcopy(CONTROLS[mid])
     c=METHODS[mid]
+    if mid in ('Q-NKE-W','Q-NKE-M','Q-NKE-Y'):
+        p.update(displacement='outlet',displacement_ref=REF)
     if any(f['key']=='reading_ref' for f in c['fields']):
         p.setdefault('reading_ref',REF)
     b={**BEARINGS[kw.get('bearing_index',0)],'serviceable':True,'side':True,'ring':True,'metal_cage':True,'housing_applicable':True,**kw.get('bearing_changes',{})}

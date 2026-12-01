@@ -8,7 +8,9 @@ from math import isclose, sqrt
 from pydantic import Field, model_validator
 from .units import StrictModel
 
-ASSEMBLY_REV = 'p2-0.2.0-dev4'
+ASSEMBLY_V4_REV = 'p2-0.2.0-dev4'
+ASSEMBLY_REV = 'p2-0.2.0-dev5'
+ASSEMBLY_REVISIONS = (ASSEMBLY_V4_REV, ASSEMBLY_REV)
 SCENE_REV = 'g1-assembly-1'
 Family = Literal['bare','split','pillow','flange2','flange4','take_up','machine','unknown']
 Route = Literal['side_left','side_right','ring','seal_left','seal_right','escape']
@@ -109,7 +111,7 @@ def zone_fills(method, p, a):
     return out
 
 def check_context(a:Assembly, bearing, method, selection, require, Missing):
-    """For dev4 only. Legacy snapshots remain reproducible with old predicates."""
+    """Assembly context shared by dev4 and later. Preserve replay predicates."""
     mid=method['id'];p=selection.params;group=method['planned_scene'];needs=method['needs']
     def housing(split=False):
         if a.family=='unknown':raise Missing('Тип корпуса неизвестен')

@@ -1,0 +1,84 @@
+"""Dev5 guards and byte-identical replay of an actual dev4 CI passport/study."""
+from copy import deepcopy
+import pytest
+from tribolab.assembly import ASSEMBLY_REV,ASSEMBLY_V4_REV
+from tribolab.multicalc import MultiInput,BEARINGS,GREASES,make_report,verify_report
+from tribolab.workspace import SweepRequest,sweep,StudyImport,import_study
+from tribolab.protocol import canonical
+from test_assembly import A,B
+
+REF='Synthetic verification fixture; not OEM approval'
+def case(mid='T-NKE-LIFE',series='spherical:222',designation='22220',T=70,base_oil='',assembly=None,params=None):
+    if params is None:
+        params={'series':series} if mid.startswith('T-') else {'displacement':'outlet','displacement_ref':REF}
+        if mid=='T-NKE-INITIAL':params.update(initial_fraction=.5,environment_factor=1,reading_ref=REF)
+    return MultiInput.model_validate(dict(bearing={**B,'designation':designation},grease={**GREASES[0],'base_oil':base_oil},rpm=500,temperature_c=T,
+        assembly=assembly or {'family':'bare'},methods=[dict(id=mid,params=params,conditions_confirmed=True)]))
+@pytest.mark.parametrize('designation,series,status',[
+    ('22220 CC/W33','spherical:222','conditional'),
+    ('22320 E','spherical:222','out_of_domain'),
+    ('22320 E','spherical:223','conditional'),
+    ('222200','spherical:222','missing_input'),
+    ('Special 22220','spherical:222','missing_input'),
+    ('222/500','spherical:222','missing_input'),
+])
+def test_nke_designation_guard(designation,series,status):
+    r=make_report(case(series=series,designation=designation))
+    assert r['revision']==ASSEMBLY_REV and r['results'][0]['status']==status,r
+    assert (r['results'][0]['value'] is not None)==(status=='conditional')
+    assert verify_report(r)==r
+
+@pytest.mark.parametrize('base_oil,T,status,value',[
+    ('Минеральное',85,'conditional',825),
+    ('mineral oil',100,'conditional',412.5),
+    ('',85,'missing_input',None),
+    ('unknown',85,'missing_input',None),
+    ('PAO',85,'out_of_domain',None),
+    ('Синтетическое',85,'out_of_domain',None),
+    ('PAO',70,'conditional',1650),
+])
+def test_nke_hot_mineral_guard(base_oil,T,status,value):
+    r=make_report(case('T-NKE-INITIAL',T=T,base_oil=base_oil))
+    assert r['results'][0]['status']==status,r
+    assert r['results'][0]['value']==value
+    assert verify_report(r)==r
+
+@pytest.mark.parametrize('mode,state,capacity,status',[
+    ('outlet','installed',True,'conditional'),
+    ('outlet','plugged',True,'out_of_domain'),
+    ('outlet','unknown',True,'missing_input'),
+    ('receiver_space','not_present',True,'conditional'),
+    ('receiver_space','not_present',False,'missing_input'),
+])
+def test_nke_housed_displacement(mode,state,capacity,status):
+    a=deepcopy(A);a['ports']['escape']={'state':state,'reference':REF}
+    if not capacity:a['housing_left_volume']=None
+    r=make_report(case('Q-NKE-W',assembly=a,params={'displacement':mode,'displacement_ref':REF}))
+    assert r['results'][0]['status']==status,r
+    assert verify_report(r)==r
+
+def test_missing_displacement_and_bare_receiver_are_rejected():
+    assert make_report(case('Q-NKE-W',params={}))['results'][0]['status']=='missing_input'
+    assert make_report(case('Q-NKE-W',params={'displacement':'receiver_space','displacement_ref':REF}))['results'][0]['status']=='out_of_domain'
+
+def test_dev4_real_ci_hash_replay_and_new_study_guard():
+    # 46591002580/artifacts/15458519197, p2-browser/sensitivity-base.json.
+    x=MultiInput.model_validate(dict(bearing=B,grease=GREASES[0],rpm=500,temperature_c=60,
+        assembly={'family':'bare','bearing_volume':200,'origin':'assumed','reference':'Synthetic illustration test; not OEM'},
+        methods=[dict(id='T-NKE-LIFE',params={'series':'spherical:222'},conditions_confirmed=True)]))
+    old=make_report(x,ASSEMBLY_V4_REV)
+    assert old['sha256']=='58e916dabc2051ef6bc013f7f1a21c80eea7b5b68ce0bd3247aef7a5fac5e563'
+    req=SweepRequest(report=old,method_id='T-NKE-LIFE',axis='rpm',start=250,end=1000,points=4,range_confirmed=True)
+    with pytest.raises(ValueError):sweep(req)
+    existing=sweep(req,replay=True)
+    assert existing['sha256']=='c6bd3a58fc3fa06c687321e6d02725beec6960ffe76a5caebad4321ebf9f84e1'
+    assert import_study(StudyImport(report=old,raw=canonical(existing).decode()))==existing
+    new=make_report(x)
+    assert new['revision']==ASSEMBLY_REV and new['sha256']!=old['sha256']
+    assert verify_report(old)==old and verify_report(new)==new
+
+def test_legacy_replay_preserves_previous_guard_behavior():
+    x=case(series='spherical:222',designation='22320')
+    old=make_report(x,ASSEMBLY_V4_REV)
+    assert old['results'][0]['status']=='conditional' and verify_report(old)==old
+    assert make_report(x)['results'][0]['status']=='out_of_domain'

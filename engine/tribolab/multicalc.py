@@ -10,7 +10,8 @@ from pydantic import Field, model_validator
 from .units import StrictModel
 from .protocol import canonical
 from .stand import _same_json
-from .assembly import Assembly, ASSEMBLY_REV, scene_binding, check_context, zone_fills
+from .assembly import Assembly, ASSEMBLY_REV, ASSEMBLY_V4_REV, ASSEMBLY_REVISIONS, scene_binding, check_context, zone_fills
+from .nke_domain import check_series, check_mineral, check_displacement
 
 LEGACY_REV = 'p2-0.2.0-dev1'
 DEV2_REV = 'p2-0.2.0-dev2'
@@ -92,6 +93,23 @@ METHODS={**DEV2_METHODS, **{c['id']:c for c in handbook_cards(card,num,choice,fi
 from .handbook_coverage import sections as handbook_sections, SCENES
 from .source_evidence import SOURCE_EVIDENCE
 METHODS={mid:{**c,'handbook_sections':handbook_sections(mid),'planned_scene':SCENES[mid],**({'source_evidence':SOURCE_EVIDENCE[mid]} if mid in SOURCE_EVIDENCE else {})} for mid,c in METHODS.items()}
+# Freeze report-visible source/formula/notes for dev3/4. The supplementary
+# source evidence never participates in historical passport hashes.
+DEV4_METHODS=METHODS
+METHODS=dict(DEV4_METHODS)
+for mid in ('T-NKE-LIFE','T-NKE-INITIAL','Q-NKE-W','Q-NKE-M','Q-NKE-Y'):
+    c=DEV4_METHODS[mid];e=SOURCE_EVIDENCE[mid]
+    fields=list(c['fields'])
+    if mid.startswith('Q-'):
+        fields += [choice('displacement','Способ удаления старой смазки',['outlet','receiver_space']),
+                   field_text('displacement_ref','Подтверждение отвода или достаточной приёмной полости')]
+        note='Для пополнения с вытеснением. Указать подтверждённый отвод или достаточный свободный объём приёмной полости; не исходное заполнение.'
+    else:
+        note=c['notes']+' Проверяется соответствие стандартного обозначения строке таблицы 9.5.'
+        if mid=='T-NKE-INITIAL':note+=' Выше 70°C требуется подтверждённое минеральное базовое масло; межточечная экспонента — вычислительная интерполяция.'
+    METHODS[mid]={**c,'revision':ASSEMBLY_REV,'source_url':e['url'],
+                  'source_location':e['edition']+'; '+e['locator'],
+                  'fields':fields,'notes':note}
 
 
 class Bearing(StrictModel):
@@ -183,15 +201,15 @@ def params(card, raw):
     return p
 
 def run_one(x:MultiInput,s:Selection,revision=REV):
-    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
+    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:DEV4_METHODS,ASSEMBLY_V4_REV:DEV4_METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
     res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
-    if revision==ASSEMBLY_REV:res['scene']={**scene_binding(c),'route':'unknown','zone_fills':{}}
+    if revision in ASSEMBLY_REVISIONS:res['scene']={**scene_binding(c),'route':'unknown','zone_fills':{}}
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
     b,g=x.bearing,x.grease;d,D,B=b.bore_mm,b.outer_mm,b.width_mm;n,T=x.rpm,x.temperature_c;dm=(d+D)/2;rho=g.density
     try:
         p=params(c,s.params)
-        if revision==ASSEMBLY_REV:
+        if revision in ASSEMBLY_REVISIONS:
             if x.assembly is None:raise Missing('Контекст узла не задан')
             res['scene']['route']=check_context(x.assembly,x.bearing,c,s,require,Missing)
         for k in c['needs']:
@@ -220,10 +238,18 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
         elif id.startswith('Q-HOUSING-'):
             k=.4 if id.endswith('SIDE') else .2;value=rho*(p['bearing_volume']+k*p['housing_volume']);trace.append(dict(rho=rho,bearing_volume=p['bearing_volume'],housing_volume=p['housing_volume'],k=k))
         elif h in ('STLE-dose','NKE-dose'):
+            if revision==ASSEMBLY_REV and h=='NKE-dose':
+                check_displacement(x.assembly,p,require,Missing)
+                trace.append(dict(displacement=p['displacement'],displacement_ref=p['displacement_ref']))
             require(b.width_kind=='B','Только подтверждённая обычная ширина B для этой карточки');k={'W':.002,'M':.003,'Y':.004}[id[-1]];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
             if h=='STLE-dose' and rho is not None:res['mass_equivalent_g']=value*rho
         elif id.startswith('T-NKE-'):
-            require(p['series'].split(':')[0]==b.family,'Серия не соответствует типу');a,beta=NKE_SERIES[p['series']];base=a*1e6/(n*sqrt(d))-beta*d;require(base>0,'Неположительная оценка ресурса, формула неприменима');trace.append(dict(a=a,b=beta,d=d,n=n,base_hours=base))
+            require(p['series'].split(':')[0]==b.family,'Серия не соответствует типу')
+            if revision==ASSEMBLY_REV:
+                row=check_series(b.designation,b.family,p['series'],require,Missing)
+                trace.append(dict(table_95_row=row,designation=b.designation))
+                if id=='T-NKE-INITIAL' and T>70:check_mineral(g.base_oil,require,Missing)
+            a,beta=NKE_SERIES[p['series']];base=a*1e6/(n*sqrt(d))-beta*d;require(base>0,'Неположительная оценка ресурса, формула неприменима');trace.append(dict(a=a,b=beta,d=d,n=n,base_hours=base))
             if id=='T-NKE-LIFE':
                 require(T<=70,'Базовая оценка только при T≤70°C');value=base
             else:
@@ -265,15 +291,15 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
         else:raise ValueError('Unimplemented active method')
         require(value is not None and isfinite(value) and value>=0,'Некорректный численный результат')
         res['value']=value
-        if revision==ASSEMBLY_REV:res['scene']['zone_fills']=zone_fills(c,p,x.assembly)
+        if revision in ASSEMBLY_REVISIONS:res['scene']['zone_fills']=zone_fills(c,p,x.assembly)
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
     except Domain as e:res['status']='out_of_domain';res['notes'].append(str(e))
     return res
 
 def make_report(x:MultiInput,revision=None):
     revision=revision or (ASSEMBLY_REV if x.assembly is not None else REV)
-    if (revision==ASSEMBLY_REV)!=(x.assembly is not None):raise ValueError('Assembly context/revision mismatch')
-    if revision not in (REV,DEV2_REV,LEGACY_REV,ASSEMBLY_REV):raise ValueError('Unsupported report revision')
+    if (revision in ASSEMBLY_REVISIONS)!=(x.assembly is not None):raise ValueError('Assembly context/revision mismatch')
+    if revision not in (REV,DEV2_REV,LEGACY_REV,*ASSEMBLY_REVISIONS):raise ValueError('Unsupported report revision')
     if revision==LEGACY_REV and x.grease.nlgi not in (None,*NLGI_RANGES):raise ValueError('Unsupported legacy material class')
     results=[run_one(x,s,revision) for s in x.methods]
     # Compare only genuinely identical bases and units; never auto-rank feed paths.
@@ -282,14 +308,14 @@ def make_report(x:MultiInput,revision=None):
         if r['value'] is not None:groups.setdefault((r['kind'],r['basis'],r['unit']),[]).append(r)
     comparisons=[dict(kind=k[0],basis=k[1],unit=k[2],methods=[r['method_id'] for r in v],minimum=min(r['value'] for r in v),maximum=max(r['value'] for r in v)) for k,v in groups.items() if len(v)>1]
     inp=x.model_dump(mode='json')
-    if revision!=ASSEMBLY_REV:inp.pop('assembly')
+    if revision not in ASSEMBLY_REVISIONS:inp.pop('assembly')
     if revision==LEGACY_REV:
         for k in ('penetration_min','penetration_max','penetration_standard'):inp['grease'].pop(k)
     data=dict(schema=1,revision=revision,input=inp,results=results,comparisons=comparisons,approved=False,source_note='Условная арифметика; карточки methodology_draft перенесены из методички, не проверены полностью по первоисточнику. Сверить OEM, материал, условия и редакцию; не автоматическая норма. NLGI/пенетрация не входят в формулы без источника.')
     return {**data,'sha256':sha256(canonical(data)).hexdigest()}
 
 def verify_report(obj):
-    if not isinstance(obj,dict) or obj.get('revision') not in (REV,DEV2_REV,LEGACY_REV,ASSEMBLY_REV) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
+    if not isinstance(obj,dict) or obj.get('revision') not in (REV,DEV2_REV,LEGACY_REV,*ASSEMBLY_REVISIONS) or type(obj.get('schema')) is not int or obj.get('schema')!=1:raise ValueError('Unsupported report revision; preserve original')
     expected=make_report(MultiInput.model_validate(obj.get('input')),obj['revision']);canonical(obj)
     if not _same_json(obj,expected):raise ValueError('Report hash or recalculated content mismatch')
     return expected
