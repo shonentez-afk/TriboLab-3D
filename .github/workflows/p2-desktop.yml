@@ -156,6 +156,9 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
+      - name: Verify pinned NSIS plugin archive and DLLs
+        shell: pwsh
+        run: ./scripts/prepare_nsis_plugin.ps1 -Evidence (Join-Path $PWD 'artifacts/nsis-plugin.json')
       - name: Frontend and NSIS offline installer
         working-directory: apps/desktop
         run: |
@@ -217,6 +220,7 @@ jobs:
             artifacts/native-webview2/
             artifacts/native-engine.json
             artifacts/webview-driver.json
+            artifacts/nsis-plugin.json
             artifacts/native-uninstall.json
             artifacts/method-evidence/
             artifacts/dependencies.txt
