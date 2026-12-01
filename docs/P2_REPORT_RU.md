@@ -1,5 +1,18 @@
 # P2 — текущий отчёт dev2 и история dev1
 
+## Актуальный срез 01.12.2026 — подтверждённый cumulative dev5 (приоритет над всей историей ниже)
+
+**Код** `ef8bcd384838685671ae1a1600da157db4b3e722`, рабочая ветка `feature/bl1-foundation-20261201`. HEAD до этого docs-only прохода `7fdecfd616193fedfbf29f13f3c893e3d2326a20`; compare показывает только 16 файлов документации между code и исходным HEAD. [Actions 46600074135](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135) all 4 jobs SUCCESS. Реально скачаны и проверены SHA-256/CRC всех четырёх source/native/installer ZIP; EXE SHA пересчитан и совпал с внутренним .sha256 и installed-files.json. Подробное доказательство: [P2_CI_EVIDENCE_46600074135_RU.md](P2_CI_EVIDENCE_46600074135_RU.md). Предыдущие dev5 остаются историей; не смешивать хеши.
+- Единственный текущий CI-кандидат для физической приёмки: [dev5 / artifact 15464221175](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135/artifacts/15464221175), ZIP 317632870 bytes SHA `e8713910025b990ece09549a0ba1850c2391034e682d91e3e1c890caf65db3d2`; EXE 317554854 bytes SHA `6e5389ab006076566a883ee96c35650d777b5ea006684f475d40a9a4233a108d`. [Diagnostics 15463447910](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135/artifacts/15463447910), SHA `edf5ed6f6d5877d24949749505da36aff0bfc14a2717d0829adc4fb2e6b6867c`.
+- 375/375 pytest на каждой из трёх платформенных задач, 28 P2 / 14 BL1 browser per source OS, 28 actual installed WebView2 checks, restart/WM_CLOSE host/worker=0 и uninstall PASS. Pint 100/216/89/11/82/7/27/180 (контракты/поля/active/blocked/formula/manual/supplemental/conversions). Actual installed 523/523 expected, 524 total, 81 binaries, 0 mismatch; 245 components/433 indexed notice-provenance files/0 text gaps, independently matched all 433 SHA+sizes in index to installed inventory. 100 cards / 89 conditional / 11 blocked; 49 handbook sections. No method/UI change.
+- Physical offline Windows no runtime/Python, actual Radeon 780M, Excel visual: **BLOCKED / NOT RUN**, нет доступа к VM/ПК/Office. CI renderer SwiftShader software_hint=true, not AMD. Follow [physical protocol](PHYSICAL_ACCEPTANCE_RU.md); do not disable Windows security. XLSX structure 5 sheets/0 formula/externalLinks inspected, not Office acceptance.
+- Authenticode setup/host/worker NotSigned; redistribution OPEN (not legal approval). New review found five MPL-declared crates in same diagnostic index/lock vs only selectors flagged for source availability; assess all five and actual scope, no legal decision. [P2_RELEASE_READINESS_RU.md](P2_RELEASE_READINESS_RU.md) exact crate hashes, closure steps, protected signing workflow and signed-candidate reacceptance.
+- NKE original pp.151–154 / fig.9.3 blocked again (Fersa PDF 13.6 MB fetch limit, screenshot unavailable, container DNS failed); table 9.4 unchanged. SKF references/search untouched; no confirmed defect. [Scientific plan](audit/2026-12-01/CFD_RESEARCH_RU.md) remains future work; conservative L2 mass model and isolated CFD R0–R7 only after required P2 acceptance. **P2 OPEN / P3 NOT STARTED / public release BLOCKED / no main merge.**
+- Next: owner executes two physical scenarios with exact candidate and returns evidence; resolve original NKE review, actual redistribution/covered sources and signing authorization. Do not promote solely on green CI. Exact documentation HEAD is the Git ref of this docs-only commit (code SHA above does not change).
+
+---
+
+
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Последний код `ef8bcd384838685671ae1a1600da157db4b3e722`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
 
