@@ -1,5 +1,10 @@
 # Актуальное состояние — 2026-12-01
 
+## CI UX-2 — точка передачи
+
+Код `ae9fd4b05db8ef2417914ebc4ef9b341c1b4610c`, [Actions 46620354089](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46620354089) — при фиксации: Frontend dependency lock verification: success; P2 source and renderer (windows-latest): in_progress; Tauri WebView2 Windows x64: in_progress; P2 source and renderer (ubuntu-24.04): in_progress. Полный PASS нового кода не подтверждён; проверять live статус, логи и артефакты, исправлять отказ без ослабления gate. Принятый в CI UX-1 `54fa7a8903e1224a1d07b6beb1ea0390a172c2fe` / [46617825398](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398) / [installer 15470539268](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398/artifacts/15470539268), native diagnostics 15472166231 SHA/CRC independently verified; installer ZIP digest from metadata/log and EXE digest from diagnostics, verify downloaded bytes before physical tests. Do not mix with older 46600074135/15464221175. P2 OPEN, P3 NOT STARTED; no main merge. Next after green UX-2: UX-3 task-driven compact calculation, no invented inputs.
+
+
 ## Актуализация 01.12.2026 — UX-1 CI SUCCESS / UX-2 внесён
 
 Код UX-1 `54fa7a8903e1224a1d07b6beb1ea0390a172c2fe`, [Actions 46617825398](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398) все 4 jobs SUCCESS. Native diagnostics 15472166231 скачан/CRC/SHA verified; 375/375 pytest, 30 native UI checks, installed 523/523 expected, 245 components / 433 notices / 0 gaps, restart/uninstall PASS. [CI-кандидат UX-1 15470539268](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46617825398/artifacts/15470539268), ZIP digest `9776c69a5b30d0a103c010930051b17dc2d2951195b63355025b30dc54bc146b` from API/log, EXE digest `187305b8234bd787bc062297c723d0ed32e10afc49708d3d6befff3763093faf` from diagnostics; actual installer ZIP/EXE bytes not checked this pass. Older ef8bcd3/46600074135 remains separate fully checked archive. Physical acceptance not run.
