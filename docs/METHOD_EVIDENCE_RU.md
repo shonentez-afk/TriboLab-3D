@@ -1,5 +1,11 @@
 # Полная матрица evidence — P2-A/C
 
+## Уточнение по последнему CI 01.12.2026
+[Actions 46597198872](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46597198872), код `ab8cc7320e2fe474b0139b66ad4170ea4f4d936f`: Ubuntu full source SUCCESS, Windows Pint PASS и P2 browser PASS (BL1 ещё выполнялся), native notice collection and NSIS plugin preparation passed, native full installation pending. Реально скачан [Ubuntu artifact 15462086703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46597198872/artifacts/15462086703), SHA-256 `c1c1cbba91625915dc06c1261c2e4f86696ddef4f7a977b14b969c8624e5b2ab`, CRC OK. pytest.xml: 349/349, failures/errors/skipped=0. unit-audit/3: 100 cards, 216 numeric fields, 89 active scalar outputs (82 formula/7 manual transfer), 11 expected blocks, 27 independently checked supplemental fields, 180 conversions. 27 include 2 booleans for stroke tolerance. Test of header-only size guard and exact allowed limit passed. [46596981781](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46596981781) both source SUCCESS, native NSIS building. Candidate with new notices/inventory not yet accepted. Current accepted candidate remains 46595612734 / 15462485527; physical tests OPEN.
+
+---
+
+
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Последний код `ab8cc7320e2fe474b0139b66ad4170ea4f4d936f`, ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
 
