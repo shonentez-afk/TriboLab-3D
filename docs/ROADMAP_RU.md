@@ -1,4 +1,6 @@
 # Дорожная карта TriboLab 3D
+
+Фактическое уточнение CI: [46573548770](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46573548770) — frontend-lock SUCCESS, Ubuntu 24.04 source/renderer SUCCESS (107 pytest, полные P2 и BL1 browser E2E, TS/Vite, schema/wheel), [Linux QA artifact 15451666676](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46573548770/artifacts/15451666676), SHA256 ZIP 68089652aad3abb5234378ac57e7d5b07e23a34a58c38fa6a58a47ac385f2acd. Windows source и native NSIS/WebView2 ещё выполнялись при фиксации. Code+exact lock 71dbc7fcf6233ca35922ce30cf1810c2dd5b6a46; новый [46573732635](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46573732635) queued на момент проверки. Окончательный статус каждого run проверять в GitHub, P2 gate остаётся OPEN.
 BL0: документация интегрирована; P1 portable CI пройден; P2 dev2 расширенный кандидат, 107/107 local, 49 карточек, 29 conditional/20 blocked. Lock Tauri 2.13.0 verified; повторный CI 46573548770 ещё выполнялся. P2 gate не закрыт; P3 только после приёмки. BL/R остаются критериями и зависимостями.
 
 | ID | Задачи | Критерий приёмки / выход |
