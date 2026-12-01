@@ -32,7 +32,7 @@ impl Drop for Worker{fn drop(&mut self){let _=self.child.kill();let _=self.child
 fn process_request(inner:Arc<Mutex<Option<Worker>>>,exe:PathBuf,db:PathBuf,request:Value)->Result<Value,String>{
     // Renderer cannot choose a program, argument, path or network endpoint.
     let method=request.get("method").and_then(Value::as_str).ok_or("Invalid method")?;
-    if !matches!(method,"desktop.hello"|"method.list"|"catalog.list"|"catalog.save"|"catalog.import"|"catalog.export"|"report.list"|"report.calculate"|"report.verify"|"report.import"|"report.save"|"report.load"|"stand.list"|"stand.calculate"|"stand.verify"|"stand.import"|"stand.save"|"stand.load"){return Err("Method not permitted".into());}
+    if !matches!(method,"desktop.hello"|"method.list"|"catalog.list"|"catalog.save"|"catalog.import"|"catalog.export"|"report.list"|"report.calculate"|"report.sweep"|"plan.calendar"|"report.verify"|"report.import"|"report.save"|"report.load"|"stand.list"|"stand.calculate"|"stand.verify"|"stand.import"|"stand.save"|"stand.load"){return Err("Method not permitted".into());}
     let mut slot=inner.lock().map_err(|_|"Engine state unavailable")?;
     if slot.is_none(){*slot=Some(Worker::start(exe,db)?);}
     let res=slot.as_mut().unwrap().request(&request);if res.is_err(){*slot=None;}res
