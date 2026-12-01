@@ -27,10 +27,18 @@ def scenario(page,output):
     # Export and verified import, including raw JSON tamper test.
     with page.expect_download() as dl:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
     path=output/'report.json';dl.value.save_as(str(path));payload=json.loads(path.read_text(encoding='utf-8'));assert payload['approved'] is False
-    page.get_by_role('button',name='Архив расчётов',exact=True).click();page.locator('input[type=file]').first.set_input_files(str(path))
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    # set_input_files bypasses the enabled actionability check. Wait for the archive load.
+    expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+    expect(page.locator('input[type=file]').first).to_be_enabled()
+    page.locator('input[type=file]').first.set_input_files(str(path))
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     payload['results'][0]['value']=999;bad=output/'tampered.json';bad.write_text(json.dumps(payload,ensure_ascii=False),encoding='utf-8')
-    page.get_by_role('button',name='Архив расчётов',exact=True).click();page.locator('input[type=file]').first.set_input_files(str(bad))
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    # set_input_files bypasses the enabled actionability check. Wait for the archive load.
+    expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+    expect(page.locator('input[type=file]').first).to_be_enabled()
+    page.locator('input[type=file]').first.set_input_files(str(bad))
     expect(page.get_by_role('status')).to_contain_text('Ошибка')
     page.get_by_role('button',name='Каталоги',exact=True).click();grease=page.locator('.panel').filter(has_text='Смазочные материалы')
     grease.get_by_label('Марка',exact=True).fill('QA NLGI 2');grease.get_by_label('Пенетрация 60 ходов, 0,1 мм',exact=True).fill('280');grease.get_by_role('button',name='Сохранить ревизию').click()
