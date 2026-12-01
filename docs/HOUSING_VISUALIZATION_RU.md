@@ -1,5 +1,11 @@
 # P2/P3 — иллюстративные корпуса и точки смазывания
 
+## Актуальный срез 01.12.2026 — P2 follow-up (приоритет над историей ниже)
+
+- **P2-B / G1:** прежний архив [artifact 15455444271](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46582923939/artifacts/15455444271) скачан, SHA-256 `7b53dcb41b445c0370b9bf9977e2238ffec997ea486ae063b790cd2f5129ab8e`, CRC OK; визуально выявлены overflow узкого окна (canvas 1120 при viewport 780) и перекрытие маршрута. [7f892d2da5c1](https://github.com/shonentez-afk/TriboLab-3D/commit/7f892d2da5c1374b5fc5cb263c224c8a2da98182): canvas/renderer responsive, консервативный fit по 8 углам, контрастный overlay подачи/отвода поверх прозрачного разреза; browser gate проверяет scrollWidth, bounding box, реальные пиксели и заполнение кадра. [46584669601](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584669601) обе source jobs SUCCESS. [artifact 15456258208](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584669601/artifacts/15456258208) реально скачан; SHA-256 `12b10d40c8bc92637308107ffbb9a932da89be8a249fe521e2f0979c030c5e0c`, CRC OK, 310/310 Ubuntu. Визуально проверены новые 09a-full-window-narrow.png и 10a-full-window-narrow.png: при 780 px весь корпус/основание, боковая и центральная подача различимы, жёлтый путь и оранжевый отвод читаются. G1 остаётся условной геометрией, не подтверждение точного OEM CAD/CFD и не Radeon.
+
+---
+
 ## P2-C G1 visual changes (4270227)
 Automatic fit uses entire assembly bounds with vertical/horizontal camera FOV; zoom is relative, auto-fit asserted in browser at wide and 780px viewport. Contrast double stroke, arrow and cutaway overlay; internal paths remain schematic dotted even with confirmed inlet. Source position+axis transformed semantic X shaft / Z up into render Z shaft / Y up if both and evidence present; otherwise conditional anchors labelled. No geometry-derived volume. Separate A/B report scenes; results stored independently. Source tests 46582923939 Windows/Ubuntu PASS; actual new screenshots 07–11 to inspect before visual acceptance; no OEM exact CAD or Radeon claim.
 

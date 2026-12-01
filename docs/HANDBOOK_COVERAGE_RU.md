@@ -1,5 +1,14 @@
 # Матрица покрытия методички — P2-A dev3
 
+## Актуальный срез 01.12.2026 — P2 follow-up (приоритет над историей ниже)
+
+- **P2-A:** [46584118703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703): lock и обе source jobs SUCCESS. Из реально скачанного [artifact 15456123085](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703/artifacts/15456123085): SHA-256 `b9fd09cb53ee7592053703530cfabd86f1a8a71f25e3ab174668e7092cf92dff`, CRC OK, Ubuntu 309/309, evidence 100/100 (89 численных, 11 отказов), 98 карточек связаны с 49 разделами, CONTACT и OIL-GEAR-JOURNAL-SEAL вне методички. Это контроль реализации, НЕ подтверждение всех оригиналов.
+- [bd2f6ed846f1](https://github.com/shonentez-afk/TriboLab-3D/commit/bd2f6ed846f1ecd31cd669d33effaba49855e7fa): устранён ложнозелёный Windows gate (46583830322: pytest 308 pass/1 fail, следующая команда маскировала exit code). Обязательные этапы раздельны, без continue-on-error. Добавлены 11 дополнительных записей проверки источников; FAG WL 81 115/4 EA, 2002, стр. 38 рис. 36, и текст STLE; не изменены формулы, паспорта, статусы блокировки. [46584504546](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584504546) обе source jobs SUCCESS; native ещё выполнялся на момент записи.
+- [Schaeffler/FAG Rolling Bearing Lubrication WL 81 115/4 EA, редакция 2002](https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/publication/downloads_18/wl_81115_4_de_en.pdf): визуально титульный лист и стр. 38, рис. 36; m1, m3, интервал 0.5–0.7 tfq, renewal до 3× и limited replenishment. m2 печатное (0.5…20)·V [kg/h], V m³, текст и единицы требуют независимой сверки; не переносить коэффициент по догадке. Q-FAG-CONTINUOUS blocked_source.
+- STLE: доступен текст исходной статьи, указаны grams/oz для дозы, оригинал Fig. 5 недоступен; cm³ методички конфликтует. Q-STLE-W/M/Y остаются blocked_source. Дополнительные записи `engine/tribolab/source_evidence.py` не означают полную проверку оригинала.
+
+---
+
 ## Последний контроль P2-A/C — 01.12.2026
 
 - [46583830322](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46583830322): Ubuntu 308 passed, 1 failed. Все 100 независимых контрольных карточек прошли; ошибочная общая проверка требовала раздел методички даже для `CONTACT` и `OIL-GEAR-JOURNAL-SEAL`, хотя они вне 49 разделов (P4/P6). Исправлено [c4e70de25d33f](https://github.com/shonentez-afk/TriboLab-3D/commit/c4e70de25d33f452a4839b4a42fd8b7cb35456c2): 98 карточек обязаны иметь разделы 1–49, две исключённые обязаны оставаться blocked_source и future_research; в экспорт добавлено поле scope. Формулы, блокировки и исторические паспорта не изменены. Повторный [CI 46584118703](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46584118703) запущен, проверить завершение и evidence JSON/CSV.
