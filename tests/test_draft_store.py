@@ -84,3 +84,25 @@ def test_draft_protocol_and_archive_separation(tmp_path):
     assert b.dispatch('draft.recovery.get',{})['entry']==out['result']
     assert not call('draft.load',{'id':'../../arbitrary-file'})['ok']
     assert not call('draft.unknown',{})['ok']
+
+def test_corrupt_or_future_draft_db_does_not_disable_archive(tmp_path):
+    with sqlite3.connect(tmp_path/'drafts.sqlite3') as c:c.execute('PRAGMA user_version=99')
+    service=DesktopService(tmp_path)
+    assert service.dispatch('report.list',{})==[]
+    assert service.dispatch('desktop.hello',{})['transport']=='stdio'
+    response=service.handle(canonical(dict(protocol=1,request_id='draft-future',method='draft.recovery.get',params={})))
+    assert not response['ok']
+    with sqlite3.connect(tmp_path/'drafts.sqlite3') as c:assert c.execute('PRAGMA user_version').fetchone()[0]==99
+
+def test_checkpoint_and_payload_limits_preserve_existing(tmp_path,monkeypatch):
+    from tribolab import draft_store
+    store=DraftStore(tmp_path/'drafts.sqlite3')
+    active=store.put(RecoveryWrite(expected_sha256=None,draft=payload()))
+    monkeypatch.setattr(draft_store,'MAX_CHECKPOINTS',1)
+    first=store.checkpoint(payload())
+    with pytest.raises(ValueError):store.checkpoint(payload(name='another'))
+    assert store.load(DraftId(id=first['id']))==first
+    monkeypatch.setattr(draft_store,'MAX_DRAFT',256)
+    with pytest.raises(ValueError):pack_draft(payload())
+    monkeypatch.setattr(draft_store,'MAX_DRAFT',256*1024)
+    assert store.recovery()['entry']==active

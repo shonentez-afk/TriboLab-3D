@@ -21,14 +21,16 @@ export function makeDraft(input:CalcInput,name:string,operation:string):DraftPay
 export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
   const [ready,setReady]=useState(false),[state,setState]=useState<RecoveryState>('loading'),[error,setError]=useState(''),[current,setCurrent]=useState<DraftPayload|null>(null),[entry,setEntry]=useState<DraftEntry|null>(null);
   const base=useRef<string|null>(null),ack=useRef<string|null>(null),pending=useRef<Pending|null>(null),writing=useRef(false),paused=useRef(true);
-  async function load(){
+  async function load(apply?:(row:DraftEntry|null)=>void){
     if(writing.current)throw Error('Дождитесь завершения записи черновика');
     paused.current=true;setReady(false);setState('loading');setError('');
     try{
       const data=await rpc<{entry:DraftEntry|null}>('draft.recovery.get');
       const row=data.entry;
       base.current=row?.sha256??null;ack.current=row?JSON.stringify(row.draft):null;pending.current=null;
-      setEntry(row);setCurrent(row?.draft??null);paused.current=false;setReady(true);setState(row?'saved':'idle');
+      // Hydrate the editable form before enabling the write effect, including
+      // explicit reload after a CAS conflict. Never send the pre-load draft.
+      setEntry(row);setCurrent(row?.draft??null);apply?.(row);paused.current=false;setReady(true);setState(row?'saved':'idle');
       return row;
     }catch(e){setError(String(e instanceof Error?e.message:e));setState('error');throw e;}
   }
@@ -62,7 +64,10 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
     if(!paused.current){setState('saving');void drain();}
   },[candidate,connected,ready]);
   function retry(){if(!ready||writing.current)return;paused.current=false;void drain();}
-  return {ready,state,error,current,entry,load,retry};
+  // A render immediately after a new edit may precede the effect; do not
+  // display an old successful write as acknowledgment of the latest input.
+  const displayed:RecoveryState=ready&&!paused.current&&candidate&&JSON.stringify(candidate)!==ack.current?'saving':state;
+  return {ready,state:displayed,error,current,entry,load,retry};
 }
 export function DraftStatus({recovery,onReload}:{recovery:ReturnType<typeof useDraftRecovery>;onReload:()=>void}){
   const labels:Record<RecoveryState,string>={loading:'Проверяется локальное восстановление…',idle:'Сохранённого черновика нет',saving:'Черновик записывается — дождитесь подтверждения',saved:'Черновик сохранён локально',error:'Автосохранение остановлено'};

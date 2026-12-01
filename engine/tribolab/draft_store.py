@@ -20,6 +20,7 @@ from .stand import _same_json
 SCHEMA='tribolab-draft/1'
 MAX_DRAFT=256*1024
 MAX_CHECKPOINTS=100
+DRAFT_METHODS=frozenset(('draft.recovery.get','draft.recovery.put','draft.list','draft.checkpoint','draft.load','draft.pack','draft.import'))
 Text=Annotated[str,Field(max_length=4096)]
 Short=Annotated[str,Field(max_length=100)]
 Key=Annotated[str,Field(min_length=1,max_length=100)]

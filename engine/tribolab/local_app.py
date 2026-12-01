@@ -29,11 +29,14 @@ MAX_BODY = 1024*1024
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
+    @property
+    def drafts(self):
+        return DraftStore(self.draft_path)
     def __init__(self, store, port=0):
         self.store = store
         self.engineering = EngineeringStore(store.path.with_name(store.path.stem+"-engineering.sqlite3"))
         self.backup = BackupService(self.engineering,self.store)
-        self.drafts = DraftStore(store.path.with_name(store.path.stem+'-drafts.sqlite3'))
+        self.draft_path = store.path.with_name(store.path.stem+'-drafts.sqlite3')
         self.token = token_urlsafe(32)
         super().__init__(('127.0.0.1',port), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
