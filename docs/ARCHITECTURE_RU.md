@@ -1,0 +1,40 @@
+# Архитектура TriboLab 3D — проект ADR-001
+
+## Целевой формат
+Windows x64 offline-first, Web Lite позднее, Research как опциональный внешний worker Linux/WSL2. Один пользователь, локальное хранение; нет обязательного облака, CUDA, платного API. UI на русском, локализация en предусмотрена. Целевой тестовый ПК Ryzen 7 8745HS/Radeon 780M/32 GB; подтвердить измерениями.
+
+## Компоненты
+- apps/web: React/TypeScript/Vite, Three.js + React Three Fiber после прототипа, ECharts; WebGL2 baseline, WebGPU optional. Разрезы, сцена, измерения, выбор деталей, A/B.
+- apps/desktop: Tauri 2/Rust, WebView2, NSIS/MSI после проверки упаковки. Python sidecar с версионируемым IPC (JSON-RPC через stdio), контроль запуска/отмены, без открытого LAN-порта. При невозможности надёжной упаковки сравнить Electron или PySide6.
+- packages/contracts: JSON Schema, generated TS/Python types, schema_version, migrations.
+- engine/tribolab: Python 3.12 как исходный кандидат (проверить совместимость CAD), uv lock, NumPy/SciPy/Pint/Pydantic. Единственный источник инженерной арифметики; UI не дублирует формулы. Web Lite позже через проверенный API либо Pyodide с теми же fixtures.
+- engine/methods: независимые функции, реестр, проверка области применимости, trace шагов, диапазоны.
+- engine/catalog: SQLite/SQLAlchemy/Alembic; FTS5, ручной CRUD, CSV/XLSX, транзакции.
+- engine/geometry: CadQuery/OCP/OCCT; STEP/IGES после spike, Gmsh/meshio optional, Trimesh/Manifold проверка сеток; отдельные точные BRep и render GLB/glTF. Единая система координат, явная конверсия мм↔м.
+- engine/physics: mass_balance, kinematics, rheology, thermal, contact, EHL, reduced_flow; интерфейс solver.
+- workers: отдельные адаптеры OpenFOAM, Chrono, SPH; не подключать все в MVP. LGPL/GPL и прочие лицензии требуют анализа способа распространения, отдельный процесс не автоматически освобождает от условий.
+- data: только разрешённые записи, provenance, эталонные задачи, синтетические материалы.
+- tests: unit, golden, properties, geometry, e2e, performance, validation. docs: ADR, method cards, experiment protocols.
+
+## Контракты
+Quantity(value, unit, dimension); внутренний SI, исходные единицы метода сохраняются и преобразуются явно.
+Evidence(source_id, revision, page/table/figure, URL, date, hash, license, origin, reviewer, uncertainty); origin=manufacturer|measured|derived|assumed|unknown.
+BearingVariant(manufacturer, designation, suffix, d,D,B,T,H, mass, C,C0, speed_reference, speed_limit, seals, relubricatable, cage, rows, internal_geometry_ref).
+HousingVariant, Shaft, Seal, FeedPort, DrainPort, Zone, Assembly; связи совместимости и реальные полости.
+LubricantRevision(brand,grade,base_oil,thickener,NLGI,density,nu40,nu100,temperature_limits, rheology_profiles, thermal_props, test_curves, evidence). Плотность и кривые имеют температуру/метод измерения.
+MethodSpec(id,version,operation,source,inputs,conditions,formula_id,curve_ids,outputs,tests,status).
+CalculationRequest(method,assembly_snapshot,material_snapshot,operating_state,inputs); Result(status,quantity/range,trace,warnings,missing,applicability,evidence,method_version).
+Статусы valid / conditional / missing_input / out_of_domain / unsupported / blocked_source; не NaN или 0 вместо отсутствия.
+ExperimentSnapshot(assembly,geometry_version,material,initial_mass_by_zone,profiles n(t), Fr(t), Fa(t), T(t), orientation, feed/drain, boundary_conditions, solver_version, seed, timestep, mesh, tolerances).
+RunManifest(job_id, hash, state, logs, metrics, artifact_refs, units, validation_level). Статусы queued/running/cancelled/failed/completed; атомарное сохранение, resume только при поддержке solver.
+ResultField(kind, origin=input|analytical|illustrative|simulated|measured, unit, coordinate_system, time, uncertainty, validation_scope).
+Проект .tribolab — ZIP с manifest.json, SQLite/JSON snapshots, GLB/STEP при разрешении, arrays HDF5, контрольные суммы; не исполнять содержимое импортированного архива; защита path traversal/zip bomb; большие результаты внешним каталогом.
+
+## Три уровня
+L1: аналитика и визуализация массы/объёма; движение кинематическое, не физический прогноз. Никаких искусственных полей давления.
+L2: калибруемый reduced-order solver: зональный баланс, перенесённая масса, сопротивление течению, тепловой RC-контур; затем исследование SPH/MPM. Численный шаг независим от частоты кадров.
+L3: внешние задания VoF, движущиеся границы, вязкопластичность, возможная сопряжённая теплопередача. Не обещать real-time. Отдельная сетка для CFD и экранной графики.
+
+## Производительность и поставка
+LOD/instancing, Web Worker, progressive mesh loading, ограничение памяти, отмена расчётов, chunked output. Цели для проверки: 30 FPS одиночной типовой сцены, 24 FPS A/B при 1080p; простой расчёт <200 ms после прогрева; тест на реальном AMD iGPU. Не обещание измеренной производительности.
+GitHub Actions Windows/Linux: locked deps, lint, typecheck, unit/golden tests, build, e2e, artifacts, SBOM CycloneDX/реестр лицензий, checksum. Подписывание установщика отдельное решение. Не скачивать исполняемый код из проектов пользователя.
