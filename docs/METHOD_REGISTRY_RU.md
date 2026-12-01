@@ -1,6 +1,18 @@
 # Реестр расчётных методов (черновой backlog)
 
 ## Актуальный срез 01.12.2026 (приоритет над историей ниже)
+Код `1a1ca081b72a127472e633cb2ecf5bdc5add2647` (последние code changes: Pint audit, renderer diagnostics, physical collector); branch `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
+
+## Pint independent QA gate
+`d63720491524680901774cf774ccd1c1572282c9`: tools/unit_audit, Pint==0.25.2 QA-only; обязательный gate в source CI Windows/Ubuntu. Проверяет 100 карточек, вид/единицу результата, 216 числовых полей по независимому ключевому контракту, 180 совместимых преобразований Quantity и отказ несовместимых, 57 независимо вычисленных размерностных формул. Семантика абсолютной температуры/delta, percent/ratio, operating/calendar time, rpm/angle остаётся явной. Не меняет runtime deps, formula/revision/SHA старых паспортов, не включает Pint в EXE. [Actions 46595422187](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46595422187) Pint step PASS на обеих ОС; Ubuntu full source PASS. Реально скачан [artifact 15461088382](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46595422187/artifacts/15461088382) SHA256 `c0c1609f05062d53fc79fa438e3ba59425d22d063ce3c3eeb7b2684907bdb71f`, CRC OK, unit-audit.json counts 100/216/57/180, 11 expected blocks; 4 guard tests. Полный runtime Pint, оставшиеся эмпирические формулы/номограммы и hash-lock транзитивных QA deps OPEN. Source code unchanged in arithmetic.
+
+## Далее
+Сначала сверить live Actions 46595612734, 46595422187 (native and all source); принять новый dev5 installer only after full SUCCESS, record artifact hashes. Use PHYSICAL_ACCEPTANCE_RU separately on clean offline Windows and physical Radeon 780M; no actual hardware access in current environment. Continue source review: Fersa NKE direct PDF retry again failed (13.6 MB exceeds web fetch limit; local container download failed); do not claim visual p.151–154/fig.9.3 or enable table 9.4 until genuine review. Exact OEM variants, rest of empirical dimensions/Pint integration, license and bundled binary inventory, actual Office visual remain OPEN. P2 OPEN, P3 NOT STARTED; main untouched.
+
+---
+
+
+## Актуальный срез 01.12.2026 (приоритет над историей ниже)
 Код `efc02cb513d330a986c86afc7bd7196e4efa5cf7`; ветка `feature/bl1-foundation-20261201`; dev5, P2 OPEN.
 
 ## P2-A/C — новая расчётная ревизия dev5
