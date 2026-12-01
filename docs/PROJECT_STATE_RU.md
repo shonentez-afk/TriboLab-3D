@@ -1,34 +1,16 @@
 # Актуальное состояние — 2026-12-01
-Ветка feature/bl1-foundation-20261201, main 52294fe неизменён. Исходная документация и оба отчёта Work сохранены полностью; научные задачи R0–R7 и BL0–BL16+ сохраняются.
-## P1 / BL1 dev2 — первый сквозной диагностический стенд
-Код bc161dc34c1162468985661638597577aade063f. Локально 60/60 pytest, TypeScript, JS syntax, Python compile. Реализованы Python HTTP loopback с token/Host/Origin checks, расчёт SKF A/B (41,4/16,56 г), G1 WebGL2 schematic, synchronized camera/rotation/cut/ring toggle, initial mass/density/capacity, rpm/T inputs, overflow and blocked method, SQLite immutable snapshot, JSON export/import + recalculation and digest verification. Исправлен JS roundtrip int/float. App 0.1.0-dev2, engine 0.1.0-dev1 (неизменённый calculation ABI).
-CI BL1 functional stand: [Actions](https://github.com/shonentez-afk/TriboLab-3D/actions). Код отправлен, итог нового CI ещё не подтверждён на момент этой записи; проверить run по code SHA, jobs, artifacts, failure logs. Старый foundation CI 46566765583 SUCCESS не является новой приёмкой.
-Решение: диагностический интерфейс plain HTML/CSS/JS WebGL2 + локальный Python, а не окончательный React/Three.js/Tauri; локальный DNS не позволил скачать зависимости. CI собирает portable PyInstaller onedir EXE, тестирует Chromium source и EXE. Это не native desktop installer. Реальный ПК, чистая Windows offline, Tauri/PySide6 spike, Pint, transitive dependency lock ещё не пройдены. Время/температура условные, доза черновая, локальная ёмкость независима от сетки. Никаких CFD/давления/тепла/реальной геометрии.
-## Следующее действие
-Дождаться фактического CI только при проверке в чате (не обещать фон): проверить ошибки, исправить, повторить. После green получить portable artifact, проверить на компьютере пользователя. Продолжить P1 до acceptance; затем P2 — крупный проход методик и каталогов. [Регламент](DEVELOPMENT_PASSES_RU.md), [открытые вопросы](OPEN_QUESTIONS_RU.md), [журнал](PASS_LOG_RU.md), [инструкция запуска](PORTABLE_WINDOWS_RU.md).
-
-## Архив предыдущего состояния
-# Актуальное состояние проекта — 2026-12-01
-Ветка feature/bl1-foundation-20261201. main остаётся исходным 52294fe. BL0: оба отчёта Work, 9 документов обновлены, новые реестры. Оригиналы 11 файлов + отдельный CFD-отчёт проверены по Git blob SHA, сохранены в docs/audit/2026-12-01. Документация c21502a; код 2365863; оригиналы 57dc3d6.
-BL1.1 foundation 0.1.0-dev1: локально 38/38, tsc и wheel; GitHub Actions 46566379343 SUCCESS (Windows/Linux). Программный фундамент реализован, BL1.1 НЕ закрыт целиком. GUI, 3D, CAD, SQLite, Pint, research solvers, Windows offline installer ещё не интегрированы. См. BL1_1_REPORT_RU.
-Следующий шаг: диагностические оболочки Tauri/PySide6, проверка clean offline Windows и AMD, зависимостей/блокировок, затем BL1.2 G1 22220 A/B. Никаких обещаний о полном продукте или научной точности.
-Владельцы/решения: TECHNICAL_DECISIONS_RU; открыты лицензия, точные каталоги/права, первый реальный узел, измерения, выбор решателя и hardware.
-
-## История исходного BL0 (архивная запись, не текущий статус)
-# Состояние проекта
-2026-12-01 — новый публичный репозиторий. BL0: начальное проектирование. Исходный код отсутствует. Источники и инструменты — кандидаты, не проверенные интеграции. Не утверждены сроки, лицензия продукта и допустимая погрешность исследовательских моделей.
-## Открытые решения
-- D01 собственная лицензия, коммерческий/открытый формат, права на каталоги и CAD.
-- D02 Tauri + Python sidecar / альтернативная упаковка; spike Windows/AMD.
-- D03 полный доступ к SKF/FAG/NTN/SNR номограммам и право распространения цифровых кривых.
-- D04 геометрия G2/G3 (реальные полости, ролики, сепаратор, каналы).
-- D05 реометрические данные при нескольких температурах, маслоотделение, теплопроводность и теплоёмкость.
-- D06 выбор L2 solver после benchmarks, не по красивой картинке.
-- D07 CFD версия, доступ к benchmark WES и вычислительный бюджет.
-- D08 реальные измерения для V&V и допуски; отдельное согласование безопасных опытов.
-- D09 RU/EN UX и структура проекта; хранение больших данных.
-## Риски
-Каталоги без разрешения → ссылки/локальный импорт; неизвестная геометрия → G1; неизвестная реология → учебный профиль; закрытая формула → blocked_source; тяжёлый CFD → отдельный worker; несовместимые дозы → разные сценарии; воспроизводимость → snapshot + version/hash. Никакой связи с другими программами не требуется.
-
-## Дополнение BL0, 2026-12-01
-Исходный main 52294fe; создана рабочая ветка feature/bl1-foundation-20261201. Уточнения по двум отчётам Work приняты как проектные решения, не готовые реализации. Условные D01–D09 и владельцы в TECHNICAL_DECISIONS. Остались лицензия/права, first real unit, OEM оригиналы, измерения, Windows/AMD, solver selection. Контрольные метрики не измерены. Статус выполнения кода и CI фиксировать отдельным обновлением.
+## P1 / BL1 dev2 — автоматическая приёмка переносимого диагностического стенда пройдена
+- Репозиторий shonentez-afk/TriboLab-3D, рабочая ветка feature/bl1-foundation-20261201. Main остаётся 52294fe641bd51e73dfa1fb3f88fe93eed04694d.
+- Последний коммит **кода** 4db00380c149707ad602af49f2b0a5e68c59c9e3; итоговый HEAD может быть более новым docs-only коммитом. Код dev2, engine ABI 0.1.0-dev1.
+- [GitHub Actions 46568461455](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455) **SUCCESS** для Windows и Ubuntu 24.04, код 4db00380c149707ad602af49f2b0a5e68c59c9e3. На каждой ОС 61 pytest (0 failures/errors/skips), TypeScript/JS, source Chromium E2E, wheel. Windows additionally PyInstaller onedir + packaged EXE E2E с кириллической SQLite path; 14 browser checks; software renderer, не Radeon.
+- [Portable Windows x64 artifact](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15447939927) ID 15447939927. Внутренний TriboLab3D_BL1_dev2_Windows_x64.zip 15,411,382 bytes, SHA256 1ec8cface132332591ef257315dcee74356712185ccb25babcda68db0765c2d5; скачан и проверен checksum/ZIP integrity, EXE + _internal + README_RU.md. [Windows QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15449082541), [Linux QA](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15449387268). CI не означает испытания на чистом реальном ПК. Артефакты Actions имеют срок хранения.
+- Реализовано: Python HTTP loopback token/Host/Origin checks, SKF A/B 41.4/16.56 г, G1 WebGL2 schematic, камера/условное вращение/разрез/наружное кольцо, исходная масса/плотность/ёмкость/rpm/T, overflow/blocked methods, SQLite immutable snapshot, JSON export/import + recalculation/digest. 26 source files в резервном архиве сверены с Git blob SHA, 61 local pytest. 
+- Исправления: JS int/float snapshot equivalence с проверкой digest и полного содержимого; Ubuntu 26.04 incompatible pinned Playwright -> Ubuntu 24.04 (5644d37); PyInstaller CP1252 при выводе кириллического пути -> явный UTF-8 stdout/stderr и regression (4db0038). Первый CI 46568108864 — failure, второй 46568243008 — Linux success, Windows failure; только финальный 46568461455 success.
+- Решение: диагностический HTML/CSS/JS WebGL2 + локальный Python, PyInstaller portable EXE запускает внешний браузер. Это не React/Three.js/Tauri, не установщик MSI/NSIS, не CAD G2/G3, не физический симулятор. Температура записывается, скорость анимации условна; ёмкость независима от сетки. Нормы SKF draft/conditional. No pressure/thermal/flow prediction. 
+## Следующая приёмка и крупный проход
+Пользователь: распаковать **весь** ZIP, запустить TriboLab3D.exe, сравнить 41.4/16.56, переключить параметры и разрез, сохранить/загрузить/импортировать, проверить запуск без интернета, перезапуск, на Radeon 780M. Консоль Ctrl+C для остановки. Инструкция PORTABLE_WINDOWS_RU.md. Настольный native-shell spike Tauri/PySide6, Pint/full lock, реальный AMD/clean offline и лицензия остаются открыты. BL1.1 не закрывать полностью по облачному CI. P1 — кандидат на пользовательскую приёмку, не окончательный Engineering.
+Следующий **P2 (BL2–BL4)**: единый функциональный мультикалькулятор + реестр подтверждённых методик + каталоги + сравнение и источники + сохранение/отчёт. Сохранить L1 стенд и регрессию. Номограммы с подтверждёнными входами, blocked_source если нет данных, не усреднять несовместимое. Native shell spike и зависимости проводить как связанный engineering gate; не отменять целевую архитектуру. 
+## Правила передачи
+[Регламент P1–P6](DEVELOPMENT_PASSES_RU.md), [дорожная карта](ROADMAP_RU.md), [открытые вопросы](OPEN_QUESTIONS_RU.md), [журнал](PASS_LOG_RU.md). После каждого крупного прохода/остановки обновлять все пять handoff-документов, фиксировать code SHA, actual CI run, артефакты, ограничения, следующий проход.
+## Проектные материалы
+BL0 завершена документация (c21502a); оригиналы 11 файлов общей экспертизы и отдельный CFD-отчёт Work сохранены побайтно (57dc3d6). См. docs/audit/2026-12-01; научные задачи R0–R7, этапы BL0–BL16+, TECHNICAL_DECISIONS_RU, BENCHMARKS_RU, SOURCES_RU, METHOD_REGISTRY_RU, SCIENTIFIC_MODELS_RU, LUBRICANT_PROPERTIES_RU. Лицензия продукта, права на CAD/каталоги, реальные реограммы, экспериментальная валидация остаются открытыми. История предыдущих статусов доступна в Git.

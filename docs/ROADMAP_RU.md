@@ -1,5 +1,5 @@
 # Дорожная карта TriboLab 3D
-BL0: проектная документация интегрирована; внешние D01/D05/D06/D07/D09 остаются открыты. BL1.1: фундамент и CI пройдены, offline packaging и AMD не проверены. Остальные этапы запланированы. Этапы закрываются по результатам тестов, а не наличию меню. Первоначальный документ BL0 — проектирование. Без обещания календарных сроков.
+BL0: проектная документация интегрирована; D01/D05/D06/D07/D09 остаются открыты. P1 / BL1 dev2: диагностический A/B стенд, SQLite и portable EXE прошли CI Windows/Linux; целевая оболочка, чистая Windows/AMD, Pint/lock не пройдены. Кандидат на пользовательскую приёмку. Все BL/R остаются критериями и зависимостями; не выдавать prototype за Engineering 1.0.
 
 | ID | Задачи | Критерий приёмки / выход |
 |---|---|---|
@@ -63,4 +63,4 @@ Early demo after BL1.2; alpha after BL4 + basic BL5; Engineering after BL8-R. No
 38 локальных pytest, TypeScript, JSON Schema, A/B snapshot, wheel; CI 46566379343 Windows/Linux success. Дозы SKF в статусе conditional (draft), источник и actual geometry должны быть подтверждены. Осталось: dependency lock/Pint, clean offline installer/sidecar, сравнение Tauri/PySide6, AMD. Не отмечать BL1.2 как выполненный до GUI/G1.
 
 ## Порядок исполнения с 01.12.2026
-[Крупные функциональные проходы P1–P6](DEVELOPMENT_PASSES_RU.md) — обязательный уровень выполнения. BL/R сохраняются как контрольные точки. P1 dev2: 60 локальных тестов, offline diagnostic A/B UI + SQLite + JSON + G1, CI expanded Windows/Linux Chromium/PyInstaller. Новый CI и реальная приёмка ещё не подтверждены. После P1 переход к P2, не дробить его на отдельные остановки по каждому методу. В конце каждого прохода обновить пять handoff-документов и факты проверок.
+[Крупные функциональные проходы P1–P6](DEVELOPMENT_PASSES_RU.md) — обязательный уровень выполнения. BL/R сохраняются. P1 dev2: 61 локальных + 61 на каждой CI OS, source WebGL2 + SQLite + JSON + packaged Windows EXE E2E; [CI 46568461455 SUCCESS](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455) · [portable](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15447939927). Код 4db0038. Принять пользователем на реальном ПК; native shell/Pint/lock остаются открыты. Следующий P2: единый проход BL2–BL4 (методы количества/интервала/ресурса, каталог, источники, сравнение, паспорт, хранение/отчёт). Не дробить по формулам; сохранять предыдущий стенд и тесты. Обновлять пять handoff-документов и факты проверок после каждого прохода.
