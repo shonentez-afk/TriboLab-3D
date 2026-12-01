@@ -1,5 +1,5 @@
 # Дорожная карта TriboLab 3D
-BL0: проектная документация интегрирована; D01/D05/D06/D07/D09 остаются открыты. P1 / BL1 dev2: диагностический A/B стенд, SQLite и portable EXE прошли CI Windows/Linux; целевая оболочка, чистая Windows/AMD, Pint/lock не пройдены. Кандидат на пользовательскую приёмку. Все BL/R остаются критериями и зависимостями; не выдавать prototype за Engineering 1.0.
+BL0: проектная документация интегрирована; D01/D05/D06/D07/D09 остаются открыты. P1 / BL1 dev2: диагностический A/B стенд, SQLite и portable EXE прошли CI Windows/Linux; целевая оболочка, чистая Windows/AMD, Pint/lock не пройдены. Кандидат на пользовательскую приёмку. P2 dev1 в приёмке, см. актуальный блок ниже. Все BL/R остаются критериями и зависимостями; не выдавать prototype за Engineering 1.0.
 
 | ID | Задачи | Критерий приёмки / выход |
 |---|---|---|
@@ -64,3 +64,6 @@ Early demo after BL1.2; alpha after BL4 + basic BL5; Engineering after BL8-R. No
 
 ## Порядок исполнения с 01.12.2026
 [Крупные функциональные проходы P1–P6](DEVELOPMENT_PASSES_RU.md) — обязательный уровень выполнения. BL/R сохраняются. P1 dev2: 61 локальных + 61 на каждой CI OS, source WebGL2 + SQLite + JSON + packaged Windows EXE E2E; [CI 46568461455 SUCCESS](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455) · [portable](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46568461455/artifacts/15447939927). Код 4db0038. Принять пользователем на реальном ПК; native shell/Pint/lock остаются открыты. Следующий P2: единый проход BL2–BL4 (методы количества/интервала/ресурса, каталог, источники, сравнение, паспорт, хранение/отчёт). Не дробить по формулам; сохранять предыдущий стенд и тесты. Обновлять пять handoff-документов и факты проверок после каждого прохода.
+
+## Текущий срез P2 dev1
+Код 953de29 + c2eaf47, https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326. Реализация BL2–BL4 начата сквозным сценарием: 45 карточек, 23 условно вычислимых, 22 blocked_source; каталог/ревизии, расчётный паспорт/архив, React/Three.js A/B, Tauri + Python stdio. Native shell перенесён в P2 по решению владельца, P3 остаётся CAD/конструктор/G2/G3/L1. Linux CI 89 + 11 + 14 checks; Windows source regression 89, E2E race исправлен, повтор и native не завершены. Открыты точные первоисточники, полный охват методов/каталогов, Pint/locks, actual installation/AMD и миграции. Не закрывать BL2–BL4 и не переходить к P3 как к принятому.

@@ -1,4 +1,14 @@
 # Актуальное состояние — 2026-12-01
+## P2 / 0.2.0-dev1 — кандидат, приёмка продолжается
+- Код 953de29ed4ea73c7c75a0ce9192b3cb7643c1ee1: мультикалькулятор, каталог, паспорт, React/Three.js и Tauri/WebView2 + Python stdio. 49 файлов исходников сверены с Git blob SHA. Исправление E2E c2eaf47e413c4510c2026bed4f2ff20c2792388b: ожидание разблокировки формы архива перед set_input_files.
+- 45 карточек: 23 вычислимых условно (4 analytical, 12 methodology_draft, 4 manual_source, 3 text_reviewed), 22 blocked_source. Не 45 валидированных методов. NLGI/пенетрация в каталоге, не произвольный коэффициент. Первичные источники, условия и независимые эталоны ещё требуют проверки.
+- [CI 46571233336](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571233336), код 953de29: Ubuntu 24.04 SUCCESS (89 pytest, TS/Vite, 11 P2 + 14 BL1 browser checks, wheel/schema); Windows 89 pytest и TS/Vite PASS, P2 E2E FAILED при импорте в disabled fieldset. Исправление в c2eaf47; [повтор CI 46571481326](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571481326) запущен, финальный результат ещё не проверен. Не считать native установщик готовым до successful job Actual WebView2 desktop E2E.
+- [Ubuntu QA artifact](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571233336/artifacts/15450577531) скачан, SHA256 531bce92b32c3436dea2c52081c3c5327b6342d2948679dc6d0dd67b315568d2 совпал; result.json + screenshots + junit + package-lock + wheel. [Windows diagnostics](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46571233336/artifacts/15450163271). CI — software renderer, не Radeon 780M.
+- Локально 89/89 pytest и wheel/schema, TSX syntax; DNS npm недоступен, Rust локально отсутствует. Полный TS/Vite подтверждён CI, Rust/NSIS/WebView2 пока in progress. Native app использует JSONL stdio (не HTTP/порт), PyInstaller только внутренний Python worker. Browser mode — диагностика. NSIS offlineInstaller предусмотрен, фактическая установка/эксплуатация без сети на чистом реальном ПК не проверены.
+- [Отчёт P2](P2_REPORT_RU.md). Старый переносимый P1 остаётся отдельной работающей CI-поставкой. G1/L1 учебный, не CFD и не физическая температура/скорость. Нет CAD G2/G3, .tribolab ZIP, L2/L3, полного каталога, аттестованных норм. Main не изменён.
+- Следующее действие в том же P2: проверить итог run 46571481326, изучить фактические логи/артефакты, при failure исправить и повторить. Закрепить lock-файлы, источники и оставшиеся карточки; реальная установка/перезапуск/AMD. Не переходить к P3 как к принятому этапу без приёмки P2.
+
+## История — P1
 ## P1 / BL1 dev2 — автоматическая приёмка переносимого диагностического стенда пройдена
 - Репозиторий shonentez-afk/TriboLab-3D, рабочая ветка feature/bl1-foundation-20261201. Main остаётся 52294fe641bd51e73dfa1fb3f88fe93eed04694d.
 - Последний коммит **кода** 4db00380c149707ad602af49f2b0a5e68c59c9e3; итоговый HEAD может быть более новым docs-only коммитом. Код dev2, engine ABI 0.1.0-dev1.
