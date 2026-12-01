@@ -73,7 +73,47 @@ def assert_visual_fit(page,illustration,canvas,output,name,narrow=False):
 def scenario(page,output):
     page.set_default_timeout(20000)
     expect(page.get_by_text('Ядро подключено',exact=False).first).to_be_visible(timeout=45000)
+    expect(page.get_by_role('heading',name='Рабочее место',exact=True)).to_be_visible()
+    operations=[('Первичная заправка','initial'),('Пополнение','relube'),('Замена смазки','renewal'),('Периодичность','interval'),('Ресурс заводской смазки','life'),('Автоматическая подача','auto')]
+    expect(page.get_by_test_id('operation-grid').get_by_role('button')).to_have_count(6)
+    page.screenshot(path=str(output/'17-ux-home.png'))
+    for label,op in operations:
+        page.get_by_test_id('operation-grid').get_by_role('button',name=label,exact=False).click()
+        expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value(op)
+        expect(page.get_by_label('Обозначение',exact=True)).to_have_value('')
+        expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+        expect(page.get_by_test_id('method-filter-count')).to_contain_text('выбрано: 0')
+        expect(page.locator('#results')).to_have_count(0)
+        if op=='relube':
+            expect(page.locator('.method').filter(has_text='Q-SKF-SIDE')).to_be_visible()
+            expect(page.locator('.method').filter(has_text='T-NKE-LIFE')).to_have_count(0)
+        page.get_by_role('button',name='Проекты',exact=True).click()
+    page.get_by_role('button',name='Учебный пример 22220',exact=True).click()
     expect(page.get_by_text('Инженерный мультикалькулятор',exact=True)).to_be_visible()
+    expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+    side=page.locator('.method').filter(has_text='Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию')
+    ring=page.locator('.method').filter(has_text='Q-SKF-RING').get_by_label('Условия и источник применимы к этому сценарию')
+    side.check();ring.check()
+    # Changing a shared dimension must invalidate approvals and the previous number.
+    page.get_by_label('B, мм',exact=True).fill('50')
+    expect(side).not_to_be_checked();expect(ring).not_to_be_checked()
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('—')
+    expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+    page.get_by_label('B, мм',exact=True).fill('46')
+    side.check();ring.check()
+    # A method-specific input only invalidates that method's confirmation.
+    nke_first=page.locator('.method').filter(has_text='T-NKE-LIFE')
+    nke_check=nke_first.get_by_label('Условия и источник применимы к этому сценарию')
+    nke_check.check()
+    nke_first.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:222')
+    expect(nke_check).not_to_be_checked();expect(side).to_be_checked();expect(ring).to_be_checked()
+    nke_first.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('')
+    # Filtering is not selection or domain validation.
+    page.get_by_label('Операция смазывания',exact=True).select_option('interval')
+    expect(page.get_by_text('За пределами фильтра выбрано:',exact=False)).to_be_visible()
+    page.get_by_role('button',name='Показать все методы',exact=True).click()
+    expect(side).to_be_checked();expect(ring).to_be_checked()
     page.locator('.method').filter(has_text='Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию').check()
     page.locator('.method').filter(has_text='Q-SKF-RING').get_by_label('Условия и источник применимы к этому сценарию').check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
@@ -86,6 +126,9 @@ def scenario(page,output):
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
     page.get_by_role('button',name='Открыть паспорт').first.click()
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
+    expect(page.get_by_test_id('snapshot-view')).to_be_visible()
+    expect(side).not_to_be_checked();expect(ring).not_to_be_checked()
+    expect(page.get_by_role('button',name='Рассчитать выбранные методы')).to_be_disabled()
     # Export and verified import, including raw JSON tamper test.
     with page.expect_download() as dl:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
     path=output/'report.json';dl.value.save_as(str(path));payload=json.loads(path.read_text(encoding='utf-8'));assert payload['approved'] is False
@@ -236,6 +279,10 @@ def scenario(page,output):
     page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        confirmation=page.locator('.method').filter(has_text=mid).get_by_label('Условия и источник применимы к этому сценарию')
+        expect(confirmation).not_to_be_checked()
+        confirmation.check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
@@ -417,7 +464,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
     expect(preview).to_have_count(0)
     page.get_by_role('button',name='Реестр методов',exact=True).click();expect(page.get_by_text('Q-NACHI-INIT',exact=True)).to_be_visible();page.screenshot(path=str(output/'04-registry.png'))
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','registry']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
