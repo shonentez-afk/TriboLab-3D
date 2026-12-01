@@ -139,3 +139,33 @@ def test_js_numeric_equivalence_does_not_allow_boolean_or_modified_hash():
     s['sha256'] = '0' * 64
     with pytest.raises(ValueError):
         check_stand(s)
+
+
+def test_console_legacy_encoding_cyrillic_path(tmp_path):
+    import os
+    import re
+    import subprocess
+    import sys
+    from queue import Queue
+    db = tmp_path / 'кириллица' / 'db.sqlite3'
+    env = os.environ.copy()
+    env.update(PYTHONUTF8='0', PYTHONIOENCODING='cp1252:strict', PYTHONPATH=str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'engine'))
+    proc = subprocess.Popen([sys.executable, '-m', 'tribolab.local_app', '--db', str(db), '--no-browser'],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', env=env)
+    q = Queue()
+    def collect():
+        for line in proc.stdout:
+            q.put(line)
+    reader = Thread(target=collect, daemon=True); reader.start()
+    try:
+        line = q.get(timeout=15)
+        url = re.search(r'http://127\.0\.0\.1:\d+', line).group(0)
+        assert 'кириллица' in q.get(timeout=15)
+        with urlopen(url, timeout=5) as r:
+            assert r.status == 200 and b'TriboLab' in r.read()
+        assert proc.poll() is None
+    finally:
+        proc.terminate()
+        try: proc.wait(timeout=5)
+        except subprocess.TimeoutExpired: proc.kill(); proc.wait()
+        reader.join(timeout=3)

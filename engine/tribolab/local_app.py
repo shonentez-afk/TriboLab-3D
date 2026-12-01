@@ -6,6 +6,7 @@ from secrets import token_urlsafe, compare_digest
 from urllib.parse import urlsplit
 from uuid import UUID
 import webbrowser
+import sys
 from . import VERSION
 from .protocol import canonical, parse
 from .stand import APP_VERSION, StandInput, ProjectInput, ProjectStore, make_stand, check_stand
@@ -88,6 +89,11 @@ class Handler(BaseHTTPRequestHandler):
             self.response(500,{'error':'Local storage or calculation failure'})
 
 def main():
+    # PyInstaller isolates interpreter options; PYTHONUTF8 in the parent does
+    # not guarantee a UTF-8 redirected console on Windows.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     p=argparse.ArgumentParser(description='TriboLab 3D local training stand (requires Python)')
     p.add_argument('--db',type=Path,default=Path.home()/'.tribolab3d'/'projects.sqlite3')
     p.add_argument('--port',type=int,default=0)
