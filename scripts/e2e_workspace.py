@@ -732,8 +732,16 @@ def scenario(page,output):
     work_secondary(page,'scenarios')
     page.get_by_label('Метод сценария A',exact=True).select_option('Q-HOUSING-RING')
     page.get_by_label('Метод сценария B',exact=True).select_option('Q-HOUSING-RING')
-    expect(page.get_by_test_id('scenario-result-A')).to_contain_text('198')
-    expect(page.get_by_test_id('scenario-result-B')).to_contain_text('out_of_domain')
+    # The canonical engine status is independent of localized UI labels.
+    scenario_a=page.get_by_test_id('scenario-result-A')
+    scenario_b=page.get_by_test_id('scenario-result-B')
+    expect(scenario_a).to_have_attribute('data-status','conditional')
+    expect(scenario_a.get_by_test_id('scenario-result-status')).to_have_text('Условно')
+    expect(scenario_a.locator('h3')).to_contain_text('198')
+    expect(scenario_b).to_have_attribute('data-status','out_of_domain')
+    expect(scenario_b.get_by_test_id('scenario-result-status')).to_have_text('Вне области')
+    expect(scenario_b.locator('h3')).to_have_text('—')
+    expect(scenario_b).to_contain_text('Точка ring не является действующим входом/выходом')
     expect(page.get_by_test_id('scenario-relation')).to_have_attribute('data-relation','not_numeric')
     page.get_by_text('Точные различия и совпадения исходных данных',exact=True).click()
     expect(page.locator('[data-testid="scenario-input-difference"][data-key="assembly"]')).to_have_attribute('data-equal','false')
@@ -743,6 +751,10 @@ def scenario(page,output):
     pair_path=output/'scenario-pair.json';pair_dl.value.save_as(str(pair_path))
     pair=json.loads(pair_path.read_text(encoding='utf-8'))
     assert pair['A']['sha256']!=pair['B']['sha256']
+    ra=next(r for r in pair['A']['results'] if r['method_id']=='Q-HOUSING-RING')
+    rb=next(r for r in pair['B']['results'] if r['method_id']=='Q-HOUSING-RING')
+    assert ra['status']=='conditional' and abs(ra['value']-198)<1e-8,ra
+    assert rb['status']=='out_of_domain' and rb['value'] is None,rb
     page.get_by_role('button',name='Очистить A',exact=True).click()
     page.get_by_label('Импорт пары A/B JSON',exact=True).set_input_files(str(pair_path))
     expect(page.get_by_role('status')).to_contain_text('Оба паспорта A/B проверены')

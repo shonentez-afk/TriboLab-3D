@@ -1,3 +1,9 @@
+## 02.12.2026 — P2-FINAL-FIX R1 (CI pending)
+
+Рабочая ветка `feature/p2-h5c-complete-contract-20261202`; база `fcaacbaa0968ab7a9ea2e241d61093c121b40f8a`. [CI 46923626431](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46923626431) и [46922729292](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46922729292): 3/6 SUCCESS; три E2E остановились на устаревшем ожидании английского `out_of_domain` при правильном русском «Вне области». Во всех трёх 1126 pytest PASS. R1: отдельный контракт машинного статуса и локализованного текста карточки A/B, проверка отказа B и числового A, машинного экспорта пары; все предыдущие тесты сохранены. [Подробности P2-FINAL-FIX](docs/P2_FINAL_FIX_RU.md). Проверить полный CI точного HEAD, затем скачать и сверить новую installer ZIP и native diagnostics и осмотреть фактические скриншоты. До этого кандидат НЕ принят. Физический Windows/Radeon/офлайн и другие остатки открыты. P2 OPEN / P3 NOT STARTED / main и foundation untouched.
+
+---
+
 ## 02.12.2026 — P2-FINAL-FIX candidate (CI pending)
 
 Рабочая ветка `feature/p2-h5c-complete-contract-20261202` продолжает `cef1b88c2c37412e9c4bb7e9fa9f6fe04f176878` (6/6 CI 46886904211; 1126 pytest, 60 native UI checks). Точная предыдущая ZIP/диагностика сверены; независимый осмотр обнаружил дефект перекрытия результата закреплёнными вкладками. [Кандидат P2-FINAL-FIX](docs/P2_FINAL_FIX_RU.md): реальные отступы от sticky, компактные исходные данные, локализация и объяснения сравнения, усиленный обязательный E2E на четырёх ширинах. Проверить полный CI нового коммита, фактические скриншоты и новые ZIP SHA/CRC; при отказе исправить причину, не ослаблять проверку. Физический Windows/Radeon/офлайн и другие остатки не приняты. P2 OPEN / P3 NOT STARTED / main и foundation untouched.
