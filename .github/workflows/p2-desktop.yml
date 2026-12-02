@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Exact CAD catalogue association tests
+        run: node --experimental-strip-types --test scripts/test_cad_library_index.mjs
       - name: Align Tauri lock with explicitly pinned package versions
         working-directory: apps/desktop
         shell: bash

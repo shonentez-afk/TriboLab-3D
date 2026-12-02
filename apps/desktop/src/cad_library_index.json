@@ -1,0 +1,390 @@
+{
+  "schema": "tribolab-cad-index/1",
+  "archive_sha256": "56e848bf784ab5d7e913d90887d01af0465a3761a98d2420fc6d2ad126fcabaa",
+  "records": [
+    {
+      "id": "pillow-block-bearing-unit-ucp206-30-mm-shaft",
+      "manifest": "pillow-block-bearing-unit-ucp206-30-mm-shaft.cad.json",
+      "manifest_sha256": "fee98b69a27ba311e17f302e0a5f673b651c653bc67128ee7460136c3a3513d2",
+      "title": "UCP206 · вал 30 мм",
+      "kind": "mounted",
+      "designation": "UCP206",
+      "family": "pillow",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "pillow-block-bearing-unit-ucp210-50-mm-shaft",
+      "manifest": "pillow-block-bearing-unit-ucp210-50-mm-shaft.cad.json",
+      "manifest_sha256": "e4c231e580cdc39d250860f7f76a061ab99c5e6f8f42e5e4496c8cf98a2c8882",
+      "title": "UCP210 · вал 50 мм",
+      "kind": "mounted",
+      "designation": "UCP210",
+      "family": "pillow",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "square-flange-bearing-unit-ucf205-4-bolt-25-mm-shaft",
+      "manifest": "square-flange-bearing-unit-ucf205-4-bolt-25-mm-shaft.cad.json",
+      "manifest_sha256": "a7610252dc910dea40442a4f34ba4f88be34bd76459a70aba5086b4920a395b5",
+      "title": "UCF205 · GLB",
+      "kind": "mounted",
+      "designation": "UCF205",
+      "family": "flange4",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [
+        "snr-ucf205"
+      ],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "two-bolt-flange-bearing-unit-ucfl205-25-mm-shaft",
+      "manifest": "two-bolt-flange-bearing-unit-ucfl205-25-mm-shaft.cad.json",
+      "manifest_sha256": "a075a234810627a3203ff73e62c30e3dbafbb6ac78591585415942fa53764820",
+      "title": "UCFL205 · GLB",
+      "kind": "mounted",
+      "designation": "UCFL205",
+      "family": "flange2",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [
+        "ntn-ucfl205d1",
+        "snr-ucfl205"
+      ],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "two-bolt-flange-bearing-unit-ucfl210-50-mm-shaft",
+      "manifest": "two-bolt-flange-bearing-unit-ucfl210-50-mm-shaft.cad.json",
+      "manifest_sha256": "b28ca35f12af2d5a7769b726d1b50670f7bfb3a66bfc623a965e05bbbd660e0a",
+      "title": "UCFL210 · вал 50 мм",
+      "kind": "mounted",
+      "designation": "UCFL210",
+      "family": "flange2",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ucf205.preview",
+      "manifest": "ucf205.preview.cad.json",
+      "manifest_sha256": "208cb6e96447d8f6224e5dbff93d3916ede419d5a7248eaf000b14c0a8336ba4",
+      "title": "UCF205 · из STEP",
+      "kind": "mounted",
+      "designation": "UCF205",
+      "family": "flange4",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [
+        "snr-ucf205"
+      ],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ucp204.preview",
+      "manifest": "ucp204.preview.cad.json",
+      "manifest_sha256": "0dde031ad2380450b9212b522ce3734e73afb104f77b75352ef4c6a748d88b8b",
+      "title": "UCP204 · из STEP",
+      "kind": "mounted",
+      "designation": "UCP204",
+      "family": "pillow",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ucp205.preview",
+      "manifest": "ucp205.preview.cad.json",
+      "manifest_sha256": "d6bae2e0090145b1d3112a724f5547ef6908e3a4a81a8085580ad24a9ffecbea",
+      "title": "UCP205 · из STEP",
+      "kind": "mounted",
+      "designation": "UCP205",
+      "family": "pillow",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [
+        "skf-ucp205-17273-2-v1",
+        "ntn-ucp205d1"
+      ],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ball-bearing-6205-25-x-52-x-15-mm-open",
+      "manifest": "ball-bearing-6205-25-x-52-x-15-mm-open.cad.json",
+      "manifest_sha256": "f8b5b99ce00f7299044323c5efe4fbb0821a32bd3f273835591e4a95c375fb1a",
+      "title": "6205 · открытый",
+      "kind": "bearing",
+      "designation": "6205",
+      "family": "ball",
+      "construction": "open",
+      "dimensions": [
+        25,
+        52,
+        15
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ball-bearing-6206-30-x-62-x-16-mm-open",
+      "manifest": "ball-bearing-6206-30-x-62-x-16-mm-open.cad.json",
+      "manifest_sha256": "565f1dc7a5d9e29cfdd17d2b38083baa4fe9a2c72a4a6fc4ae391ac9113b50a3",
+      "title": "6206 · открытый",
+      "kind": "bearing",
+      "designation": "6206",
+      "family": "ball",
+      "construction": "open",
+      "dimensions": [
+        30,
+        62,
+        16
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ball-bearing-6206zz-30-x-62-x-16-mm",
+      "manifest": "ball-bearing-6206zz-30-x-62-x-16-mm.cad.json",
+      "manifest_sha256": "86c8cc2e0cb63f13ca3897094d9f865519830dedd9eb2443a133a6d3ba43d8ae",
+      "title": "6206ZZ · защитные шайбы",
+      "kind": "bearing",
+      "designation": "6206ZZ",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        30,
+        62,
+        16
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ball-bearing-6305-25-x-62-x-17-mm-open",
+      "manifest": "ball-bearing-6305-25-x-62-x-17-mm-open.cad.json",
+      "manifest_sha256": "2d869a6e358a07e50d237fb0c729b31d05c02060b5ac3cd3697d73dfbc5fae91",
+      "title": "6305 · открытый",
+      "kind": "bearing",
+      "designation": "6305",
+      "family": "ball",
+      "construction": "open",
+      "dimensions": [
+        25,
+        62,
+        17
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "ball-bearing-6306-30-x-72-x-19-mm-open",
+      "manifest": "ball-bearing-6306-30-x-72-x-19-mm-open.cad.json",
+      "manifest_sha256": "e944364d0f01a4965c9340192ddfffa102ce362305b9badf75a06648b846f40c",
+      "title": "6306 · открытый",
+      "kind": "bearing",
+      "designation": "6306",
+      "family": "ball",
+      "construction": "open",
+      "dimensions": [
+        30,
+        72,
+        19
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "bearing-6000.preview",
+      "manifest": "bearing-6000.preview.cad.json",
+      "manifest_sha256": "d61b62b13ef32cefcb7206c1131b4b147fe62358d78032251a04a893a77719dc",
+      "title": "6000 · закрытый, суффикс не указан",
+      "kind": "bearing",
+      "designation": "6000",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        10,
+        26,
+        8
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "bearing-608.preview",
+      "manifest": "bearing-608.preview.cad.json",
+      "manifest_sha256": "66803bc8cca5a18797061e6610570602214b5f42a0a7b7971e7a115777057a29",
+      "title": "608 · закрытый, суффикс не указан",
+      "kind": "bearing",
+      "designation": "608",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        8,
+        22,
+        7
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "bearing-6200.preview",
+      "manifest": "bearing-6200.preview.cad.json",
+      "manifest_sha256": "7fce2d32d359a46fe7b01ec75a0cdfc72fa0fe50c4a2f4b1ba48db3b2d3bdccb",
+      "title": "6200 · закрытый, суффикс не указан",
+      "kind": "bearing",
+      "designation": "6200",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        10,
+        30,
+        9
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "bearing-6203.preview",
+      "manifest": "bearing-6203.preview.cad.json",
+      "manifest_sha256": "6f88f528ea1c69e58fbdc2316d310e89344e84fac55a8270c9ac2d037206e201",
+      "title": "6203 · закрытый, суффикс не указан",
+      "kind": "bearing",
+      "designation": "6203",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        17,
+        40,
+        12
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "bearing-6205.preview",
+      "manifest": "bearing-6205.preview.cad.json",
+      "manifest_sha256": "30e0a27c50f6eb404c607733cb9ae857d2312838e5860de0f2450d26803befca",
+      "title": "6205 · закрытый, суффикс не указан",
+      "kind": "bearing",
+      "designation": "6205",
+      "family": "ball",
+      "construction": "sealed",
+      "dimensions": [
+        25,
+        52,
+        15
+      ],
+      "kitIds": [],
+      "license": "CC0-1.0",
+      "author": "Innerscene Corp"
+    },
+    {
+      "id": "22308-spherical-roller-bearing-envelope-40x90x33.preview",
+      "manifest": "22308-spherical-roller-bearing-envelope-40x90x33.preview.cad.json",
+      "manifest_sha256": "7377b0111d6f7616de0fa6e7ad0f9206c7100af794f4e32f4ba56000a861d80d",
+      "title": "22308 · габаритные кольца",
+      "kind": "envelope",
+      "designation": "22308",
+      "family": "spherical",
+      "construction": "",
+      "dimensions": [
+        40,
+        90,
+        33
+      ],
+      "kitIds": [],
+      "license": "CC-BY-4.0",
+      "author": "Xem Studio"
+    },
+    {
+      "id": "NU206-cylindrical-roller-bearing-envelope-30x62x16.preview",
+      "manifest": "NU206-cylindrical-roller-bearing-envelope-30x62x16.preview.cad.json",
+      "manifest_sha256": "1a7db0765d83e3342d80876b6f564ba133810f738a191d80407136f7ac5d9268",
+      "title": "NU206 · габаритные кольца",
+      "kind": "envelope",
+      "designation": "NU206",
+      "family": "cylindrical",
+      "construction": "",
+      "dimensions": [
+        30,
+        62,
+        16
+      ],
+      "kitIds": [],
+      "license": "CC-BY-4.0",
+      "author": "Xem Studio"
+    },
+    {
+      "id": "NU210-cylindrical-roller-bearing-envelope-50x90x20.preview",
+      "manifest": "NU210-cylindrical-roller-bearing-envelope-50x90x20.preview.cad.json",
+      "manifest_sha256": "541b8449aa825d57364c3b3588ae8f38583eb772d3ab8d3eeaabdad0b2f1476a",
+      "title": "NU210 · габаритные кольца",
+      "kind": "envelope",
+      "designation": "NU210",
+      "family": "cylindrical",
+      "construction": "",
+      "dimensions": [
+        50,
+        90,
+        20
+      ],
+      "kitIds": [],
+      "license": "CC-BY-4.0",
+      "author": "Xem Studio"
+    },
+    {
+      "id": "flange-block-kfl08.preview",
+      "manifest": "flange-block-kfl08.preview.cad.json",
+      "manifest_sha256": "dc52fcb853c4eafa7c612c5bf989aba24435b9882a9f6e46de663ed582f8f00c",
+      "title": "KFL08 · отдельный корпус",
+      "kind": "housing",
+      "designation": "KFL08",
+      "family": "flange2",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC-BY-4.0",
+      "author": "Xem Studio"
+    },
+    {
+      "id": "pillow-block-kp08.preview",
+      "manifest": "pillow-block-kp08.preview.cad.json",
+      "manifest_sha256": "d41075e9a7fab1e9fed7e30f301e07e03dfce485d4868911808ff2f3c1594776",
+      "title": "KP08 · отдельный корпус",
+      "kind": "housing",
+      "designation": "KP08",
+      "family": "pillow",
+      "construction": "",
+      "dimensions": null,
+      "kitIds": [],
+      "license": "CC-BY-4.0",
+      "author": "Xem Studio"
+    }
+  ]
+}
