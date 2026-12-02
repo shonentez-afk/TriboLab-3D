@@ -1,3 +1,8 @@
+## CAD original library received / R1 local parser PASS
+Original H4c2b CAD ZIP received again, exact prior SHA, 66/66 internal checksums; actual R1 parser artifact 15631273333 tested locally, 23/23 registered geometry PASS, 0 rejects. [Evidence and limitations](docs/P2_FIELD_HANDOFF_RU.md). Physical kit was returned unchanged, 18 NOT_RUN. Do not duplicate models, do not claim GPU render. Continue method-first UX from 325ce9f; no new candidate accepted. P2 OPEN / P3 NOT STARTED.
+
+---
+
 ## P2 method-first UX: acceptance reopened
 User reports excessive choices and fields unrelated to methods. [First pass](docs/P2_METHOD_FIRST_UX_RU.md): default methods-first start, audited per-method shared inputs, edit inline, collapsed full context and extra filter. Full legacy passport still needs mandatory context; next step independent method-first input contract without fake data. New candidate CI pending; R1 binary remains exact previously verified baseline, not final user acceptance. P2 OPEN / P3 NOT STARTED.
 
