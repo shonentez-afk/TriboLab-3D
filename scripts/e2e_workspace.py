@@ -1,7 +1,7 @@
 """Exercise the same built UI via loopback QA or the actual installed WebView2.
 The debug port is enabled only for this test process, never in the app config.
 """
-import argparse,json,os,re,socket,subprocess,sys,time,tempfile,traceback
+import argparse,json,os,re,socket,subprocess,sys,time,tempfile,traceback,math,struct,hashlib
 from contextlib import contextmanager
 from urllib.request import build_opener, ProxyHandler
 from pathlib import Path
@@ -9,6 +9,30 @@ from io import BytesIO
 from PIL import Image
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
+
+def cad_fixture(path,scale=1,bad_index=False,external=False):
+    """Own synthetic annular geometry; not archive or OEM CAD evidence."""
+    n=32;vertices=[]
+    for y,r in [(-.008,.031),(-.008,.015),(.008,.031),(.008,.015)]:
+        vertices.extend((scale*r*math.cos(2*math.pi*i/n),scale*y,scale*r*math.sin(2*math.pi*i/n)) for i in range(n))
+    indices=[]
+    for a,b in [(0,1),(2,3),(0,2),(1,3)]:
+        for i in range(n):
+            j=(i+1)%n;indices.extend([a*n+i,b*n+i,b*n+j,a*n+i,b*n+j,a*n+j])
+    if bad_index:indices[0]=len(vertices)
+    pos=struct.pack('<'+'f'*(len(vertices)*3),*(x for v in vertices for x in v))
+    ind=struct.pack('<'+'H'*len(indices),*indices);binary=pos+ind
+    doc={'asset':{'version':'2.0','generator':'TriboLab original synthetic QA fixture'},'scene':0,'scenes':[{'nodes':[0]}],
+         'nodes':[{'translation':[.01,0,0],'children':[1]},{'name':'Test annulus','mesh':0}],
+         'meshes':[{'primitives':[{'attributes':{'POSITION':0},'indices':1,'mode':4}]}],
+         'buffers':[{'byteLength':len(binary)}],
+         'bufferViews':[{'buffer':0,'byteLength':len(pos)},{'buffer':0,'byteOffset':len(pos),'byteLength':len(ind)}],
+         'accessors':[{'bufferView':0,'componentType':5126,'count':len(vertices),'type':'VEC3'},
+                      {'bufferView':1,'componentType':5123,'count':len(indices),'type':'SCALAR'}]}
+    if external:doc['buffers'][0]['uri']='https://example.invalid/forbidden.bin'
+    j=json.dumps(doc,separators=(',',':')).encode();j+=b' '*(-len(j)%4);binary+=b'\0'*(-len(binary)%4)
+    raw=struct.pack('<III',0x46546c67,2,12+8+len(j)+8+len(binary))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(binary),0x004e4942)+binary
+    path.write_bytes(raw);return hashlib.sha256(raw).hexdigest()
 
 def free_port():
     with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
@@ -1570,6 +1594,81 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     for item in interval_report['results']:
         page.locator('#results [data-method="'+item['method_id']+'"]').get_by_role('checkbox',name='Добавить в сравнение '+item['method_id'],exact=True).check()
+    # H4c1: actual local GLB bytes, distinct reference slots and original
+    # historical passport remain independent. Own synthetic QA fixture only.
+    work_secondary(page,'stand')
+    page.get_by_role('button',name='Справочный CAD',exact=True).click()
+    cad=page.get_by_test_id('cad-reference-view')
+    a=cad.get_by_test_id('cad-slot-A');b=cad.get_by_test_id('cad-slot-B')
+    path_a=output/'qa-reference-a.glb';sha_a=cad_fixture(path_a)
+    path_b=output/'qa-reference-b.glb';sha_b=cad_fixture(path_b,scale=2)
+    invalid=output/'qa-reference-invalid.glb';cad_fixture(invalid,bad_index=True)
+    external=output/'qa-reference-external.glb';cad_fixture(external,external=True)
+    step=output/'qa-source-only.step';step.write_text('ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;',encoding='ascii')
+    expect(a.get_by_label('Открыть GLB A',exact=True)).to_be_disabled()
+    for slot,card in [('A',a),('B',b)]:
+        card.get_by_label('Источник CAD '+slot,exact=True).fill('Own synthetic QA geometry, not OEM')
+        card.get_by_label('Автор CAD '+slot,exact=True).fill('TriboLab QA')
+        card.get_by_label('Лицензия CAD '+slot,exact=True).select_option('CC0-1.0')
+        card.get_by_label('Класс CAD '+slot,exact=True).select_option('envelope')
+        card.get_by_label('Право локального просмотра CAD '+slot,exact=True).check()
+    a.get_by_label('Исходный STEP A',exact=True).set_input_files(str(step))
+    expect(a.get_by_test_id('cad-step')).to_contain_text(hashlib.sha256(step.read_bytes()).hexdigest())
+    expect(a.get_by_test_id('cad-step')).to_contain_text('Тела не разобраны')
+    expect(a.locator('canvas')).to_have_count(0)
+    a.get_by_label('Ожидаемый SHA CAD A',exact=True).fill('0'*64)
+    a.get_by_label('Открыть GLB A',exact=True).set_input_files(str(path_a))
+    expect(a.get_by_test_id('cad-error')).to_contain_text('SHA-256 GLB не совпадает')
+    expect(a.locator('canvas')).to_have_count(0)
+    a.get_by_label('Ожидаемый SHA CAD A',exact=True).fill('')
+    a.get_by_label('Открыть GLB A',exact=True).set_input_files(str(invalid))
+    expect(a.get_by_test_id('cad-error')).to_contain_text('Индекс за пределами POSITION')
+    a.get_by_label('Открыть GLB A',exact=True).set_input_files(str(external))
+    expect(a.get_by_test_id('cad-error')).to_contain_text('Внешний ресурс')
+    expect(a.locator('canvas')).to_have_count(0)
+    a.get_by_label('Ожидаемый SHA CAD A',exact=True).fill(sha_a)
+    a.get_by_label('Открыть GLB A',exact=True).set_input_files(str(path_a))
+    expect(a.get_by_test_id('cad-loaded')).to_have_attribute('data-sha',sha_a)
+    expect(a.get_by_test_id('cad-bounds')).to_have_text('Габариты X × Y × Z: 62 × 16 × 62 мм')
+    expect(a.get_by_test_id('cad-counts')).to_have_text('Деталей: 1 · вершин: 128 · треугольников: 256')
+    expect(a.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready')
+    canvas=a.locator('canvas')
+    before=canvas.screenshot(path=str(output/'h4c1-glb-a.png'))
+    # Read actual rendered pixels, not just a canvas or WebGL context flag.
+    rgb=Image.open(BytesIO(before)).convert('RGB')
+    pixels=list(rgb.getdata());background=pixels[0];different=sum(any(abs(c-d)>12 for c,d in zip(px,background)) for px in pixels)
+    assert different>rgb.width*rgb.height*.03,('CAD actual rendered occupancy',different,rgb.size)
+    a.get_by_role('button',name='Повернуть влево',exact=True).click()
+    after=canvas.screenshot(path=str(output/'h4c1-glb-a-rotated.png'));assert before!=after,'CAD rotation did not change actual pixels'
+    b.get_by_label('Открыть GLB B',exact=True).set_input_files(str(path_b))
+    expect(b.get_by_test_id('cad-loaded')).to_have_attribute('data-sha',sha_b)
+    expect(b.get_by_test_id('cad-bounds')).to_have_text('Габариты X × Y × Z: 124 × 32 × 124 мм')
+    expect(b.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready')
+    expect(a.get_by_test_id('cad-loaded')).to_have_attribute('data-sha',sha_a)
+    with page.expect_download() as exported:a.get_by_role('button',name='Экспорт сведений CAD A',exact=True).click()
+    meta_path=output/'h4c1-reference-metadata.json';exported.value.save_as(str(meta_path));meta=json.loads(meta_path.read_text(encoding='utf-8'))
+    assert meta['file']['sha256']==sha_a and meta['hash_match'] is True and meta['triangles']==256
+    assert meta['original_step']['sha256']==hashlib.sha256(step.read_bytes()).hexdigest()
+    assert not meta['step_glb_correspondence_verified'] and not meta['free_volume_calculated'] and not meta['production_approved']
+    view=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    for width,height in [(1366,768),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2 && [...document.querySelectorAll(".cad-mesh canvas")].every(c=>{const r=c.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+2})')
+        page.screenshot(path=str(output/f'h4c1-{width}-reference.png'))
+    page.set_viewport_size(view)
+    b.get_by_role('button',name='Очистить модель B',exact=True).click()
+    expect(b.locator('canvas')).to_have_count(0)
+    expect(a.get_by_test_id('cad-loaded')).to_have_attribute('data-sha',sha_a)
+    page.get_by_role('button',name='Текущий узел',exact=True).click()
+    expect(page.get_by_test_id('node-stand-sha')).to_have_text(interval_report['sha256'])
+    expect(page.get_by_test_id('cad-reference-view')).to_have_count(0)
+    work_tab(page,'compare')
+    expect(page.get_by_test_id('comparison-sha')).to_have_text(interval_report['sha256'])
+    expect(page.get_by_test_id('comparison-workspace').get_by_test_id('compatible-row')).to_have_count(2)
+    work_tab(page,'calc')
+    with page.expect_download() as exported:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
+    check_path=output/'h4c1-unchanged-passport.json';exported.value.save_as(str(check_path))
+    assert json.loads(check_path.read_text(encoding='utf-8'))==interval_report
     # Comprehensive navigation/layout regression at the four widths specified
     # in the v2 design. Tables may scroll locally, never the whole document.
     # This is CSS-viewport testing, not actual Windows display/DPI or AMD QA.
@@ -1663,7 +1762,7 @@ def scenario(page,output):
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','H4b audited RPM-independent calibration arithmetic, strict stale reasons, no active passport/3D/chart reuse and focused recomputation','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','H4b audited RPM-independent calibration arithmetic, strict stale reasons, no active passport/3D/chart reuse and focused recomputation','H4c1 local GLB geometry bytes and actual WebGL pixels, independent references A/B, SHA and STEP provenance-only, rejection of external/invalid assets, responsive and original passport unchanged','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
