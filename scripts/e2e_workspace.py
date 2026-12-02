@@ -307,7 +307,13 @@ def scenario(page,output):
     page.get_by_role('button',name='Сравнить методы',exact=True).click()
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(2)
     expect(work.locator('[data-method-id="Q-SKF-RING"][data-state="current"]')).to_have_count(1)
-    work.get_by_role('checkbox',name='Добавить в сравнение Q-SKF-RING',exact=True).uncheck()
+    # The checked row is removed from the selected-only table on click.
+    # Playwright uncheck() requires a still-mounted input after the click.
+    remove=work.get_by_role('checkbox',name='Добавить в сравнение Q-SKF-RING',exact=True)
+    expect(remove).to_be_checked()
+    remove.click()
+    expect(work.locator('[data-method-id="Q-SKF-RING"][data-testid="comparison-result-row"]')).to_have_count(0)
+    expect(work.get_by_test_id('comparison-selected-count')).to_have_text('Отмечено: 1')
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(1)
     work.get_by_role('button',name='К расчёту и паспорту',exact=True).click()
     for item in compared['results']:
@@ -1082,7 +1088,13 @@ def scenario(page,output):
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(3)
     expect(work.get_by_test_id('comparison-result-row').filter(has_text='T-NKE-LIFE')).to_be_visible()
     page.screenshot(path=str(output/'25-ux7-compatible-intervals.png'))
-    work.get_by_role('checkbox',name='Добавить в сравнение T-SNR',exact=True).uncheck()
+    # The checked row is removed from the selected-only table on click.
+    # Playwright uncheck() requires a still-mounted input after the click.
+    remove=work.get_by_role('checkbox',name='Добавить в сравнение T-SNR',exact=True)
+    expect(remove).to_be_checked()
+    remove.click()
+    expect(work.locator('[data-method-id="T-SNR"][data-testid="comparison-result-row"]')).to_have_count(0)
+    expect(work.get_by_test_id('comparison-selected-count')).to_have_text('Отмечено: 2')
     expect(work.get_by_test_id('compatible-group')).to_have_count(0)
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(2)
     work.get_by_role('button',name='К расчёту и паспорту',exact=True).click()
