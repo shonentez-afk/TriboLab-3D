@@ -1021,6 +1021,8 @@ def scenario(page,output):
     expect(page.get_by_label('d, мм',exact=True)).to_have_value('140')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('68')
     form.get_by_role('button',name='Подтвердить связь с текущим подшипником').click()
+    expect(form.get_by_label('Происхождение данных узла',exact=True)).to_have_value('unknown')
+    form.get_by_label('Происхождение данных узла',exact=True).select_option('assumed')
     form.get_by_label('Свободный объём подшипника, см³',exact=True).fill('100')
     form.get_by_label('Источник: Через кольцо',exact=True).fill('Synthetic H2 route, not OEM')
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('installed')

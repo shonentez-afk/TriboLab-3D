@@ -19,7 +19,7 @@ import {matchesOperation,fieldIssue,checkSelection} from './calc_workspace';
 import {operations,sameValue,editDraft,draftFromSnapshot} from './workspace_ux';
 import {CatalogPicker,NodeSummary} from './node_workspace';
 import type {CatalogChoice} from './node_workspace';
-import {canTransferVolumes,resetMaterialDecisions,searchKey} from './node_context';
+import {assemblyBinding,canTransferVolumes,resetMaterialDecisions,searchKey} from './node_context';
 import {MethodLibrary} from './method_library';
 import {NodeKitPicker} from './node_kit_picker';
 import type {OEMKit,OEMHousing} from './types';
@@ -147,7 +147,7 @@ function App(){
     return methods.map(row=>{const params={...row.params};for(const k of ['bearing_volume','housing_volume','capacity','free_volume','mass_kg','seal_volume','escape_confirmed'])if(k in params)params[k]=null;if(row.id==='Q-SEAL-FILL'&&'volume' in params)params.volume=null;return {...row,params,conditions_confirmed:false};});
   }
   function applyOEMKit(row:OEMKit){if(snapshotView)return;update({bearing:structuredClone(row.bearing),assembly:structuredClone(row.draft),methods:invalidateGeometryParams(input.methods)});setMessage('Применена целая строка '+row.designation+'. Связь реального монтажа, точки, объёмы и подтверждения уточните заново; смазка и режим сохранены.');}
-  function applySavedKit(row:{data:Assembly}){if(snapshotView)return;const exact=assemblyBinding(row.data,input.bearing)==='matching';const a=exact?structuredClone(row.data):{...emptyAssembly(),family:row.data.family,designation:row.data.designation,reference:row.data.reference};update({assembly:a,methods:invalidateGeometryParams(input.methods)});setMessage(exact?'Собственная ревизия применена к совпадающей карточке; перепроверьте фактический монтаж.':'Применён только неподтверждённый черновик корпуса; прежние точки и объёмы не перенесены.');}
+  function applySavedKit(row:{data:Assembly},bearing?:Bearing){if(snapshotView)return;const b=bearing??input.bearing;const exact=assemblyBinding(row.data,b)==='matching';const a=exact?structuredClone(row.data):{...emptyAssembly(),family:row.data.family,designation:row.data.designation,reference:row.data.reference};update({bearing:b,assembly:a,methods:invalidateGeometryParams(input.methods)});setMessage(exact?'Собственная ревизия применена к точно совпадающей карточке; перепроверьте фактический монтаж.':'Применён только неподтверждённый черновик корпуса; прежние точки и объёмы не перенесены.');}
   function applyHousingReference(row:OEMHousing){if(snapshotView)return;update({assembly:{...emptyAssembly(),...structuredClone(row.draft)},methods:invalidateGeometryParams(input.methods)});setMessage('Применён справочный корпус, не подтверждённый комплект; исходные точки и полости очищены.');}
   const assembly=input.assembly??emptyAssembly();
   function applyVolumes(){const a=assembly;if(!canTransferVolumes(a,input.bearing)){setMessage('Для подстановки объёмов подтвердите связь, тип узла и источник.');return}const h=a.housing_left_volume!=null&&a.housing_right_volume!=null?a.housing_left_volume+a.housing_right_volume:null;

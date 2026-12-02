@@ -17,7 +17,7 @@ def test_exact_rows_and_unconfirmed_installation():
         assert not a.ports and a.preferred_route=='unknown'
         assert a.bearing_volume is None and a.housing_volume is None
         assert b.side is None and b.ring is None and b.serviceable is None
-        assert a.seal=='unknown' and a.end_cover=='unknown'
+        assert a.seal=='unknown' and a.end_cover=='unknown' and a.origin=='unknown'
 
 def test_catalogue_provenance_is_part_of_existing_saved_revision(tmp_path):
     store=EngineeringStore(tmp_path/'engineering.sqlite3')

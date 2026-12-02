@@ -3,14 +3,14 @@ import type {Assembly,Bearing,CalcInput,OEMKit,OEMHousing} from './types';
 import type {CatalogChoice} from './node_workspace';
 import {assemblyBinding,bearingReference,searchKey} from './node_context';
 import {sameValue} from './workspace_ux';
-import {emptyAssembly,MethodIllustration,routeNames} from './assembly';
+import {MethodIllustration,routeNames} from './assembly';
 
 type Saved={id:string;created:string;data:Assembly};
 type Preview={type:'kit';row:OEMKit}|{type:'saved';row:Saved}|{type:'housing';row:OEMHousing};
-type Props={input:CalcInput;kits:OEMKit[];housings:OEMHousing[];bearings:CatalogChoice<Bearing>[];saved:Saved[];readOnly:boolean;onApplyKit:(row:OEMKit)=>void;onApplySaved:(row:Saved)=>void;onApplyHousing:(row:OEMHousing)=>void;onBearing:(b:Bearing)=>void};
+type Props={input:CalcInput;kits:OEMKit[];housings:OEMHousing[];bearings:CatalogChoice<Bearing>[];saved:Saved[];readOnly:boolean;onApplyKit:(row:OEMKit)=>void;onApplySaved:(row:Saved,bearing?:Bearing)=>void;onApplyHousing:(row:OEMHousing)=>void;onBearing:(b:Bearing)=>void};
 const number=(v:number|null|undefined)=>v==null?'—':v.toLocaleString('ru-RU',{maximumFractionDigits:4});
 function shortBearing(b:Bearing){return [b.bore_mm,b.outer_mm,b.width_mm].map(number).join(' × ')+' мм'}
-function knownKit(r:OEMKit,input:CalcInput){return input.assembly?.family===r.family&&input.assembly.designation===r.housing&&sameValue(bearingReference(input.bearing),bearingReference(r.bearing))&&input.assembly.reference===r.draft.reference;}
+function knownKit(r:OEMKit,input:CalcInput){return input.assembly?.family===r.family&&input.assembly.designation===r.housing&&sameValue(bearingReference(input.bearing),bearingReference(r.bearing))&&input.bearing.reference===r.bearing.reference&&input.bearing.construction===r.bearing.construction&&input.assembly.reference===r.draft.reference;}
 export function NodeKitPicker({input,kits,housings,bearings,saved,readOnly,onApplyKit,onApplySaved,onApplyHousing,onBearing}:Props){
  const [query,setQuery]=useState(''),[preview,setPreview]=useState<Preview|null>(null),[confirm,setConfirm]=useState(false),[showScene,setShowScene]=useState(false);
  const key=searchKey(query);
@@ -27,10 +27,23 @@ export function NodeKitPicker({input,kits,housings,bearings,saved,readOnly,onApp
  const priorRoutes=Object.entries(a?.ports??{}).filter(([,p])=>p.state!=='unknown').map(([route])=>routeNames[route]??route);
  const priorVolumes=!!a&&[a.bearing_volume,a.housing_left_volume,a.housing_right_volume,a.seal_left_volume,a.seal_right_volume].some(v=>v!=null);
  function select(p:Preview){setPreview(p);setConfirm(false);setShowScene(false)}
- function apply(){if(!preview||!confirm||readOnly)return;if(preview.type==='kit')onApplyKit(preview.row);else if(preview.type==='saved')onApplySaved(preview.row);else onApplyHousing(preview.row);setPreview(null);setConfirm(false);setShowScene(false)}
+ function apply(){if(!preview||!confirm||readOnly)return;if(preview.type==='kit')onApplyKit(preview.row);else if(preview.type==='saved')onApplySaved(preview.row,savedBearing??undefined);else onApplyHousing(preview.row);setPreview(null);setConfirm(false);setShowScene(false)}
  function search(s:string){setQuery(s);setPreview(null);setConfirm(false);setShowScene(false)}
  const previewInput=preview?.type==='kit'?{...input,bearing:preview.row.bearing,assembly:preview.row.draft,methods:[]}:null;
- const savedMismatch=preview?.type==='saved'&&assemblyBinding(preview.row.data,input.bearing)!=='matching';
+ // A saved assembly references five exact identity fields. If there is no
+ // unique matching saved/catalogue bearing card, never reconstruct missing
+ // installation flags from designation or diameter alone.
+ let savedBearing:Bearing|null=null;
+ if(preview?.type==='saved'){
+   const own=preview.row.data;
+   if(assemblyBinding(own,input.bearing)==='matching')savedBearing=input.bearing;
+   else{
+     const options=bearings.map(r=>r.data).filter(b=>assemblyBinding(own,b)==='matching');
+     const unique=options.filter((b,i)=>options.findIndex(other=>sameValue(other,b))===i);
+     if(unique.length===1)savedBearing=unique[0];
+   }
+ }
+ const savedMismatch=preview?.type==='saved'&&!savedBearing;
  return <section className="panel node-kit-picker" data-testid="node-kit-picker"><div className="sectionhead"><h2>Комплект</h2><span className="tag">{matched?'OEM-строка выбрана':'Ручной / сохранённый узел'}</span></div>
  <label className="field"><span>Поиск узла, корпуса или подшипника</span><input aria-label="Поиск подшипника" value={query} onChange={e=>search(e.target.value)} placeholder="UCP205, SNL 528, 22228 CCK/W33…"/></label>
  <p className="muted">Поиск не подтверждает совместимость. Применяется одна целая строка OEM; выбор похожих размеров ничего не подставляет.</p>
@@ -44,7 +57,7 @@ export function NodeKitPicker({input,kits,housings,bearings,saved,readOnly,onApp
  {preview.type==='kit'&&<><span className="tag">Каталожная совместимость для указанной строки, не монтаж</span><dl className="kit-facts"><div><dt>Подшипник d × D × B</dt><dd>{preview.row.bearing.designation} · {shortBearing(preview.row.bearing)}</dd></div><div><dt>Корпус</dt><dd>{preview.row.housing}</dd></div><div><dt>Вал / отверстие</dt><dd data-testid="kit-shaft-bore">{number(preview.row.shaft_mm)} / {number(preview.row.bearing.bore_mm)} мм</dd></div><div><dt>Посадка</dt><dd>{preview.row.seat}</dd></div><div><dt>Втулка</dt><dd>{preview.row.adapter??'Не предусмотрена'}</dd></div><div><dt>Фиксирующие кольца</dt><dd>{preview.row.locating_ring?preview.row.ring_count+' × '+preview.row.locating_ring:'Не предусмотрены'}</dd></div><div><dt>Уплотнения</dt><dd>{preview.row.seals.join(' / ')}</dd></div><div><dt>Торцевая крышка</dt><dd>{preview.row.end_cover??'Не предусмотрена для этой записи'}</dd></div></dl><p className="muted">{preview.row.seal_note}</p><p><b>Габариты, мм:</b> {Object.entries(preview.row.dimensions_mm).map(([k,v])=>k+' '+number(v)).join(' · ')}</p><details><summary>Источники и ограничения</summary><p>{preview.row.edition} · {preview.row.checked}</p>{preview.row.sources.map((s,i)=><div key={i}><p>{s.locator}</p><p className="url">{s.url}</p></div>)}<p>{preview.row.geometry_note}</p></details>
  {input.bearing.designation&&!sameValue(bearingReference(input.bearing),bearingReference(preview.row.bearing))&&<p className="notice" data-testid="kit-replacement-conflict">Текущий подшипник отличается от строки. Будут заменены оба компонента, а не только корпус.</p>}
  <button type="button" onClick={()=>setShowScene(v=>!v)}>{showScene?'Скрыть условное превью':'Показать условное превью G1'}</button>{showScene&&previewInput&&<MethodIllustration method={undefined} input={previewInput}/>}</>}
- {preview.type==='saved'&&<><p>Собственная ревизия {preview.row.created} · {preview.row.id}</p><p>Связанный подшипник: {preview.row.data.bearing_ref?.designation??'Не задан'}; источник: {preview.row.data.reference||'Не указан'}</p><p className={savedMismatch?'notice':'muted'}>{savedMismatch?'Нет подтверждённой связи с текущим подшипником. Можно применить только неподтверждённый черновик корпуса; прежние полости и точки не переносятся.':'Совпадает с текущей карточкой подшипника. Это сохранённый собственный узел, не OEM-комплект.'}</p></>}
+ {preview.type==='saved'&&<><p>Собственная ревизия {preview.row.created} · {preview.row.id}</p><p>Связанный подшипник: {preview.row.data.bearing_ref?.designation??'Не задан'}; источник: {preview.row.data.reference||'Не указан'}</p><p className={savedMismatch?'notice':'muted'}>{savedMismatch?'Нет подтверждённой связи с текущим подшипником. Можно применить только неподтверждённый черновик корпуса; прежние полости и точки не переносятся.':'Найдена точная однозначная карточка подшипника: '+(savedBearing?.designation??'')+'. Это сохранённый собственный узел, не OEM-комплект.'}</p></>}
  {preview.type==='housing'&&<><p>{preview.row.designation}: {Object.entries(preview.row.dimensions_mm).map(([k,v])=>k+' '+number(v)+' мм').join(' · ')}</p><p className="notice">Нет проверенной полной строки с подшипником для этого исполнения. Это не означает несовместимость.</p><p className="url">{preview.row.source_url}</p></>}
  <div className="kit-impact" data-testid="kit-impact"><b>Перед применением</b><p>{priorRoutes.length?'Будут перепроверены точки: '+priorRoutes.join(', ')+'. ':'Маршруты не подтверждаются каталогом. '}{priorVolumes?'Старые свободные объёмы не переносятся в новый комплект. ':''}Расчёт и подтверждения методов потребуют проверки; смазка, обороты и температура сохранятся. Архив не изменяется.</p></div>
  {!readOnly&&<><label className="confirm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Подтверждаю применение выбранного комплекта / корпуса к рабочему черновику</label><button type="button" className="primary" data-testid="apply-kit" disabled={!confirm} onClick={apply}>Применить выбранную строку</button></>}

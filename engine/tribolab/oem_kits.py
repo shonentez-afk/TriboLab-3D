@@ -10,6 +10,7 @@ from .assembly import Assembly
 
 UC='https://www.skf.com/binaries/pub12/Images/0901d19680bd1e86-17273_2-EN---SKF-insert-bearing-units-UC-range_Asia_tcm_12-568178.pdf'
 SNL='https://www.tpsbearing.com/catalog/ebook-new/SKF-bearing-housings/files/basic-html/page100.html'
+SNL_DIM='https://www.mana-omerzu.si/datoteke/katalogKategorija/SKF_housings_catalogue.pdf#page=101'
 INDEX='https://cdn.skfmediahub.skf.com/api/public/0901d196803969af/pdf_preview_medium/13186_1_EN_SKF_bearing_housings_and_roller_bearing_units_pdf_preview_medium.pdf'
 SRB='https://www.skf.com/group/products/rolling-bearings/roller-bearings/spherical-roller-bearings/productid-'
 COMBO='https://www.skf.com/group/products/mounted-bearings/bearing-housings/split-pillow-block-housings-snl-2-3-5-6-series/productid-SNL%20528%20%2B%2022228%20CCK%2FW33%20%2B%20H%203128?Information=true'
@@ -35,6 +36,7 @@ def uc():
 def snl(designation,width,adapter,ring):
     code=designation.replace(' ','%20').replace('/','%2F')
     sources=[dict(url=SNL,locator='SKF 13186/1 EN, p.96, shaft 125 mm; row and footnotes (HTML transcription)'),
+             dict(url=SNL_DIM,locator='SKF 13186/1 EN, p.97, shaft 125 mm; housing dimensions (indexed text)'),
              dict(url=INDEX+'#page=768',locator='bearing index p.764 (indexed OEM text; 23228 row)'),
              dict(url=SRB+code+'?failover=true',locator='Exact bearing dimensions / properties')]
     if designation.startswith('22228'):
@@ -63,9 +65,9 @@ def make_assembly(row):
     dims=', '.join(f'{k}={v}' for k,v in row['dimensions_mm'].items())
     url=row['sources'][0]['url']
     reference=(f"OEM:{row['id']} | SKF {row['designation']} | вал {row['shaft_mm']} мм; отверстие {b['bore_mm']:g} мм; "
-               f"{row['seat']}; втулка {adapter}; кольца {rings}; уплотнения: {seals}; крышка {row['end_cover'] or 'не предусмотрена'}; "
+               f"{row['seat']}; втулка {adapter}; кольца {rings}; уплотнения (каталожные варианты): {seals}; опция крышки {row['end_cover'] or 'не предусмотрена'}; "
                f"габариты мм: {dims}; {row['edition']}; {url}. Каталожная строка, не подтверждение фактического монтажа.")
-    return Assembly(family=row['family'],designation=row['housing'],origin='manufacturer',reference=reference).model_dump(mode='json')
+    return Assembly(family=row['family'],designation=row['housing'],origin='unknown',reference=reference).model_dump(mode='json')
 
 def node_kits():
     rows=[uc(),snl('22228 CCK/W33',68,'H 3128','FRB 15/250'),snl('23228 CCK/W33',88,'H 2328','FRB 5/250')]
