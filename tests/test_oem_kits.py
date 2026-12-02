@@ -1,3 +1,5 @@
+import hashlib
+from tribolab.protocol import canonical, MAX_LINE
 from tribolab.oem_kits import node_kits
 from tribolab.multicalc import Bearing
 from tribolab.assembly import Assembly
@@ -5,8 +7,8 @@ from tribolab.engineering_store import EngineeringStore,SaveCatalog
 
 def test_exact_rows_and_unconfirmed_installation():
     rows=node_kits()
-    assert len(rows)==len({r['id'] for r in rows})==5
-    assert len({(r['manufacturer'],r['housing'],r['bearing']['designation'],r['shaft_mm'],r['adapter']) for r in rows})==5
+    assert len(rows)==len({r['id'] for r in rows})==10
+    assert len({(r['manufacturer'],r['housing'],r['bearing']['designation'],r['shaft_mm'],r['adapter']) for r in rows})==10
     assert [(r['bearing']['designation'],r['shaft_mm'],r['bearing']['bore_mm'],r['bearing']['width_mm']) for r in rows[:3]]==[
         ('UC 205',25,25,34),('22228 CCK/W33',125,140,68),('23228 CCK/W33',125,140,88)]
     assert [(r['adapter'],r['locating_ring'],r['ring_count']) for r in rows[1:3]]==[
@@ -29,14 +31,14 @@ def test_catalogue_provenance_is_part_of_existing_saved_revision(tmp_path):
         saved=store.save_catalog(SaveCatalog(kind='assembly',data=row['draft']))
         assert saved['data']==row['draft']
         assert row['id'] in saved['data']['reference']
-    assert len(store.export_catalog()['items'])==5
+    assert len(store.export_catalog()['items'])==10
     assert store.catalog()['node_kits']==rows
     rows[0]['draft']['reference']='changed'
     assert store.catalog()['node_kits'][0]['draft']['reference']!='changed'
 
 def test_snl520_mounting_rows_are_not_interchangeable():
     rows=node_kits()
-    direct,adapter=rows[3:]
+    direct,adapter=rows[3:5]
     assert direct["id"]=="skf-520-22220e"
     assert adapter["id"]=="skf-520-22220ek-h320"
     assert direct["housing"]==adapter["housing"]=="SNL 520-617"
@@ -59,3 +61,40 @@ def test_snl520_mounting_rows_are_not_interchangeable():
     assert "TSN 520" not in direct["draft"]["reference"]
     assert "TSN 220" not in adapter["draft"]["reference"]
     assert sum(r["housing"]=="SNL 528" for r in rows)==2
+
+def test_multibrand_exact_dimensions_and_existing_rows():
+    rows=node_kits()
+    # Protect the complete old catalogue drafts, including their provenance.
+    assert hashlib.sha256(canonical(rows[:5])).hexdigest()=="5d4d5e507514e62169962819348d41c8e42ce8e8f8da991eea57a535bd1a0a27"
+    r=rows[5]
+    assert (r["id"],r["shaft_mm"],r["adapter"],r["locating_ring"])==("skf-518-22218ek-h318",80,"H 318","FRB 12.5/160")
+    assert (r["bearing"]["bore_mm"],r["bearing"]["outer_mm"],r["bearing"]["width_mm"])==(90,160,40)
+    assert r["dimensions_mm"]["H"]==194
+    assert "2015" in r["edition"]
+    expected=[
+        ("NTN","UCP205D1","P205D1","pillow","UC205D1",34.1),
+        ("NTN","UCFL205D1","FL205D1","flange2","UC205D1",34.1),
+        ("SNR","UCF205","F205","flange4","UC205G2",34),
+        ("SNR","UCFL205","FL205","flange2","UC205G2",34),
+    ]
+    assert [(r["manufacturer"],r["designation"],r["housing"],r["family"],r["bearing"]["designation"],r["bearing"]["width_mm"]) for r in rows[6:]]==expected
+    for r in rows[6:]:
+        assert r["shaft_mm"]==r["bearing"]["bore_mm"]==25
+        assert r["bearing"]["outer_mm"]==52
+        assert r["dimensions_mm"]["B"]==r["bearing"]["width_mm"]
+        assert r["bearing"]["construction"]=="sealed"
+        assert r["manufacturer"]+" "+r["designation"] in r["draft"]["reference"]
+        assert "| SKF " not in r["draft"]["reference"]
+        assert r["adapter"] is None and r["locating_ring"] is None
+        assert "C наружного кольца 17 мм" in r["bearing"]["reference"]
+    assert not any(r["manufacturer"]=="NTN" and r["designation"]=="UCF205D1" for r in rows)
+    assert not any(r["manufacturer"]=="FAG" for r in rows)
+
+def test_multibrand_catalog_protocol(tmp_path):
+    from tribolab.desktop import DesktopService
+    svc=DesktopService(tmp_path)
+    data=svc.dispatch("catalog.list",{})
+    assert len(data["node_kits"])==10
+    assert len(data["bearing_sizes"]["items"])==656
+    assert len(canonical(data))<MAX_LINE
+    assert svc.dispatch("catalog.export",{})["items"]==[]
