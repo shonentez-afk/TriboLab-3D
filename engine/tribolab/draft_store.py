@@ -113,6 +113,12 @@ class DraftPayload(StrictModel):
     name:Annotated[str,Field(max_length=200)]
     operation:Literal['','initial','relube','renewal','interval','life','auto']
     input:DraftInput
+    # Optional UI flags, not method selections or calculation authorization.
+    comparison_ids:list[Annotated[str,Field(min_length=1,max_length=64)]]=Field(default_factory=list,max_length=100)
+    @model_validator(mode='after')
+    def unique_comparison(self):
+        if len(set(self.comparison_ids))!=len(self.comparison_ids):raise ValueError('Duplicate comparison ID in draft')
+        return self
 
 class RecoveryWrite(StrictModel):
     expected_sha256:Annotated[str,Field(pattern=r'^[0-9a-f]{64}$')]|None
@@ -126,6 +132,8 @@ class DraftImport(StrictModel):
 
 def normalized_draft(draft:DraftPayload):
     data=draft.model_dump(mode='json')
+    # Preserve the exact canonical body/hash of all existing v1 drafts.
+    if not data['comparison_ids']:data.pop('comparison_ids')
     # Never persist an authorization to calculate, irrespective of revision.
     data['input']['same_grease']=None
     data['input']['grease_compatible']=None

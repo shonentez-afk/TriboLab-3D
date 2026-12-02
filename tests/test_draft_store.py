@@ -106,3 +106,25 @@ def test_checkpoint_and_payload_limits_preserve_existing(tmp_path,monkeypatch):
     with pytest.raises(ValueError):pack_draft(payload())
     monkeypatch.setattr(draft_store,'MAX_DRAFT',256*1024)
     assert store.recovery()['entry']==active
+
+def test_comparison_flags_persist_independently_and_preserve_old_format(tmp_path):
+    old=pack_draft(payload())
+    assert 'comparison_ids' not in old['draft']
+    assert pack_draft(payload(comparison_ids=[]))==old
+    assert import_draft(DraftImport(raw=json.dumps(old)))==old
+    flags=['T-SKF','Q-SKF-RING']
+    store=DraftStore(tmp_path/'drafts.sqlite3')
+    active=store.put(RecoveryWrite(expected_sha256=None,draft=payload(comparison_ids=flags)))
+    assert active['draft']['comparison_ids']==flags
+    assert [s['id'] for s in active['draft']['input']['methods']]==['Q-SKF-SIDE']
+    assert all(not s['conditions_confirmed'] for s in active['draft']['input']['methods'])
+    assert 'results' not in active['draft']
+    assert DraftStore(store.path).recovery()['entry']==active
+    checkpoint=store.checkpoint(payload(comparison_ids=flags))
+    assert store.load(DraftId(id=checkpoint['id']))==checkpoint
+    package={k:active[k] for k in ('schema','draft','sha256')}
+    assert import_draft(DraftImport(raw=json.dumps(package)))==package
+    package['draft']['comparison_ids'].append('Q-FILL')
+    with pytest.raises(ValueError):import_draft(DraftImport(raw=json.dumps(package)))
+    for bad in (['X','X'],[''],['a'*65],[str(i) for i in range(101)]):
+        with pytest.raises(ValueError):payload(comparison_ids=bad)

@@ -1,27 +1,55 @@
 import {useState} from 'react';
 import type {CameraState} from './scene';
 import type {SharedIllustrationView} from './assembly';
-import {compatibleGroups,resultRelation,inputDifferences} from './comparison_model';
+import {compatibleGroups,selectedGroups,resultRelation,inputDifferences} from './comparison_model';
+import type {ComparisonRow} from './comparison_model';
 import {MethodIllustration} from './assembly';
 import type {Method,Report} from './types';
 
 export type ScenarioPair={A:Report|null;B:Report|null};
 const fmt=(n:number|null)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:5});
-export function ComparisonChart({report}:{report:Report}){
- const groups=compatibleGroups(report);
- const omitted=report.comparisons.length-groups.length;
+export function ComparisonChart({report,ids}:{report:Report;ids?:ReadonlySet<string>}){
+ const groups=selectedGroups(report,ids);
+ const omitted=report.comparisons.length-compatibleGroups(report).length;
+ const visible=report.results.filter(r=>!ids||ids.has(r.method_id));
  const grouped=new Set(groups.flatMap(g=>g.rows.map(r=>r.method_id)));
  return <section className="comparison-charts" aria-label="Графики совместимых результатов">
   <h3>Графики совместимых результатов</h3>
   <p className="muted">Только группы, разрешённые ядром в данном паспорте (вид, основание, единица). Порядок методов не означает приоритет. Длина полосы показывает модуль значения; знаки и единицы указаны рядом.</p>
   {!groups.length&&<p className="note" data-testid="no-comparison-groups">Нет группы совместимых числовых результатов для общего графика. Смотрите отдельные карточки.</p>}
   {omitted>0&&<p className="notice">Некорректная или неполная группа паспорта не отображается графиком. Проверьте исходный снимок.</p>}
-  {groups.map(({group:g,index,rows})=>{const max=Math.max(0,...rows.map(r=>Math.abs(r.value!)));return <div key={index} className="compare-chart" data-testid="compatible-group" data-kind={g.kind} data-basis={g.basis} data-unit={g.unit}><b>{g.kind} · {g.basis} · {g.unit}</b><p className="muted">Диапазон в группе: {fmt(g.minimum)} – {fmt(g.maximum)} {g.unit}. Не рекомендация нормы.</p>{rows.map(r=><div className="compare-row" data-testid="compatible-row" data-method-id={r.method_id} key={r.method_id}><span>{r.method_id}</span><div className="compare-track"><div style={{width:((max?Math.abs(r.value!)/max:0)*100)+'%'}}/></div><b>{fmt(r.value)} {r.unit}</b></div>)}</div>})}
-  {report.results.some(r=>!grouped.has(r.method_id))&&<p className="muted">Вне общего графика: {report.results.filter(r=>!grouped.has(r.method_id)).map(r=>r.method_id).join(', ')}. Одинаковая единица не разрешает объединение.</p>}
+  {groups.map(({group:g,index,rows})=>{const max=Math.max(0,...rows.map(r=>Math.abs(r.value!)));return <div key={index} className="compare-chart" data-testid="compatible-group" data-kind={g.kind} data-basis={g.basis} data-unit={g.unit}><b>{g.kind} · {g.basis} · {g.unit}</b><p className="muted">Диапазон в группе: {fmt(Math.min(...rows.map(r=>r.value!)))} – {fmt(Math.max(...rows.map(r=>r.value!)))} {g.unit}. Не рекомендация нормы.</p>{rows.map(r=><div className="compare-row" data-testid="compatible-row" data-method-id={r.method_id} key={r.method_id}><span>{r.method_id}</span><div className="compare-track"><div style={{width:((max?Math.abs(r.value!)/max:0)*100)+'%'}}/></div><b>{fmt(r.value)} {r.unit}</b></div>)}</div>})}
+  {visible.some(r=>!grouped.has(r.method_id))&&<p className="muted">Вне общего графика: {visible.filter(r=>!grouped.has(r.method_id)).map(r=>r.method_id).join(', ')}. Одинаковая единица не разрешает объединение.</p>}
  </section>
 }
-export function ComparisonWorkspace({report,pair,onCalc,onPair,onStand,onTeaching}:{report:Report|null;pair:ScenarioPair;onCalc:()=>void;onPair:()=>void;onStand:()=>void;onTeaching:()=>void}){
- return <><section className="panel" data-testid="comparison-workspace"><div className="sectionhead"><h2>Сравнение методик одного паспорта</h2><span className="tag">{report?'Снимок расчёта':'Нет результата'}</span></div><p className="notice">Сравнение не выбирает лучшую дозу. Вид операции, физическая величина и основание результата важнее совпадающих единиц.</p><div className="actions"><button type="button" onClick={onCalc}>К расчёту и паспорту</button><button type="button" onClick={onPair}>К независимым сценариям A/B ({Number(!!pair.A)+Number(!!pair.B)}/2)</button><button type="button" onClick={onStand}>К 3D текущего узла</button><button type="button" onClick={onTeaching}>Учебный стенд подачи</button></div>{report?<><p className="muted">Подшипник: {report.input.bearing.designation} · {report.revision}</p><p className="muted comparison-sha">SHA-256: <span data-testid="comparison-sha">{report.sha256}</span></p><div className="tablewrap"><table className="comparison-table"><thead><tr><th>Метод</th><th>Значение</th><th>Статус</th><th>Вид / основание</th><th>Источник / ограничение</th></tr></thead><tbody>{report.results.map(r=><tr data-testid="comparison-result-row" data-method-id={r.method_id} key={r.method_id}><td><b>{r.method_id}</b></td><td>{fmt(r.value)} {r.value===null?'':r.unit}</td><td>{r.status}</td><td>{r.kind}<br/>{r.basis} · {r.unit||'—'}</td><td>{r.source_location||'Инженерная модель'}{r.status!=='conditional'&&<p>{r.notes.at(-1)}</p>}</td></tr>)}</tbody></table></div><ComparisonChart report={report}/></>:<p className="note">Выполните расчёт или откройте проверенный паспорт. Учебные значения автоматически не подставляются.</p>}</section></>
+const comparisonStates={pending:'Ожидает расчёта',current:'Актуальный ответ ядра',stale:'Устарел',historical:'Исторический паспорт'};
+export function ComparisonWorkspace({report,rows,pair,onCalc,onPair,onStand,onTeaching,onOpen,onRemove,onResultStand}:{report:Report|null;rows:ComparisonRow[];pair:ScenarioPair;onCalc:()=>void;onPair:()=>void;onStand:()=>void;onTeaching:()=>void;onOpen:(id:string)=>void;onRemove:(id:string)=>void;onResultStand:(id:string)=>void}){
+ // Only the verified original report may authorize an aggregate graph. A
+ // subset can be displayed, but results from different SHA are never fused.
+ const charts=new Map<string,{report:Report;ids:Set<string>}>();
+ for(const row of rows){
+   if(!row.report||!row.result||(row.state!=='current'&&row.state!=='historical'))continue;
+   let group=charts.get(row.report.sha256);
+   if(!group){group={report:row.report,ids:new Set()};charts.set(row.report.sha256,group);}
+   group.ids.add(row.id);
+ }
+ const chartGroups=[...charts.values()].filter(x=>selectedGroups(x.report,x.ids).length>0);
+ return <section className="panel" data-testid="comparison-workspace"><div className="sectionhead"><h2>Сравнение выбранных методик</h2><span className="tag" data-testid="comparison-selected-count">Отмечено: {rows.length}</span></div>
+ <p className="notice">Галочки не запускают расчёт и не меняют рабочий выбор. Устаревшие результаты не участвуют в числовых шкалах. Разные операции, объекты и пути подачи не усредняются.</p>
+ <div className="actions"><button type="button" onClick={onCalc}>К расчёту и паспорту</button><button type="button" onClick={onPair}>К независимым сценариям A/B ({Number(!!pair.A)+Number(!!pair.B)}/2)</button><button type="button" onClick={onStand}>К 3D текущего узла</button><button type="button" onClick={onTeaching}>Учебный стенд подачи</button></div>
+ {report&&<p className="muted comparison-sha">Открытый паспорт: <span data-testid="comparison-sha">{report.sha256}</span></p>}
+ {!rows.length?<p className="note" data-testid="comparison-empty">Нет отмеченных методик. Откройте карточку или результат и поставьте галочку «Добавить в сравнение».</p>:<div className="tablewrap"><table className="comparison-table"><thead><tr><th>Метод</th><th>Значение</th><th>Актуальность / статус</th><th>Вид / основание</th><th>Конфигурация / источник</th></tr></thead><tbody>
+ {rows.map(row=>{const r=row.result,p=row.report;return <tr data-testid="comparison-result-row" data-method-id={row.id} data-state={row.state} key={row.id}>
+ <td><label className="confirm"><input type="checkbox" aria-label={'Добавить в сравнение '+row.id} checked onChange={()=>onRemove(row.id)}/><b>{row.id}</b></label><p>{row.method?.name??'Историческая карточка'}</p><button type="button" disabled={!row.method} onClick={()=>onOpen(row.id)}>К методике {row.id}</button>{r&&p&&r.status==='conditional'&&r.value!==null&&<button type="button" onClick={()=>onResultStand(row.id)}>3D результата {row.id}</button>}</td>
+ <td data-testid="comparison-value">{r?fmt(r.value):'—'} {r&&r.value!==null?r.unit:''}</td>
+ <td><b>{comparisonStates[row.state]}</b>{r&&<p>{r.status}</p>}<p>{row.reason}</p>{r&&r.status!=='conditional'&&<p>{r.notes.at(-1)}</p>}</td>
+ <td>{r?.kind??row.method?.kind??'—'}<br/>{r?.basis??row.method?.basis??'—'} · {r?.unit??row.method?.unit??'—'}</td>
+ <td>{r?.source_location||row.method?.source_location||'Источник не подтверждён'}{p&&<details><summary>{row.state==='stale'?'Исходные условия устаревшего снимка':'Исходные условия результата'}</summary><p>{p.input.bearing.designation} · {p.input.assembly?.designation||p.input.assembly?.family||'Без карточки корпуса'} · {p.input.grease.name} · {p.input.rpm??'—'} об/мин · {p.input.temperature_c??'—'} °C</p><p className="muted comparison-sha">SHA-256: {p.sha256}</p>{r&&<><p>{r.formula} · {r.scene?.route??'маршрут не указан'}</p><p className="muted">{r.notes.join(' · ')}</p><pre>{JSON.stringify(p.input.methods.find(x=>x.id===row.id)?.params??{},null,2)}</pre></>}</details>}</td>
+ </tr>})}</tbody></table></div>}
+ {chartGroups.map(x=><ComparisonChart key={x.report.sha256} report={x.report} ids={x.ids}/>)}
+ {rows.length>0&&chartGroups.length===0&&<p className="note" data-testid="no-comparison-groups">Нет группы выбранных актуальных совместимых результатов из одного паспорта. Пересчитайте нужные методы вместе, если требуется общая шкала.</p>}
+ {charts.size>1&&<p className="muted">Результаты из разных паспортов показаны раздельно. Для общей шкалы требуется один проверенный совместный расчёт.</p>}
+ </section>
 }
 
 function cell(v:unknown){let s=typeof v==='string'?v:JSON.stringify(v??'');if(/^[\s]*[=+@-]/.test(s)&&typeof v!=='number')s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}

@@ -296,6 +296,23 @@ def scenario(page,output):
     compared=json.loads(compared_path.read_text(encoding='utf-8'))
     page.get_by_role('button',name='Сравнить методы',exact=True).click()
     work=page.get_by_test_id('comparison-workspace')
+    expect(work.get_by_test_id('comparison-empty')).to_be_visible()
+    expect(work.get_by_test_id('comparison-result-row')).to_have_count(0)
+    work.get_by_role('button',name='К расчёту и паспорту',exact=True).click()
+    before_selected=page.get_by_test_id('selected-methods').locator('[data-method-row]').evaluate_all('(els)=>els.map(x=>x.dataset.methodRow)')
+    for mid in ['Q-SKF-SIDE','Q-SKF-RING']:
+        detail=focus_method(page,mid)
+        detail.get_by_role('checkbox',name='Добавить в сравнение '+mid,exact=True).check()
+    assert page.get_by_test_id('selected-methods').locator('[data-method-row]').evaluate_all('(els)=>els.map(x=>x.dataset.methodRow)')==before_selected
+    page.get_by_role('button',name='Сравнить методы',exact=True).click()
+    expect(work.get_by_test_id('comparison-result-row')).to_have_count(2)
+    expect(work.locator('[data-method-id="Q-SKF-RING"][data-state="current"]')).to_have_count(1)
+    work.get_by_role('checkbox',name='Добавить в сравнение Q-SKF-RING',exact=True).uncheck()
+    expect(work.get_by_test_id('comparison-result-row')).to_have_count(1)
+    work.get_by_role('button',name='К расчёту и паспорту',exact=True).click()
+    for item in compared['results']:
+        page.locator('#results [data-method="'+item['method_id']+'"]').get_by_role('checkbox',name='Добавить в сравнение '+item['method_id'],exact=True).check()
+    page.get_by_role('button',name='Сравнить методы',exact=True).click()
     expect(work.get_by_test_id('comparison-sha')).to_have_text(compared['sha256'])
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(len(compared['results']))
     groups=work.get_by_test_id('compatible-group')
@@ -508,9 +525,24 @@ def scenario(page,output):
     work_tab(page,'calc')
     page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        page.locator('#results [data-method="'+mid+'"]').get_by_role('checkbox',name='Добавить в сравнение '+mid,exact=True).check()
+    work_tab(page,'compare')
+    cmp=page.get_by_test_id('comparison-workspace')
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        expect(cmp.locator('[data-method-id="'+mid+'"][data-state="current"]')).to_have_count(1)
+    work_tab(page,'calc')
     page.get_by_role('button',name='Редактировать узел',exact=True).click()
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
-    page.get_by_role('button',name='К расчёту',exact=True).click()
+    work_tab(page,'compare')
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        row=cmp.locator('[data-method-id="'+mid+'"][data-state="stale"]')
+        expect(row.get_by_role('checkbox')).to_be_checked()
+        expect(row.get_by_test_id('comparison-value')).to_have_text('—')
+    expect(cmp.get_by_test_id('compatible-row')).to_have_count(0)
+    page.screenshot(path=str(output/'h4-stale-route.png'))
+    work_tab(page,'calc')
+    expect(page.locator('#results')).to_have_count(0)
     for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
         control=confirmation(page,mid)
         expect(control).not_to_be_checked()
@@ -518,6 +550,13 @@ def scenario(page,output):
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
+    work_tab(page,'compare')
+    for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
+        row=cmp.locator('[data-method-id="'+mid+'"][data-state="current"]')
+        expect(row.get_by_role('checkbox')).to_be_checked()
+    expect(cmp.locator('[data-method-id="Q-HOUSING-RING"]').get_by_test_id('comparison-value')).to_have_text('—')
+    expect(cmp.locator('[data-method-id="Q-HOUSING-SIDE"]').get_by_test_id('comparison-value')).to_contain_text('216')
+    work_tab(page,'calc')
     page.get_by_role('button',name='Зафиксировать сценарий B',exact=True).click()
     work_secondary(page,'scenarios')
     page.get_by_label('Метод сценария A',exact=True).select_option('Q-HOUSING-RING')
@@ -944,6 +983,8 @@ def scenario(page,output):
     page.get_by_role('button',name='К расчёту',exact=True).click()
     page.get_by_label('Операция смазывания',exact=True).select_option('life')
     expect(page.locator('#results')).to_have_count(0)
+    detail=focus_method(page,'L-NSK-GENERAL')
+    detail.get_by_role('checkbox',name='Добавить в сравнение L-NSK-GENERAL',exact=True).check()
     page.get_by_role('button',name='Проекты',exact=True).click()
     page.get_by_label('Название рабочего черновика',exact=True).fill('QA неполный черновик')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
@@ -958,6 +999,7 @@ def scenario(page,output):
     assert saved_draft['draft']['input']['bearing']['designation']=='QA-DRAFT-RECOVERY'
     assert all(not x['conditions_confirmed'] for x in saved_draft['draft']['input']['methods'])
     assert 'results' not in saved_draft['draft']['input']
+    assert 'L-NSK-GENERAL' in saved_draft['draft']['comparison_ids']
     # Browser reload also exercises backend recovery. Native test additionally
     # closes the installed EXE and starts with a fresh WebView2 profile.
     page.reload()
@@ -972,6 +1014,9 @@ def scenario(page,output):
     expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value('life')
     expect(page.locator('#results')).to_have_count(0)
     expect(row_approval(page,'L-NSK-GENERAL')).to_have_attribute('data-confirmed','false')
+    work_tab(page,'compare')
+    expect(page.get_by_test_id('comparison-workspace').locator('[data-method-id="L-NSK-GENERAL"][data-state="pending"]')).to_have_count(1)
+    work_tab(page,'calc')
     # Tampered import must leave both the saved copy and the active draft intact.
     page.get_by_role('button',name='Проекты',exact=True).click()
     page.get_by_text('Подтверждаю замену текущего черновика и открытого результата',exact=False).click()
@@ -1025,6 +1070,8 @@ def scenario(page,output):
             page.get_by_role('button',name=button,exact=True).click()
         target=output/filename;exported.value.save_as(str(target));content=target.read_text(encoding=encoding)
         assert interval_report['sha256'] in content and all(mid in content for mid in ['T-SKF','T-SNR','T-NKE-LIFE'])
+    for item in interval_report['results']:
+        page.locator('#results [data-method="'+item['method_id']+'"]').get_by_role('checkbox',name='Добавить в сравнение '+item['method_id'],exact=True).check()
     work_tab(page,'compare')
     work=page.get_by_test_id('comparison-workspace')
     expect(work.get_by_test_id('comparison-sha')).to_have_text(interval_report['sha256'])
@@ -1035,6 +1082,11 @@ def scenario(page,output):
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(3)
     expect(work.get_by_test_id('comparison-result-row').filter(has_text='T-NKE-LIFE')).to_be_visible()
     page.screenshot(path=str(output/'25-ux7-compatible-intervals.png'))
+    work.get_by_role('checkbox',name='Добавить в сравнение T-SNR',exact=True).uncheck()
+    expect(work.get_by_test_id('compatible-group')).to_have_count(0)
+    expect(work.get_by_test_id('comparison-result-row')).to_have_count(2)
+    work.get_by_role('button',name='К расчёту и паспорту',exact=True).click()
+    page.locator('#results [data-method="T-SNR"]').get_by_role('checkbox',name='Добавить в сравнение T-SNR',exact=True).check()
     # Catalogue browsing can still be used while viewing history, but no
     # misleading apply action may mutate the read-only historical input.
     page.get_by_role('button',name='Каталоги',exact=True).click()
@@ -1399,12 +1451,15 @@ def scenario(page,output):
     count_before=page.get_by_test_id('selected-methods').locator('.method').count()
     opened_ids=[]
     oem_browse=None
+    comparison_before=page.locator('[data-work-tab="compare"]').inner_text()
     for mid,method in METHODS.items():
         page.get_by_label('Поиск метода',exact=True).fill(mid)
         detail=focus_method(page,mid)
         expect(detail).to_be_visible()
         if method['review']=='blocked_source':
             expect(detail.get_by_role('button',name='Рассчитать',exact=True)).to_be_disabled()
+            expect(detail.get_by_role('checkbox',name='Добавить в сравнение '+mid,exact=True)).to_be_disabled()
+        expect(page.locator('[data-work-tab="compare"]')).to_have_text(comparison_before)
         expect(page.locator('#results')).to_have_count(0)
         expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(count_before)
         assert selection_rows.evaluate_all('(els)=>els.map(el=>el.dataset.methodRow)')==selected_before
@@ -1444,6 +1499,8 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
     page.get_by_label('Импорт паспорта JSON',exact=True).set_input_files(str(interval_path))
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
+    for item in interval_report['results']:
+        page.locator('#results [data-method="'+item['method_id']+'"]').get_by_role('checkbox',name='Добавить в сравнение '+item['method_id'],exact=True).check()
     # Comprehensive navigation/layout regression at the four widths specified
     # in the v2 design. Tables may scroll locally, never the whole document.
     # This is CSS-viewport testing, not actual Windows display/DPI or AMD QA.
@@ -1537,7 +1594,7 @@ def scenario(page,output):
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
