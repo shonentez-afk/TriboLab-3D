@@ -1,3 +1,11 @@
+## 02.12.2026 — H2 merge regression PASS / H3-R2 PASS
+
+H2 merged `1d5b466b3b3eaecd83c68c344d06afd84975ff91`: [Actions 46811441684 attempt 2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46811441684/attempts/2) all 4 SUCCESS. First Windows click on Pause timed out at performing click; identical non-doc source to H2 candidate and rerun passed unchanged (393 tests). Do not declare intermittent cause resolved; monitor repeat native and source controls, no forced click or timeout increase.
+
+H3-R2 tested `e7089e1d99770a9afed0771db8e42f77170ff8d9`: [46812487487](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46812487487) all 4 SUCCESS; 397 pytest in both source and installed-native jobs, OEM found on page 2/2 (blocked, chosen IDs unchanged L-NSK-GENERAL/Q-SKF-SIDE), all 100 browsed and 11 blocked. Native diagnostics [15572043822](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46812487487/artifacts/15572043822) downloaded and independently verified ZIP size 4684419, SHA256 ed2d3be9845f1bc01ad3cecfd4f72568a9cb148ec56a8abb064185212ad05097, CRC OK, 44 actual WebView2 checks, 52 populated layout checks, 0 JS page errors, native restart/graceful exit, 523 expected /524 installed /81 binaries matched, 245 components and 433 notice files, 0 gaps, legal_approval=false. Actual H3 OEM and focused result 1366/390 screenshots visually reviewed: calculation and selection disabled for blocked OEM, no changed formula or numeric output. [Installer H3 15571753823](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46812487487/artifacts/15571753823) API size 317688912, SHA256 839fb5b569e4fbe80ee5b0099223e694484f2e9c1e935d3dc501a842241d7269 (installer ZIP bytes not independently checked yet). H3 code integrated by exact blobs, foundation documentation preserved. Next H2-C1: archive 656 exact source snapshot and separate size search, then H2-C2: SNL 520-617 shaft 100/90 exact kits; H4 comparison flags/stale/CAD. P2 OPEN / P3 NOT STARTED / physical user acceptance, original sources, exact dependency coverage, legal and signing still OPEN; no main merge.
+
+---
+
 # TriboLab 3D — старт нового чата (01.12.2026)
 
 ## 02.12.2026 — H1-R1/H2 PASS; H3a candidate

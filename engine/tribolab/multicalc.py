@@ -200,6 +200,23 @@ def params(card, raw):
         p[k]=v
     return p
 
+def check_common_needs(x:MultiInput,c):
+    """Shared applicability guards. Keep wording and order for report replay."""
+    b,g=x.bearing,x.grease;n,T=x.rpm,x.temperature_c;rho=g.density
+    for k in c['needs']:
+        if k=='open_serviceable':
+            require(None if b.construction=='unknown' else b.construction=='open','Открытое исполнение');require(b.serviceable,'Обслуживаемый узел')
+        elif k=='sealed_spherical':
+            require(None if b.construction=='unknown' else b.construction=='sealed','Уплотнённое исполнение');require(b.family=='spherical','Сферический подшипник');require(b.serviceable,'Обслуживаемое исполнение')
+        elif k=='sealed_ball':
+            require(None if b.construction=='unknown' else b.construction=='sealed','Закрытое исполнение');require(b.family=='ball','Шариковый подшипник');require(b.single_row_deep_groove,'Однорядный радиальный шариковый')
+        elif k=='density':
+            if rho is None:raise Missing('Плотность смазки')
+        elif k=='rpm_positive': require(n>0,'Нужна положительная рабочая скорость')
+        elif k in ('same_grease','grease_compatible'): require(getattr(x,k),k)
+        else:require(getattr(b,k),k)
+    if (g.t_min is not None and T<g.t_min) or (g.t_max is not None and T>g.t_max):raise Domain('Температура вне указанного рабочего диапазона смазки')
+
 def run_one(x:MultiInput,s:Selection,revision=REV):
     c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:DEV4_METHODS,ASSEMBLY_V4_REV:DEV4_METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
@@ -212,19 +229,7 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
         if revision in ASSEMBLY_REVISIONS:
             if x.assembly is None:raise Missing('Контекст узла не задан')
             res['scene']['route']=check_context(x.assembly,x.bearing,c,s,require,Missing)
-        for k in c['needs']:
-            if k=='open_serviceable':
-                require(None if b.construction=='unknown' else b.construction=='open','Открытое исполнение');require(b.serviceable,'Обслуживаемый узел')
-            elif k=='sealed_spherical':
-                require(None if b.construction=='unknown' else b.construction=='sealed','Уплотнённое исполнение');require(b.family=='spherical','Сферический подшипник');require(b.serviceable,'Обслуживаемое исполнение')
-            elif k=='sealed_ball':
-                require(None if b.construction=='unknown' else b.construction=='sealed','Закрытое исполнение');require(b.family=='ball','Шариковый подшипник');require(b.single_row_deep_groove,'Однорядный радиальный шариковый')
-            elif k=='density':
-                if rho is None:raise Missing('Плотность смазки')
-            elif k=='rpm_positive': require(n>0,'Нужна положительная рабочая скорость')
-            elif k in ('same_grease','grease_compatible'): require(getattr(x,k),k)
-            else:require(getattr(b,k),k)
-        if (g.t_min is not None and T<g.t_min) or (g.t_max is not None and T>g.t_max):raise Domain('Температура вне указанного рабочего диапазона смазки')
+        check_common_needs(x,c)
         if not s.conditions_confirmed and c['review']!='analytical': raise Missing('Подтвердите применимость исходной методики к сценарию')
         id=s.id; trace=res['trace']; h=c['handler']; value=None
         if h.startswith('handbook:'):

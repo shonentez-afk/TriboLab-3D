@@ -21,6 +21,7 @@ from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
 from .backup import BackupService,BackupImport,BackupMerge
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 from .draft_store import DraftStore,DRAFT_METHODS
+from .method_preview import method_preview
 
 class Envelope(StrictModel):
     protocol: int
@@ -61,6 +62,7 @@ class DesktopService:
         if method=='backup.merge':return self.backup.merge(BackupMerge.model_validate(p))
         if method=='report.sweep':return sweep(SweepRequest.model_validate(p))
         if method=='plan.calendar':return calendar(CalendarRequest.model_validate(p))
+        if method=='method.preview':return method_preview(p)
         if method=='report.calculate':return make_report(MultiInput.model_validate(p))
         if method=='project.pack':return pack_project(ProjectPack.model_validate(p))
         if method=='project.import':return open_project(ProjectImport.model_validate(p))
