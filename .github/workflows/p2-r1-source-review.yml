@@ -1,0 +1,30 @@
+name: P2 R1 source availability review
+on:
+  push:
+    branches: ['feature/**']
+    paths:
+      - 'tools/release_review/**'
+      - '.github/workflows/p2-r1-source-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mpl-sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test archive and lock verifier
+        run: python -m unittest discover -s tools/release_review -p 'test_*.py' -v
+      - name: Fetch and verify exact official source archives (metadata only)
+        run: python tools/release_review/audit_r1_mpl_sources.py --output evidence/r1-mpl-sources.json
+      - name: Preserve audit metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r1-mpl-source-audit
+          path: evidence/r1-mpl-sources.json
+          if-no-files-found: warn

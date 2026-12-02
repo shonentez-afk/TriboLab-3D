@@ -1,3 +1,9 @@
+## P2 R1 — дополнительный контроль NKE и MPL (source review pending)
+
+Сборка остаётся точным `10105653a783e3a325d8e91a4ab2aca76baf2cb4` (CI 46926000473 PASS). [Новая запись источников/прав](docs/P2_R1_SOURCE_RELEASE_REVIEW_RU.md): NKE 2018/10 text corroboration, 303/313=18/7; visual NOT RUN, 9.4 not enabled. 433/433 actual notice records matched; 5 MPL candidates vs 1 old flag. Отдельный metadata-only workflow `p2-r1-source-review.yml` проверяет exact official crate archives и notices без пересборки. До получения CI не считать его PASS. [Полевой комплект](docs/P2_FIELD_HANDOFF_RU.md) остаётся действующим. P2 OPEN / P3 NOT STARTED.
+
+---
+
 ## P2 R1 — полевой комплект готов / physical NOT RUN
 
 Точный бинарный код 10105653a783e3a325d8e91a4ab2aca76baf2cb4, CI 46926000473 PASS. Документально подготовлен [полевой комплект](docs/P2_FIELD_HANDOFF_RU.md), локальный ZIP отдан в чат (SHA/CRC и 24 checks PASS). Повторно проверен CAD diff: основной parser/index unchanged, renderer baseline gate strengthened; старое доказательство 23/23 geometry не является новой WebView2/аппаратной проверкой. Оригинальные CAD ZIP сейчас недоступны; не имитировать. Продолжение только с фактических свидетельств реальной Windows, отдельных VM и остальных gates, без пересборки R1. P2 OPEN / P3 NOT STARTED.

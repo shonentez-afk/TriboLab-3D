@@ -1,5 +1,10 @@
 # P2 — решение по подготовке распространения и подписи (01.12.2026)
 
+## R1 — независимое уточнение 03.12.2026
+
+[Дополнительная запись P2 R1](P2_R1_SOURCE_RELEASE_REVIEW_RU.md): все 433 notice records подтверждены на точной native diagnostic R1; пять MPL компонентов по-прежнему требуют scope/recipient review. Отдельный metadata-only gate точных registry archives добавлен, CI pending. Не считать наличие источника юридической приёмкой. Старые кандидаты ниже исторические.
+
+
 Engineering decision, **not legal clearance**. Baseline code `ef8bcd384838685671ae1a1600da157db4b3e722`, [CI](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135), [native diagnostics](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135/artifacts/15463447910), [candidate](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135/artifacts/15464221175). Candidate is unsigned, internal acceptance only. Do not grant public rights, choose a project license, or purchase a signing certificate on behalf of the owner.
 
 ## 1. Scope and observed gap
