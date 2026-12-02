@@ -20,3 +20,7 @@
 - Проверить новый audit workflow, сверить JSON и lock/notice evidence; согласовать durable recipient access только после решения владельца о распространении.
 - Полевой комплект готов; без реального Windows/Radeon/VM/Office и CAD evidence не закрывать P2. [Протокол](PHYSICAL_ACCEPTANCE_RU.md).
 - Не менять main/foundation, не начинать P3, не пересобирать R1 только ради документальной сверки.
+
+## R1 audit correction — exact Windows CRLF vs repository LF
+
+[Actions 46933483345](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933483345): 8/8 unit tests PASS, then stopped before any crate download on the lock SHA mismatch. Independent native artifact recheck: Cargo.lock 107473 bytes, 4260 CRLF, SHA256 af648117390408c7480ff26f5f0210b5b99e15cb83318adb9f2a688eb319dd14. Exact LF representation 103213 bytes, 4260 LF, SHA256 46496c54e06b5813c636892c479964b522a5e1c63f11015c7ed1f232a4dbdec3, Git blob 34eadd28197e72611718ca8672e0ec2e2cb14e39 exactly matches R1 Git tree. Reconstructing CRLF from LF gives the exact native bytes. Corrected gate requires both pinned hashes and all five registry identities; no broad normalization or omitted lock gate. Added positive/negative line-ending regression. New independent source audit CI required, app R1 unchanged.

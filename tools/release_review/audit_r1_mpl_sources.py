@@ -17,7 +17,8 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 CANDIDATE = '10105653a783e3a325d8e91a4ab2aca76baf2cb4'
-LOCK_SHA = 'af648117390408c7480ff26f5f0210b5b99e15cb83318adb9f2a688eb319dd14'
+NATIVE_LOCK_SHA = 'af648117390408c7480ff26f5f0210b5b99e15cb83318adb9f2a688eb319dd14'
+LOCK_SHA = '46496c54e06b5813c636892c479964b522a5e1c63f11015c7ed1f232a4dbdec3'
 REGISTRY = 'registry+https://github.com/rust-lang/crates.io-index'
 MPL_URL = 'https://www.mozilla.org/media/MPL/2.0/index.f75d2927d3c1.txt'
 MPL_SHA = '3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04'
@@ -59,6 +60,16 @@ def check_lock(raw, targets=TARGETS, expected_sha=LOCK_SHA):
         entries = [p for p in rows if (p['name'], p['version']) == (name, version)]
         if len(entries) != 1 or entries[0].get('source') != REGISTRY or entries[0].get('checksum') != checksum:
             raise ValueError('Lock identity mismatch: ' + name)
+
+def verify_checkout_line_endings(raw, lf_sha=LOCK_SHA, crlf_sha=NATIVE_LOCK_SHA):
+    # Both hashes were independently recomputed from the verified native R1
+    # diagnostic ZIP: LF form also matches the exact Git tree blob.
+    # Require exact LF bytes, then prove the one deterministic Windows CRLF
+    # transformation; do not normalize arbitrary inputs or accept a new hash.
+    if b'\r' in raw or digest(raw) != lf_sha:
+        raise ValueError('Exact LF candidate Cargo.lock SHA mismatch')
+    if digest(raw.replace(b'\n', b'\r\n')) != crlf_sha:
+        raise ValueError('Native CRLF checkout SHA mismatch')
 
 def inspect_archive(raw, target):
     name, version, checksum, notice_file, notice_sha, role = target
@@ -124,6 +135,7 @@ def inspect_archive(raw, target):
 
 def run(output):
     lock = (ROOT/'apps/desktop/src-tauri/Cargo.lock').read_bytes()
+    verify_checkout_line_endings(lock)
     check_lock(lock)
     rows = []
     for target in TARGETS:
@@ -143,7 +155,8 @@ def run(output):
         rows.append(row)
     ok = all(row['archive_available_and_verified'] for row in rows)
     doc = {'schema':'tribolab-r1-mpl-source-audit/1','candidate':CANDIDATE,
-           'native_artifact':15632111801,'cargo_lock_sha256':LOCK_SHA,
+           'native_artifact':15632111801,'cargo_lock_lf_sha256':LOCK_SHA,
+           'cargo_lock_native_crlf_sha256':NATIVE_LOCK_SHA,
            'expected_components':len(TARGETS),
            'verified_count':sum(row['archive_available_and_verified'] for row in rows),
            'status':'pass' if ok else 'fail','rows':rows,

@@ -2,7 +2,7 @@ from hashlib import sha256
 from io import BytesIO
 import tarfile
 import unittest
-from audit_r1_mpl_sources import inspect_archive, check_lock, REGISTRY
+from audit_r1_mpl_sources import inspect_archive, check_lock, verify_checkout_line_endings, REGISTRY
 
 NAME, VERSION = 'qa-test', '1.2.3'
 PREFIX = NAME + '-' + VERSION + '/'
@@ -68,6 +68,18 @@ class TestAudit(unittest.TestCase):
         raw,target=make_fixture(link=True)
         with self.assertRaisesRegex(ValueError,'member/path/type'):
             inspect_archive(raw,target)
+
+    def test_exact_line_endings(self):
+        raw=b'a\nb\n'
+        lf=sha256(raw).hexdigest()
+        crlf=sha256(raw.replace(b'\n',b'\r\n')).hexdigest()
+        verify_checkout_line_endings(raw,lf,crlf)
+        with self.assertRaisesRegex(ValueError,'Exact LF'):
+            verify_checkout_line_endings(raw.replace(b'\n',b'\r\n'),lf,crlf)
+        with self.assertRaisesRegex(ValueError,'Native CRLF'):
+            verify_checkout_line_endings(raw,lf,'0'*64)
+        with self.assertRaisesRegex(ValueError,'Exact LF'):
+            verify_checkout_line_endings(raw+b'c\n',lf,crlf)
 
     def test_lock(self):
         _,target=make_fixture()
