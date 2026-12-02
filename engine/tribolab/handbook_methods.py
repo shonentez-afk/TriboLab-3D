@@ -131,16 +131,17 @@ def cards(card, num, choice, field_text, revision):
     return out
 
 
-def execute(x, c, p, res, require, Missing):
+def execute(x, c, p, res, require, Missing, *, formula_only=False):
     """Returns a scalar; all fields already strictly validated by multicalc.params."""
-    id=c['id'];h=c['handler'].split(':',1)[1];b=x.bearing;g=x.grease;rho=g.density;n=x.rpm;T=x.temperature_c;d=b.bore_mm;D=b.outer_mm;B=b.width_mm;dm=(d+D)/2
+    id=c['id'];h=c['handler'].split(':',1)[1];b=x.bearing;g=x.grease;rho=g.density;n=x.rpm;T=x.temperature_c;d=b.bore_mm;D=b.outer_mm;B=b.width_mm;dm=(d+D)/2 if d is not None and D is not None else None
     trace=res['trace'];trace.append(dict(p))
-    def yes(k):require(p.get(k)=='yes',k+' — требуется подтверждение')
+    def yes(k):
+        if not formula_only:require(p.get(k)=='yes',k+' — требуется подтверждение')
     def positive(k):require(p[k]>0,k+' — требуется положительное значение')
     def assembly_check():
         # This is manual source confirmation for the methods pass; P2-B adds the
         # explicit assembly/port selection contract. No volume from render mesh.
-        require(b.housing_applicable,'Конструкция корпуса должна быть подтверждена')
+        if not formula_only:require(b.housing_applicable,'Конструкция корпуса должна быть подтверждена')
     def volume_equiv(v):
         if rho is not None:res['mass_equivalent_g']=v*rho
         return v
@@ -149,7 +150,9 @@ def execute(x, c, p, res, require, Missing):
         if id=='Q-NSK-INIT':
             require(n<=p['nmax'],'Рабочие обороты выше предельных');lo,hi=(50,200/3) if n<=.5*p['nmax'] else (100/3,50);require(lo<=p['fraction']<=hi,'Доля не соответствует отношению скоростей NSK')
         if id.endswith('LOW'):yes('low_speed')
-        if h=='factoryfill':yes('insert');require(b.construction=='sealed','Только подтверждённое заводское заполнение закрытого insert')
+        if h=='factoryfill':
+            yes('insert')
+            if not formula_only:require(b.construction=='sealed','Только подтверждённое заводское заполнение закрытого insert')
         if h=='seal_fill':yes('distinct_zone');assembly_check()
         return rho*p['volume']*p['fraction']/100
     if h=='assembly':
@@ -190,7 +193,9 @@ def execute(x, c, p, res, require, Missing):
     if h=='nsk_interval':
         require(b.family in ('ball','cylindrical','tapered','spherical'),'Тип вне таблицы NSK');require(p['kp'] in (.45,.65,1,1.5),'KP должен соответствовать подтверждённой строке');limit={'ball':.15,'cylindrical':.13,'tapered':.13,'spherical':.16}[b.family];require(p['load_ratio']<=limit,'P/C выше приведённой области');ft=2**(-max(T-70,0)/15);trace.append(dict(KT=ft));return p['base_interval']*ft*p['kp']
     if h=='insert_life':
-        assembly_check();require(b.serviceable,'Обслуживаемый узел');yes('insert_confirmed');return p['life']*(1/3 if id=='T-NSK-SELF-LUBE' else p['fraction']/100)
+        assembly_check()
+        if not formula_only:require(b.serviceable,'Обслуживаемый узел')
+        yes('insert_confirmed');return p['life']*(1/3 if id=='T-NSK-SELF-LUBE' else p['fraction']/100)
     if h=='graph':yes('scope_confirmed');return p['base_interval']
     if h=='gft':
         yes('other_factors_accounted');v=p['f10']*prod(p[k] for k in ('f1','f2','f5','f6'));trace.append(dict(F10_actual=v));return v*(p['fraction']/100 if 'fraction' in p else 1)
@@ -202,11 +207,13 @@ def execute(x, c, p, res, require, Missing):
     if h=='precision':require(b.family in ('angular','cylindrical'),'Только подтверждённая прецизионная конструкция');return p['base_interval']*prod(p['c'+str(i)] for i in range(1,9))
     if h=='oem':
         yes('scope_confirmed')
-        if c['kind'] in ('relube_mass','relube_interval'):require(b.serviceable,'Обслуживаемый узел')
+        if not formula_only and c['kind'] in ('relube_mass','relube_interval'):require(b.serviceable,'Обслуживаемый узел')
         if id=='Q-OEM-SEAL':assembly_check()
         return p['value']
     if h=='abb':
-        yes('system_confirmed');require(b.serviceable,'Обслуживаемый узел');positive('dose');k=3 if p['system']=='central_approved' else 1;trace.append(dict(k=k));return k*24*p['dose']/p['interval']
+        yes('system_confirmed')
+        if not formula_only:require(b.serviceable,'Обслуживаемый узел')
+        positive('dose');k=3 if p['system']=='central_approved' else 1;trace.append(dict(k=k));return k*24*p['dose']/p['interval']
     if h=='work':
         require(p['supports'].is_integer(),'Число опор должно быть целым');days=p['interval']/p['hours_day'];cycles=floor(days/p['ppr_days']);nops=p['annual_hours']/p['interval'];res['planning']=dict(interval_days=days,ppr_cycles=cycles,ppr_days=cycles*p['ppr_days'],remaining_hours=p['interval']-cycles*p['ppr_days']*p['hours_day'],operations_per_support_average=nops,annual_average_g=nops*p['dose']*p['supports']);return p['interval']
     if h=='stroke':

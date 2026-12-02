@@ -217,13 +217,88 @@ def check_common_needs(x:MultiInput,c):
         else:require(getattr(b,k),k)
     if (g.t_min is not None and T<g.t_min) or (g.t_max is not None and T>g.t_max):raise Domain('Температура вне указанного рабочего диапазона смазки')
 
+def evaluate_formula(x,c,p,res,revision,*,formula_only=False):
+    """Single arithmetic implementation, including numerical domain guards.
+
+    Sparse formula previews do not assert physical assembly or source proof.
+    Full reports always use formula_only=False and their original checks.
+    """
+    b,g=x.bearing,x.grease;d,D,B=b.bore_mm,b.outer_mm,b.width_mm;n,T=x.rpm,x.temperature_c;rho=g.density
+    dm=(d+D)/2 if d is not None and D is not None else None
+    id=c['id']; trace=res['trace']; h=c['handler']; value=None
+    if h.startswith('handbook:'):
+        value=handbook_execute(x,c,p,res,require,Missing,formula_only=formula_only)
+    elif id in ('Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'):
+        k={'Q-SKF-SIDE':.005,'Q-SKF-RING':.002,'Q-SKF-SEALED-SRB':.0015}[id];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
+    elif id=='Q-SKF-VOL':value=pi/4000*B*(D*D-d*d)-p['mass_kg']/.0078;require(value>0,'Масса несовместима с габаритным объёмом');trace.append(dict(d=d,D=D,B=B,M=p['mass_kg'],steel_density=7.8))
+    elif id in ('Q-FILL','Q-RENEW'):
+        if id=='Q-RENEW' and not formula_only:require(p['old_removed']=='yes','Старую смазку нужно удалить')
+        value=rho*p['capacity']*p['fraction']/100;trace.append(dict(rho=rho,V=p['capacity'],phi=p['fraction']/100))
+    elif id.startswith('Q-HOUSING-'):
+        k=.4 if id.endswith('SIDE') else .2;value=rho*(p['bearing_volume']+k*p['housing_volume']);trace.append(dict(rho=rho,bearing_volume=p['bearing_volume'],housing_volume=p['housing_volume'],k=k))
+    elif h in ('STLE-dose','NKE-dose'):
+        if revision==ASSEMBLY_REV and h=='NKE-dose' and not formula_only:
+            check_displacement(x.assembly,p,require,Missing)
+            trace.append(dict(displacement=p['displacement'],displacement_ref=p['displacement_ref']))
+        require(b.width_kind=='B','Только подтверждённая обычная ширина B для этой карточки');k={'W':.002,'M':.003,'Y':.004}[id[-1]];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
+        if h=='STLE-dose' and rho is not None:res['mass_equivalent_g']=value*rho
+    elif id.startswith('T-NKE-'):
+        require(p['series'].split(':')[0]==b.family,'Серия не соответствует типу')
+        if revision==ASSEMBLY_REV:
+            if not formula_only:
+                row=check_series(b.designation,b.family,p['series'],require,Missing)
+                trace.append(dict(table_95_row=row,designation=b.designation))
+            if id=='T-NKE-INITIAL' and T>70:check_mineral(g.base_oil,require,Missing)
+        a,beta=NKE_SERIES[p['series']];base=a*1e6/(n*sqrt(d))-beta*d;require(base>0,'Неположительная оценка ресурса, формула неприменима');trace.append(dict(a=a,b=beta,d=d,n=n,base_hours=base))
+        if id=='T-NKE-LIFE':
+            require(T<=70,'Базовая оценка только при T≤70°C');value=base
+        else:
+            ft=2**(-max(0,T-70)/15);value=base*p['initial_fraction']*ft*p['environment_factor'];trace.append(dict(F_T=ft,fraction=p['initial_fraction'],F_env=p['environment_factor']))
+    elif id=='T-STLE':
+        f={'ball':10,'cylindrical':5,'spherical':1}.get(b.family);require(f is not None,'Тип не поддержан текущей карточкой STLE');plv=n*dm;limit=140000 if b.family=='spherical' else 300000;require(plv<=limit,'PLV выше области');base=14e6/(n*sqrt(d))-4*d;require(base>0,'Неположительный интервал');K=f*prod(p[k] for k in ('f_temp','f_dust','f_moisture','f_vibration','f_position'));value=base*K;trace.append(dict(PLV=plv,limit=limit,F_D=f,K=K,base=base))
+    elif id=='T-SKF':
+        cold=p['allow_cold_extension']=='yes' and b.family!='thrust';ft=2**(-(T-70)/15) if T>=70 else (min(2,2**((70-T)/15)) if cold else 1);value=p['base_interval']*ft*p['environment_factor'];require(value<=30000,'Расчётный интервал свыше 30000 ч ненадёжен');trace.append(dict(n_dm_bf=n*dm*p['bf'],F_T=ft,F_env=p['environment_factor'],base=p['base_interval']))
+    elif id in ('Q-NACHI-INIT','Q-NACHI-RELUB'):
+        require(b.family in ('ball','angular','self_aligning','cylindrical','spherical','tapered'),'Только радиальный тип текущей карточки')
+        require(abs(rho-.9)<1e-9,'Формула NACHI приведена для specific gravity 0.9; другое значение требует отдельно подтверждённого метода')
+        if id=='Q-NACHI-INIT':
+            k=900 if b.family in ('ball','angular','self_aligning') else 350;value=d**2.5/k;trace.append(dict(d=d,k=k,reference_density=.9))
+        else:
+            w=p['inner_width'];require(w<=B,'Ширина внутреннего кольца превышает ширину радиального подшипника текущей карточки');value=.005*D*w;trace.append(dict(D=D,B_inner=w,k=.005,reference_density=.9))
+    elif id in ('Q-NTN-VOL','Q-NTN-INIT'):
+        require(p['k_space'] in NTN_K.get(b.family,()),'K не относится к допустимым значениям для данного типа; сверить точное исполнение')
+        volume=p['k_space']*p['mass_kg'];require(volume<pi/4000*B*(D*D-d*d),'Расчётный объём превышает габаритное кольцо; проверить массу и K')
+        value=volume;trace.append(dict(K=p['k_space'],W=p['mass_kg'],free_volume_cm3=volume))
+        if id=='Q-NTN-INIT':value=rho*volume*p['fraction']/100;trace.append(dict(rho=rho,phi=p['fraction']/100))
+    elif id=='T-NTN-MANUAL':
+        require(p['ultage']=='no','Для ULTAGE требуется консультация NTN');require(b.family in ('ball','cylindrical','tapered','spherical'),'Тип вне текущей области диаграммы');require(20<=d<=280,'Диаметр вне консервативного диапазона текущей карточки 20–280 мм')
+        n0=p['n_limit']*p['f_load']*p['f_contact'];ratio=n0/n;require(.7<=ratio<=20,'n0/n вне шкалы fig.11.2');ft=(2/3)**(max(T-80,0)/10);value=p['base_interval']*ft;trace.append(dict(n0=n0,ratio=ratio,F_T=ft,base_hours=p['base_interval']))
+    elif id=='Q-SKF-PRECISION-MANUAL':
+        require(b.family in ('angular','cylindrical'),'Тип вне текущей области прецизионной карточки');value=p['k']*p['v_ref'];trace.append(dict(K=p['k'],G_ref=p['v_ref'],n_dm=n*dm));
+        if rho is not None:res['mass_equivalent_g']=value*rho
+    elif id=='T-JTEKT-MANUAL':
+        require(T<=130,'Температура вне шкалы JTEKT');require(T>70 or p['a']==1,'При T≤70°C a=1');value=p['base_interval']*p['a'];trace.append(dict(base=p['base_interval'],a=p['a']))
+    elif id=='T-SNR':value=prod(p[k] for k in ('fb','te','ta','tt'));trace.append({k:p[k] for k in ('fb','te','ta','tt')})
+    elif id=='Q-SNR':require(b.width_kind=='B','Нужна ширина B');value=p['c']*D*B;trace.append(dict(D=D,B=B,c=p['c']))
+    elif id.startswith('L-NSK-'):
+        general=id.endswith('GENERAL');r=n/p['nmax'];require(r<=1 and T<=(110 if general else 130),'Превышен предел скорости/температуры');r=max(.25,r);t=max(70,T);A,C,Beta,E=(6.54,2.6,.025,.012) if general else (6.12,1.4,.018,.006);value=10**(A-C*r-(Beta-E*r)*t);trace.append(dict(r_raw=n/p['nmax'],r=r,T_used=t,load_ratio=p['load_ratio']))
+    elif id=='L-JTEKT':
+        ndm=n*dm;require(ndm<=500000 and T<=120,'Превышен предел ndm/T');ndm2=max(125000,ndm);t=max(50,T);r=max(.04,p['load_ratio']);value=10**(6.10-4.4e-6*ndm2-3.125*(r-.04)-(.021-1.8e-8*ndm2)*t);trace.append(dict(ndm_raw=ndm,ndm=ndm2,T_used=t,load_ratio_used=r))
+    elif id=='PLAN-AUTO':
+        value=p['dose']/p['interval'];res['planning']=dict(annual_average_g=value*p['operating_hours'],cartridge_operating_h=p['cartridge']/value,strokes_exact=p['dose']/p['stroke']);trace.append(dict(dose=p['dose'],interval=p['interval']))
+    elif id=='T-DUTY':
+        f=p['share']/100;value=1/(f/p['t1']+(1-f)/p['t2']);trace.append(dict(f=f,t1=p['t1'],t2=p['t2']))
+    else:raise ValueError('Unimplemented active method')
+    require(value is not None and isfinite(value) and value>=0,'Некорректный численный результат')
+    return value
+
+
 def run_one(x:MultiInput,s:Selection,revision=REV):
     c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:DEV4_METHODS,ASSEMBLY_V4_REV:DEV4_METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
     res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
     if revision in ASSEMBLY_REVISIONS:res['scene']={**scene_binding(c),'route':'unknown','zone_fills':{}}
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
-    b,g=x.bearing,x.grease;d,D,B=b.bore_mm,b.outer_mm,b.width_mm;n,T=x.rpm,x.temperature_c;dm=(d+D)/2;rho=g.density
     try:
         p=params(c,s.params)
         if revision in ASSEMBLY_REVISIONS:
@@ -231,70 +306,7 @@ def run_one(x:MultiInput,s:Selection,revision=REV):
             res['scene']['route']=check_context(x.assembly,x.bearing,c,s,require,Missing)
         check_common_needs(x,c)
         if not s.conditions_confirmed and c['review']!='analytical': raise Missing('Подтвердите применимость исходной методики к сценарию')
-        id=s.id; trace=res['trace']; h=c['handler']; value=None
-        if h.startswith('handbook:'):
-            value=handbook_execute(x,c,p,res,require,Missing)
-        elif id in ('Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'):
-            k={'Q-SKF-SIDE':.005,'Q-SKF-RING':.002,'Q-SKF-SEALED-SRB':.0015}[id];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
-        elif id=='Q-SKF-VOL':value=pi/4000*B*(D*D-d*d)-p['mass_kg']/.0078;require(value>0,'Масса несовместима с габаритным объёмом');trace.append(dict(d=d,D=D,B=B,M=p['mass_kg'],steel_density=7.8))
-        elif id in ('Q-FILL','Q-RENEW'):
-            if id=='Q-RENEW':require(p['old_removed']=='yes','Старую смазку нужно удалить')
-            value=rho*p['capacity']*p['fraction']/100;trace.append(dict(rho=rho,V=p['capacity'],phi=p['fraction']/100))
-        elif id.startswith('Q-HOUSING-'):
-            k=.4 if id.endswith('SIDE') else .2;value=rho*(p['bearing_volume']+k*p['housing_volume']);trace.append(dict(rho=rho,bearing_volume=p['bearing_volume'],housing_volume=p['housing_volume'],k=k))
-        elif h in ('STLE-dose','NKE-dose'):
-            if revision==ASSEMBLY_REV and h=='NKE-dose':
-                check_displacement(x.assembly,p,require,Missing)
-                trace.append(dict(displacement=p['displacement'],displacement_ref=p['displacement_ref']))
-            require(b.width_kind=='B','Только подтверждённая обычная ширина B для этой карточки');k={'W':.002,'M':.003,'Y':.004}[id[-1]];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
-            if h=='STLE-dose' and rho is not None:res['mass_equivalent_g']=value*rho
-        elif id.startswith('T-NKE-'):
-            require(p['series'].split(':')[0]==b.family,'Серия не соответствует типу')
-            if revision==ASSEMBLY_REV:
-                row=check_series(b.designation,b.family,p['series'],require,Missing)
-                trace.append(dict(table_95_row=row,designation=b.designation))
-                if id=='T-NKE-INITIAL' and T>70:check_mineral(g.base_oil,require,Missing)
-            a,beta=NKE_SERIES[p['series']];base=a*1e6/(n*sqrt(d))-beta*d;require(base>0,'Неположительная оценка ресурса, формула неприменима');trace.append(dict(a=a,b=beta,d=d,n=n,base_hours=base))
-            if id=='T-NKE-LIFE':
-                require(T<=70,'Базовая оценка только при T≤70°C');value=base
-            else:
-                ft=2**(-max(0,T-70)/15);value=base*p['initial_fraction']*ft*p['environment_factor'];trace.append(dict(F_T=ft,fraction=p['initial_fraction'],F_env=p['environment_factor']))
-        elif id=='T-STLE':
-            f={'ball':10,'cylindrical':5,'spherical':1}.get(b.family);require(f is not None,'Тип не поддержан текущей карточкой STLE');plv=n*dm;limit=140000 if b.family=='spherical' else 300000;require(plv<=limit,'PLV выше области');base=14e6/(n*sqrt(d))-4*d;require(base>0,'Неположительный интервал');K=f*prod(p[k] for k in ('f_temp','f_dust','f_moisture','f_vibration','f_position'));value=base*K;trace.append(dict(PLV=plv,limit=limit,F_D=f,K=K,base=base))
-        elif id=='T-SKF':
-            cold=p['allow_cold_extension']=='yes' and b.family!='thrust';ft=2**(-(T-70)/15) if T>=70 else (min(2,2**((70-T)/15)) if cold else 1);value=p['base_interval']*ft*p['environment_factor'];require(value<=30000,'Расчётный интервал свыше 30000 ч ненадёжен');trace.append(dict(n_dm_bf=n*dm*p['bf'],F_T=ft,F_env=p['environment_factor'],base=p['base_interval']))
-        elif id in ('Q-NACHI-INIT','Q-NACHI-RELUB'):
-            require(b.family in ('ball','angular','self_aligning','cylindrical','spherical','tapered'),'Только радиальный тип текущей карточки')
-            require(abs(rho-.9)<1e-9,'Формула NACHI приведена для specific gravity 0.9; другое значение требует отдельно подтверждённого метода')
-            if id=='Q-NACHI-INIT':
-                k=900 if b.family in ('ball','angular','self_aligning') else 350;value=d**2.5/k;trace.append(dict(d=d,k=k,reference_density=.9))
-            else:
-                w=p['inner_width'];require(w<=B,'Ширина внутреннего кольца превышает ширину радиального подшипника текущей карточки');value=.005*D*w;trace.append(dict(D=D,B_inner=w,k=.005,reference_density=.9))
-        elif id in ('Q-NTN-VOL','Q-NTN-INIT'):
-            require(p['k_space'] in NTN_K.get(b.family,()),'K не относится к допустимым значениям для данного типа; сверить точное исполнение')
-            volume=p['k_space']*p['mass_kg'];require(volume<pi/4000*B*(D*D-d*d),'Расчётный объём превышает габаритное кольцо; проверить массу и K')
-            value=volume;trace.append(dict(K=p['k_space'],W=p['mass_kg'],free_volume_cm3=volume))
-            if id=='Q-NTN-INIT':value=rho*volume*p['fraction']/100;trace.append(dict(rho=rho,phi=p['fraction']/100))
-        elif id=='T-NTN-MANUAL':
-            require(p['ultage']=='no','Для ULTAGE требуется консультация NTN');require(b.family in ('ball','cylindrical','tapered','spherical'),'Тип вне текущей области диаграммы');require(20<=d<=280,'Диаметр вне консервативного диапазона текущей карточки 20–280 мм')
-            n0=p['n_limit']*p['f_load']*p['f_contact'];ratio=n0/n;require(.7<=ratio<=20,'n0/n вне шкалы fig.11.2');ft=(2/3)**(max(T-80,0)/10);value=p['base_interval']*ft;trace.append(dict(n0=n0,ratio=ratio,F_T=ft,base_hours=p['base_interval']))
-        elif id=='Q-SKF-PRECISION-MANUAL':
-            require(b.family in ('angular','cylindrical'),'Тип вне текущей области прецизионной карточки');value=p['k']*p['v_ref'];trace.append(dict(K=p['k'],G_ref=p['v_ref'],n_dm=n*dm));
-            if rho is not None:res['mass_equivalent_g']=value*rho
-        elif id=='T-JTEKT-MANUAL':
-            require(T<=130,'Температура вне шкалы JTEKT');require(T>70 or p['a']==1,'При T≤70°C a=1');value=p['base_interval']*p['a'];trace.append(dict(base=p['base_interval'],a=p['a']))
-        elif id=='T-SNR':value=prod(p[k] for k in ('fb','te','ta','tt'));trace.append({k:p[k] for k in ('fb','te','ta','tt')})
-        elif id=='Q-SNR':require(b.width_kind=='B','Нужна ширина B');value=p['c']*D*B;trace.append(dict(D=D,B=B,c=p['c']))
-        elif id.startswith('L-NSK-'):
-            general=id.endswith('GENERAL');r=n/p['nmax'];require(r<=1 and T<=(110 if general else 130),'Превышен предел скорости/температуры');r=max(.25,r);t=max(70,T);A,C,Beta,E=(6.54,2.6,.025,.012) if general else (6.12,1.4,.018,.006);value=10**(A-C*r-(Beta-E*r)*t);trace.append(dict(r_raw=n/p['nmax'],r=r,T_used=t,load_ratio=p['load_ratio']))
-        elif id=='L-JTEKT':
-            ndm=n*dm;require(ndm<=500000 and T<=120,'Превышен предел ndm/T');ndm2=max(125000,ndm);t=max(50,T);r=max(.04,p['load_ratio']);value=10**(6.10-4.4e-6*ndm2-3.125*(r-.04)-(.021-1.8e-8*ndm2)*t);trace.append(dict(ndm_raw=ndm,ndm=ndm2,T_used=t,load_ratio_used=r))
-        elif id=='PLAN-AUTO':
-            value=p['dose']/p['interval'];res['planning']=dict(annual_average_g=value*p['operating_hours'],cartridge_operating_h=p['cartridge']/value,strokes_exact=p['dose']/p['stroke']);trace.append(dict(dose=p['dose'],interval=p['interval']))
-        elif id=='T-DUTY':
-            f=p['share']/100;value=1/(f/p['t1']+(1-f)/p['t2']);trace.append(dict(f=f,t1=p['t1'],t2=p['t2']))
-        else:raise ValueError('Unimplemented active method')
-        require(value is not None and isfinite(value) and value>=0,'Некорректный численный результат')
+        value=evaluate_formula(x,c,p,res,revision)
         res['value']=value
         if revision in ASSEMBLY_REVISIONS:res['scene']['zone_fills']=zone_fills(c,p,x.assembly)
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
