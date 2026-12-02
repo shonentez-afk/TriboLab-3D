@@ -1,3 +1,9 @@
+## P2 R1 — additional source technical review PASS / P2 OPEN
+
+Exact binary candidate 10105653a783e3a325d8e91a4ab2aca76baf2cb4, desktop CI 46926000473 PASS. Separate [source availability audit 46933524099](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099) SUCCESS, exact five MPL archives verified on CI, independent metadata SHA/CRC+lock/notice cross-check PASS; [artifact 15635071132](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099/artifacts/15635071132). [Full source/release record](docs/P2_R1_SOURCE_RELEASE_REVIEW_RU.md): NKE 2018/10 text corroboration, no visual/source promotion or formula change; legal, recipient access, signing, actual physical Windows/Radeon/VM/Office and original CAD remain OPEN. Continue field acceptance with existing R1, do not restart or begin P3.
+
+---
+
 ## P2 R1 — дополнительный контроль NKE и MPL (source review pending)
 
 Сборка остаётся точным `10105653a783e3a325d8e91a4ab2aca76baf2cb4` (CI 46926000473 PASS). [Новая запись источников/прав](docs/P2_R1_SOURCE_RELEASE_REVIEW_RU.md): NKE 2018/10 text corroboration, 303/313=18/7; visual NOT RUN, 9.4 not enabled. 433/433 actual notice records matched; 5 MPL candidates vs 1 old flag. Отдельный metadata-only workflow `p2-r1-source-review.yml` проверяет exact official crate archives и notices без пересборки. До получения CI не считать его PASS. [Полевой комплект](docs/P2_FIELD_HANDOFF_RU.md) остаётся действующим. P2 OPEN / P3 NOT STARTED.

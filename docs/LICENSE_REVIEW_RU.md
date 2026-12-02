@@ -1,5 +1,9 @@
 # P2 — реестр вопросов лицензирования и распространения (не юридическое заключение)
 
+## R1 — supplementary MPL source availability evidence
+
+[Actions 46933524099](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099) PASS, 5/5 exact source archives, 433/433 installed notice entries independently cross-checked. [R1 record](P2_R1_SOURCE_RELEASE_REVIEW_RU.md). Not legal approval, no publication of source archive or public release; exact desktop R1 unchanged.
+
 ## Актуальный срез 01.12.2026 — подтверждённый cumulative dev5 (приоритет над всей историей ниже)
 
 **Код** `ef8bcd384838685671ae1a1600da157db4b3e722`, рабочая ветка `feature/bl1-foundation-20261201`. HEAD до этого docs-only прохода `7fdecfd616193fedfbf29f13f3c893e3d2326a20`; compare показывает только 16 файлов документации между code и исходным HEAD. [Actions 46600074135](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46600074135) all 4 jobs SUCCESS. Реально скачаны и проверены SHA-256/CRC всех четырёх source/native/installer ZIP; EXE SHA пересчитан и совпал с внутренним .sha256 и installed-files.json. Подробное доказательство: [P2_CI_EVIDENCE_46600074135_RU.md](P2_CI_EVIDENCE_46600074135_RU.md). Предыдущие dev5 остаются историей; не смешивать хеши.

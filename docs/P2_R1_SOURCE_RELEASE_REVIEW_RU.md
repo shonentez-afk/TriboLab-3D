@@ -24,3 +24,17 @@
 ## R1 audit correction — exact Windows CRLF vs repository LF
 
 [Actions 46933483345](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933483345): 8/8 unit tests PASS, then stopped before any crate download on the lock SHA mismatch. Independent native artifact recheck: Cargo.lock 107473 bytes, 4260 CRLF, SHA256 af648117390408c7480ff26f5f0210b5b99e15cb83318adb9f2a688eb319dd14. Exact LF representation 103213 bytes, 4260 LF, SHA256 46496c54e06b5813c636892c479964b522a5e1c63f11015c7ed1f232a4dbdec3, Git blob 34eadd28197e72611718ca8672e0ec2e2cb14e39 exactly matches R1 Git tree. Reconstructing CRLF from LF gives the exact native bytes. Corrected gate requires both pinned hashes and all five registry identities; no broad normalization or omitted lock gate. Added positive/negative line-ending regression. New independent source audit CI required, app R1 unchanged.
+
+## R1 source availability technical gate — PASS
+
+[Actions 46933524099](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099), exact audit code `fdab891c96db78fab2bd45670242571f365f0c92`: completed SUCCESS, unit gate and all five exact archive checks passed. [Metadata artifact 15635071132](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099/artifacts/15635071132), ZIP 1576 bytes, SHA256 `24531ae46318911644b8e15a9c35cf2117b68283f60c214f1e34da5d69a2d378`, downloaded and independently verified SHA/CRC; sole JSON SHA256 `2e20908ffee102040c7dd88705ee05f80833ed8dcc9ee4439d1cf1bbf58c7b56`. Independent comparison against actual R1 diagnostic artifact verified all five lock checksums, notice hashes, LF/CRLF identity, exact candidate and false legal/scope flags. Source archive bytes were fetched and verified on CI; local independent check verifies the metadata, not a second local archive download.
+
+| Source archive | Bytes | Rust files | Immutable VCS commit |
+| --- | ---: | ---: | --- |
+| [cssparser 0.38.0](https://static.crates.io/crates/cssparser/cssparser-0.38.0.crate) | 57272 | 13 | `d128a90e1203fc4afb959420d6dc5e24f77a3191` |
+| [cssparser-macros 0.7.1](https://static.crates.io/crates/cssparser-macros/cssparser-macros-0.7.1.crate) | 8197 | 1 | `d128a90e1203fc4afb959420d6dc5e24f77a3191` / macros |
+| [dtoa-short 0.3.5](https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate) | 8287 | 1 | `2d905cdb8b2e08163dc0d015f529877fe657b4ef` |
+| [option-ext 0.2.0](https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate) | 7345 | 2 | `272f22fc9ea1ac6b08f01704af52c4ac338df4e2` |
+| [selectors 0.41.0](https://static.crates.io/crates/selectors/selectors-0.41.0.crate) | 69626 | 15 | `34d25f741765a0bdb894f8271852e633299352d8` / selectors |
+
+Exact checksums are in audit code and JSON. Actual source availability on CI is now verified 5/5, including original selectors notice and Mozilla steward text. Only technical sub-gate closed. No archive/source distribution, recipient-access test, linkage proof, build patch audit, legal approval or public release authorization. Prior installer remains byte-identical. NKE visual, physical Windows/Radeon/VM/Office/CAD, OEM and all release/legal/signing gates remain open. Next: collect field evidence; review actual linkage, build modifications and durable recipient access before any external distribution. P2 OPEN / P3 NOT STARTED; no main/foundation changes.

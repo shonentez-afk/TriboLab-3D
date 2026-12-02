@@ -1,5 +1,9 @@
 # P2 — решение по подготовке распространения и подписи (01.12.2026)
 
+## R1 update: exact source archives technically verified
+
+[Actions 46933524099](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099) PASS, [metadata](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46933524099/artifacts/15635071132) independently SHA/CRC checked. All five official crate archives match R1 lock/installed notices; actual linkage, build modifications, recipient access, legal and public redistribution remain OPEN. See [R1 review](P2_R1_SOURCE_RELEASE_REVIEW_RU.md). Earlier plan below historical.
+
 ## R1 — независимое уточнение 03.12.2026
 
 [Дополнительная запись P2 R1](P2_R1_SOURCE_RELEASE_REVIEW_RU.md): все 433 notice records подтверждены на точной native diagnostic R1; пять MPL компонентов по-прежнему требуют scope/recipient review. Отдельный metadata-only gate точных registry archives добавлен, CI pending. Не считать наличие источника юридической приёмкой. Старые кандидаты ниже исторические.
