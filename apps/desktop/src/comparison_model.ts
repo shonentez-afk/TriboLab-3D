@@ -79,6 +79,22 @@ function materialReason(before:CalcInput,after:CalcInput,id:string){
  if(keys.includes('base_oil')&&contracts.material_audit.hot_mineral_guard.includes(id))parts.push('выше 70 °C проверяется минеральное базовое масло');
  return 'Материал / свойства / источник: '+(parts.join(', ')||'изменена карточка');
 }
+const bearingLabels:Record<string,string>={designation:'обозначение',family:'тип подшипника',bore_mm:'внутренний диаметр d',outer_mm:'наружный диаметр D',width_mm:'ширина',width_kind:'вид ширины B/T/H',construction:'открытое / закрытое исполнение',serviceable:'обслуживаемость',side:'боковая подача',ring:'подача через кольцо',metal_cage:'сепаратор',housing_applicable:'применимость корпуса',single_row_deep_groove:'однорядное радиальное исполнение',reference:'источник / ревизия'};
+function bearingReason(before:CalcInput,after:CalcInput,id:string){
+ const a=before.bearing as unknown as Record<string,unknown>,b=after.bearing as unknown as Record<string,unknown>;
+ const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!sameValue(a[k],b[k])||Object.hasOwn(a,k)!==Object.hasOwn(b,k));
+ const parts=keys.map(k=>{
+   const label=k==='width_mm'?'ширина '+String(after.bearing.width_kind):bearingLabels[k]??k;
+   const groups=contracts.bearing_audit.dimensions[k as keyof typeof contracts.bearing_audit.dimensions];
+   if(!groups)return label;
+   if(groups.scalar.includes(id))return label+' (входит в число)';
+   if(groups.trace_or_branch.includes(id))return label+' (трасса / область расчёта)';
+   if(groups.guard.includes(id))return label+' (ограничение применимости)';
+   if(groups.planning.includes(id))return label+' (дополнительные расчёты)';
+   return label+' (требуется сверка узла и условий)';
+ });
+ return 'Подшипник / исполнение / источник: '+(parts.join(', ')||'изменена карточка');
+}
 function temperatureReason(input:CalcInput,id:string){
  const t=input.temperature_c,lo=input.grease.t_min,hi=input.grease.t_max,c=contracts.temperature_audit.categories;
  if(!finiteBetween(t,-100,500))return 'Температура: отсутствует или вне диапазона входных данных';
@@ -110,7 +126,7 @@ function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMat
    contracts.temperature_audit.bounded_old_arithmetic.includes(id)&&auditedArithmeticPilot(e,id)&&
    inKnownMaterialRange(e.report.input)&&inKnownMaterialRange(input);
  if(onlyTemperature)return {state:'arithmetic',reason:'Температура изменилась внутри указанного диапазона материала; в проверенную арифметику этой карточки она не входит. Показано прежнее значение. Применимость исходных параметров к новому режиму не подтверждена. Паспорт не обновлён; не производственная норма.'};
- if(changed.length)reasons.push(...changed.map(k=>k==='grease'?materialReason(e.report.input,input,id):k==='temperature_c'?temperatureReason(input,id):contextLabels[k]??k));
+ if(changed.length)reasons.push(...changed.map(k=>k==='grease'?materialReason(e.report.input,input,id):k==='temperature_c'?temperatureReason(input,id):k==='bearing'?bearingReason(e.report.input,input,id):contextLabels[k]??k));
  return reasons.length?{state:'stale',reason:reasons.join('; ')}:{state:'current',reason:'Последний ответ ядра для неизменённых условий.'};
 }
 export function collectComparison(cache:ComparisonCache,report:Report,methods:Method[]):ComparisonCache{
