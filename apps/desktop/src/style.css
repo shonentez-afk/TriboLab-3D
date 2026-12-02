@@ -103,3 +103,6 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .comparison-explanation p{margin:3px 0}
 @media(max-width:520px){.focused-input-overview>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Method-first input projection. Full passport context remains available on demand. */
+.compact-context{padding:9px 12px}.compact-context .sectionhead{margin-bottom:4px;align-items:center}.compact-context>details{font-size:12px}.compact-context .context-strip{margin-top:8px}.focused-input-overview .method-shared-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px}.method-shared-fields>div{min-width:0}.focused-input-overview details{font-size:12px;margin:5px 0}.calc-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.calc-extra-filter{grid-column:1/-1;font-size:12px;min-width:0}.calc-extra-filter .field{max-width:380px;margin-top:6px}@media(max-width:520px){.calc-filter{grid-template-columns:minmax(0,1fr)}.compact-context .sectionhead{flex-wrap:wrap}}

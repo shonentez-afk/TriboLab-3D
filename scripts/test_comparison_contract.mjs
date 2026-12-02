@@ -58,4 +58,48 @@ for(const c of evidence.cases){
  assert.equal(JSON.stringify(r),serial,id+' original report immutable');
 }
 assert.equal(active,89);assert.equal(blocked,11);assert.equal(manual,379);
+// New presentation projection, using the same actual registry / engine cases.
+// The projection must never make hidden fields into a new scientific exemption.
+const projected=await build({entryPoints:[resolve(root,'apps/desktop/src/method_input_projection.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {methodInputs,patchMethodInput}=await import('data:text/javascript;base64,'+Buffer.from(projected.outputFiles[0].text).toString('base64'));
+for(const c of evidence.cases){
+ const input=clone(c.report.input);input.grease.t_min=null;input.grease.t_max=null;
+ const id=c.card.id,fields=methodInputs(c.card,input);
+ assert.ok(Array.isArray(fields),id+' known projection');
+ assert.equal(new Set(fields.map(f=>f.key)).size,fields.length,id+' duplicate input');
+ if(c.card.review==='blocked_source'){assert.deepEqual(fields,[]);continue;}
+ for(const [key,groups,ignored] of [
+  ['bearing.bore_mm',contract.bearing_audit.dimensions.bore_mm,['not_read']],
+  ['bearing.outer_mm',contract.bearing_audit.dimensions.outer_mm,['not_read']],
+  ['bearing.width_mm',contract.bearing_audit.dimensions.width_mm,['not_read']],
+  ['rpm',contract.rpm_audit.categories,['not_read']],
+  ['temperature_c',contract.temperature_audit.categories,['common_guard_only','manual_housing_temperature']],
+  ['grease.density',contract.material_audit.density_categories,['not_read']],
+ ]){
+  const wanted=!ignored.some(category=>groups[category]?.includes(id));
+  assert.equal(fields.some(f=>f.key===key),wanted,id+' '+key+' audited visibility');
+ }
+ for(const f of fields){
+  const next={...input,...patchMethodInput(input,f.key,123)};
+  const [a,b]=f.key.split('.');
+  assert.equal(b?next[a][b]:next[a],123);
+  assert.notDeepEqual(next,input,id+' edits through shared context');
+ }
+}
+function keys(id){
+ const c=evidence.cases.find(x=>x.card.id===id),input=clone(c.report.input);
+ input.grease.t_min=null;input.grease.t_max=null;
+ return methodInputs(c.card,input).map(f=>f.key);
+}
+assert.deepEqual(keys('Q-SKF-SIDE'),['bearing.outer_mm','bearing.width_mm']);
+assert.deepEqual(keys('Q-SKF-RING'),['bearing.outer_mm','bearing.width_mm']);
+assert.deepEqual(keys('Q-FILL'),['grease.density']);
+assert.deepEqual(keys('PLAN-STROKE'),[]);
+assert.deepEqual(keys('T-NKE-LIFE'),['bearing.bore_mm','rpm','temperature_c']);
+assert.deepEqual(keys('Q-STLE-W'),[]);
+const skf=evidence.cases.find(x=>x.card.id==='Q-SKF-SIDE');
+const bounded=clone(skf.report.input);bounded.grease.t_max=120;
+assert.equal(methodInputs(skf.card,bounded).find(f=>f.key==='temperature_c').role,'guard');
+assert.equal(methodInputs({...skf.card,id:'future-method'},bounded),null);
+console.log('Method input projection: all 100 cards, direct edit and negative visibility checks PASS');
 console.log(JSON.stringify({active,blocked,manual_fields:manual,strict_stale_and_revert_probes:checks,old_arithmetic_rpm:8,old_arithmetic_temperature:2,status:'PASS'}));
