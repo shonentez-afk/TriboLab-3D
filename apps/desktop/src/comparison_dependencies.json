@@ -916,7 +916,8 @@
           "Q-SEAL-FILL",
           "T-NSK-SELF-LUBE",
           "T-KOYO-INSERT",
-          "Q-OEM-SEAL"
+          "Q-OEM-SEAL",
+          "Q-NSK-SAF"
         ]
       },
       "single_row_deep_groove": {

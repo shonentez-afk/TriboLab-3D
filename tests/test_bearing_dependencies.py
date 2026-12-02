@@ -46,7 +46,7 @@ def test_bearing_inventory():
     for field,groups in AUDIT['flags'].items():
         assert set(groups['extra'])<=set(ACTIVE)
         assert all(any(k in m['needs'] for m in METHODS.values()) for k in groups['needs'])
-    assert {k:sum(flag_guard(mid,k) for mid in ACTIVE) for k in AUDIT['flags']}==dict(serviceable=65,side=2,ring=3,metal_cage=1,housing_applicable=12,single_row_deep_groove=6)
+    assert {k:sum(flag_guard(mid,k) for mid in ACTIVE) for k in AUDIT['flags']}==dict(serviceable=65,side=2,ring=3,metal_cage=1,housing_applicable=13,single_row_deep_groove=6)
     assert sum(construction_guard(mid) for mid in ACTIVE)==66
     assert len(AUDIT['explicit_width_B'])==13
     assert set(AUDIT['explicit_width_B'])<=set(ACTIVE)
