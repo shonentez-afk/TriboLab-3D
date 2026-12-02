@@ -27,7 +27,7 @@
 .library-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}.library-kpis>div{border:1px solid #d5dfe6;background:#f8fafc;padding:12px;border-radius:6px;min-width:0}.library-kpis small{display:block;color:#526b80;font-size:12px}.library-kpis b{display:block;font-size:24px;color:#185d69}.library-status-summary{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.library-evidence-summary{font-size:12px;margin:8px 0}.library-evidence-summary summary{cursor:pointer;color:#285d66}.library-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px}.library-search{grid-column:1/-1}.library-table{min-width:610px}.library-table td{padding:9px;min-width:80px}.library-table td:first-child{width:37%}.library-open{text-align:left;display:grid;gap:3px;padding:7px 9px;width:100%;overflow-wrap:anywhere;white-space:normal}.library-open span{font-size:12px}.library-selected{background:#edf7f6}.library-detail{scroll-margin:12px;overflow-wrap:anywhere}.library-detail h3{font-size:15px;margin-top:12px}.library-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}.library-detail-grid>section{min-width:0;border:1px solid #d5dfe6;border-radius:6px;padding:12px}.library-formula{font-size:16px;font-weight:650;color:#185d69;background:#edf4f6;padding:10px;border-left:3px solid #318784}.library-dl{display:grid;grid-template-columns:minmax(100px,32%) minmax(0,1fr);gap:7px 10px;font-size:12px}.library-dl dt{font-weight:600;color:#526b80}.library-dl dd{margin:0;min-width:0}.library-url{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap}.library-url .field{flex:1 1 190px}.library-url button{font-size:12px;margin-bottom:5px}.library-url input{font-size:11px}.library-evidence{border-top:1px solid #d5dfe6;margin-top:14px}.library-key{display:block}.library-open:focus-visible{outline:2px solid #148b83;outline-offset:2px}@media(max-width:1100px){.library-kpis,.library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:860px){.library-detail-grid{grid-template-columns:1fr}}@media(max-width:520px){.library-filters{grid-template-columns:1fr}.library-kpis>div{padding:8px}.library-dl{grid-template-columns:1fr;gap:2px}.library-dl dd{margin-bottom:5px}}
 
 /* UX-5: keep the current node, teaching stand and independent reports distinct. */
-.comparison-sha{overflow-wrap:anywhere;word-break:break-all}.comparison-table{min-width:650px}.comparison-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-input-table{min-width:650px;table-layout:fixed}.scenario-input-table th:first-child{width:20%}.scenario-input-table th:last-child{width:16%}.scenario-input-table pre{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:0}.scenario-input-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-card .scenario-result{overflow-wrap:anywhere}.stand-tabs .actions{margin-top:0}.stand-tabs button[aria-pressed=true]{border-color:#1b7779}.compare-chart b{overflow-wrap:anywhere}.compare-row span{overflow-wrap:anywhere}.scenario-card .confirm{min-width:0}
+.comparison-sha{overflow-wrap:anywhere;word-break:break-all}.comparison-table{table-layout:fixed;width:100%;min-width:0}.comparison-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-input-table{min-width:650px;table-layout:fixed}.scenario-input-table th:first-child{width:20%}.scenario-input-table th:last-child{width:16%}.scenario-input-table pre{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:0}.scenario-input-table td{vertical-align:top;overflow-wrap:anywhere}.scenario-card .scenario-result{overflow-wrap:anywhere}.stand-tabs .actions{margin-top:0}.stand-tabs button[aria-pressed=true]{border-color:#1b7779}.compare-chart b{overflow-wrap:anywhere}.compare-row span{overflow-wrap:anywhere}.scenario-card .confirm{min-width:0}
 
 /* Keep navigation reachable on short desktop windows with the extra workspace. */
 .shell>aside{overflow-y:auto;min-height:0}.shell>aside .nav{flex-shrink:0}@media(max-width:860px){.shell>aside{overflow-y:visible}}
@@ -54,3 +54,38 @@
 
 /* H4c1: local CAD reference only. Independent from schematic/solver scene. */
 .cad-pair{align-items:start}.cad-slot{min-width:0;overflow-wrap:anywhere}.cad-slot .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.cad-hash{overflow-wrap:anywhere;font-size:12px}.cad-mesh{height:320px;width:100%;min-width:0;position:relative;background:#e9eef4;border:1px solid #d5dfe6;border-radius:6px;overflow:hidden}.cad-mesh canvas{display:block;width:100%;height:100%}.cad-slot .filebutton{white-space:normal}.cad-slot [data-testid='cad-loaded']{min-width:0}.cad-slot [data-testid='cad-loaded'] .actions{margin:8px 0}@media(max-width:860px){.cad-pair,.cad-slot .fields{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.cad-mesh{height:250px}}
+
+/* H5a: keep result, status, basis and provenance legible. Never let a long
+   explanation or SHA allocate nearly all of the table's intrinsic width. */
+.comparison-wrap{overflow:visible}
+.comparison-table .compare-col-method{width:19%}
+.comparison-table .compare-col-value{width:13%}
+.comparison-table .compare-col-status{width:27%}
+.comparison-table .compare-col-basis{width:17%}
+.comparison-table .compare-col-source{width:24%}
+.comparison-table th{word-break:normal;overflow-wrap:normal;line-height:1.35}
+.comparison-table td{line-height:1.45;font-size:12px}
+.comparison-table td p{font-size:12px;margin:6px 0}
+.comparison-table td .confirm{margin:0 0 6px;min-width:0;align-items:center}
+.comparison-table td button{max-width:100%;margin:3px 4px 3px 0;padding:7px 9px;text-align:left;overflow-wrap:anywhere}
+.comparison-table .compare-amount{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+.comparison-table .compare-unit{font-size:12px;display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.comparison-table td[data-column=status] b{display:block;color:#264c61}
+.comparison-table tr[data-state=stale] td[data-column=status] b{color:#875716}
+.comparison-table td[data-column=source] details{margin-top:7px}
+.comparison-table td[data-column=source] pre{max-width:100%;max-height:200px;overflow:auto}
+@media(max-width:1180px){
+  .comparison-table,.comparison-table tbody{display:block;width:100%;min-width:0}
+  .comparison-table colgroup{display:none}
+  .comparison-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .comparison-table tbody tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin:8px 0 14px;border:1px solid #d5dfe6;border-radius:8px;overflow:hidden}
+  .comparison-table td{display:block;min-width:0;padding:11px 12px;border-bottom:1px solid #e0e8ee}
+  .comparison-table td[data-column=method],.comparison-table td[data-column=value]{background:#f1f5f8}
+  .comparison-table td[data-column=source]{grid-column:1/-1;border-bottom:0}
+  .comparison-table td::before{content:attr(data-column-label);display:block;font-size:11px;font-weight:600;color:#405d70;margin-bottom:5px}
+}
+@media(max-width:520px){
+  .comparison-table tbody tr{grid-template-columns:minmax(0,1fr)}
+  .comparison-table td[data-column=source]{grid-column:auto}
+  .comparison-table td[data-column=value]{padding-top:7px;padding-bottom:10px}
+}
