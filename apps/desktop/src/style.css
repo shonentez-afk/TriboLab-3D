@@ -92,5 +92,14 @@
 
 /* H5b: the same four work tabs remain reachable from long forms. */
 .work-tabs{position:sticky;top:0;z-index:8;box-shadow:0 2px 6px #21324713}
-@media(min-width:521px){main [data-focused-editor],main #results,main .quick-result{scroll-margin-top:68px}}
-@media(max-width:520px){main [data-focused-editor],main #results,main .quick-result{scroll-margin-top:100px}}
+/* P2-FINAL-FIX: account for the actual sticky tab height, including focused result. */
+main [data-focused-editor],main #results,main .quick-result,main .focused-result,main #method-preview{scroll-margin-top:calc(var(--work-tabs-height,0px) + 12px)}
+.focused-input-overview{margin:8px 0;padding:8px 10px;background:#f1f5f8;border:1px solid #d5dfe6;border-radius:6px;min-width:0;font-size:12px}
+.focused-input-overview>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 8px;margin:5px 0}
+.focused-input-overview span{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere}
+.focused-input-overview small{color:#4e6278;font-size:11px}
+.focused-input-overview strong{font-size:13px;color:#213247}
+.comparison-explanation{border-left:2px solid #aec6cc;padding-left:7px;overflow-wrap:anywhere}
+.comparison-explanation p{margin:3px 0}
+@media(max-width:520px){.focused-input-overview>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+

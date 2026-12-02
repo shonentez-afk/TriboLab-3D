@@ -30,14 +30,13 @@ import {NodeKitPicker,knownKit} from './node_kit_picker';
 import type {OEMKit,OEMHousing} from './types';
 import {WorkspaceNavigation,WorkspaceTabs,TransferHub,DevelopmentRoadmap,pageTitles} from './workspace_navigation';
 import {version as desktopVersion} from '../package.json';
+import {kind,statuses} from './result_labels';
 import './style.css';
 const b0:Bearing={designation:'22220',family:'spherical',bore_mm:100,outer_mm:180,width_mm:46,width_kind:'B',construction:'open',serviceable:true,side:true,ring:true,metal_cage:true,housing_applicable:null,single_row_deep_groove:null,reference:'Учебный пример; конструкция и режим гипотетические'};
 const g0:Grease={name:'Учебный NLGI 2',nlgi:'2',penetration:null,density:.9,base_oil:'',thickener:'',nu40:null,nu100:null,t_min:null,t_max:null,reference:'Условный материал, не TDS'};
 const si0:StandInput={designation:'22220',bore_mm:100,outer_mm:180,width_mm:46,initial_mass_g:60,density_g_cm3:.9,capacity_cm3:200,rpm:500,temperature_c:70,serviceable:true,open_bearing:true,side_possible:true,ring_possible:true};
 // A blank draft may be incomplete; only the real engine validates a complete request.
 const blankInput=():CalcInput=>({bearing:{designation:'',family:'',bore_mm:null,outer_mm:null,width_mm:null,width_kind:'B',construction:'unknown',serviceable:null,side:null,ring:null,metal_cage:null,housing_applicable:null,single_row_deep_groove:null,reference:''},grease:{name:'',nlgi:null,penetration:null,penetration_min:null,penetration_max:null,penetration_standard:'',density:null,base_oil:'',thickener:'',nu40:null,nu100:null,t_min:null,t_max:null,reference:''},rpm:null,temperature_c:null,same_grease:null,grease_compatible:null,methods:[],assembly:{...emptyAssembly(),family:'unknown'}});
-const kind:Record<string,string>={relube_mass:'Пополнение · масса',relube_volume:'Пополнение · объём',initial_mass:'Заправка / замена',initial_volume:'Заправка · объём',free_volume:'Свободный объём',relube_interval:'Интервал пополнения',grease_service_life:'Ресурс смазки',sealed_grease_life:'Ресурс закрытого',average_feed:'Средняя подача',contact:'Контактная механика',research:'Исследования',factory_fill_mass:'Заводская заправка',seal_fill_mass:'Уплотнения',continuous_feed_mass:'Непрерывная подача · масса',continuous_feed_volume:'Непрерывная подача · объём',daily_feed_mass:'Суточная подача',stroke_count:'Ходы шприца',average_feed_volume:'Средняя объёмная подача',equivalent_load:'Эквивалентная нагрузка',fatigue_life:'Усталостная долговечность (не смазка)',maintenance_review:'Контроль обновления'};
-const statuses:Record<string,string>={conditional:'Условно',missing_input:'Не хватает данных',out_of_domain:'Вне области',blocked_source:'Нет проверенного источника',methodology_draft:'Черновик методички',manual_source:'Ручное считывание',text_reviewed:'Текст источника сверен',page_reviewed:'Страница источника сверена',analytical:'Аналитика'};
 const families:Record<string,string>={'':'Выберите тип…',ball:'Шариковый',angular:'Радиально-упорный',self_aligning:'Самоустанавливающийся',cylindrical:'Цилиндрический',spherical:'Сферический',tapered:'Конический',needle:'Игольчатый',thrust:'Упорный'};
 const fmt=(x:number|null|undefined,d=2)=>x==null?'—':x.toLocaleString('ru-RU',{maximumFractionDigits:d});
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="field"><span>{label}</span>{children}</label>}
@@ -62,6 +61,24 @@ function CalcMethodRow({method:m,selection:s,result:r,check,active,onOpen,onTogg
    {r&&<div className={'method-inline-result row-result '+(r.status==='conditional'?'':'warn')} data-testid="method-inline-result" data-status={r.status}><small>{snapshotView?'Исторический результат':'Результат ядра'} · {statuses[r.status]||r.status}</small><b>{fmt(r.value,4)} {r.value!==null?r.unit:''}</b>{r.status!=='conditional'&&<small>{r.notes.at(-1)}</small>}</div>}
  </article>
 }
+// The overview is presentation of inputs, never a new calculation or applicability rule.
+function MethodInputOverview({method:m,input,result:r,snapshotView}:{method:Method;input:CalcInput;result?:Result;snapshotView:boolean}){
+ const b=input.bearing,g=input.grease;
+ const directSKF=['Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'].includes(m.id);
+ const formula=snapshotView?r?.formula:m.formula;
+ const coefficient=directSKF?formula?.match(/^G=(\d+(?:\.\d+)?)\s*D\s*B$/)?.[1]:undefined;
+ const cells=directSKF?[
+  ['D · наружный диаметр',b.outer_mm,'мм'],
+  [b.width_kind+' · ширина',b.width_mm,'мм'],
+  ['k · коэффициент',coefficient==null?null:Number(coefficient),'г/мм²'],
+ ]:[
+  ['d · отверстие',b.bore_mm,'мм'],['D · наружный диаметр',b.outer_mm,'мм'],
+  [b.width_kind+' · ширина',b.width_mm,'мм'],['n · обороты',input.rpm,'об/мин'],
+  ['T · температура',input.temperature_c,'°C'],['ρ · плотность',g.density,'г/см³'],
+ ];
+ return <section className="focused-input-overview" data-testid="focused-input-overview" aria-label="Исходные данные методики"><b>{directSKF?'Входы формулы SKF':snapshotView?'Исходный контекст паспорта':'Общий контекст узла и режима'}</b><div>{cells.map(([label,value,unit])=><span key={String(label)}><small>{label}</small><strong>{typeof value==='number'?fmt(value,8):'Не задано'} {typeof value==='number'?unit:''}</strong></span>)}</div>{!directSKF&&<small>Не полный перечень зависимостей: собственные параметры метода — ниже.</small>}</section>
+}
+
 function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,onEdit,onPreview,onCalculate,onJump,onBack,snapshotView,limitReached,connected,compared,canCompare,onCompare,comparisonState}:{method:Method;selection?:Selection;result?:Result;input:CalcInput;guide:MethodGuide|null;onToggle:()=>void;onEdit:(patch:Partial<Selection>)=>void;onPreview:()=>void;onCalculate:()=>void;onJump:(check:PreviewCheck)=>void;onBack:()=>void;snapshotView:boolean;limitReached:boolean;connected:boolean;compared:boolean;canCompare:boolean;onCompare:()=>void;comparisonState?:ComparisonState}){
   const s=live??{id:m.id,params:Object.fromEntries(m.fields.map(f=>[f.key,f.default])),conditions_confirmed:false};
   const check=checkSelection(m,s),blocked=m.review==='blocked_source',context=guide?.checks[m.id];
@@ -72,6 +89,7 @@ function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,o
     <div className="actions"><button type="button" className="primary" disabled={!connected||snapshotView||blocked||!live} onClick={onCalculate}>{context?.state==='incompatible'?'Проверить отказ расчётом':'Рассчитать'}</button>{!live&&<button type="button" disabled={snapshotView||blocked||limitReached} onClick={onToggle}>Выбрать для расчёта</button>}{live&&<button type="button" disabled={snapshotView} onClick={onToggle}>Убрать из расчёта</button>}</div>
     {!live&&<p className="muted">Открытие карточки не выбирает метод, не вычисляет результат и не меняет сравнение.</p>}
     {r&&<section tabIndex={-1} className={'method-inline-result focused-result '+(r.status==='conditional'?'':'warn')} data-testid="focused-inline-result" data-status={r.status} aria-live="polite"><small>{snapshotView?'Исторический результат':'Результат ядра'} · {statuses[r.status]||r.status}</small><b data-testid="focused-result-value">{fmt(r.value,4)} {r.value!==null?r.unit:''}</b><p>{r.status==='conditional'?'Условный результат, не утверждённая норма.':r.notes.at(-1)}</p></section>}
+    <MethodInputOverview method={m} input={input} result={r} snapshotView={snapshotView}/>
     <label className="confirm"><input type="checkbox" aria-label={'Добавить в сравнение '+m.id} checked={compared} disabled={!canCompare} onChange={onCompare}/>Добавить в сравнение</label>
     {compared&&comparisonState==='stale'&&<p className="notice" data-testid="focused-stale">Результат сравнения устарел. Подтвердите текущие условия и пересчитайте.</p>}
     {compared&&comparisonState==='arithmetic'&&<p className="note" data-testid="focused-arithmetic">Арифметика прежнего паспорта сохранена в сравнении. Исходный паспорт не обновлён.</p>}
@@ -81,9 +99,7 @@ function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,o
     {blocked&&<p className="muted">Расчёт недоступен до проверки источника.</p>}
     {<div className="methodbody">
 
-      <p className="formula">{snapshotView&&r?r.formula:m.formula}</p><FormulaExplanation key={m.id} method={m} input={input} selection={s} result={r} guide={guide} snapshot={snapshotView}/>
-      <p className="muted">{m.notes}</p>
-      {m.needs.length>0&&<p className="muted"><b>Проверяемые условия:</b> {m.needs.map(k=>needLabels[k]||k).join(' · ')}. Уточняются в карточке узла и ядре.</p>}
+      <p className="formula">{snapshotView&&r?r.formula:m.formula}</p>
       {blocked?<p className="notice">Карточка заблокирована по источнику. Она может остаться в историческом паспорте, но не разрешает расчёт новой нормы.</p>:<>
         <div className="method-preflight" data-testid="method-local-check">
           {check.missing.length>0&&<p>Заполните: {check.missing.join('; ')}</p>}
@@ -94,6 +110,9 @@ function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,o
         <fieldset className="draft-editor" disabled={readonly}>{m.fields.length?<div className="fields">{m.fields.map(f=>{const val=s.params[f.key]??null;const set=(v:Param)=>onEdit({params:{...s.params,[f.key]:v}});const label=f.label+(f.unit?' · '+f.unit:'');return <div key={f.key} data-field-key={f.key} className={'method-input '+(fieldIssue(f,val)==='invalid'?'method-input-invalid':'')}>{f.key==='series'&&m.id.startsWith('T-NKE-')?<NKEChooser options={f.options??[]} value={String(val??'')} guide={guide} onChange={set} disabled={readonly}/>:f.type==='number'?<LocaleNumber label={label} value={typeof val==='number'?val:null} min={f.min} max={f.max} onChange={set}/>:f.type==='choice'?<Select label={f.label} value={String(val??'')} options={{'':'Выберите…',...Object.fromEntries((f.options||[]).map(x=>[x,x]))}} onChange={set}/>:<Txt label={f.label} value={String(val??'')} onChange={set}/>}<small className="muted field-origin">{f.type==='text'?'Ручная проверяемая запись':f.type==='choice'?'Категория из карточки; выбор явный':f.default!=null?'Начальное значение реестра: '+String(f.default)+'; подтвердите или измените':'Введённое значение; источник требует проверки'}</small></div>})}</div>:<p className="muted">Дополнительных полей метода нет — используются данные узла.</p>}
         {m.review!=='analytical'&&<label className="confirm" data-field-key="confirmation"><input type="checkbox" checked={s.conditions_confirmed} onChange={e=>onEdit({conditions_confirmed:e.target.checked})}/>Условия и источник применимы к этому сценарию</label>}</fieldset>
       </>}
+      <FormulaExplanation key={m.id} method={m} input={input} selection={s} result={r} guide={guide} snapshot={snapshotView}/>
+      <p className="muted">{m.notes}</p>
+      {m.needs.length>0&&<p className="muted"><b>Проверяемые условия:</b> {m.needs.map(k=>needLabels[k]||k).join(' · ')}. Уточняются в карточке узла и ядре.</p>}
     </div>}
     <details className="method-source"><summary>Формула, источник и ограничения</summary>{snapshotView&&r&&<><p>{r.source_location}</p><p className="url">{r.source_url}</p><p className="muted">Ниже — современная справочная карточка; не подмена сохранённого источника.</p></>}<p className="muted">Ревизия карточки: {m.revision} · основание: {m.basis} · выход: {m.unit||'не определён'}. Редакция первоисточника: {m.source_location||'не подтверждена'}. Не путать ревизию карточки и издание каталога.</p><p className="url">{m.source_url||'Инженерная модель / ожидает источника'}</p>{m.source_evidence&&<SourceEvidencePanel method={m}/>}<details><summary>Единицы, диапазоны и исходные значения полей</summary><ul>{m.fields.map(f=><li key={f.key}>{f.label} [{f.key}] · {f.unit||'без единиц / текст'}{f.min!=null?' · от '+f.min:''}{f.max!=null?' · до '+f.max:''} · {f.default==null?'исходное значение не задано':'начальное значение '+String(f.default)}</li>)}</ul><p className="muted">Границы поля — ограничения ввода; область применения задаётся источником и проверяется ядром отдельно.</p></details></details>
   </article>;

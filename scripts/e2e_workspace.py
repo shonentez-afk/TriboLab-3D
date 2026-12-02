@@ -112,6 +112,25 @@ def work_secondary(page,id):
     else:
         scope.get_by_role('button',name='К 3D текущего узла',exact=True).click()
 
+def assert_unoccluded(page, selector):
+    # A rectangle inside the viewport can still be hidden by sticky controls.
+    # Do not scroll or change the page here; test the application's own jump.
+    page.wait_for_function("""selector => {
+      const e=document.querySelector(selector);if(!e)return false;
+      const b=e.getBoundingClientRect();
+      if(b.width<=0||b.height<=0||b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)return false;
+      const tabs=document.querySelector('[data-testid=work-tabs]');
+      if(tabs&&getComputedStyle(tabs).position==='sticky'){
+        const t=tabs.getBoundingClientRect();
+        if(t.bottom>0&&t.top<innerHeight&&b.left<t.right&&b.right>t.left&&b.top<t.bottom&&b.bottom>t.top)return false;
+      }
+      for(const x of [b.left+b.width*.2,b.left+b.width*.5,b.left+b.width*.8])
+        for(const y of [b.top+b.height*.2,b.top+b.height*.5,b.top+b.height*.8]){
+          const hit=document.elementFromPoint(x,y);if(!hit||!e.contains(hit))return false;
+        }
+      return true;
+    }""",arg=selector)
+
 def focus_method(page,mid):
     detail=page.get_by_test_id('focused-method-'+mid)
     if not detail.is_visible():
@@ -322,18 +341,29 @@ def scenario(page,output):
     # Opening another method is a view operation, not a selection or calculation.
     focused_view_before=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
     before_count=page.get_by_test_id('selected-methods').locator('.method').count()
-    opened=focus_method(page,'Q-SKF-RING')
-    expect(opened.get_by_test_id('focused-preflight')).to_have_attribute('data-state','known')
-    for w,h in [(1366,768),(390,844)]:
-        page.set_viewport_size(dict(width=w,height=h))
-        opened.get_by_role('button',name='Рассчитать',exact=True).click()
-        expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
-        expect(opened.get_by_test_id('focused-result-value')).to_contain_text('16,56')
-        page.wait_for_function("""() => {const e=document.querySelector('[data-testid=focused-result-value]');if(!e)return false;const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;}""")
-        expect(opened.get_by_test_id('focused-inline-result')).to_contain_text('не утверждённая норма')
-        expect(page.locator('#results .result')).to_have_count(1)
-        expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(before_count)
-        page.screenshot(path=str(output/f'h3-focused-result-{w}.png'))
+    # Both original methods must expose their own source-bound inputs and
+    # actual numerical result at all four supported CSS viewport sizes.
+    for mid,expected,coefficient in [('Q-SKF-SIDE','41,4','0,005'),('Q-SKF-RING','16,56','0,002')]:
+        opened=focus_method(page,mid)
+        expect(opened.get_by_test_id('focused-preflight')).to_have_attribute('data-state','known')
+        for w,h in [(1366,768),(1024,768),(780,844),(390,844)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            opened.get_by_role('button',name='Рассчитать',exact=True).click()
+            expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
+            expect(opened.get_by_test_id('focused-result-value')).to_contain_text(expected)
+            assert_unoccluded(page,'[data-testid=focused-result-value]')
+            assert_unoccluded(page,'[data-testid=focused-inline-result] > small')
+            overview=opened.get_by_test_id('focused-input-overview')
+            expect(overview).to_contain_text('180 мм')
+            expect(overview).to_contain_text('46 мм')
+            expect(overview).to_contain_text(coefficient)
+            assert_unoccluded(page,'[data-testid=focused-input-overview]')
+            expect(opened.get_by_test_id('focused-inline-result')).to_contain_text('не утверждённая норма')
+            expect(page.locator('#results .result')).to_have_count(1)
+            expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(before_count)
+            page.screenshot(path=str(output/f'p2-final-{mid}-{w}.png'))
+            if mid=='Q-SKF-RING':page.screenshot(path=str(output/f'h3-focused-result-{w}.png'))
+        page.set_viewport_size(focused_view_before)
     page.set_viewport_size(focused_view_before)
     opened.get_by_test_id('formula-explanation').locator('summary').click()
     expect(opened.get_by_test_id('formula-substitution')).to_contain_text('0,002')
@@ -351,7 +381,7 @@ def scenario(page,output):
         page.get_by_role('button',name='Рассчитать выбранные методы').click()
         quick=page.get_by_test_id('quick-result')
         expect(quick.get_by_test_id('quick-result-value')).to_contain_text('41,4')
-        page.wait_for_function("""() => {const e=document.querySelector('[data-testid=quick-result-value]');if(!e)return false;const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;}""")
+        assert_unoccluded(page,'[data-testid=quick-result-value]')
         expect(quick).to_contain_text('не утверждённая норма')
         quick.get_by_label('Быстрый результат метода',exact=True).select_option('Q-SKF-RING')
         expect(quick.get_by_test_id('quick-result-value')).to_contain_text('16,56')
@@ -380,6 +410,14 @@ def scenario(page,output):
     page.get_by_role('button',name='Сравнить методы',exact=True).click()
     expect(work.get_by_test_id('comparison-result-row')).to_have_count(2)
     expect(work.locator('[data-method-id="Q-SKF-RING"][data-state="current"]')).to_have_count(1)
+    for mid,phrase,coefficient in [('Q-SKF-SIDE','боковой подачи','0,005'),('Q-SKF-RING','подачи через кольцо','0,002')]:
+        row=work.locator('[data-testid=comparison-result-row][data-method-id="'+mid+'"]')
+        explanation=row.get_by_test_id('comparison-explanation')
+        expect(explanation).to_contain_text(phrase)
+        expect(explanation).to_contain_text(coefficient)
+        expect(row.get_by_test_id('comparison-state-label')).to_have_text('Актуальный ответ ядра')
+        expect(row.locator('[data-column=status]')).to_contain_text('Условно')
+    page.screenshot(path=str(output/'p2-final-comparison-reasons.png'))
     # The checked row is removed from the selected-only table on click.
     # Playwright uncheck() requires a still-mounted input after the click.
     remove=work.get_by_role('checkbox',name='Добавить в сравнение Q-SKF-RING',exact=True)
@@ -2114,7 +2152,7 @@ def scenario(page,output):
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','H4b audited RPM-independent calibration arithmetic, strict stale reasons, no active passport/3D/chart reuse and focused recomputation','H4c1 local GLB geometry bytes and actual WebGL pixels, independent references A/B, SHA and STEP provenance-only, rejection of external/invalid assets, responsive and original passport unchanged','H4c2b isolated OCCT converted STEP fixtures with manifest hash/size/geometry validation, independent visual clipping A/B and unchanged passport','H4c3 local CAD library index (23), no inferred exact OEM, multiple-file converted fixtures and original passport context, independent A/B','H4c3b shared geometry audit, actual two-view WebGL pixels, independent local rights and explicit non-production export','H5a responsive selected comparison with real column/cell bounds, exact values and unchanged stale/source state at four widths','H5b same-session working tab/filter/focus/scroll return, direct 3D and Home paths, mobile list position and direct immutable recent passport','H5c source-bound RPM audit of 100 methods and old Q-RENEW balance scalar only, density invalidation and no revival or 3D','H5c bounded temperature old calibration arithmetic, unknown and exceeded material bounds stale, unchanged original SHA and no new passport','H5c exact bearing dimension reason, conservative stale even for unchanged scalar, original evidence and no automatic revival','H5c assembly route reason, restricted comparison-result stand and no stale 3D access','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','H4b audited RPM-independent calibration arithmetic, strict stale reasons, no active passport/3D/chart reuse and focused recomputation','H4c1 local GLB geometry bytes and actual WebGL pixels, independent references A/B, SHA and STEP provenance-only, rejection of external/invalid assets, responsive and original passport unchanged','H4c2b isolated OCCT converted STEP fixtures with manifest hash/size/geometry validation, independent visual clipping A/B and unchanged passport','H4c3 local CAD library index (23), no inferred exact OEM, multiple-file converted fixtures and original passport context, independent A/B','H4c3b shared geometry audit, actual two-view WebGL pixels, independent local rights and explicit non-production export','H5a responsive selected comparison with real column/cell bounds, exact values and unchanged stale/source state at four widths','H5b same-session working tab/filter/focus/scroll return, direct 3D and Home paths, mobile list position and direct immutable recent passport','H5c source-bound RPM audit of 100 methods and old Q-RENEW balance scalar only, density invalidation and no revival or 3D','H5c bounded temperature old calibration arithmetic, unknown and exceeded material bounds stale, unchanged original SHA and no new passport','H5c exact bearing dimension reason, conservative stale even for unchanged scalar, original evidence and no automatic revival','H5c assembly route reason, restricted comparison-result stand and no stale 3D access','P2-FINAL-FIX: two SKF result values and input overviews unobstructed at four viewport widths; actual hit tests and source-bound comparison reasons','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):

@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 export const pageTitles:Record<string,string>={home:'Рабочее место',node:'Карточка подшипникового узла',grease:'Смазка и режим работы',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
 const groups=[
  {label:'Рабочая среда',items:[['home','Проекты']]},
@@ -19,7 +19,17 @@ export function WorkspaceNavigation({page,busy,native,onNavigate}:{page:string;b
 export const workTabs=[['node','Узел'],['grease','Смазка и режим'],['calc','Методики'],['compare','Сравнение']] as const;
 export function WorkspaceTabs({page,count,busy,onNavigate}:{page:string;count:number;busy:boolean;onNavigate:(id:string)=>void}){
  const active=page==='stand'||page==='scenarios'?'compare':page;
- return <nav className="work-tabs" aria-label="Рабочие вкладки расчёта" data-testid="work-tabs">{workTabs.map(([id,label])=><button type="button" key={id} data-work-tab={id} aria-current={active===id?'page':undefined} disabled={busy} onClick={()=>onNavigate(id)}>{label}{id==='compare'?' ('+count+')':''}</button>)}</nav>
+ const tabsRef=useRef<HTMLElement>(null);
+ // Measure the real sticky obstruction, including wrapping, zoom and font changes.
+ useLayoutEffect(()=>{
+   const tabs=tabsRef.current;if(!tabs)return;
+   const root=document.documentElement;
+   const measure=()=>root.style.setProperty('--work-tabs-height',Math.ceil(tabs.getBoundingClientRect().height)+'px');
+   measure();
+   const observer=new ResizeObserver(measure);observer.observe(tabs);
+   return ()=>{observer.disconnect();root.style.removeProperty('--work-tabs-height')};
+ },[]);
+ return <nav ref={tabsRef} className="work-tabs" aria-label="Рабочие вкладки расчёта" data-testid="work-tabs">{workTabs.map(([id,label])=><button type="button" key={id} data-work-tab={id} aria-current={active===id?'page':undefined} disabled={busy} onClick={()=>onNavigate(id)}>{label}{id==='compare'?' ('+count+')':''}</button>)}</nav>
 }
 const transferItems=[
  {page:'home',name:'Рабочие черновики',detail:'Незавершённые исходные данные, параметры и контрольные копии. Отдельный JSON; расчётные результаты не входят.',action:'К черновикам'},
