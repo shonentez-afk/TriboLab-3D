@@ -1,5 +1,6 @@
 import index from './cad_library_index.json';
-import {readCadManifest} from './cad_manifest';
+import {readCadManifest,checkManifestStep,checkManifestGeometry} from './cad_manifest';
+import {inspectStep,loadReference} from './cad_reference';
 import type {CadManifest} from './cad_manifest';
 import type {CadIndexRow} from './cad_library_match';
 export const cadIndex:CadIndexRow[]=index.records;
@@ -32,4 +33,15 @@ export async function collectLocalCad(files:File[]):Promise<LocalCadLibrary>{
  }
  if(!entries.length&&!rejected.length)rejected.push('Не найдены файлы *.cad.json. Распакуйте пакет и выберите папку models.');
  return {entries,rejected};
+}
+
+/** The slot, batch audit and offline CLI use this SAME byte/mesh gate. */
+export async function verifyLocalCad(entry:LocalCadEntry,localRights:boolean){
+ if(!localRights)throw Error('Не подтверждено право локальной проверки');
+ const m=entry.manifest,p={...m.provenance,localRights:true};
+ const st=entry.stepFile?await inspectStep(entry.stepFile):null;
+ if(st)checkManifestStep(m,st);
+ const model=await loadReference(entry.glbFile,p,st);
+ checkManifestGeometry(m,model.file,model.geometry,st);
+ return model;
 }

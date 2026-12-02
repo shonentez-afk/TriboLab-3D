@@ -67,6 +67,36 @@ jobs:
             apps/desktop/package-lock.json
             apps/desktop/package-lock.sha256
           if-no-files-found: error
+  cad-audit-runner:
+    name: Offline CAD shared-parser audit runner
+    needs: [frontend-lock, step-fixtures]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-frontend-lock
+          path: apps/desktop
+      - name: Install locked frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-step-fixtures
+          path: artifacts/step-preview
+      - name: Bundle exact application parser for local audit
+        run: node scripts/build_cad_library_audit.mjs artifacts/cad-audit-runner
+      - name: Genuine fixture and rejection tests
+        run: node scripts/test_cad_library_audit_cli.mjs artifacts/cad-audit-runner/cad-audit.mjs artifacts/step-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-cad-audit-runner
+          path: artifacts/cad-audit-runner/
+          if-no-files-found: error
   verify:
     needs: [frontend-lock, step-fixtures]
     name: P2 source and renderer (${{ matrix.os }})

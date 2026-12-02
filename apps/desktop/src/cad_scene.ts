@@ -1,0 +1,67 @@
+// Shared neutral reference geometry for the visible slot and batch WebGL gate.
+import * as THREE from 'three';
+import type {CadReference} from './cad_reference';
+import type {RenderFrame} from './cad_library_audit';
+const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
+export const CAD_BACKGROUND=0xe9eef4;
+export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number};
+export function createCadScene(model:CadReference){
+ const scene=new THREE.Scene(),group=new THREE.Group(),g=model.geometry;
+ const min=new THREE.Vector3().fromArray(g.min),max=new THREE.Vector3().fromArray(g.max),center=min.clone().add(max).multiplyScalar(.5);
+ const scale=1.6/Math.max(...max.clone().sub(min).toArray());
+ group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale);scene.add(group);
+ const geometries:THREE.BufferGeometry[]=[],materials:THREE.Material[]=[];
+ const plane=new THREE.Plane();
+ for(const [i,p] of g.parts.entries()){
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p.positions,3));
+   if(p.indices)geo.setIndex(new THREE.BufferAttribute(p.indices,1));
+   geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();geometries.push(geo);
+   const material=new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.55,metalness:.18,side:THREE.DoubleSide,clippingPlanes:[]});materials.push(material);
+   const mesh=new THREE.Mesh(geo,material);mesh.name=p.name;mesh.matrix.fromArray(p.matrix);mesh.matrixAutoUpdate=false;group.add(mesh);
+ }
+ scene.add(new THREE.HemisphereLight(0xffffff,0x596a84,2.2));
+ const light=new THREE.DirectionalLight(0xffffff,2.8);light.position.set(3,5,6);scene.add(light);
+ const back=new THREE.DirectionalLight(0xb9d9ff,1.5);back.position.set(-4,-2,3);scene.add(back);
+ const camera=new THREE.PerspectiveCamera(36,1,.01,1000),radius=max.clone().sub(min).length()*scale/2;
+ function frame(a:CadCamera,aspect:number){
+   camera.aspect=aspect;
+   const v=THREE.MathUtils.degToRad(camera.fov/2),hf=Math.atan(Math.tan(v)*camera.aspect);
+   const distance=Math.max(radius*1.12/Math.sin(Math.min(v,hf))/a.zoom,radius*1.5);
+   camera.position.set(distance*Math.sin(a.yaw)*Math.cos(a.pitch),distance*Math.sin(a.pitch),distance*Math.cos(a.yaw)*Math.cos(a.pitch));
+   plane.normal.set(a.cutAxis==='x'?1:0,a.cutAxis==='y'?1:0,a.cutAxis==='z'?1:0);
+   plane.constant=a.cutOffset*scale*max.clone().sub(min).getComponent(a.cutAxis==='x'?0:a.cutAxis==='y'?1:2)/200;
+   for(const m of materials){if(m.clippingPlanes?.length!==Number(a.cut)){m.clippingPlanes=a.cut?[plane]:[];m.needsUpdate=true;}}
+   camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+ }
+ return {scene,camera,frame,dispose(){for(const g of geometries)g.dispose();for(const m of materials)m.dispose();scene.clear();}};
+}
+// Actual WebGL render and pixel readback, not human visual review or OEM proof.
+// Use one context/target sequentially across the entire library.
+export function createCadRenderProbe(){
+ const width=256,height=256;
+ const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false});
+ renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.setClearColor(CAD_BACKGROUND);
+ renderer.localClippingEnabled=true;
+ const target=new THREE.WebGLRenderTarget(width,height),pixels=new Uint8Array(width*height*4),background=new Uint8Array(4);
+ function render(model:CadReference):RenderFrame[]{
+   if(renderer.getContext().isContextLost())throw Error('Контекст WebGL потерян');
+   const frame=createCadScene(model);
+   try{
+     const results:RenderFrame[]=[];
+     renderer.setRenderTarget(target);renderer.clear();
+     renderer.readRenderTargetPixels(target,0,0,1,1,background);
+     for(const [yaw,pitch] of [[.85,.45],[2.1,-.35]]){
+       frame.frame({yaw,pitch,zoom:1,cut:false,cutAxis:'x',cutOffset:0},1);
+       renderer.render(frame.scene,frame.camera);
+       renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+       let count=0;
+       for(let i=0;i<pixels.length;i+=4){if(Math.abs(pixels[i]-background[0])>12||Math.abs(pixels[i+1]-background[1])>12||Math.abs(pixels[i+2]-background[2])>12)count++;}
+       const submitted=renderer.info.render.triangles,fraction=count/(width*height);
+       if(renderer.getContext().isContextLost()||submitted<=0||fraction<.01||fraction>.95)throw Error('WebGL: пустой, некорректный или некадрированный ракурс');
+       results.push({yaw,pitch,width,height,foreground_pixels:count,foreground_fraction:fraction,submitted_triangles:submitted});
+     }
+     return results;
+   }finally{renderer.setRenderTarget(null);frame.dispose();}
+ }
+ return {render,dispose(){target.dispose();renderer.dispose();renderer.forceContextLoss();}};
+}

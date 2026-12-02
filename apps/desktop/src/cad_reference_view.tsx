@@ -4,13 +4,15 @@ import {inspectStep,loadReference,referenceMetadata} from './cad_reference';
 import type {CadFile,CadProvenance,CadReference} from './cad_reference';
 import {readCadManifest,checkManifestStep,checkManifestGeometry} from './cad_manifest';
 import type {CadManifest} from './cad_manifest';
-import {cadIndex,collectLocalCad} from './cad_library';
+import {cadIndex,collectLocalCad,verifyLocalCad} from './cad_library';
+import {auditLocalCad} from './cad_library_audit';
+import type {CadLibraryAudit} from './cad_library_audit';
+import {CAD_BACKGROUND,createCadScene,createCadRenderProbe} from './cad_scene';
 import type {LocalCadEntry,LocalCadLibrary} from './cad_library';
 import {nominalRelation} from './cad_library_match';
 import type {CadContext} from './cad_library_match';
 const initial:CadProvenance={source:'',author:'',license:'',accuracy:'unknown',expectedSha:'',localRights:false};
 const accuracyLabels:Record<string,string>={unknown:'Не установлена',envelope:'Упрощённая оболочка',reference:'Справочная модель / сборка'};
-const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
 const msg=(e:unknown)=>e instanceof Error?e.message:String(e);
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:4,useGrouping:false});
 
@@ -23,35 +25,15 @@ function ReferenceMesh({model,slot}:{model:CadReference;slot:'A'|'B'}){
  useEffect(()=>{
    const el=host.current!;let renderer:THREE.WebGLRenderer;
    try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch{setState('error');return;}
-   renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(0xe9eef4);
-   renderer.localClippingEnabled=true;const plane=new THREE.Plane();
+   renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(CAD_BACKGROUND);
+   renderer.localClippingEnabled=true;
    renderer.domElement.setAttribute('aria-label','Геометрия GLB '+slot);el.appendChild(renderer.domElement);
-   const scene=new THREE.Scene(),group=new THREE.Group(),g=model.geometry;
-   const min=new THREE.Vector3().fromArray(g.min),max=new THREE.Vector3().fromArray(g.max),center=min.clone().add(max).multiplyScalar(.5);
-   const scale=1.6/max.clone().sub(min).toArray().reduce((a,b)=>Math.max(a,b),0);
-   group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale);scene.add(group);
-   const geometries:THREE.BufferGeometry[]=[],materials:THREE.Material[]=[];
-   for(const [i,p] of g.parts.entries()){
-     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p.positions,3));
-     if(p.indices)geo.setIndex(new THREE.BufferAttribute(p.indices,1));
-     geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();geometries.push(geo);
-     const material=new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.55,metalness:.18,side:THREE.DoubleSide,clippingPlanes:[]});materials.push(material);
-     const mesh=new THREE.Mesh(geo,material);mesh.name=p.name;mesh.matrix.fromArray(p.matrix);mesh.matrixAutoUpdate=false;group.add(mesh);
-   }
-   scene.add(new THREE.HemisphereLight(0xffffff,0x596a84,2.2));
-   const light=new THREE.DirectionalLight(0xffffff,2.8);light.position.set(3,5,6);scene.add(light);
-   const back=new THREE.DirectionalLight(0xb9d9ff,1.5);back.position.set(-4,-2,3);scene.add(back);
-   const camera=new THREE.PerspectiveCamera(36,1,.01,1000),radius=max.clone().sub(min).length()*scale/2;
+   const scene=createCadScene(model);
    let stopped=false;
    const render=()=>{
      if(stopped||renderer.getContext().isContextLost())return;
-     const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;
-     const v=THREE.MathUtils.degToRad(camera.fov/2),hf=Math.atan(Math.tan(v)*camera.aspect),a=latest.current;
-     const distance=Math.max(radius*1.12/Math.sin(Math.min(v,hf))/a.zoom,radius*1.5);
-     camera.position.set(distance*Math.sin(a.yaw)*Math.cos(a.pitch),distance*Math.sin(a.pitch),distance*Math.cos(a.yaw)*Math.cos(a.pitch));
-     plane.normal.set(a.cutAxis==='x'?1:0,a.cutAxis==='y'?1:0,a.cutAxis==='z'?1:0);plane.constant=a.cutOffset*scale*max.clone().sub(min).getComponent(a.cutAxis==='x'?0:a.cutAxis==='y'?1:2)/200;
-     for(const m of materials){if(m.clippingPlanes?.length!==Number(a.cut)){m.clippingPlanes=a.cut?[plane]:[];m.needsUpdate=true;}}
-     camera.lookAt(0,0,0);camera.updateProjectionMatrix();renderer.render(scene,camera);
+     const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h,false);
+     scene.frame(latest.current,w/h);renderer.render(scene.scene,scene.camera);
    };
    const lost=(e:Event)=>{e.preventDefault();setState('error');};
    const restored=()=>{try{render();setState('ready');}catch{setState('error');}};
@@ -59,7 +41,7 @@ function ReferenceMesh({model,slot}:{model:CadReference;slot:'A'|'B'}){
    const safeDraw=()=>{try{render();}catch{setState('error');}};
    draw.current=safeDraw;const resize=new ResizeObserver(safeDraw);resize.observe(el);
    try{render();setState('ready');}catch{setState('error');}
-   return ()=>{stopped=true;draw.current=null;resize.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.domElement.removeEventListener('webglcontextrestored',restored);for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();scene.clear();};
+   return ()=>{stopped=true;draw.current=null;resize.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.domElement.removeEventListener('webglcontextrestored',restored);scene.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
  },[model,slot]);
  useEffect(()=>{draw.current?.();},[yaw,pitch,zoom,cut,cutAxis,cutOffset]);
  return <><div className="cad-mesh" ref={host} data-testid="cad-mesh" data-state={state}/>{state==='error'&&<p className="notice">WebGL недоступен или потерян контекст; модель не считается визуально проверенной.</p>}
@@ -84,10 +66,7 @@ function ReferenceSlot({slot,download,library,contexts}:{slot:'A'|'B';download:(
    if(!libraryRights||busy)return;
    const seq=++generation.current;setBusy(true);setError('');setModel(null);setStep(null);setManifest(null);setAssociation(null);
    try{
-     const m=entry.manifest,p={...m.provenance,localRights:true};
-     const st=entry.stepFile?await inspectStep(entry.stepFile):null;
-     if(st)checkManifestStep(m,st);
-     const result=await loadReference(entry.glbFile,p,st);checkManifestGeometry(m,result.file,result.geometry,st);
+     const m=entry.manifest,result=await verifyLocalCad(entry,libraryRights),p=result.provenance,st=result.step;
      if(seq===generation.current){
        setP(p);setStep(st);setManifest(m);setModel(result);
        setAssociation({asset_id:entry.registered?.id??null,manifest_sha256:entry.manifestSha,context_label:context.label,report_sha256:context.sha,
@@ -150,15 +129,38 @@ function ReferenceSlot({slot,download,library,contexts}:{slot:'A'|'B';download:(
 }
 export function CadReferenceView({download,contexts}:{download:(name:string,data:string,mime:string)=>void;contexts:CadContext[]}){
  const [library,setLibrary]=useState<LocalCadLibrary>({entries:[],rejected:[]}),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [audit,setAudit]=useState<CadLibraryAudit|null>(null),[auditRights,setAuditRights]=useState(false),[auditBusy,setAuditBusy]=useState(false),[auditProgress,setAuditProgress]=useState(0);
+ const cancelAudit=useRef(false);
  const generation=useRef(0);useEffect(()=>()=>{generation.current++;},[]);
- async function selectFiles(files:File[]){const seq=++generation.current;setBusy(true);setError('');setLibrary({entries:[],rejected:[]});
+ async function selectFiles(files:File[]){const seq=++generation.current;setBusy(true);setError('');setLibrary({entries:[],rejected:[]});setAudit(null);setAuditRights(false);
    try{const result=await collectLocalCad(files);if(seq===generation.current)setLibrary(result);}
    catch(e){if(seq===generation.current)setError(msg(e));}
    finally{if(seq===generation.current)setBusy(false);}
  }
+ async function runAudit(){
+   if(!auditRights||auditBusy||busy)return;
+   const seq=++generation.current;cancelAudit.current=false;setAuditBusy(true);setAudit(null);setAuditProgress(0);setError('');
+   let probe:ReturnType<typeof createCadRenderProbe>|null=null,probeError='';
+   try{probe=createCadRenderProbe();}catch(e){probeError=msg(e);}
+   try{
+     const result=await auditLocalCad(library,{localRights:auditRights,render:probe?probe.render:()=>{throw Error('WebGL недоступен: '+probeError)},
+       shouldContinue:()=>seq===generation.current&&!cancelAudit.current,progress:n=>{if(seq===generation.current)setAuditProgress(n);}});
+     if(seq===generation.current)setAudit(result);
+   }catch(e){if(seq===generation.current)setError(msg(e));}
+   finally{probe?.dispose();if(seq===generation.current)setAuditBusy(false);}
+ }
  return <div data-testid="cad-reference-view"><section className="panel"><h2>Локальный CAD-предпросмотр</h2><p className="notice">Отдельные справочные модели A/B не меняют расчёт, паспорта, каталог, монтаж и свободный объём. Это не CFD и не точная OEM-модель. Измеряются только габариты загруженной треугольной геометрии. Никаких внешних файлов, запросов или загрузки на сервер.</p><p className="muted">Файлы остаются у пользователя; просмотр и сведения хранятся только в открытом разделе. Экспорт JSON не содержит геометрию. При выходе из раздела предпросмотр сбрасывается. Оригинальные STEP/GLB не изменяются.</p></section><section className="panel" data-testid="cad-library"><h2>Локальная библиотека CAD · {cadIndex.length} записей реестра</h2><p>Распакуйте переданный CAD ZIP. Выберите папку models или все файлы отдельной группы. Геометрия не входит в установщик. Приёмка файлов при открытии, без сетевых запросов.</p>
- <div className="actions"><label className="filebutton">Выбрать папку моделей<input type="file" aria-label="Выбрать папку CAD" ref={el=>{el?.setAttribute('webkitdirectory','')}} multiple disabled={busy} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void selectFiles(files)}}/></label><label className="filebutton">Выбрать файлы группы<input type="file" aria-label="Файлы библиотеки CAD" multiple accept=".json,.step,.stp,.glb" disabled={busy} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void selectFiles(files)}}/></label></div>
+ <div className="actions"><label className="filebutton">Выбрать папку моделей<input type="file" aria-label="Выбрать папку CAD" ref={el=>{el?.setAttribute('webkitdirectory','')}} multiple disabled={busy||auditBusy} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void selectFiles(files)}}/></label><label className="filebutton">Выбрать файлы группы<input type="file" aria-label="Файлы библиотеки CAD" multiple accept=".json,.step,.stp,.glb" disabled={busy||auditBusy} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)void selectFiles(files)}}/></label></div>
  <p data-testid="cad-library-count">Комплектов файлов: {library.entries.length} · из реестра: {library.entries.filter(e=>!!e.registered).length}</p>{busy&&<p role="status">Чтение локальных метаданных…</p>}{error&&<p role="alert" className="notice">{error}</p>}{library.rejected.length>0&&<details data-testid="cad-library-rejected"><summary>Отклонено: {library.rejected.length}</summary><ul>{library.rejected.map((e,i)=><li key={i}>{e}</li>)}</ul></details>}
+ {library.entries.length>0&&<div className="note" data-testid="cad-batch-audit"><h3>Контроль всех файлов и WebGL</h3><p>Проверка по очереди: исходные файлы, SHA-256, границы, количество элементов и два реально отрисованных ракурса 256×256. Не экспертная визуальная или юридическая приёмка.</p>
+ <label className="confirm"><input type="checkbox" aria-label="Право проверки всей CAD-библиотеки" checked={auditRights} disabled={auditBusy||busy} onChange={e=>setAuditRights(e.target.checked)}/>Подтверждаю право локальной проверки всех выбранных файлов</label>
+ <div className="actions"><button type="button" disabled={!auditRights||busy||auditBusy} onClick={()=>void runAudit()}>Проверить библиотеку</button>{auditBusy&&<button type="button" onClick={()=>{cancelAudit.current=true}}>Остановить после текущей модели</button>}{audit&&<button type="button" onClick={()=>download('tribolab-cad-library-audit.json',JSON.stringify(audit,null,2),'application/json')}>Экспорт проверки CAD</button>}</div>
+ {auditBusy&&<p role="status">Проверено: {auditProgress} / {library.entries.length}</p>}
+ {audit&&<div data-testid="cad-audit-result"><p data-testid="cad-audit-summary">Геометрия: {audit.geometry_pass}/{audit.filesets} · WebGL: {audit.render_pass}/{audit.filesets}</p><p data-testid="cad-audit-registered">Реестр: геометрия {audit.registered_geometry_pass}/{audit.registered_expected} · WebGL {audit.registered_render_pass}/{audit.registered_expected}</p>
+ {!audit.complete&&<p className="notice">Проверка прервана; непроверенные файлы не засчитаны.</p>}
+ {audit.missing_or_failed_registered_ids.length>0&&<p className="muted">Непроверенных или отклонённых записей реестра: {audit.missing_or_failed_registered_ids.length}</p>}
+ <details><summary>Результаты по моделям ({audit.rows.length})</summary><div className="tablewrap"><table><thead><tr><th>Файл / запись</th><th>Геометрия</th><th>Два ракурса WebGL</th><th>Причина</th></tr></thead><tbody>{audit.rows.map(row=><tr key={row.manifest} data-testid="cad-audit-row"><td>{row.manifest}</td><td>{row.geometry_status==='pass'?'PASS':'FAIL'}</td><td>{row.render_status==='pass'?'PASS':row.render_status==='fail'?'FAIL':'Не проверено'}</td><td>{row.error??'—'}</td></tr>)}</tbody></table></div></details><p className="muted">Результаты не переносятся в расчёт или паспорт. Право просмотра каждой отдельной модели подтверждается отдельно.</p></div>}
+ </div>}
  <details><summary>Все справочные модели ({cadIndex.length})</summary><div className="tablewrap"><table><thead><tr><th>Модель</th><th>Класс</th><th>Автор / лицензия</th></tr></thead><tbody>{cadIndex.map(row=><tr data-testid="cad-index-row" key={row.id}><td>{row.title}</td><td>{row.kind==='envelope'||row.kind==='housing'?'Габаритная':'Справочная'}</td><td>{row.author} · {row.license}</td></tr>)}</tbody></table></div></details></section>
  <div className="two cad-pair"><ReferenceSlot slot="A" download={download} library={library} contexts={contexts}/><ReferenceSlot slot="B" download={download} library={library} contexts={contexts}/></div></div>;
 }

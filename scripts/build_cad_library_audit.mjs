@@ -1,0 +1,10 @@
+import {build} from '../apps/desktop/node_modules/esbuild/lib/main.js';
+import {mkdir,copyFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {execFileSync} from 'node:child_process';
+const root=resolve(import.meta.dirname,'..'),out=resolve(process.argv[2]||'artifacts/cad-audit-runner');
+const sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+await mkdir(out,{recursive:true});
+await build({entryPoints:[resolve(root,'scripts/cad_library_audit_cli.ts')],outfile:resolve(out,'cad-audit.mjs'),bundle:true,format:'esm',platform:'node',target:'node22',treeShaking:true,legalComments:'eof',define:{__TRIBOLAB_SOURCE_SHA__:JSON.stringify(sha)},logLevel:'info'});
+await copyFile(resolve(root,'apps/desktop/node_modules/three/LICENSE'),resolve(out,'THREE_LICENSE.txt'));
+await writeFile(resolve(out,'README.txt'),'TriboLab 3D local CAD geometry verification only.\nSource commit: '+sha+'\nNode.js 22: node cad-audit.mjs MODELS_DIR OUTPUT.json --confirm-local-rights --require-full-registry\nNo WebGL/human/physical/legal acceptance. Only run with local rights. Original models are not bundled. Output is exclusive-create, never overwrites files.\n');
