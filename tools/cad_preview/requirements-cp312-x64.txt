@@ -1,0 +1,6 @@
+# Isolated optional CAD converter only. Not application runtime or installer.
+# PyPI file details, 2025-01-29, CPython 3.12 x64 Windows/Linux:
+# https://pypi.org/project/cadquery-ocp-novtk/7.8.1.1.post1/#files
+cadquery-ocp-novtk==7.8.1.1.post1 \
+    --hash=sha256:72b1266c881b53116fd075c62084b0bcf90694fc43c4b1958a34b4006d3019cf \
+    --hash=sha256:e38588360db511a56562ab6374e1406dd395669db05b2d828f359549b1ffbe19
