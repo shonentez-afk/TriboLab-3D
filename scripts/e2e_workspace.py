@@ -73,7 +73,11 @@ def assert_visual_fit(page,illustration,canvas,output,name,narrow=False):
 def work_tab(page,id):
     tab=page.locator('[data-work-tab="'+id+'"]')
     if not tab.count():
-        page.get_by_test_id('continue-calculation').click()
+        # Home distinguishes resuming the editable draft from returning to
+        # the already opened immutable passport. Keep the latter for QA.
+        passport=page.get_by_role('button',name='К открытому паспорту',exact=True)
+        if passport.is_visible():passport.click()
+        else:page.get_by_test_id('continue-calculation').click()
     tab.click()
 
 def work_secondary(page,id):
@@ -1011,7 +1015,9 @@ def scenario(page,output):
         if id in ('node','grease','calc','compare'):
             tab=page.locator('[data-work-tab="'+id+'"]')
             if not tab.count():
-                page.get_by_test_id('continue-calculation').click()
+                passport=page.get_by_role('button',name='К открытому паспорту',exact=True)
+                if passport.is_visible():passport.click()
+                else:page.get_by_test_id('continue-calculation').click()
             tab.press('Enter') if width<=520 else tab.click()
             expect(tab).to_have_attribute('aria-current','page')
             return
@@ -1044,6 +1050,7 @@ def scenario(page,output):
                 expect(page.get_by_test_id('scenario-result-A')).to_be_visible()
                 expect(page.get_by_test_id('scenario-result-B')).to_be_visible()
             if id=='compare':
+                expect(page.get_by_test_id('comparison-sha')).to_have_text(interval_report['sha256'])
                 expect(page.get_by_test_id('comparison-workspace').get_by_test_id('compatible-row')).to_have_count(2)
             metrics=page.evaluate("""() => {
               const root=document.documentElement, main=document.querySelector('main');

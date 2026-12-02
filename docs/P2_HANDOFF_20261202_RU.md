@@ -1,5 +1,9 @@
 # P2 — замечания к UX-7 и новая приёмка (02.12.2026)
 
+## H1-R1 — исправление маршрута приёмки
+
+Actions 46808184048: lock PASS; Ubuntu/Windows source FAIL in final populated layout matrix at compatible-row expected 2, actual 0. Previous arithmetic and result viewport assertions reached/passed. Root cause: test's transition Home -> continue calculation intentionally restored the independent editable draft and closed the historical report. Use existing explicit “К открытому паспорту” when matrix intends to retain that passport. Add exact original SHA assertion for every comparison page; preserve compatible-row assertion and separate draft recovery regression. Main button accurately labels resuming editable draft when historical report is open. No change to calculation results, no weakened assertion. Repeat full CI before H2 branch integration.
+
 ## CI H1 — точка передачи 02.12.2026
 
 Код `c1deda7452c7404fd743248942109a18c0a9f505`, [Actions 46808184048](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46808184048) — при фиксации: Frontend dependency lock verification: success; P2 source and renderer (ubuntu-24.04): in_progress; P2 source and renderer (windows-latest): in_progress; Tauri WebView2 Windows x64: in_progress. Полный PASS H1 ещё не подтверждён; проверять фактические job logs, quick-result screenshot и новую матрицу viewport, исправлять отказ без ослабления gate. Следующие проходы H2–H5 и 14 критериев подробно в [P2_HANDOFF_20261202_RU.md](P2_HANDOFF_20261202_RU.md). Четыре рабочие вкладки уже внесены, но полноценный focused single-method editor, явное независимое сравнение, точные OEM-комплекты, интегрированный STEP/GLB viewer и точный dependency contract ещё не завершены. Не считать P2 принятым. В H1 список недавних паспортов информационный, открытие через существующий архив; требуется дальнейшая UX-проверка удобства, сохранения scroll/filter и поиска.
