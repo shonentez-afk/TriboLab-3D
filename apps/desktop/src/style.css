@@ -89,3 +89,8 @@
   .comparison-table td[data-column=source]{grid-column:auto}
   .comparison-table td[data-column=value]{padding-top:7px;padding-bottom:10px}
 }
+
+/* H5b: the same four work tabs remain reachable from long forms. */
+.work-tabs{position:sticky;top:0;z-index:8;box-shadow:0 2px 6px #21324713}
+@media(min-width:521px){main [data-focused-editor],main #results,main .quick-result{scroll-margin-top:68px}}
+@media(max-width:520px){main [data-focused-editor],main #results,main .quick-result{scroll-margin-top:100px}}
