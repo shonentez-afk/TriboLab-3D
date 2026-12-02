@@ -49,13 +49,44 @@ function shared(input:CalcInput){const {methods,...rest}=input;return rest;}
 const contextLabels:Record<string,string>={bearing:'Подшипник / исполнение / источник',assembly:'Корпус / маршруты / полости / источник',grease:'Материал / свойства / источник',rpm:'Обороты',temperature_c:'Температура',same_grease:'Исходная смазка',grease_compatible:'Совместимость материала'};
 type ContextMatch={state:'current'|'arithmetic'|'stale';reason:string};
 function validRpm(v:unknown){return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e7;}
-function auditedRpmIndependence(e:ComparisonEvidence,id:string){
+function auditedArithmeticPilot(e:ComparisonEvidence,id:string){
  const pilot=contracts.pilots[id as keyof typeof contracts.pilots];
  const r=e.report.results.find(x=>x.method_id===id);
  return !!pilot&&contracts.report_revision===e.report.revision&&e.method.id===id&&
   e.method.revision===pilot.revision&&e.method.kind===pilot.kind&&e.method.review===pilot.review&&
   contracts.rpm_audit.categories.not_read.includes(id)&&sameValue(e.method.needs,pilot.needs)&&sameValue(pilot.ignored,['rpm'])&&
   !!r&&r.status==='conditional'&&r.value!==null&&Number.isFinite(r.value);
+}
+function finiteBetween(v:unknown,lo:number,hi:number):v is number{
+ return typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
+}
+function inKnownMaterialRange(input:CalcInput){
+ const lo=input.grease.t_min,hi=input.grease.t_max;
+ return finiteBetween(lo,-100,500)&&finiteBetween(hi,-100,500)&&lo<=hi&&finiteBetween(input.temperature_c,lo,hi);
+}
+const greaseLabels:Record<string,string>={name:'наименование',nlgi:'NLGI',penetration:'пенетрация',penetration_min:'нижняя граница пенетрации',penetration_max:'верхняя граница пенетрации',penetration_standard:'стандарт пенетрации',density:'плотность',base_oil:'базовое масло',thickener:'загуститель',nu40:'вязкость ν40',nu100:'вязкость ν100',t_min:'нижняя температурная граница',t_max:'верхняя температурная граница',reference:'TDS / источник'};
+function materialReason(before:CalcInput,after:CalcInput,id:string){
+ const a=before.grease as unknown as Record<string,unknown>,b=after.grease as unknown as Record<string,unknown>;
+ const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!sameValue(a[k],b[k])||Object.hasOwn(a,k)!==Object.hasOwn(b,k));
+ const parts=keys.map(k=>greaseLabels[k]??k);
+ const d=contracts.material_audit.density_categories;
+ if(keys.includes('density')){
+   if(d.required_scalar.includes(id))parts.push('плотность входит в расчёт');
+   else if(d.required_guard.includes(id))parts.push('плотность ограничивает область формулы');
+   else if(d.optional_mass_equivalent.includes(id))parts.push('плотность меняет массовый эквивалент');
+   else parts.push('требуется повторная сверка материала, даже при неизменной формуле');
+ }
+ if(keys.includes('base_oil')&&contracts.material_audit.hot_mineral_guard.includes(id))parts.push('выше 70 °C проверяется минеральное базовое масло');
+ return 'Материал / свойства / источник: '+(parts.join(', ')||'изменена карточка');
+}
+function temperatureReason(input:CalcInput,id:string){
+ const t=input.temperature_c,lo=input.grease.t_min,hi=input.grease.t_max,c=contracts.temperature_audit.categories;
+ if(!finiteBetween(t,-100,500))return 'Температура: отсутствует или вне диапазона входных данных';
+ if((lo!==null&&t<lo)||(hi!==null&&t>hi))return 'Температура: вне указанного диапазона смазки';
+ if(c.scalar.includes(id))return 'Температура: входит в арифметику или температурные ограничения методики';
+ if(c.method_guard.includes(id))return 'Температура: дополнительное ограничение методики';
+ if(c.manual_housing_temperature.includes(id))return 'Температура: диапазон материала и отдельная проверка температуры / поправки корпуса';
+ return 'Температура: диапазон материала и применимость исходных условий'+(!inKnownMaterialRange(input)?' (полный диапазон не подтверждён)':'');
 }
 // A reviewed exception preserves only the arithmetic of the original
 // passport, not an engineering approval or a newly valid full passport.
@@ -73,9 +104,13 @@ function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMat
  }
  const before=shared(e.report.input) as Record<string,unknown>,after=shared(input) as Record<string,unknown>;
  const changed=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>!sameValue(before[k],after[k])||Object.hasOwn(before,k)!==Object.hasOwn(after,k));
- const onlyRpm=!reasons.length&&changed.length===1&&changed[0]==='rpm'&&validRpm(before.rpm)&&validRpm(after.rpm)&&auditedRpmIndependence(e,id);
+ const onlyRpm=!reasons.length&&changed.length===1&&changed[0]==='rpm'&&validRpm(before.rpm)&&validRpm(after.rpm)&&auditedArithmeticPilot(e,id);
  if(onlyRpm)return {state:'arithmetic',reason:'Обороты не входят в проверенную арифметику этой карточки. Показано прежнее значение при неизменных собственных параметрах. Их применимость к новому режиму не подтверждена. Паспорт не обновлён; не производственная норма.'};
- if(changed.length)reasons.push(...changed.map(k=>contextLabels[k]??k));
+ const onlyTemperature=!reasons.length&&changed.length===1&&changed[0]==='temperature_c'&&
+   contracts.temperature_audit.bounded_old_arithmetic.includes(id)&&auditedArithmeticPilot(e,id)&&
+   inKnownMaterialRange(e.report.input)&&inKnownMaterialRange(input);
+ if(onlyTemperature)return {state:'arithmetic',reason:'Температура изменилась внутри указанного диапазона материала; в проверенную арифметику этой карточки она не входит. Показано прежнее значение. Применимость исходных параметров к новому режиму не подтверждена. Паспорт не обновлён; не производственная норма.'};
+ if(changed.length)reasons.push(...changed.map(k=>k==='grease'?materialReason(e.report.input,input,id):k==='temperature_c'?temperatureReason(input,id):contextLabels[k]??k));
  return reasons.length?{state:'stale',reason:reasons.join('; ')}:{state:'current',reason:'Последний ответ ядра для неизменённых условий.'};
 }
 export function collectComparison(cache:ComparisonCache,report:Report,methods:Method[]):ComparisonCache{
@@ -88,7 +123,8 @@ export function collectComparison(cache:ComparisonCache,report:Report,methods:Me
 }
 // Conservative fallback for all non-audited methods and all other fields.
 // Only explicitly audited arithmetic cards can retain their old
-// scalar after a valid RPM-only edit, never as a new passport.
+// scalar after a valid audited RPM-only or bounded temperature-only edit,
+// never as a new passport.
 export function invalidateComparison(cache:ComparisonCache,input:CalcInput):ComparisonCache{
  let next=cache;
  for(const [id,e] of Object.entries(cache)){
