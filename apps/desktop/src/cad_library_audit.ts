@@ -2,7 +2,7 @@
 import {cadIndex,verifyLocalCad} from './cad_library';
 import type {LocalCadLibrary} from './cad_library';
 import type {CadReference} from './cad_reference';
-export type RenderFrame={yaw:number;pitch:number;width:number;height:number;foreground_pixels:number;foreground_fraction:number;submitted_triangles:number};
+export type RenderFrame={yaw:number;pitch:number;width:number;height:number;foreground_pixels:number;foreground_fraction:number;submitted_triangles:number;baseline_rgba:number[];baseline_uniform:true};
 export type CadAuditRow={asset_id:string|null;manifest:string;manifest_sha256:string;author:string;license:string;accuracy:string;
  glb_sha256:string;step_sha256:string|null;geometry_status:'pass'|'fail';render_status:'pass'|'fail'|'not_run';
  bounds_mm:number[]|null;parts:number|null;vertices:number|null;triangles:number|null;frames:RenderFrame[];error:string|null};

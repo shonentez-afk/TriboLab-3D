@@ -1758,15 +1758,18 @@ def scenario(page,output):
         expect(batch.get_by_role('button',name='Проверить библиотеку',exact=True)).to_be_disabled()
         batch.get_by_label('Право проверки всей CAD-библиотеки',exact=True).check()
         batch.get_by_role('button',name='Проверить библиотеку',exact=True).click()
-        expect(batch.get_by_test_id('cad-audit-summary')).to_have_text('Геометрия: 2/2 · WebGL: 2/2')
+        expect(batch.get_by_test_id('cad-audit-summary')).to_be_visible()
         expect(batch.get_by_test_id('cad-audit-registered')).to_have_text('Реестр: геометрия 0/23 · WebGL 0/23')
         batch.get_by_text('Результаты по моделям (2)',exact=True).click()
         expect(batch.get_by_test_id('cad-audit-row')).to_have_count(2)
+        # Preserve evidence even when a GPU readback assertion fails.
         with page.expect_download() as e:batch.get_by_role('button',name='Экспорт проверки CAD',exact=True).click()
         e.value.save_as(str(output/'h4c3b-library-audit.json'));audit=json.loads((output/'h4c3b-library-audit.json').read_text(encoding='utf-8'))
+        print('H4c3b batch WebGL: '+json.dumps(audit['rows'],ensure_ascii=True),flush=True)
+        expect(batch.get_by_test_id('cad-audit-summary')).to_have_text('Геометрия: 2/2 · WebGL: 2/2')
         assert audit['geometry_pass']==audit['render_pass']==2 and audit['registered_render_pass']==0
         assert audit['complete'] and not audit['full_registry_render_pass'] and not audit['human_visual_review'] and not audit['production_approved']
-        assert all(len(row['frames'])==2 and all(.01<=f['foreground_fraction']<=.95 and f['submitted_triangles']>0 for f in row['frames']) for row in audit['rows'])
+        assert all(len(row['frames'])==2 and all(.01<=f['foreground_fraction']<=.95 and f['submitted_triangles']>0 and f['baseline_uniform'] is True and len(f['baseline_rgba'])==4 for f in row['frames']) for row in audit['rows'])
         expect(a.get_by_label('Право просмотра библиотеки A',exact=True)).not_to_be_checked()
         expect(b.get_by_label('Право просмотра библиотеки B',exact=True)).not_to_be_checked()
         expect(a.locator('canvas')).to_have_count(0)

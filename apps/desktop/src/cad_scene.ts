@@ -42,23 +42,32 @@ export function createCadRenderProbe(){
  const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false});
  renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.setClearColor(CAD_BACKGROUND);
  renderer.localClippingEnabled=true;
- const target=new THREE.WebGLRenderTarget(width,height),pixels=new Uint8Array(width*height*4),background=new Uint8Array(4);
+ const target=new THREE.WebGLRenderTarget(width,height),pixels=new Uint8Array(width*height*4),background=new Uint8Array(width*height*4);
+ // Render an empty scene with the same target/camera/colour pipeline.
+ // A raw clear before the first render can use a prior output colour-space
+ // state, especially on the first render target of a fresh renderer.
+ const empty=new THREE.Scene();
  function render(model:CadReference):RenderFrame[]{
    if(renderer.getContext().isContextLost())throw Error('Контекст WebGL потерян');
    const frame=createCadScene(model);
    try{
      const results:RenderFrame[]=[];
-     renderer.setRenderTarget(target);renderer.clear();
-     renderer.readRenderTargetPixels(target,0,0,1,1,background);
+     renderer.setRenderTarget(target);
      for(const [yaw,pitch] of [[.85,.45],[2.1,-.35]]){
        frame.frame({yaw,pitch,zoom:1,cut:false,cutAxis:'x',cutOffset:0},1);
+       renderer.render(empty,frame.camera);
+       renderer.readRenderTargetPixels(target,0,0,width,height,background);
+       // The baseline itself must be a uniform empty frame; fail closed if
+       // the GPU is lost or readback does not represent the clear scene.
+       const baselineUniform=background.every((v,i)=>v===background[i%4]);
+       if(renderer.getContext().isContextLost()||!baselineUniform||renderer.info.render.triangles!==0)throw Error('WebGL: некорректный контрольный кадр без геометрии');
        renderer.render(frame.scene,frame.camera);
        renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
        let count=0;
-       for(let i=0;i<pixels.length;i+=4){if(Math.abs(pixels[i]-background[0])>12||Math.abs(pixels[i+1]-background[1])>12||Math.abs(pixels[i+2]-background[2])>12)count++;}
+       for(let i=0;i<pixels.length;i+=4){if(Math.abs(pixels[i]-background[i])>12||Math.abs(pixels[i+1]-background[i+1])>12||Math.abs(pixels[i+2]-background[i+2])>12)count++;}
        const submitted=renderer.info.render.triangles,fraction=count/(width*height);
-       if(renderer.getContext().isContextLost()||submitted<=0||fraction<.01||fraction>.95)throw Error('WebGL: пустой, некорректный или некадрированный ракурс');
-       results.push({yaw,pitch,width,height,foreground_pixels:count,foreground_fraction:fraction,submitted_triangles:submitted});
+       if(renderer.getContext().isContextLost()||submitted<=0||fraction<.01||fraction>.95)throw Error('WebGL: пустой, некорректный или некадрированный ракурс (yaw='+yaw+', pitch='+pitch+', triangles='+submitted+', foreground='+count+'/'+(width*height)+', baseline='+Array.from(background.subarray(0,4)).join(',')+', corner='+Array.from(pixels.subarray(0,4)).join(',')+')');
+       results.push({yaw,pitch,width,height,foreground_pixels:count,foreground_fraction:fraction,submitted_triangles:submitted,baseline_rgba:Array.from(background.subarray(0,4)),baseline_uniform:true});
      }
      return results;
    }finally{renderer.setRenderTarget(null);frame.dispose();}
