@@ -85,7 +85,7 @@ function bearingReason(before:CalcInput,after:CalcInput,id:string){
  const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!sameValue(a[k],b[k])||Object.hasOwn(a,k)!==Object.hasOwn(b,k));
  const parts=keys.map(k=>{
    const label=k==='width_mm'?'ширина '+String(after.bearing.width_kind):bearingLabels[k]??k;
-   const groups=contracts.bearing_audit.dimensions[k as keyof typeof contracts.bearing_audit.dimensions];
+   const groups:Record<'scalar'|'trace_or_branch'|'guard'|'planning'|'not_read'|'blocked',string[]>|undefined=contracts.bearing_audit.dimensions[k as keyof typeof contracts.bearing_audit.dimensions];
    if(!groups)return label;
    if(groups.scalar.includes(id))return label+' (входит в число)';
    if(groups.trace_or_branch.includes(id))return label+' (трасса / область расчёта)';
