@@ -1,5 +1,10 @@
 # План закрытия P2 — крупные функциональные проходы
 
+## 02.12.2026 — финальный автоматический gate R1 PASS / physical OPEN
+
+Точный R1 `10105653a783e3a325d8e91a4ab2aca76baf2cb4`, [Actions 46926000473](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46926000473) 6/6 SUCCESS. 1126 pytest, 61 native checks, 52 viewport checks; installer и native evidence независимо сверены. Результат SKF/входы, сравнение, B46→50 и неизменный паспорт, A/B PASS. [Финальная запись](P2_FINAL_FIX_RU.md), [точный физический кандидат и протокол](PHYSICAL_ACCEPTANCE_RU.md). Следующий шаг — аппаратная приёмка, не начинать P3 и не менять main. Оставшиеся физические/инженерные/legal gates явно OPEN. Ниже хронология старых проходов.
+
+
 ## 02.12.2026 — H1-R1 source PASS / H2 candidate
 
 До прохода HEAD 14d0bca57cfc0a59657e824d4f51c2e3704d1e73. H1 original Actions 46808184048 source Ubuntu/Windows failed at final populated matrix: Home -> Continue intentionally restored editable draft, leaving historical comparison empty. H1-R1 code `829c19cee72f4a03f2614690d57f5c842d0f7284` fixes explicit return to opened historical passport in test, labels main button accurately, adds exact historical SHA assertion, preserves two compatible rows and prior independent draft assertions. [Actions 46808653481](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46808653481) at handoff: Frontend dependency lock verification: success; P2 source and renderer (windows-latest): success; Tauri WebView2 Windows x64: in_progress; P2 source and renderer (ubuntu-24.04): success. Both source artifacts downloaded, SHA-256 and CRC independently verified, 391/391 pytest (0 failures/errors/skips), 41 P2 checks + 14 BL1 each, 52 populated viewport checks, page_errors=[].
