@@ -140,6 +140,32 @@ def mounted205_rows():
                        dict(A=27,A1=13,A2=35.7,B=34,e=16,H=130,J=99,L=68,N=16,S=14.3),
                        'https://eshop.ntn-snr.com/en/product/UCFL205-SNR/UCFL-205')]
 
+def fag_snv160():
+    # Historic exact combination: manufacturer's TraceParts selector row 18.
+    # Confirm the complete housing designation against its own data sheet,
+    # not merely the SNV160 family dimensions.
+    h='SNV160-F-L'; designation='22218-E1-K'
+    tpi='https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_175_de_en.pdf'
+    tpi183='https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi183_de_en.pdf#page=18'
+    sheet='https://uk.misumi-ec.com/pdf/ds/FAG1/FAG1_F4045550042_EN.pdf#page=1'
+    exact='https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/catalogue_1/downloads_6/prs.pdf#page=80'
+    trace='https://www.traceparts.com/en/product/schaeffler-technologies-ag-co-kg-plummer-block-housings-snv-222e1k-h-tsv-main-dimensions-to-din-736din737-split-for-spherical-roller-bearings-with-tapered-bore-and-adapter-sleeve-with-labyrinth-seals-for-grease-and-oil-lubrication?CatalogPath=TRACEPARTS%3ATP01002002003004&Product=33-26042019-107859'
+    b=Bearing(designation=designation,family='spherical',bore_mm=90,outer_mm=160,width_mm=40,
+              construction='open',reference=f'FAG {designation}; 90/160/40 mm; TPI 183 p.16, E1-K tapered variant; {tpi183}; exact historic designation/dimensions cross-check: {exact}')
+    return dict(id='fag-snv160-22218-h318-tsv',manufacturer='FAG',designation=h+' + '+designation+' + H318 + TSV518',
+                housing=h,family='split',bearing=b.model_dump(mode='json'),shaft_mm=80,
+                seat='Tapered bore 1:12; H318 metric adapter sleeve',adapter='H318',
+                locating_ring='FRM160/12.5',ring_count=2,seals=['TSV518'],end_cover='DKV160',
+                dimensions_mm=dict(D=160,a=345,b=100,c=35,g=145,h=100,m=290,h1=201,u=22,v=27,g3=15),
+                source_level='text_reviewed',edition='FAG TPI 175 pp.46-47; TPI 183 p.16; 2021 exact housing sheet',
+                sources=[dict(url=tpi+'#page=48',locator='Printed pp.46-47, PDF pp.48-49; both pages visually reviewed; 80 mm, 22218K, H318, FRM160/12.5, TSV518; DKV160 alternative end cover'),
+                         dict(url=sheet,locator='Schaeffler branded datasheet 02.06.2021, ID 0625466350000; exact SNV160-F-L dimensions; indexed text, screenshot unavailable'),
+                         dict(url=tpi183,locator='Printed p.16, PDF p.18; visual review of E1 and E1-K boundary dimensions and tapered variant footnote'),
+                         dict(url=exact,locator='2014-07 catalogue price list, PDF p.80: exact 22218-E1-K boundary dimensions; corroboration only, not a design source'),
+                         dict(url=trace,locator='Manufacturer CAD selector row 18 exact assembly; not downloaded or licensed for bundling')],
+                seal_note='TSV518 is the documented assembly variant. Two FRM rings only for locating support. DKV160 is an alternative accessory, not included or installed by assumption. Do not mix with SES or H318X302.',
+                geometry_note='Exact CAD not bundled. G1 illustration only; free grease space unknown.',checked='2026-12-02')
+
 def make_assembly(row):
     # Text snapshot in the existing immutable report/assembly reference
     # contract. Preserve complete row provenance without changing old hashes.
@@ -155,6 +181,6 @@ def make_assembly(row):
     return Assembly(family=row['family'],designation=row['housing'],origin='unknown',reference=reference).model_dump(mode='json')
 
 def node_kits():
-    rows=[uc(),snl('22228 CCK/W33',68,'H 3128','FRB 15/250'),snl('23228 CCK/W33',88,'H 2328','FRB 5/250'),snl520(False),snl520(True),snl518(),*mounted205_rows()]
+    rows=[uc(),snl('22228 CCK/W33',68,'H 3128','FRB 15/250'),snl('23228 CCK/W33',88,'H 2328','FRB 5/250'),snl520(False),snl520(True),snl518(),*mounted205_rows(),fag_snv160()]
     for r in rows:r['draft']=make_assembly(r)
     return deepcopy(rows)

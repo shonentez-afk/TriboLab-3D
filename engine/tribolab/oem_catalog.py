@@ -41,5 +41,19 @@ RECORDS=(
            290,114,170,550,235,344,470,60,1300,2000,'SNL 532',1300,2000,None),
 )
 
+def ses518_reference():
+    # No SKF-shaped fill values or guessed port geometry. Exact isolated
+    # dimensions from the two facing manufacturer table pages.
+    url='https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_247_de_en.pdf#page=40'
+    return dict(manufacturer='FAG',designation='SES518-615-L',family='split',
+                checked='2026-12-02',source_url=url,source_locator='Schaeffler TPI 247 pp.40-41, both visually reviewed',
+                review='manufacturer_pdf_page_reviewed',
+                dimensions_mm=dict(seat_diameter=160,seat_width=65,center_height=100,
+                                   overall_length=345,overall_width=140,overall_height=194,
+                                   bolt_centres=290,base_width=100,foot_height=35,slot_width=22,slot_length=28),
+                relube_thread=None,included_fitting=None,catalog_escape_hole=None,fill=None,historical=None,context=None,
+                applicability='Exact housing dimensions only. No full installed assembly, fill quantity, route or volume is approved. Do not substitute SNV160-F-L or SNL 518-615 merely by seat diameter.',
+                draft=dict(family='split',designation='SES518-615-L',origin='unknown',reference=url+' ; exact housing dimensions only, installation unconfirmed.'))
+
 def housing_references():
-    return deepcopy(list(RECORDS))
+    return deepcopy([*RECORDS,ses518_reference()])

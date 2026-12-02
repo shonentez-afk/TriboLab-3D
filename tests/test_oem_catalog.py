@@ -1,10 +1,12 @@
+import hashlib
+from tribolab.protocol import canonical
 from tribolab.oem_catalog import housing_references
 from tribolab.assembly import Assembly
 from tribolab.engineering_store import EngineeringStore,SaveCatalog
 from tribolab.desktop import DesktopService
 
 def test_exact_oem_reference_values_not_inferred():
-    rows=housing_references()
+    rows=housing_references()[:4]
     assert [r['designation'] for r in rows]==['SNL 512-610 VU','SNL 513-611','SNL 511-609','SNL 532']
     assert [(r['dimensions_mm']['seat_diameter'],r['dimensions_mm']['seat_width']) for r in rows]==[(110,48),(120,51),(100,44),(290,114)]
     assert [(r['fill']['housing_fraction_20'],r['fill']['housing_fraction_40']) for r in rows]==[(80,135),(100,160),(55,90),(1300,2000)]
@@ -34,3 +36,18 @@ def test_reference_inventory_is_read_only_and_not_backup(tmp_path):
     out=svc.dispatch('catalog.export',{})
     assert len(out['items'])==1 and out['items'][0]['data']['bearing_ref'] is None
     assert out['items'][0]['data']['ports']=={}
+
+def test_fag_ses_is_dimension_only_not_fill_or_compatibility(tmp_path):
+    svc=DesktopService(tmp_path)
+    rows=svc.dispatch('catalog.list',{})['oem_housings']
+    assert len(rows)==len({(r['manufacturer'],r['designation']) for r in rows})==5
+    assert hashlib.sha256(canonical(rows[:4])).hexdigest()=="78e5c29b3f5159adb036e3c07e2fb1d986d66da4c3fe6a30c1cd3b6bf49898cf"
+    row=rows[-1]
+    assert (row['manufacturer'],row['designation'],row['review'])==('FAG','SES518-615-L','manufacturer_pdf_page_reviewed')
+    dims=row['dimensions_mm']
+    assert (dims['seat_diameter'],dims['seat_width'],dims['center_height'],dims['overall_length'],dims['overall_width'],dims['overall_height'])==(160,65,100,345,140,194)
+    assert all(row[k] is None for k in ('fill','historical','context','relube_thread','included_fitting','catalog_escape_hole'))
+    a=Assembly.model_validate(row['draft'])
+    assert a.bearing_ref is None and a.origin=='unknown' and a.ports=={}
+    assert a.bearing_volume is None and a.housing_volume is None and a.preferred_route=='unknown'
+    assert svc.dispatch('catalog.export',{})['items']==[]
