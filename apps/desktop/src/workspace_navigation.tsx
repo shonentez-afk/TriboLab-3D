@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-export const pageTitles:Record<string,string>={home:'Рабочее место',node:'Карточка подшипникового узла',grease:'Смазка и режим работы',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
+export const pageTitles:Record<string,string>={quick:'Калькулятор смазки',home:'Рабочее место',node:'Карточка подшипникового узла',grease:'Смазка и режим работы',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
 const groups=[
- {label:'Рабочая среда',items:[['home','Проекты']]},
+ {label:'Рабочая среда',items:[['quick','Калькулятор'],['home','Проекты']]},
  {label:'Справочники',items:[['sources','Реестр методов'],['catalog','Каталоги']]},
  {label:'Данные и история',items:[['archive','Архив расчётов'],['project','Пакет проекта'],['backup','Резервная копия']]},
  {label:'О продукте',items:[['roadmap','План развития']]},

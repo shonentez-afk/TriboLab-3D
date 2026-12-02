@@ -1,3 +1,8 @@
+## P2 simple calculator: primary interface redesign candidate
+User explicitly requested a usable minimal calculator. New default screen «Калькулятор смазки»: method → actual inputs → formula result → selected comparison. New sparse endpoint shares existing arithmetic; full reports retain independent checks and exact historical compatibility gate. Explicit transfer to full draft, separate 3D, no fake data. [Details](docs/P2_METHOD_FIRST_UX_RU.md). New CI pending. R1 remains the previously verified binary, not a new accepted candidate. P2 OPEN / P3 NOT STARTED.
+
+---
+
 ## CAD original library received / R1 local parser PASS
 Original H4c2b CAD ZIP received again, exact prior SHA, 66/66 internal checksums; actual R1 parser artifact 15631273333 tested locally, 23/23 registered geometry PASS, 0 rejects. [Evidence and limitations](docs/P2_FIELD_HANDOFF_RU.md). Physical kit was returned unchanged, 18 NOT_RUN. Do not duplicate models, do not claim GPU render. Continue method-first UX from 325ce9f; no new candidate accepted. P2 OPEN / P3 NOT STARTED.
 

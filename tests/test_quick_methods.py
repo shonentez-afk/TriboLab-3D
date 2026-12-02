@@ -22,7 +22,7 @@ def test_formula_parity(mid):
     assert r['value']==expected['value'],(mid,r,expected)
     for k in ('kind','basis','unit','formula','planning','mass_equivalent_g'):
         assert r.get(k)==expected.get(k),(mid,k)
-    assert r['input']==q and r['scope']=='formula_only'
+    assert r['input']=={'shared':q['shared'],'params':q['params']} and r['scope']=='formula_only'
     assert not r['production_approved'] and not r['applicability_verified'] and not r['report_compatible']
     assert 'scene' not in r and 'sha256' not in r and 'revision' not in r
     with pytest.raises(ValueError):verify_report(r)
