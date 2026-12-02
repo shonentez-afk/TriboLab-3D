@@ -25,7 +25,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install only isolated hash-pinned OCP wheel
-        run: python -m pip install --only-binary=:all: --require-hashes -r tools/cad_preview/requirements-cp312-x64.txt
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r tools/cad_preview/requirements-cp312-x64.txt
       - name: Check optional environment
         run: python -m pip check
       - name: Real generated STEP B-rep and GLB roundtrip
