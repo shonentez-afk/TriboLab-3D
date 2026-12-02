@@ -73,6 +73,7 @@ function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,o
     {r&&<section tabIndex={-1} className={'method-inline-result focused-result '+(r.status==='conditional'?'':'warn')} data-testid="focused-inline-result" data-status={r.status} aria-live="polite"><small>{snapshotView?'Исторический результат':'Результат ядра'} · {statuses[r.status]||r.status}</small><b data-testid="focused-result-value">{fmt(r.value,4)} {r.value!==null?r.unit:''}</b><p>{r.status==='conditional'?'Условный результат, не утверждённая норма.':r.notes.at(-1)}</p></section>}
     <label className="confirm"><input type="checkbox" aria-label={'Добавить в сравнение '+m.id} checked={compared} disabled={!canCompare} onChange={onCompare}/>Добавить в сравнение</label>
     {compared&&comparisonState==='stale'&&<p className="notice" data-testid="focused-stale">Результат сравнения устарел. Подтвердите текущие условия и пересчитайте.</p>}
+    {compared&&comparisonState==='arithmetic'&&<p className="note" data-testid="focused-arithmetic">Арифметика прежнего паспорта сохранена в сравнении. Исходный паспорт не обновлён.</p>}
     {context&&<div className="method-preflight" data-testid="focused-preflight" data-state={context.state}><b>{previewLabels[context.state]}</b><p>{needLabels[context.reason]??context.reason}</p>{context.target&&(context.target!=='method'||!!live)&&<button type="button" onClick={()=>onJump(context)}>{context.target==='method'?'К параметру':'Изменить источник / условие'}</button>}</div>}
     {!context&&!snapshotView&&<p className="muted">Предварительная проверка выполняется отдельно; окончательное решение выдаёт ядро при расчёте.</p>}
     <div className="method-tags"><span className={'tag '+(blocked?'warn':'')}>{statuses[m.review]||m.review}</span>{m.unit&&<span className="tag">{m.unit}</span>}<button type="button" className="scene-link" aria-label={'3D-схема '+m.id} onClick={onPreview}>3D-схема</button></div>
@@ -231,7 +232,7 @@ function App(){
   function canCompare(id:string){return comparisonIds.includes(id)||(snapshotView?!!report?.results.some(r=>r.method_id===id):!!methodById.get(id)&&methodById.get(id)?.review!=='blocked_source'&&comparisonIds.length<100);}
   function toggleComparison(id:string){if(!canCompare(id))return;const change=(ids:string[])=>ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];if(snapshotView)setHistoricalCompareIds(change);else setWorkingCompareIds(change);}
   const compareRows=comparisonRows(comparisonIds,comparisonCache,input,methods,snapshotView?report:null);
-  const standPassport=standCompareId?compareRows.find(r=>r.id===standCompareId&&r.result)?.report??null:report;
+  const standPassport=standCompareId?compareRows.find(r=>r.id===standCompareId&&r.result&&(r.state==='current'||r.state==='historical'))?.report??null:report;
 
   const localChecks=input.methods.map(s=>{const m=methodById.get(s.id);return m?checkSelection(m,s):{blocked:true,missing:[],invalid:[],unconfirmed:false}});
   const preflight=localChecks.reduce((a,x)=>({missing:a.missing+x.missing.length,invalid:a.invalid+x.invalid.length,unconfirmed:a.unconfirmed+Number(x.unconfirmed),blocked:a.blocked+Number(x.blocked)}),{missing:0,invalid:0,unconfirmed:0,blocked:0});

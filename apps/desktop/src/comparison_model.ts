@@ -1,5 +1,6 @@
 import type {Report,Result,CalcInput,Method} from './types';
 import {sameValue} from './workspace_ux';
+import contracts from './comparison_dependencies.json';
 
 // Never derive a new comparison group from a matching unit, or from the
 // current registry. Only use groups carried in the verified report.
@@ -39,15 +40,43 @@ export function copyScenarioDraft(report:Report):CalcInput{
 
 // H4: independent presentation selection. Cache only the actual immutable
 // engine response. Never construct a passport or group by unit alone.
-export type ComparisonState='pending'|'current'|'stale'|'historical';
-export type ComparisonEvidence={report:Report;method:Method;invalidated:boolean};
+export type ComparisonState='pending'|'current'|'arithmetic'|'stale'|'historical';
+export type ComparisonEvidence={report:Report;method:Method;invalidated:boolean;invalidatedReason?:string};
 export type ComparisonCache=Record<string,ComparisonEvidence>;
 export type ComparisonRow={id:string;method?:Method;state:ComparisonState;report?:Report;result?:Result;reason:string};
 
 function shared(input:CalcInput){const {methods,...rest}=input;return rest;}
-function sameInputs(report:Report,input:CalcInput,id:string){
- const old=report.input.methods.find(s=>s.id===id),now=input.methods.find(s=>s.id===id);
- return !!old&&!!now&&sameValue(old,now)&&sameValue(shared(report.input),shared(input));
+const contextLabels:Record<string,string>={bearing:'Подшипник / исполнение / источник',assembly:'Корпус / маршруты / полости / источник',grease:'Материал / свойства / источник',rpm:'Обороты',temperature_c:'Температура',same_grease:'Исходная смазка',grease_compatible:'Совместимость материала'};
+type ContextMatch={state:'current'|'arithmetic'|'stale';reason:string};
+function validRpm(v:unknown){return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e7;}
+function auditedRpmIndependence(e:ComparisonEvidence,id:string){
+ const pilot=contracts.pilots[id as keyof typeof contracts.pilots];
+ const r=e.report.results.find(x=>x.method_id===id);
+ return !!pilot&&contracts.report_revision===e.report.revision&&e.method.id===id&&
+  e.method.revision===pilot.revision&&e.method.kind===pilot.kind&&e.method.review===pilot.review&&
+  sameValue(e.method.needs,pilot.needs)&&sameValue(pilot.ignored,['rpm'])&&
+  !!r&&r.status==='conditional'&&r.value!==null&&Number.isFinite(r.value);
+}
+// A reviewed exception preserves only the arithmetic of the original
+// passport, not an engineering approval or a newly valid full passport.
+// Never derive exceptions from equal numbers or a registry "needs" list.
+function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMatch{
+ const old=e.report.input.methods.find(s=>s.id===id),now=input.methods.find(s=>s.id===id);
+ const reasons:string[]=[];
+ if(!old||!now)reasons.push('Изменён выбор метода для расчёта');
+ else{
+   if(!sameValue(old.params,now.params)){
+     const changed=[...new Set([...Object.keys(old.params),...Object.keys(now.params)])].filter(k=>!sameValue(old.params[k],now.params[k])||Object.hasOwn(old.params,k)!==Object.hasOwn(now.params,k));
+     reasons.push('Параметры метода: '+changed.map(k=>e.method.fields.find(f=>f.key===k)?.label??k).join(', '));
+   }
+   if(old.conditions_confirmed!==now.conditions_confirmed)reasons.push('Подтверждение условий');
+ }
+ const before=shared(e.report.input) as Record<string,unknown>,after=shared(input) as Record<string,unknown>;
+ const changed=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>!sameValue(before[k],after[k])||Object.hasOwn(before,k)!==Object.hasOwn(after,k));
+ const onlyRpm=!reasons.length&&changed.length===1&&changed[0]==='rpm'&&validRpm(before.rpm)&&validRpm(after.rpm)&&auditedRpmIndependence(e,id);
+ if(onlyRpm)return {state:'arithmetic',reason:'Обороты не входят в проверенную арифметику этой карточки. Показано прежнее значение при неизменных собственных параметрах. Паспорт не обновлён; не производственная норма.'};
+ if(changed.length)reasons.push(...changed.map(k=>contextLabels[k]??k));
+ return reasons.length?{state:'stale',reason:reasons.join('; ')}:{state:'current',reason:'Последний ответ ядра для неизменённых условий.'};
 }
 export function collectComparison(cache:ComparisonCache,report:Report,methods:Method[]):ComparisonCache{
  const next={...cache};
@@ -57,15 +86,16 @@ export function collectComparison(cache:ComparisonCache,report:Report,methods:Me
  }
  return next;
 }
-// Conservatively invalidate all shared inputs until each method's complete
-// dependency contract is audited. Other method selections/parameters are
-// independent. A reverted edit does not silently re-authorize a result.
+// Conservative fallback for all non-audited methods and all other fields.
+// Only three explicitly audited arithmetic cards can retain their old
+// scalar after a valid RPM-only edit, never as a new passport.
 export function invalidateComparison(cache:ComparisonCache,input:CalcInput):ComparisonCache{
  let next=cache;
  for(const [id,e] of Object.entries(cache)){
-   if(!e.invalidated&&!sameInputs(e.report,input,id)){
+   const match=contextMatch(e,input,id);
+   if(!e.invalidated&&match.state==='stale'){
      if(next===cache)next={...cache};
-     next[id]={...e,invalidated:true};
+     next[id]={...e,invalidated:true,invalidatedReason:match.reason};
    }
  }
  return next;
@@ -79,10 +109,14 @@ export function comparisonRows(ids:string[],cache:ComparisonCache,input:CalcInpu
    }
    const e=cache[id];
    if(!e)return {id,method,state:'pending',reason:!method||method.review==='blocked_source'?'Метод недоступен для нового расчёта.':'Результат не рассчитан в текущем сеансе. Откройте методику.'};
-   if(e.invalidated||!method||method.review==='blocked_source'||!sameValue(method,e.method)||!sameInputs(e.report,input,id))
-     return {id,method,state:'stale',report:e.report,reason:'Устарел: изменились исходные данные, параметры, подтверждение или источник. Требуется пересчёт.'};
+   const match=contextMatch(e,input,id);
+   const sourceChanged=!method||method.review==='blocked_source'||!sameValue(method,e.method);
+   if(e.invalidated||sourceChanged||match.state==='stale'){
+     const reasons=[e.invalidatedReason,sourceChanged?'Ревизия, содержание или доступность карточки источника':null,match.state==='stale'?match.reason:null].filter((v):v is string=>!!v);
+     return {id,method,state:'stale',report:e.report,reason:'Устарел: '+([...new Set(reasons)].join('; ')||'значимый ввод был изменён')+'. Требуется пересчёт.'};
+   }
    const result=e.report.results.find(r=>r.method_id===id);
-   return result?{id,method,state:'current',report:e.report,result,reason:'Последний ответ ядра для неизменённых условий.'}:{id,method,state:'pending',reason:'Нет результата.'};
+   return result?{id,method,state:match.state,report:e.report,result,reason:match.reason}:{id,method,state:'pending',reason:'Нет результата.'};
  });
 }
 export function selectedGroups(report:Report,ids?:ReadonlySet<string>){

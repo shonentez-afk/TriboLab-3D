@@ -22,7 +22,7 @@ export function ComparisonChart({report,ids}:{report:Report;ids?:ReadonlySet<str
   {visible.some(r=>!grouped.has(r.method_id))&&<p className="muted">Вне общего графика: {visible.filter(r=>!grouped.has(r.method_id)).map(r=>r.method_id).join(', ')}. Одинаковая единица не разрешает объединение.</p>}
  </section>
 }
-const comparisonStates={pending:'Ожидает расчёта',current:'Актуальный ответ ядра',stale:'Устарел',historical:'Исторический паспорт'};
+const comparisonStates={pending:'Ожидает расчёта',current:'Актуальный ответ ядра',arithmetic:'Арифметика прежнего паспорта',stale:'Устарел',historical:'Исторический паспорт'};
 export function ComparisonWorkspace({report,rows,pair,onCalc,onPair,onStand,onTeaching,onOpen,onRemove,onResultStand}:{report:Report|null;rows:ComparisonRow[];pair:ScenarioPair;onCalc:()=>void;onPair:()=>void;onStand:()=>void;onTeaching:()=>void;onOpen:(id:string)=>void;onRemove:(id:string)=>void;onResultStand:(id:string)=>void}){
  // Only the verified original report may authorize an aggregate graph. A
  // subset can be displayed, but results from different SHA are never fused.
@@ -35,14 +35,14 @@ export function ComparisonWorkspace({report,rows,pair,onCalc,onPair,onStand,onTe
  }
  const chartGroups=[...charts.values()].filter(x=>selectedGroups(x.report,x.ids).length>0);
  return <section className="panel" data-testid="comparison-workspace"><div className="sectionhead"><h2>Сравнение выбранных методик</h2><span className="tag" data-testid="comparison-selected-count">Отмечено: {rows.length}</span></div>
- <p className="notice">Галочки не запускают расчёт и не меняют рабочий выбор. Устаревшие результаты не участвуют в числовых шкалах. Разные операции, объекты и пути подачи не усредняются.</p>
+ <p className="notice">Галочки не запускают расчёт и не меняют рабочий выбор. Устаревшие результаты и арифметика прежних условий не участвуют в числовых шкалах. Разные операции, объекты и пути подачи не усредняются.</p>
  <div className="actions"><button type="button" onClick={onCalc}>К расчёту и паспорту</button><button type="button" onClick={onPair}>К независимым сценариям A/B ({Number(!!pair.A)+Number(!!pair.B)}/2)</button><button type="button" onClick={onStand}>К 3D текущего узла</button><button type="button" onClick={onTeaching}>Учебный стенд подачи</button></div>
  {report&&<p className="muted comparison-sha">Открытый паспорт: <span data-testid="comparison-sha">{report.sha256}</span></p>}
  {!rows.length?<p className="note" data-testid="comparison-empty">Нет отмеченных методик. Откройте карточку или результат и поставьте галочку «Добавить в сравнение».</p>:<div className="tablewrap"><table className="comparison-table"><thead><tr><th>Метод</th><th>Значение</th><th>Актуальность / статус</th><th>Вид / основание</th><th>Конфигурация / источник</th></tr></thead><tbody>
  {rows.map(row=>{const r=row.result,p=row.report;return <tr data-testid="comparison-result-row" data-method-id={row.id} data-state={row.state} key={row.id}>
- <td><label className="confirm"><input type="checkbox" aria-label={'Добавить в сравнение '+row.id} checked onChange={()=>onRemove(row.id)}/><b>{row.id}</b></label><p>{row.method?.name??'Историческая карточка'}</p><button type="button" disabled={!row.method} onClick={()=>onOpen(row.id)}>К методике {row.id}</button>{r&&p&&r.status==='conditional'&&r.value!==null&&<button type="button" onClick={()=>onResultStand(row.id)}>3D результата {row.id}</button>}</td>
+ <td><label className="confirm"><input type="checkbox" aria-label={'Добавить в сравнение '+row.id} checked onChange={()=>onRemove(row.id)}/><b>{row.id}</b></label><p>{row.method?.name??'Историческая карточка'}</p><button type="button" disabled={!row.method} onClick={()=>onOpen(row.id)}>К методике {row.id}</button>{r&&p&&(row.state==='current'||row.state==='historical')&&r.status==='conditional'&&r.value!==null&&<button type="button" onClick={()=>onResultStand(row.id)}>3D результата {row.id}</button>}</td>
  <td data-testid="comparison-value">{r?fmt(r.value):'—'} {r&&r.value!==null?r.unit:''}</td>
- <td><b>{comparisonStates[row.state]}</b>{r&&<p>{r.status}</p>}<p>{row.reason}</p>{r&&r.status!=='conditional'&&<p>{r.notes.at(-1)}</p>}</td>
+ <td><b data-testid="comparison-state-label">{comparisonStates[row.state]}</b>{r&&<p>{r.status}</p>}<p data-testid="comparison-reason">{row.reason}</p>{r&&r.status!=='conditional'&&<p>{r.notes.at(-1)}</p>}</td>
  <td>{r?.kind??row.method?.kind??'—'}<br/>{r?.basis??row.method?.basis??'—'} · {r?.unit??row.method?.unit??'—'}</td>
  <td>{r?.source_location||row.method?.source_location||'Источник не подтверждён'}{p&&<details><summary>{row.state==='stale'?'Исходные условия устаревшего снимка':'Исходные условия результата'}</summary><p>{p.input.bearing.designation} · {p.input.assembly?.designation||p.input.assembly?.family||'Без карточки корпуса'} · {p.input.grease.name} · {p.input.rpm??'—'} об/мин · {p.input.temperature_c??'—'} °C</p><p className="muted comparison-sha">SHA-256: {p.sha256}</p>{r&&<><p>{r.formula} · {r.scene?.route??'маршрут не указан'}</p><p className="muted">{r.notes.join(' · ')}</p><pre>{JSON.stringify(p.input.methods.find(x=>x.id===row.id)?.params??{},null,2)}</pre></>}</details>}</td>
  </tr>})}</tbody></table></div>}
