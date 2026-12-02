@@ -55,6 +55,36 @@ def snl(designation,width,adapter,ring):
                 geometry_note='В handoff нет внутренней геометрии SNL/SNV; только условная G1.',
                 checked='2026-12-02')
 
+def snl520(adapter_mounted):
+    # Distinct rows in SKF 13186/1 EN (2015), pp.94 and 134.
+    # The common housing shell does not make the shaft/seal variants interchangeable.
+    h='SNL 520-617'
+    designation='22220 EK' if adapter_mounted else '22220 E'
+    shaft=90 if adapter_mounted else 100
+    adapter='H 320' if adapter_mounted else None
+    page=98 if adapter_mounted else 138
+    url=INDEX+f'#page={page}'
+    source_dim='https://cdn.skfmediahub.skf.com/api/public/0901d196801106cc/pdf_preview_medium/0901d196801106cc_pdf_preview_medium.pdf#page=76'
+    source_bearing='https://cdn.skfmediahub.skf.com/api/public/0901d196808a4ad1/pdf_preview_medium/0901d196808a4ad1_pdf_preview_medium.pdf#page=25'
+    b=Bearing(designation=designation,family='spherical',bore_mm=100,outer_mm=180,width_mm=46,
+              construction='open',reference=f'SKF {designation}; 100/180/46 mm; {source_bearing}')
+    prefix='TSN 520' if adapter_mounted else 'TSN 220'
+    alternatives=['L','A','C','S','ND'] if adapter_mounted else ['L','A','S','ND']
+    return dict(id='skf-520-22220ek-h320' if adapter_mounted else 'skf-520-22220e',
+                manufacturer='SKF',designation=h+' + '+designation+(' + '+adapter if adapter else ''),
+                housing=h,family='split',bearing=b.model_dump(mode='json'),shaft_mm=shaft,
+                seat='Коническое отверстие 1:12; закрепительная втулка' if adapter_mounted else 'Цилиндрическое отверстие; прямая посадка',
+                adapter=adapter,locating_ring='FRB 12/180',ring_count=2,
+                seals=[prefix+' '+x for x in alternatives],end_cover='ASNH 520-617',
+                dimensions_mm=dict(Da=180,L=380,J=320,H1=112,H=218,A1=110,A=160,H2=40),
+                source_level='text_reviewed',edition='SKF 13186/1 EN (2015), p.'+str(page-4)+'; historical row',
+                sources=[dict(url=url,locator=f'Printed p.{page-4}, PDF p.{page}; shaft {shaft} mm; exact row, alternatives and ring footnote (indexed OEM text)'),
+                         dict(url=source_dim,locator='SKF 6112/1 EN, PDF p.76; same housing external dimensions, not shaft/seal equivalence'),
+                         dict(url=source_bearing,locator='SKF spherical roller bearings, PDF p.25: both basic designations and boundary dimensions')],
+                seal_note='Варианты для конкретной посадки; фактическое уплотнение и крышка не выбраны. Два кольца только при фиксирующей опоре.',
+                geometry_note='В архиве отсутствует точная CAD-геометрия SNL 520-617 и 22220 E/EK. Только условная G1; свободный объём неизвестен.',
+                checked='2026-12-02')
+
 def make_assembly(row):
     # Text snapshot in the existing immutable report/assembly reference
     # contract. Preserve complete row provenance without changing old hashes.
@@ -70,6 +100,6 @@ def make_assembly(row):
     return Assembly(family=row['family'],designation=row['housing'],origin='unknown',reference=reference).model_dump(mode='json')
 
 def node_kits():
-    rows=[uc(),snl('22228 CCK/W33',68,'H 3128','FRB 15/250'),snl('23228 CCK/W33',88,'H 2328','FRB 5/250')]
+    rows=[uc(),snl('22228 CCK/W33',68,'H 3128','FRB 15/250'),snl('23228 CCK/W33',88,'H 2328','FRB 5/250'),snl520(False),snl520(True)]
     for r in rows:r['draft']=make_assembly(r)
     return deepcopy(rows)
