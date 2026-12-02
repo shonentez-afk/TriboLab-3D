@@ -1,5 +1,12 @@
 # TriboLab 3D — старт нового чата (01.12.2026)
 
+## 02.12.2026 — новые замечания к UX-7, H1 начат
+
+Принят пользовательский архив TriboLab3D_P2_UX_CAD_Handoff.zip, SHA256 56e848bf784ab5d7e913d90887d01af0465a3761a98d2420fc6d2ad126fcabaa; прочитан 00_НАЧАТЬ_ЗДЕСЬ.md и остальные требования. База HEAD 2137f59d968ed4982b24e2175f91311505e12072, UX-7 Actions 46634403347 all 4 jobs SUCCESS, code 9797451; новый пользовательский UX ещё не принят. Приоритет — четыре вкладки Узел / Смазка и режим / Методики / Сравнение, один рабочий черновик. H1 code: четыре рабочие вкладки без дублей в левом меню, отдельный материал/режим, компактная сводка, старт продолжить/новый, результат рядом с кнопкой + автоматический фокус/прокрутка, 52 viewport checks planned. Existing calculations, archive/backup/export and schemas unchanged; new complete CI pending. Single focused method editor, OEM full-kit search, explicit comparison flags and exact dependency fingerprints still OPEN. CAD intake: all 23 SHA/size/CRC verified; 13 valid STEP B-rep + 10 GLB read independently; no integrated importer or exact internal geometry. See [P2_HANDOFF_20261202_RU.md](docs/P2_HANDOFF_20261202_RU.md) for all 14 acceptance IDs and gates. P2 OPEN / P3 NOT STARTED / physical/legal/signing/source gates OPEN / no main merge.
+
+---
+
+
 ## Актуализация 01.12.2026 — UX-6 CI PASS / UX-7 внесён
 
 Код UX-6 `56b9331a61e111f7585509af33a8f1c9ac008b0e`, [Actions 46627796592](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46627796592) all 4 jobs SUCCESS. Three QA ZIP + installer independently SHA/CRC verified; 391/391 pytest, 37 P2+14 BL1 source each OS, 37 installed native checks, new-profile draft restart, 523/523 expected files, 245 components/433 notices/0 gaps, restart/uninstall PASS. [Последний принятый и byte-verified кандидат 15478036646](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/46627796592/artifacts/15478036646), ZIP 317661871 bytes SHA `1378b34e742a8baa83c2f98a8c76f11736674719771553e1cfdd767714d18478`, EXE 317583835 bytes SHA `c35d921c4f8a14d432bd54f2b08e387b7c6d89aa573f20d5d140cd8dff2b1572` matches inner .sha256 and verified native diagnostics 15477182612. Physical NOT RUN.

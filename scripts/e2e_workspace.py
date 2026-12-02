@@ -70,19 +70,39 @@ def assert_visual_fit(page,illustration,canvas,output,name,narrow=False):
         assert canvas.bounding_box()['width']<=780,(name,canvas.bounding_box())
     return data
 
+def work_tab(page,id):
+    tab=page.locator('[data-work-tab="'+id+'"]')
+    if not tab.count():
+        page.get_by_test_id('continue-calculation').click()
+    tab.click()
+
+def work_secondary(page,id):
+    work_tab(page,'compare')
+    scope=page.get_by_test_id('comparison-workspace')
+    if id=='scenarios':
+        scope.get_by_role('button',name='К независимым сценариям A/B',exact=False).click()
+    else:
+        scope.get_by_role('button',name='К 3D текущего узла',exact=True).click()
+
 def scenario(page,output):
     page.set_default_timeout(20000)
     expect(page.get_by_text('Ядро подключено',exact=False).first).to_be_visible(timeout=45000)
     expect(page.get_by_role('heading',name='Рабочее место',exact=True)).to_be_visible()
     operations=[('Первичная заправка','initial'),('Пополнение','relube'),('Замена смазки','renewal'),('Периодичность','interval'),('Ресурс заводской смазки','life'),('Автоматическая подача','auto')]
-    expect(page.get_by_test_id('operation-grid').get_by_role('button')).to_have_count(6)
+    expect(page.get_by_test_id('continue-calculation')).to_be_visible()
+    expect(page.get_by_role('button',name='Новый расчёт',exact=True)).to_be_visible()
     page.screenshot(path=str(output/'17-ux-home.png'))
+    page.get_by_test_id('continue-calculation').click()
+    expect(page.get_by_role('heading',name='Карточка подшипникового узла',exact=True)).to_be_visible()
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_value('')
+    expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+    expect(page.locator('aside [data-page="calc"]')).to_have_count(0)
+    expect(page.get_by_test_id('work-tabs').get_by_role('button')).to_have_count(4)
+    work_tab(page,'calc')
+    expect(page.get_by_test_id('operation-grid').get_by_role('button')).to_have_count(4)
     for label,op in operations:
-        page.get_by_test_id('operation-grid').get_by_role('button',name=label,exact=False).click()
-        expect(page.get_by_role('heading',name='Карточка подшипникового узла',exact=True)).to_be_visible()
-        expect(page.get_by_label('Обозначение',exact=True)).to_have_value('')
-        expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
-        page.get_by_role('button',name='К расчёту',exact=True).click()
+        page.get_by_label('Операция смазывания',exact=True).select_option(op)
+        page.get_by_label('Поиск метода',exact=True).fill('')
         expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value(op)
         expect(page.get_by_test_id('method-filter-count')).to_contain_text('выбрано: 0')
         expect(page.locator('#results')).to_have_count(0)
@@ -98,9 +118,8 @@ def scenario(page,output):
         if op=='renewal':
             page.get_by_label('Поиск метода',exact=True).fill('Q-SKF-SIDE')
             expect(candidates.locator('.method')).to_have_count(0)
-        page.get_by_role('button',name='Проекты',exact=True).click()
     # The node editor is a single shared draft, with explicit record selection.
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     page.get_by_label('Поиск подшипника',exact=True).fill('nu210')
     options=page.get_by_test_id('bearing-picker-option')
     expect(options).to_have_count(1)
@@ -112,6 +131,9 @@ def scenario(page,output):
     page.get_by_label('Поиск подшипника',exact=True).fill('no-such-bearing')
     expect(options).to_have_count(0)
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('NU 210')
+    expect(page.get_by_label('Поиск смазки',exact=True)).to_have_count(0)
+    work_tab(page,'grease')
+    expect(page.get_by_label('Обозначение',exact=True)).to_have_count(0)
     page.get_by_label('Та же заводская смазка',exact=True).select_option('true')
     page.get_by_label('Материал применим к модели',exact=True).select_option('true')
     page.get_by_label('Поиск смазки',exact=True).fill('lghp2')
@@ -185,6 +207,21 @@ def scenario(page,output):
     expect(page.locator('[data-method="Q-SKF-RING"] h3')).to_contain_text('16,56')
     expect(page.get_by_test_id('selected-method-Q-SKF-SIDE').get_by_test_id('method-inline-result')).to_contain_text('41,4')
     expect(page.get_by_test_id('selected-method-Q-SKF-RING').get_by_test_id('method-inline-result')).to_contain_text('16,56')
+    # The visible result, not only the calculation button, must be inside
+    # the viewport after an actual calculation in both window sizes.
+    old_view=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    for w,h in [(1366,768),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.get_by_role('button',name='Рассчитать выбранные методы').click()
+        quick=page.get_by_test_id('quick-result')
+        expect(quick.get_by_test_id('quick-result-value')).to_contain_text('41,4')
+        page.wait_for_function("""() => {const e=document.querySelector('[data-testid=quick-result-value]');if(!e)return false;const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;}""")
+        expect(quick).to_contain_text('не утверждённая норма')
+        quick.get_by_label('Быстрый результат метода',exact=True).select_option('Q-SKF-RING')
+        expect(quick.get_by_test_id('quick-result-value')).to_contain_text('16,56')
+        page.screenshot(path=str(output/f'handoff-result-{w}.png'))
+        quick.get_by_label('Быстрый результат метода',exact=True).select_option('Q-SKF-SIDE')
+    page.set_viewport_size(old_view)
     page.get_by_test_id('calc-actionbar').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'19-ux-compact-calculation.png'),full_page=False)
     page.screenshot(path=str(output/'01-calculator.png'),full_page=False)
@@ -377,7 +414,7 @@ def scenario(page,output):
     page.set_viewport_size(original_view)
     # Compare genuinely different assemblies, not just two methods/port states.
     page.get_by_role('button',name='Зафиксировать сценарий B',exact=True).click()
-    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    work_secondary(page,'scenarios')
     page.get_by_label('Метод сценария A',exact=True).select_option('Q-SKF-SIDE')
     page.get_by_label('Метод сценария B',exact=True).select_option('Q-HOUSING-RING')
     expect(page.get_by_test_id('scenario-result-A')).to_contain_text('41,4')
@@ -404,7 +441,7 @@ def scenario(page,output):
     for scene in scenes.all():expect(scene).to_have_attribute('data-linked','false')
     page.get_by_label('Связать ракурсы A/B',exact=True).check()
     page.screenshot(path=str(output/'11a-bare-vs-split.png'))
-    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
+    work_tab(page,'calc')
     page.get_by_role('button',name='Зафиксировать сценарий A',exact=True).click()
     # A plugged route must block the calculation even with a visible illustration.
     page.get_by_role('button',name='Редактировать узел',exact=True).click()
@@ -418,7 +455,7 @@ def scenario(page,output):
     expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
     page.get_by_role('button',name='Зафиксировать сценарий B',exact=True).click()
-    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    work_secondary(page,'scenarios')
     page.get_by_label('Метод сценария A',exact=True).select_option('Q-HOUSING-RING')
     page.get_by_label('Метод сценария B',exact=True).select_option('Q-HOUSING-RING')
     expect(page.get_by_test_id('scenario-result-A')).to_contain_text('198')
@@ -446,27 +483,28 @@ def scenario(page,output):
     expect(page.locator('#results')).to_have_count(0)
     for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
         expect(page.get_by_test_id('selected-method-'+mid).get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     expect(form.get_by_label('Состояние: Через кольцо',exact=True)).to_have_value('installed')
+    work_tab(page,'grease')
     expect(page.get_by_label('Материал применим к модели',exact=True)).to_have_value('?')
-    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    work_secondary(page,'scenarios')
     expect(page.get_by_role('button',name='Копировать B в черновик',exact=True)).to_be_disabled()
     confirm_replace.click()
     page.get_by_role('button',name='Копировать B в черновик',exact=True).click()
     expect(page.locator('#results')).to_have_count(0)
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     expect(form.get_by_label('Состояние: Через кольцо',exact=True)).to_have_value('plugged')
-    page.get_by_role('button',name='Сценарии A/B',exact=True).click()
+    work_secondary(page,'scenarios')
     with page.expect_download() as unchanged_dl:
         page.get_by_role('button',name='Экспорт пары A/B JSON',exact=True).click()
     unchanged=output/'scenario-pair-after-copy.json';unchanged_dl.value.save_as(str(unchanged))
     assert json.loads(unchanged.read_text(encoding='utf-8'))==pair
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     form.get_by_role('button',name='Сохранить ревизию узла').click()
     expect(page.get_by_role('status')).to_contain_text('Ревизия узла сохранена')
     page.get_by_role('button',name='Каталоги',exact=True).click()
     expect(page.get_by_role('button',name='QA split 22220 · 22220',exact=True)).to_be_visible()
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     page.get_by_label('B, мм',exact=True).fill('47')
     form.get_by_role('button',name='Связать заново и очистить старые объёмы и маршруты').click()
     expect(form.get_by_test_id('assembly-binding')).to_have_attribute('data-state','matching')
@@ -591,7 +629,7 @@ def scenario(page,output):
     page.get_by_label('Импорт календаря JSON',exact=True).set_input_files(str(cal_path))
     expect(cal.locator('tbody tr')).to_have_count(5,timeout=30000)
     expect(page.get_by_label('Горизонт, календарных дней',exact=True)).to_have_value('150')
-    page.get_by_role('button',name='3D-стенд',exact=True).click()
+    work_secondary(page,'stand')
     page.get_by_role('button',name='Учебный стенд подачи',exact=True).click()
     expect(page.get_by_test_id('node-stand')).to_have_count(0)
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4');expect(page.locator('[data-dose=ring]')).to_contain_text('16,56')
@@ -690,6 +728,7 @@ def scenario(page,output):
     page.get_by_label('Исполнение',exact=True).select_option('sealed')
     page.get_by_label('Обслуживаемый',exact=True).select_option('false')
     page.get_by_label('Однорядный радиальный шариковый',exact=True).select_option('true')
+    work_tab(page,'grease')
     page.get_by_label('Обороты, об/мин',exact=True).fill('3600')
     page.get_by_label('Рабочая T, °C',exact=True).fill('90')
     page.get_by_label('Материал применим к модели',exact=True).select_option('true')
@@ -797,7 +836,7 @@ def scenario(page,output):
 
     # UX-6: return from immutable history to the prior working draft. No
     # stored result or confirmation becomes an authorization in recovery.
-    page.get_by_role('button',name='Мультикалькулятор',exact=True).click()
+    work_tab(page,'calc')
     expect(page.get_by_role('button',name='Снять выбор',exact=True)).to_be_disabled()
     page.get_by_role('button',name='Вернуться к рабочему черновику',exact=True).click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('6206')
@@ -825,9 +864,10 @@ def scenario(page,output):
     page.reload()
     expect(page.get_by_role('heading',name='Рабочее место',exact=True)).to_be_visible(timeout=45000)
     expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик',timeout=45000)
-    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    page.get_by_test_id('continue-calculation').click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
+    work_tab(page,'grease')
     expect(page.get_by_label('Материал применим к модели',exact=True)).to_have_value('?')
     page.get_by_role('button',name='К расчёту',exact=True).click()
     expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value('life')
@@ -886,7 +926,7 @@ def scenario(page,output):
             page.get_by_role('button',name=button,exact=True).click()
         target=output/filename;exported.value.save_as(str(target));content=target.read_text(encoding=encoding)
         assert interval_report['sha256'] in content and all(mid in content for mid in ['T-SKF','T-SNR','T-NKE-LIFE'])
-    page.get_by_role('button',name='Сравнение',exact=True).click()
+    work_tab(page,'compare')
     work=page.get_by_test_id('comparison-workspace')
     expect(work.get_by_test_id('comparison-sha')).to_have_text(interval_report['sha256'])
     expect(work.get_by_test_id('compatible-group')).to_have_count(1)
@@ -907,7 +947,7 @@ def scenario(page,output):
     oem.locator('summary').click()
     expect(oem.get_by_role('button',name='Создать черновик узла SNL 532',exact=True)).to_be_disabled()
     expect(page.get_by_role('button',name='Создать карточку узла',exact=True)).to_be_disabled()
-    page.get_by_role('button',name='Узел и каталоги',exact=True).click()
+    work_tab(page,'node')
     expect(page.get_by_label('Обозначение',exact=True)).to_be_disabled()
     # A stand-only package never erases a separate, incomplete editable draft,
     # including when imported while looking at a different historical report.
@@ -923,7 +963,7 @@ def scenario(page,output):
     expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
     page.get_by_role('button',name='Проекты',exact=True).click()
     expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
-    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    page.get_by_test_id('continue-calculation').click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
@@ -935,7 +975,7 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт')
     page.get_by_role('button',name='Проекты',exact=True).click()
     expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
-    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    page.get_by_test_id('continue-calculation').click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     # Restore populated A/B + teaching stand without a current passport,
     # then open the positive comparison passport for the layout matrix.
@@ -957,8 +997,8 @@ def scenario(page,output):
     # This is CSS-viewport testing, not actual Windows display/DPI or AMD QA.
     viewport_before=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
     screens=[
-      ('home','Проекты','Рабочее место'),('node','Узел и каталоги','Карточка подшипникового узла'),
-      ('calc','Мультикалькулятор','Инженерный мультикалькулятор'),('compare','Сравнение','Сравнение результатов'),
+      ('home','Проекты','Рабочее место'),('node','Узел','Карточка подшипникового узла'),
+      ('grease','Смазка и режим','Смазка и режим работы'),('calc','Методики','Инженерный мультикалькулятор'),('compare','Сравнение','Сравнение результатов'),
       ('stand','3D-стенд','Инженерный 3D-стенд'),('scenarios','Сценарии A/B','Независимые инженерные сценарии A/B'),
       ('sources','Реестр методов','Реестр расчётных методов'),('catalog','Каталоги','Каталоги и свойства'),
       ('archive','Архив расчётов','Воспроизводимые расчёты'),('project','Пакет проекта','Импорт и копии'),
@@ -967,24 +1007,36 @@ def scenario(page,output):
     layout_checks=[]
     page_errors=[];page.on('pageerror',lambda exc:page_errors.append(str(exc)))
     def nav_to(id,label,width):
-        active=page.locator('nav [aria-current="page"]')
+        active=page.locator('aside nav [aria-current="page"]')
+        if id in ('node','grease','calc','compare'):
+            tab=page.locator('[data-work-tab="'+id+'"]')
+            if not tab.count():
+                page.get_by_test_id('continue-calculation').click()
+            tab.press('Enter') if width<=520 else tab.click()
+            expect(tab).to_have_attribute('aria-current','page')
+            return
+        if id in ('stand','scenarios'):
+            work_secondary(page,id)
+            return
         if active.count()==1 and active.get_attribute('data-page')==id:return
         if width<=520:
             menu=page.get_by_role('button',name='Меню разделов',exact=True)
             if menu.get_attribute('aria-expanded')!='true':menu.press('Enter')
             expect(menu).to_have_attribute('aria-expanded','true')
-            page.locator('nav').get_by_role('button',name=label,exact=True).press('Enter')
+            page.locator('aside nav').get_by_role('button',name=label,exact=True).press('Enter')
         else:
-            page.locator('nav').get_by_role('button',name=label,exact=True).click()
-        expect(page.locator('nav [aria-current="page"]')).to_have_attribute('data-page',id)
+            page.locator('aside nav').get_by_role('button',name=label,exact=True).click()
+        expect(page.locator('aside nav [aria-current="page"]')).to_have_attribute('data-page',id)
     for width,height in [(1366,768),(1024,768),(780,920),(390,844)]:
         page.set_viewport_size(dict(width=width,height=height))
         for id,label,heading in screens:
             nav_to(id,label,width)
             expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible(timeout=30000)
             expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
-            # Navigation starts at the top even after a long scrolled page.
-            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2 && Math.abs(window.scrollX)<=1 && Math.abs(window.scrollY)<=2',timeout=10000)
+            # Work tabs intentionally restore their previous scroll position.
+            # Reset only for the viewport evidence, not in application code.
+            page.evaluate('window.scrollTo(0,0)')
+            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2 && Math.abs(window.scrollX)<=1',timeout=10000)
             if id=='stand':
                 page.get_by_role('button',name='Текущий узел',exact=True).click()
                 expect(page.get_by_test_id('node-stand').locator('canvas')).to_have_count(1)
@@ -1000,10 +1052,10 @@ def scenario(page,output):
                 canvases:[...main.querySelectorAll('canvas')].filter(el=>el.getClientRects().length).map(el=>{const b=el.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width};})};
             }""")
             assert metrics['width']==width and metrics['height']==height and metrics['documentWidth']<=width+2,(id,width,metrics)
-            assert metrics['navCount']==12 and metrics['mainLeft']>=-1 and metrics['mainRight']<=width+2,(id,width,metrics)
+            assert metrics['navCount']==7 and metrics['mainLeft']>=-1 and metrics['mainRight']<=width+2,(id,width,metrics)
             assert all(c['left']>=-1 and c['right']<=width+2 and c['width']>0 for c in metrics['canvases']),(id,width,metrics)
             layout_checks.append(dict(page=id,**metrics))
-            if width in (1366,390) and id in ('home','node','calc','compare','stand','scenarios','sources','project','roadmap'):
+            if width in (1366,390) and id in ('home','node','grease','calc','compare','stand','scenarios','sources','project','roadmap'):
                 page.screenshot(path=str(output/f'ux7-{width}-{id}.png'),full_page=False)
             if id=='roadmap':
                 expect(page.get_by_test_id('future-phase')).to_have_count(4)
@@ -1022,15 +1074,15 @@ def scenario(page,output):
     page.set_viewport_size(viewport_before)
     assert not page_errors,page_errors
     (output/'ux7-layout-matrix.json').write_text(json.dumps(dict(status='success',kind='CSS viewport regression, not physical display/GPU',checks=layout_checks,page_errors=page_errors),ensure_ascii=False,indent=2),encoding='utf-8')
-    assert len(layout_checks)==48
+    assert len(layout_checks)==52
     # Opening help/transfer screens never changes the recovered draft.
     page.get_by_role('button',name='Проекты',exact=True).click()
     expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик')
-    page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+    page.get_by_test_id('continue-calculation').click()
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','UX-7 all 12 navigation screens at four CSS widths (48 checks), keyboard focus/navigation labels, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):

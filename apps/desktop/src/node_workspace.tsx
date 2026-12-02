@@ -19,7 +19,7 @@ export function CatalogPicker<T>({label,testId,rows,value,onPick}:{label:string;
 }
 const number=(n:number|null|undefined)=>n==null?'не задано':n.toLocaleString('ru-RU',{maximumFractionDigits:4});
 const familyNames:Record<Assembly['family'],string>={unknown:'Неизвестно',bare:'Отдельный подшипник',split:'Разъёмный стоечный',pillow:'Неразъёмный / вставной',flange2:'Фланцевый · 2 болта',flange4:'Фланцевый · 4 болта',take_up:'Натяжной',machine:'Корпус машины'};
-export function NodeSummary({input,operation,actionLabel,onAction}:{input:CalcInput;operation:string;actionLabel:string;onAction:()=>void}){
+export function NodeSummary({input,operation,actionLabel,onAction,compact=false}:{input:CalcInput;operation:string;actionLabel:string;onAction:()=>void;compact?:boolean}){
   const b=input.bearing,g=input.grease,a=input.assembly;
   const binding=a?assemblyBinding(a,b):'unbound';
   const missing:string[]=[];
@@ -29,6 +29,14 @@ export function NodeSummary({input,operation,actionLabel,onAction}:{input:CalcIn
   if(!g.reference.trim())missing.push('источник материала');
   if(input.rpm==null||!Number.isFinite(input.rpm)||input.rpm<0||input.rpm>1e7)missing.push('обороты');
   if(input.temperature_c==null||!Number.isFinite(input.temperature_c)||input.temperature_c<-100||input.temperature_c>500)missing.push('температура');
+  if(compact)return <section className="context-strip" data-testid="node-summary">
+    <div><small>Узел</small><b>{b.designation||'Не выбран'}{a?.designation?' · '+a.designation:''}</b><span>{number(b.bore_mm)} × {number(b.outer_mm)} × {number(b.width_mm)} мм ({b.width_kind})</span></div>
+    <div><small>Смазка</small><b>{g.name||'Не выбрана'}</b><span>{g.density==null?'Плотность не задана':'ρ '+number(g.density)+' г/см³'}</span></div>
+    <div><small>Режим</small><b>{number(input.rpm)} об/мин · {number(input.temperature_c)} °C</b><span>{operation||'Все операции'}</span></div>
+    <div><small>Готовность общих данных</small><b>{missing.length?'Уточнить: '+missing.length:'Основные поля заданы'}</b><span>{binding==='mismatch'?'Связь корпуса не совпадает':binding==='matching'?'Связь введена пользователем':'Связь не подтверждена'}</span><button type="button" onClick={onAction}>{actionLabel}</button></div>
+    {missing.length>0&&<details className="context-missing" data-testid="node-missing"><summary>Что уточнить</summary><p>{missing.join('; ')}. Применимость проверяется для каждого метода отдельно.</p></details>}
+    {binding==='mismatch'&&<p className="notice context-missing" data-testid="node-binding-warning">Сохранённая связь корпуса не соответствует текущему подшипнику. Перенос объёмов недоступен.</p>}
+  </section>;
   return <section className="panel" data-testid="node-summary">
     <div className="sectionhead"><h2>Исходные данные текущего узла</h2><button type="button" className="primary" onClick={onAction}>{actionLabel}</button></div>
     <p className="muted">Операция: {operation||'Все операции'}. Единая карточка для расчёта; сводка не подтверждает применимость.</p>

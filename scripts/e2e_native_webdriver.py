@@ -195,7 +195,7 @@ def attach(exe,driver,output,profile,full):
                         # New WebView2 profile must not lose Python/SQLite draft recovery.
                         expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик',timeout=45000)
                         expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
-                        page.get_by_role('button',name='Открыть черновик',exact=True).first.click()
+                        page.get_by_test_id('continue-calculation').click()
                         expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
                         expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
                         page.get_by_role('button',name='К расчёту',exact=True).click()
