@@ -112,6 +112,9 @@ def test_exact_fag_variant_and_unchanged_previous_kits():
     assert row["source_level"]=="text_reviewed"  # not every exact-source page was visually available
     assert row["draft"]["origin"]=="unknown"
     assert row["draft"]["bearing_ref"] is None and not row["draft"]["ports"]
-    assert row["draft"]["bearing_volume"] is None and row["draft"]["housing_volume"] is None
+    # housing_volume is a derived property, not a serialized key. Verify
+    # every independent cavity and the derived property.
+    assert all(row["draft"][k] is None for k in ("bearing_volume","housing_left_volume","housing_right_volume","seal_left_volume","seal_right_volume"))
+    assert Assembly.model_validate(row["draft"]).housing_volume is None
     assert row["draft"]["end_cover"]=="unknown" and row["draft"]["seal"]=="unknown"
     assert not any(r["housing"]=="SES518-615-L" for r in rows)
