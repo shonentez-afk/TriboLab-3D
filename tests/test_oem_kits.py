@@ -13,7 +13,7 @@ def test_exact_rows_and_unconfirmed_installation():
     for r in rows:
         b=Bearing.model_validate(r['bearing']);a=Assembly.model_validate(r['draft'])
         assert a.designation==r['housing'] and a.bearing_ref is None
-        assert a.reference.startswith('OEM:'+r['id']+' |')
+        assert a.reference.startswith('OEM:'+r['id']+' |') and len(a.reference)<=1000
         assert not a.ports and a.preferred_route=='unknown'
         assert a.bearing_volume is None and a.housing_volume is None
         assert b.side is None and b.ring is None and b.serviceable is None
