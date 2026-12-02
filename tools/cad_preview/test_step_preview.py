@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import struct
 import sys
@@ -27,7 +28,15 @@ CONFIG=dict(source="Own synthetic B-rep QA; not OEM",author="TriboLab QA",licens
 
 def write_step(path,shape,unit="MM"):
     writer=STEPControl_Writer()
+    assert Interface_Static.SetCVal_s("xstep.cascade.unit","MM")
     assert Interface_Static.SetCVal_s("write.step.unit",unit)
+    # OCCT 7.8.1 constructs the model before this static option changes.
+    # Its WriteLengthUnit is cached separately from the STEP unit header.
+    # Set both explicitly for a true inch fixture, not mm values labelled INCH.
+    model=writer.Model()
+    model.SetLocalLengthUnit(1.0)
+    model.SetWriteLengthUnit(25.4 if unit=="INCH" else 1.0)
+    assert model.WriteLengthUnit()==(25.4 if unit=="INCH" else 1.0)
     assert writer.Transfer(shape,STEPControl_AsIs)==IFSelect_RetDone
     assert writer.Write(str(path))==IFSelect_RetDone
 
@@ -103,7 +112,19 @@ class StepPreview(unittest.TestCase):
     def test_02_inch_transfer_and_axis(self):
         src=OUT/"synthetic-inch.step"
         write_step(src,BRepPrimAPI_MakeBox(25.4,50.8,76.2).Shape(),"INCH")
-        self.assertIn(b"INCH",src.read_bytes().upper())
+        raw=src.read_bytes().decode("ascii")
+        self.assertIn("CONVERSION_BASED_UNIT('INCH'",raw.upper())
+        # Independently inspect actual topological vertex coordinates in
+        # the source STEP. Do not repair the converter with a magic factor.
+        points={int(m.group(1)):tuple(float(x) for x in m.group(2).split(","))
+                for m in re.finditer(r"#(\d+)\s*=\s*CARTESIAN_POINT\('[^']*',\s*\(([^)]*)\)\s*\);",raw,re.I)}
+        ids=[int(m.group(1)) for m in re.finditer(r"VERTEX_POINT\('[^']*',\s*#(\d+)\s*\);",raw,re.I)]
+        self.assertGreaterEqual(len(ids),8)
+        vertices=[points[i] for i in ids]
+        extents=[max(v[i] for v in vertices)-min(v[i] for v in vertices) for i in range(3)]
+        for actual,expected in zip(extents,[1,2,3]):
+            self.assertAlmostEqual(actual,expected,delta=1e-8)
+        print("Independent source vertex extents (inch): "+json.dumps(extents),flush=True)
         config=deepcopy(CONFIG);config["axes"]="y-up"
         glb=OUT/"synthetic-inch.glb";meta=convert(src,glb,config)
         for actual,expected in zip(check_glb(glb,meta),[25.4,50.8,76.2]):
