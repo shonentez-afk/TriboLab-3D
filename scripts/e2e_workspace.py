@@ -88,6 +88,23 @@ def work_secondary(page,id):
     else:
         scope.get_by_role('button',name='К 3D текущего узла',exact=True).click()
 
+def focus_method(page,mid):
+    detail=page.get_by_test_id('focused-method-'+mid)
+    if not detail.is_visible():
+        if not page.get_by_test_id('method-list-pane').is_visible():
+            page.get_by_role('button',name='К списку',exact=True).click()
+        row=page.locator('[data-method-row="'+mid+'"]')
+        row.get_by_role('button',name='Открыть методику '+mid,exact=True).click()
+    expect(detail).to_be_visible()
+    expect(page.locator('[data-focused-editor]')).to_have_count(1)
+    return detail
+
+def confirmation(page,mid):
+    return focus_method(page,mid).get_by_label('Условия и источник применимы к этому сценарию')
+
+def row_approval(page,mid):
+    return page.get_by_test_id('selected-method-'+mid).get_by_test_id('row-confirmation')
+
 def scenario(page,output):
     page.set_default_timeout(20000)
     expect(page.get_by_text('Ядро подключено',exact=False).first).to_be_visible(timeout=45000)
@@ -119,6 +136,10 @@ def scenario(page,output):
             expect(page.locator('.method').filter(has_text='T-NKE-LIFE')).to_have_count(0)
             page.get_by_label('Поиск метода',exact=True).fill('Q-STLE-W')
             expect(candidates.get_by_test_id('candidate-method-Q-STLE-W').locator('.methodlabel input')).to_be_disabled()
+            blocked=focus_method(page,'Q-STLE-W')
+            expect(blocked.get_by_role('button',name='Рассчитать',exact=True)).to_be_disabled()
+            expect(blocked.get_by_role('button',name='Выбрать для расчёта',exact=True)).to_be_disabled()
+            expect(page.locator('#results')).to_have_count(0)
         if op=='renewal':
             page.get_by_label('Поиск метода',exact=True).fill('Q-SKF-SIDE')
             expect(candidates.locator('.method')).to_have_count(0)
@@ -173,14 +194,14 @@ def scenario(page,output):
     expect(page.get_by_test_id('candidate-page')).to_contain_text('Страница 2')
     page.get_by_role('button',name='Предыдущие методы',exact=True).click()
     expect(page.get_by_test_id('candidate-page')).to_contain_text('Страница 1')
-    side=page.locator('.method').filter(has_text='Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию')
-    ring=page.locator('.method').filter(has_text='Q-SKF-RING').get_by_label('Условия и источник применимы к этому сценарию')
-    side.check();ring.check()
+    side=row_approval(page,'Q-SKF-SIDE')
+    ring=row_approval(page,'Q-SKF-RING')
+    confirmation(page,'Q-SKF-SIDE').check();confirmation(page,'Q-SKF-RING').check()
     # Changing a shared dimension must invalidate approvals and the previous number.
     page.get_by_role('button',name='Редактировать узел',exact=True).click()
     page.get_by_label('B, мм',exact=True).fill('50')
     page.get_by_role('button',name='К расчёту',exact=True).click()
-    expect(side).not_to_be_checked();expect(ring).not_to_be_checked()
+    expect(side).to_have_attribute('data-confirmed','false');expect(ring).to_have_attribute('data-confirmed','false')
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('—')
     expect(page.get_by_test_id('selected-method-Q-SKF-SIDE').get_by_test_id('method-inline-result')).to_have_attribute('data-status','missing_input')
@@ -189,28 +210,51 @@ def scenario(page,output):
     page.get_by_role('button',name='Редактировать узел',exact=True).click()
     page.get_by_label('B, мм',exact=True).fill('46')
     page.get_by_role('button',name='К расчёту',exact=True).click()
-    side.check();ring.check()
+    confirmation(page,'Q-SKF-SIDE').check();confirmation(page,'Q-SKF-RING').check()
     # A method-specific input only invalidates that method's confirmation.
-    nke_first=page.locator('.method').filter(has_text='T-NKE-LIFE')
+    nke_first=focus_method(page,'T-NKE-LIFE')
     nke_check=nke_first.get_by_label('Условия и источник применимы к этому сценарию')
     nke_check.check()
     nke_first.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:222')
-    expect(nke_check).not_to_be_checked();expect(side).to_be_checked();expect(ring).to_be_checked()
+    expect(nke_check).not_to_be_checked();expect(side).to_have_attribute('data-confirmed','true');expect(ring).to_have_attribute('data-confirmed','true')
     nke_first.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('')
     # Filtering is not selection or domain validation.
     page.get_by_label('Операция смазывания',exact=True).select_option('interval')
     expect(page.get_by_text('За пределами фильтра выбрано:',exact=False)).to_be_visible()
     expect(side).to_be_visible();expect(ring).to_be_visible()
-    expect(side).to_be_checked();expect(ring).to_be_checked()
+    expect(side).to_have_attribute('data-confirmed','true');expect(ring).to_have_attribute('data-confirmed','true')
     page.get_by_role('button',name='Показать все методы',exact=True).click()
-    expect(side).to_be_checked();expect(ring).to_be_checked()
-    page.locator('.method').filter(has_text='Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию').check()
-    page.locator('.method').filter(has_text='Q-SKF-RING').get_by_label('Условия и источник применимы к этому сценарию').check()
+    expect(side).to_have_attribute('data-confirmed','true');expect(ring).to_have_attribute('data-confirmed','true')
+    confirmation(page,'Q-SKF-SIDE').check()
+    confirmation(page,'Q-SKF-RING').check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
     expect(page.locator('[data-method="Q-SKF-RING"] h3')).to_contain_text('16,56')
     expect(page.get_by_test_id('selected-method-Q-SKF-SIDE').get_by_test_id('method-inline-result')).to_contain_text('41,4')
     expect(page.get_by_test_id('selected-method-Q-SKF-RING').get_by_test_id('method-inline-result')).to_contain_text('16,56')
+    # Opening another method is a view operation, not a selection or calculation.
+    focused_view_before=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    before_count=page.get_by_test_id('selected-methods').locator('.method').count()
+    opened=focus_method(page,'Q-SKF-RING')
+    expect(opened.get_by_test_id('focused-preflight')).to_have_attribute('data-state','known')
+    for w,h in [(1366,768),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        opened.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(opened.get_by_test_id('focused-result-value')).to_contain_text('16,56')
+        page.wait_for_function("""() => {const e=document.querySelector('[data-testid=focused-result-value]');if(!e)return false;const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;}""")
+        expect(opened.get_by_test_id('focused-inline-result')).to_contain_text('не утверждённая норма')
+        expect(page.locator('#results .result')).to_have_count(1)
+        expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(before_count)
+        page.screenshot(path=str(output/f'h3-focused-result-{w}.png'))
+    page.set_viewport_size(focused_view_before)
+    opened.get_by_test_id('formula-explanation').locator('summary').click()
+    expect(opened.get_by_test_id('formula-substitution')).to_contain_text('0,002')
+    expect(opened.get_by_test_id('actual-method-trace')).to_be_visible()
+    page.screenshot(path=str(output/'h3-skf-symbols.png'))
+    opened.get_by_role('button',name='К списку',exact=True).click()
+    page.get_by_role('button',name='Рассчитать выбранные методы').click()
+    expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
+    expect(page.locator('[data-method="Q-SKF-RING"] h3')).to_contain_text('16,56')
     # The visible result, not only the calculation button, must be inside
     # the viewport after an actual calculation in both window sizes.
     old_view=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
@@ -264,7 +308,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Открыть паспорт').first.click()
     expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
     expect(page.get_by_test_id('snapshot-view')).to_be_visible()
-    expect(side).not_to_be_checked();expect(ring).not_to_be_checked()
+    expect(side).to_have_attribute('data-confirmed','false');expect(ring).to_have_attribute('data-confirmed','false')
     expect(page.get_by_role('button',name='Рассчитать выбранные методы')).to_be_disabled()
     # Export and verified import, including raw JSON tamper test.
     with page.expect_download() as dl:page.get_by_role('button',name='Экспорт JSON',exact=True).click()
@@ -306,6 +350,7 @@ def scenario(page,output):
     page.get_by_label('Поиск метода',exact=True).fill('Q-KLUBER')
     newmethod=page.locator('.method').filter(has=page.get_by_text('Klüber/GfT: объём по категории интервала',exact=True))
     newmethod.locator('.methodlabel input').click();expect(newmethod.locator('.methodlabel input')).to_be_checked()
+    newmethod=focus_method(page,'Q-KLUBER')
     newmethod.get_by_label('Категория интервала',exact=True).select_option('month')
     newmethod.get_by_label('Интервал обоснован',exact=True).select_option('yes')
     newmethod.get_by_label('Источник: редакция, страница, строка/график и условия',exact=True).fill('QA §14 Klüber B013002002 p.13, synthetic exercise')
@@ -390,7 +435,7 @@ def scenario(page,output):
     form.get_by_role('button',name='Подставить известные объёмы в выбранные методы').click()
     page.get_by_role('button',name='К расчёту',exact=True).click()
     for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
-        page.locator('.method').filter(has_text=mid).get_by_label('Условия и источник применимы к этому сценарию').check()
+        confirmation(page,mid).check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
     expect(page.locator('[data-method="Q-HOUSING-RING"] h3')).to_contain_text('198')
@@ -452,9 +497,9 @@ def scenario(page,output):
     form.get_by_label('Состояние: Через кольцо',exact=True).select_option('plugged')
     page.get_by_role('button',name='К расчёту',exact=True).click()
     for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
-        confirmation=page.locator('.method').filter(has_text=mid).get_by_label('Условия и источник применимы к этому сценарию')
-        expect(confirmation).not_to_be_checked()
-        confirmation.check()
+        control=confirmation(page,mid)
+        expect(control).not_to_be_checked()
+        control.check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="Q-HOUSING-RING"]')).to_contain_text('Вне области')
     expect(page.locator('[data-method="Q-HOUSING-SIDE"] h3')).to_contain_text('216')
@@ -486,7 +531,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Копировать A в черновик',exact=True).click()
     expect(page.locator('#results')).to_have_count(0)
     for mid in ['Q-HOUSING-SIDE','Q-HOUSING-RING']:
-        expect(page.get_by_test_id('selected-method-'+mid).get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
+        expect(row_approval(page,mid)).to_have_attribute('data-confirmed','false')
     work_tab(page,'node')
     expect(form.get_by_label('Состояние: Через кольцо',exact=True)).to_have_value('installed')
     work_tab(page,'grease')
@@ -526,14 +571,27 @@ def scenario(page,output):
     page.get_by_label('Поиск метода',exact=True).fill('T-NKE-LIFE')
     nke=page.locator('.method').filter(has_text='T-NKE-LIFE')
     nke.locator('.methodlabel input').click();expect(nke.locator('.methodlabel input')).to_be_checked()
+    nke=focus_method(page,'T-NKE-LIFE')
     nke.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:223')
     nke.get_by_label('Условия и источник применимы к этому сценарию').check()
+    expect(nke.get_by_test_id('focused-preflight')).to_have_attribute('data-state','incompatible')
+    expect(nke.get_by_test_id('nke-row-conflict')).to_be_visible()
+    expect(nke.locator('[data-row="spherical:223"]')).to_have_attribute('data-selected','true')
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
     expect(page.locator('[data-method="T-NKE-LIFE"]')).to_contain_text('не соответствует обозначению')
     nke.get_by_label('Серия по таблице NKE 9.5',exact=True).select_option('spherical:222')
     nke.get_by_label('Условия и источник применимы к этому сценарию').check()
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
-    expect(page.locator('[data-method="T-NKE-LIFE"] h3')).to_contain_text('3')
+    expect(nke.get_by_test_id('focused-preflight')).to_have_attribute('data-state','known')
+    assert page.locator('[data-method="T-NKE-LIFE"] h3').inner_text().replace('\u00a0','').replace('\u202f','').replace(' ','').startswith('3300')
+    row=nke.locator('[data-row="spherical:222"]')
+    expect(row).to_have_attribute('data-selected','true')
+    expect(row.locator('td').nth(1)).to_have_text('20')
+    expect(row.locator('td').nth(2)).to_have_text('7')
+    nke.get_by_test_id('formula-explanation').locator('summary').click()
+    expect(nke.get_by_test_id('formula-substitution')).to_contain_text('20')
+    expect(nke.get_by_test_id('actual-method-trace')).to_be_visible()
+    page.screenshot(path=str(output/'h3-nke-table.png'))
     page.get_by_label('Начало диапазона',exact=True).fill('250')
     page.get_by_label('Конец диапазона',exact=True).fill('1000')
     page.get_by_label('Количество точек',exact=True).fill('4')
@@ -606,6 +664,7 @@ def scenario(page,output):
     page.get_by_role('button',name='Снять выбор',exact=True).click()
     page.get_by_label('Поиск метода',exact=True).fill('PLAN-WORK')
     plan=page.locator('.method').filter(has_text='PLAN-WORK');plan.locator('.methodlabel input').click();expect(plan.locator('.methodlabel input')).to_be_checked()
+    plan=focus_method(page,'PLAN-WORK')
     for label,value in [('Интервал в моточасах · h','600'),('Средняя наработка в сутки · h','16'),('Годовая наработка · h','5000'),('Доза одной опоры · g','12'),('Число одинаковых опор · 1','2'),('Цикл ППР, календарные сутки · day','14'),('Основание дозы и интервала','Synthetic arithmetic QA only')]:
         plan.get_by_label(label,exact=True).fill(value)
     page.get_by_role('button',name='Рассчитать выбранные методы').click()
@@ -693,7 +752,7 @@ def scenario(page,output):
         page.get_by_test_id('candidate-method-'+mid).locator('.methodlabel input').click()
         card=page.get_by_test_id('selected-method-'+mid)
         expect(card.locator('.methodlabel input')).to_be_checked()
-        return card
+        return focus_method(page,mid)
     def run_short(mid,status,value=None):
         page.get_by_role('button',name='Рассчитать выбранные методы',exact=True).click()
         inline=page.get_by_test_id('selected-method-'+mid).get_by_test_id('method-inline-result')
@@ -703,16 +762,37 @@ def scenario(page,output):
         expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
         return inline
     fill=choose_short('initial','Q-FILL')
-    fill.get_by_label('Свободная ёмкость подшипника · cm3',exact=True).fill('200')
+    fill.get_by_label('Свободная ёмкость подшипника · cm3',exact=True).fill('200,0')
     fill.get_by_label('Доля заполнения · %',exact=True).fill('30')
     run_short('Q-FILL','conditional','54')
+    # Missing density is a method-specific prerequisite, not a default value.
+    work_tab(page,'grease')
+    page.get_by_label('Плотность, г/см³',exact=True).fill('')
+    work_tab(page,'calc')
+    expect(fill).to_be_visible()
+    expect(fill.get_by_test_id('focused-preflight')).to_have_attribute('data-state','missing')
+    expect(fill.get_by_test_id('focused-preflight')).to_contain_text('Плотность смазки')
+    run_short('Q-FILL','missing_input')
+    fill.get_by_test_id('focused-preflight').get_by_role('button',name='Изменить источник / условие').click()
+    expect(page.get_by_label('Плотность, г/см³',exact=True)).to_be_focused()
+    page.get_by_label('Плотность, г/см³',exact=True).fill('0.9')
+    work_tab(page,'calc')
+    expect(fill).to_be_visible()
+    expect(fill.get_by_label('Свободная ёмкость подшипника · cm3',exact=True)).to_have_value('200')
+    fill.get_by_label('Свободная ёмкость подшипника · cm3',exact=True).fill('')
+    run_short('Q-FILL','missing_input')
+    fill.get_by_label('Свободная ёмкость подшипника · cm3',exact=True).fill('200,0')
+    run_short('Q-FILL','conditional','54')
+    fill.get_by_test_id('formula-explanation').locator('summary').click()
+    expect(fill.get_by_test_id('formula-substitution')).to_contain_text('54')
+    page.screenshot(path=str(output/'h3-fill-density.png'))
     renewal=choose_short('renewal','Q-RENEW')
     renewal.get_by_label('Свободная ёмкость · cm3',exact=True).fill('200')
     renewal.get_by_label('Целевая доля заполнения · %',exact=True).fill('30')
     renewal.get_by_label('Старая смазка удалена',exact=True).select_option('no')
     expect(run_short('Q-RENEW','out_of_domain')).to_contain_text('Старую смазку нужно удалить')
     renewal.get_by_label('Старая смазка удалена',exact=True).select_option('yes')
-    expect(renewal.get_by_test_id('method-inline-result')).to_have_count(0)
+    expect(renewal.get_by_test_id('focused-inline-result')).to_have_count(0)
     run_short('Q-RENEW','conditional','54')
     duty=choose_short('interval','T-DUTY')
     for label,value in [('Доля первого режима · %','60'),('Интервал первого режима · h','2000'),('Интервал второго режима · h','500'),('Источник/редакция/строка или график (проверяемая запись)','Synthetic arithmetic QA only')]:
@@ -824,9 +904,9 @@ def scenario(page,output):
     expect(detail.get_by_test_id('library-outside-filter')).to_be_visible()
     expect(library.get_by_test_id('library-selected-count')).to_have_text('2')
     detail.get_by_role('button',name='Открыть расчёт',exact=True).click()
-    expect(page.get_by_test_id('selected-method-Q-SKF-SIDE').get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
-    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('Условия и источник применимы к этому сценарию')).to_be_checked()
-    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('P/C · 1',exact=True)).to_have_value('0.08')
+    expect(row_approval(page,'Q-SKF-SIDE')).to_have_attribute('data-confirmed','false')
+    expect(row_approval(page,'L-NSK-GENERAL')).to_have_attribute('data-confirmed','true')
+    expect(focus_method(page,'L-NSK-GENERAL').get_by_label('P/C · 1',exact=True)).to_have_value('0.08')
     expect(page.locator('#results')).to_have_count(0)
     # Opening an archived report makes selection in the library read-only.
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
@@ -876,7 +956,7 @@ def scenario(page,output):
     page.get_by_role('button',name='К расчёту',exact=True).click()
     expect(page.get_by_label('Операция смазывания',exact=True)).to_have_value('life')
     expect(page.locator('#results')).to_have_count(0)
-    expect(page.get_by_test_id('selected-method-L-NSK-GENERAL').get_by_label('Условия и источник применимы к этому сценарию')).not_to_be_checked()
+    expect(row_approval(page,'L-NSK-GENERAL')).to_have_attribute('data-confirmed','false')
     # Tampered import must leave both the saved copy and the active draft intact.
     page.get_by_role('button',name='Проекты',exact=True).click()
     page.get_by_text('Подтверждаю замену текущего черновика и открытого результата',exact=False).click()
@@ -1060,6 +1140,28 @@ def scenario(page,output):
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
+    # All 100 working cards are browseable, including the 11 blocked ones.
+    from tribolab.multicalc import METHODS
+    work_tab(page,'calc')
+    page.get_by_label('Операция смазывания',exact=True).select_option('')
+    page.get_by_label('Вид результата',exact=True).select_option('')
+    count_before=page.get_by_test_id('selected-methods').locator('.method').count()
+    opened_ids=[]
+    for mid,method in METHODS.items():
+        page.get_by_label('Поиск метода',exact=True).fill(mid)
+        detail=focus_method(page,mid)
+        expect(detail).to_be_visible()
+        if method['review']=='blocked_source':
+            expect(detail.get_by_role('button',name='Рассчитать',exact=True)).to_be_disabled()
+        expect(page.locator('#results')).to_have_count(0)
+        expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(count_before)
+        opened_ids.append(mid)
+    assert len(set(opened_ids))==100
+    (output/'h3-method-browse.json').write_text(json.dumps(dict(status='success',methods=opened_ids,opened=100,blocked=sum(m['review']=='blocked_source' for m in METHODS.values())),ensure_ascii=False,indent=2),encoding='utf-8')
+    page.get_by_label('Поиск метода',exact=True).fill('')
+    # Restore the saved operation, not merely the working inputs.
+    page.get_by_label('Операция смазывания',exact=True).select_option('life')
+    expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
     # Restore populated A/B + teaching stand without a current passport,
     # then open the positive comparison passport for the layout matrix.
     # This leaves the editable recovery intact and exercises actual content.
@@ -1168,7 +1270,7 @@ def scenario(page,output):
     expect(page.get_by_label('Обозначение',exact=True)).to_have_value('QA-DRAFT-RECOVERY')
     expect(page.get_by_label('B, мм',exact=True)).to_have_value('')
     expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=30000)
-    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','UX-7 plus grease: all 13 screens at four CSS widths (52 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def capture_failure(page,output):
