@@ -54,7 +54,7 @@ function auditedRpmIndependence(e:ComparisonEvidence,id:string){
  const r=e.report.results.find(x=>x.method_id===id);
  return !!pilot&&contracts.report_revision===e.report.revision&&e.method.id===id&&
   e.method.revision===pilot.revision&&e.method.kind===pilot.kind&&e.method.review===pilot.review&&
-  sameValue(e.method.needs,pilot.needs)&&sameValue(pilot.ignored,['rpm'])&&
+  contracts.rpm_audit.categories.not_read.includes(id)&&sameValue(e.method.needs,pilot.needs)&&sameValue(pilot.ignored,['rpm'])&&
   !!r&&r.status==='conditional'&&r.value!==null&&Number.isFinite(r.value);
 }
 // A reviewed exception preserves only the arithmetic of the original
@@ -74,7 +74,7 @@ function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMat
  const before=shared(e.report.input) as Record<string,unknown>,after=shared(input) as Record<string,unknown>;
  const changed=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>!sameValue(before[k],after[k])||Object.hasOwn(before,k)!==Object.hasOwn(after,k));
  const onlyRpm=!reasons.length&&changed.length===1&&changed[0]==='rpm'&&validRpm(before.rpm)&&validRpm(after.rpm)&&auditedRpmIndependence(e,id);
- if(onlyRpm)return {state:'arithmetic',reason:'Обороты не входят в проверенную арифметику этой карточки. Показано прежнее значение при неизменных собственных параметрах. Паспорт не обновлён; не производственная норма.'};
+ if(onlyRpm)return {state:'arithmetic',reason:'Обороты не входят в проверенную арифметику этой карточки. Показано прежнее значение при неизменных собственных параметрах. Их применимость к новому режиму не подтверждена. Паспорт не обновлён; не производственная норма.'};
  if(changed.length)reasons.push(...changed.map(k=>contextLabels[k]??k));
  return reasons.length?{state:'stale',reason:reasons.join('; ')}:{state:'current',reason:'Последний ответ ядра для неизменённых условий.'};
 }
@@ -87,7 +87,7 @@ export function collectComparison(cache:ComparisonCache,report:Report,methods:Me
  return next;
 }
 // Conservative fallback for all non-audited methods and all other fields.
-// Only three explicitly audited arithmetic cards can retain their old
+// Only explicitly audited arithmetic cards can retain their old
 // scalar after a valid RPM-only edit, never as a new passport.
 export function invalidateComparison(cache:ComparisonCache,input:CalcInput):ComparisonCache{
  let next=cache;
