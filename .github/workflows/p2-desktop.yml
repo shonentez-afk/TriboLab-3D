@@ -8,6 +8,7 @@ on:
       - 'scripts/**'
       - 'tools/supply_chain/**'
       - 'tools/unit_audit/**'
+      - 'tools/cad_preview/**'
       - 'tests/**'
       - 'requirements-prototype.txt'
       - 'pyproject.toml'
@@ -17,6 +18,27 @@ on:
 permissions:
   contents: read
 jobs:
+  step-fixtures:
+    name: Generate actual STEP conversion QA fixtures (isolated)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install hash-pinned optional CAD wheel in separate runner
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r tools/cad_preview/requirements-cp312-x64.txt
+      - name: Create genuine converted B-rep fixtures
+        run: python tools/cad_preview/test_step_preview.py artifacts/step-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-step-fixtures
+          path: artifacts/step-preview/
+          if-no-files-found: error
   frontend-lock:
     name: Frontend dependency lock verification
     runs-on: ubuntu-24.04
@@ -44,7 +66,7 @@ jobs:
             apps/desktop/package-lock.sha256
           if-no-files-found: error
   verify:
-    needs: frontend-lock
+    needs: [frontend-lock, step-fixtures]
     name: P2 source and renderer (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -101,6 +123,10 @@ jobs:
       - name: Install Chromium Windows
         if: runner.os == 'Windows'
         run: python -m playwright install chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-step-fixtures
+          path: artifacts/step-preview
       - name: P2 browser end to end
         run: python scripts/e2e_workspace.py --output artifacts/p2-browser
       - name: Preserve BL1 browser regression
@@ -121,7 +147,7 @@ jobs:
             apps/desktop/package-lock.json
           if-no-files-found: warn
   desktop:
-    needs: frontend-lock
+    needs: [frontend-lock, step-fixtures]
     name: Tauri WebView2 Windows x64
     runs-on: windows-latest
     timeout-minutes: 45
@@ -221,6 +247,10 @@ jobs:
       - name: Resolve matching signed Microsoft Edge WebDriver for installed WebView2
         shell: pwsh
         run: ./scripts/install_webview_driver.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'tribolab-webdriver') -Evidence (Join-Path $PWD 'artifacts/webview-driver.json')
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-step-fixtures
+          path: artifacts/step-preview
       - name: Actual WebView2 desktop E2E (official WebDriver attach; hosted policy)
         shell: pwsh
         run: python scripts/e2e_native_webdriver.py --exe "$env:TRIBOLAB_TEST_EXE" --driver "$env:TRIBOLAB_EDGE_DRIVER" --output artifacts/native-webview2

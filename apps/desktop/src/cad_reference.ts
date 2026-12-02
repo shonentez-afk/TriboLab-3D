@@ -1,5 +1,5 @@
 // Deliberately bounded, local geometry-only GLB 2.0 subset. No URI loader,
-// dynamic code, compression decoder, texture, animation, or STEP B-rep kernel.
+// dynamic code, compression decoder, texture decoding, animation, or STEP B-rep kernel.
 import * as THREE from 'three';
 export const MAX_CAD_BYTES=16*1024*1024;
 const MAX_VERTICES=500000,MAX_TRIANGLES=500000,MAX_PARTS=128,MAX_NODES=256;
@@ -52,12 +52,22 @@ export function parseReferenceGlb(data:ArrayBuffer):CadGeometry{
  noResources(doc);
  const asset=object(doc.asset);
  check(asset.version==='2.0'&&(asset.minVersion===undefined||asset.minVersion==='2.0'),'Версия glTF не поддерживается');
- for(const k of ['extensionsUsed','extensionsRequired','images','textures','skins','animations','cameras'])check(optional(doc[k],256,k).length===0,'Поддерживается только статическая геометрия без '+k);
+ for(const k of ['extensionsUsed','extensionsRequired','skins','animations','cameras'])check(optional(doc[k],256,k).length===0,'Поддерживается только статическая геометрия без '+k);
  const buffers=list(doc.buffers,1,'buffers');
  check(buffers.length===1,'Нужен один встроенный буфер');
  const buffer=object(buffers[0]),bytes=integer(buffer.byteLength,1,blen,'buffer.byteLength');
  check(blen-bytes<=3,'Некорректная длина BIN');
  const views=list(doc.bufferViews,512,'bufferViews'),accessors=list(doc.accessors,512,'accessors'),meshes=list(doc.meshes,MAX_PARTS,'meshes'),nodes=list(doc.nodes,MAX_NODES,'nodes'),scenes=list(doc.scenes,32,'scenes');
+ // Original handoff GLBs contain embedded PNGs. Validate their bounded
+ // buffer views but NEVER decode or upload images to the GPU.
+ const images=optional(doc.images,128,'images'),textures=optional(doc.textures,128,'textures'),samplers=optional(doc.samplers,128,'samplers');
+ for(const raw of images){
+   const image=object(raw);check(image.mimeType==='image/png'||image.mimeType==='image/jpeg','Неподдерживаемый тип встроенного изображения');
+   const v=item(views,image.bufferView,'image.bufferView');
+   const off=integer(v.byteOffset??0,0,bytes,'image.byteOffset'),length=integer(v.byteLength,1,bytes,'image.byteLength');
+   check(v.buffer===0&&v.byteStride===undefined&&off+length<=bytes,'Встроенное изображение за границами BIN');
+ }
+ for(const raw of textures){const t=object(raw);item(images,t.source,'texture.source');if(t.sampler!==undefined)item(samplers,t.sampler,'texture.sampler');}
  const scene=item(scenes,doc.scene??0,'scene');
  const roots=list(scene.nodes,MAX_NODES,'scene.nodes');
  check(roots.length>0,'В выбранной сцене нет деталей');
