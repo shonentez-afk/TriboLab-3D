@@ -94,6 +94,20 @@ def focus_method(page,mid):
         if not page.get_by_test_id('method-list-pane').is_visible():
             page.get_by_role('button',name='К списку',exact=True).click()
         row=page.locator('[data-method-row="'+mid+'"]')
+        # Search matches ID, name and source text. An exact ID may occur
+        # on a later page because candidates are grouped by preflight.
+        # Traverse the same visible pagination controls as a user; do not
+        # bypass the card, hide blocked rows, or select a method to open it.
+        if not row.is_visible():
+            previous=page.get_by_role('button',name='Предыдущие методы',exact=True)
+            following=page.get_by_role('button',name='Следующие методы',exact=True)
+            for _ in range(13):  # 100 cards / 8 rows per page
+                if not previous.is_visible() or not previous.is_enabled():break
+                previous.click()
+            for _ in range(13):
+                if row.is_visible() or not following.is_visible() or not following.is_enabled():break
+                following.click()
+        expect(row).to_be_visible()
         row.get_by_role('button',name='Открыть методику '+mid,exact=True).click()
     expect(detail).to_be_visible()
     expect(page.locator('[data-focused-editor]')).to_have_count(1)
@@ -1146,8 +1160,11 @@ def scenario(page,output):
     work_tab(page,'calc')
     page.get_by_label('Операция смазывания',exact=True).select_option('')
     page.get_by_label('Вид результата',exact=True).select_option('')
+    selection_rows=page.get_by_test_id('selected-methods').locator('[data-method-row]')
+    selected_before=selection_rows.evaluate_all('(els)=>els.map(el=>el.dataset.methodRow)')
     count_before=page.get_by_test_id('selected-methods').locator('.method').count()
     opened_ids=[]
+    oem_browse=None
     for mid,method in METHODS.items():
         page.get_by_label('Поиск метода',exact=True).fill(mid)
         detail=focus_method(page,mid)
@@ -1156,9 +1173,24 @@ def scenario(page,output):
             expect(detail.get_by_role('button',name='Рассчитать',exact=True)).to_be_disabled()
         expect(page.locator('#results')).to_have_count(0)
         expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(count_before)
+        assert selection_rows.evaluate_all('(els)=>els.map(el=>el.dataset.methodRow)')==selected_before
+        if mid=='OEM':
+            # Capture the actual candidate page and group; its source is
+            # blocked even though other OEM methods may be manual-source.
+            row=page.locator('[data-method-row="OEM"]')
+            expect(row).to_have_attribute('data-preflight','blocked')
+            expect(row.get_by_role('checkbox')).to_be_disabled()
+            expect(detail.get_by_role('button',name='Выбрать для расчёта',exact=True)).to_be_disabled()
+            expect(detail).to_contain_text('Расчёт недоступен до проверки источника.')
+            pager=page.get_by_test_id('candidate-page')
+            oem_browse=dict(page=pager.inner_text() if pager.is_visible() else 'Страница 1 из 1',
+                            state=row.get_attribute('data-preflight'),
+                            selected_ids=selected_before)
+            print('H3 OEM actual candidate: '+json.dumps(oem_browse,ensure_ascii=False),flush=True)
+            detail.screenshot(path=str(output/'h3-oem-blocked-card.png'))
         opened_ids.append(mid)
-    assert len(set(opened_ids))==100
-    (output/'h3-method-browse.json').write_text(json.dumps(dict(status='success',methods=opened_ids,opened=100,blocked=sum(m['review']=='blocked_source' for m in METHODS.values())),ensure_ascii=False,indent=2),encoding='utf-8')
+    assert len(set(opened_ids))==100 and oem_browse is not None
+    (output/'h3-method-browse.json').write_text(json.dumps(dict(status='success',methods=opened_ids,opened=100,blocked=sum(m['review']=='blocked_source' for m in METHODS.values()),oem=oem_browse),ensure_ascii=False,indent=2),encoding='utf-8')
     page.get_by_label('Поиск метода',exact=True).fill('')
     # Restore the saved operation, not merely the working inputs.
     page.get_by_label('Операция смазывания',exact=True).select_option('life')
