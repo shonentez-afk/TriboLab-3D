@@ -240,6 +240,7 @@ def scenario(page,output):
     for w,h in [(1366,768),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         opened.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
         expect(opened.get_by_test_id('focused-result-value')).to_contain_text('16,56')
         page.wait_for_function("""() => {const e=document.querySelector('[data-testid=focused-result-value]');if(!e)return false;const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;}""")
         expect(opened.get_by_test_id('focused-inline-result')).to_contain_text('не утверждённая норма')

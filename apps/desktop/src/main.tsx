@@ -59,7 +59,7 @@ function CalcMethodRow({method:m,selection:s,result:r,check,active,onOpen,onTogg
    {r&&<div className={'method-inline-result row-result '+(r.status==='conditional'?'':'warn')} data-testid="method-inline-result" data-status={r.status}><small>{snapshotView?'Исторический результат':'Результат ядра'} · {statuses[r.status]||r.status}</small><b>{fmt(r.value,4)} {r.value!==null?r.unit:''}</b>{r.status!=='conditional'&&<small>{r.notes.at(-1)}</small>}</div>}
  </article>
 }
-function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,onEdit,onPreview,onCalculate,onJump,onBack,snapshotView,limitReached,connected}:{method:Method;selection?:Selection;result?:Result;input:CalcInput;guide:MethodGuide|null;onToggle:()=>void;onEdit:(patch:Partial<Selection>)=>void;onPreview:()=>void;onCalculate:()=>void;onJump:(check:PreviewCheck)=>void;onBack:()=>void;snapshotView:boolean;limitReached:boolean;connected:boolean})
+function CalcMethodCard({method:m,selection:live,result:r,input,guide,onToggle,onEdit,onPreview,onCalculate,onJump,onBack,snapshotView,limitReached,connected}:{method:Method;selection?:Selection;result?:Result;input:CalcInput;guide:MethodGuide|null;onToggle:()=>void;onEdit:(patch:Partial<Selection>)=>void;onPreview:()=>void;onCalculate:()=>void;onJump:(check:PreviewCheck)=>void;onBack:()=>void;snapshotView:boolean;limitReached:boolean;connected:boolean}){
   const s=live??{id:m.id,params:Object.fromEntries(m.fields.map(f=>[f.key,f.default])),conditions_confirmed:false};
   const check=checkSelection(m,s),blocked=m.review==='blocked_source',context=guide?.checks[m.id];
   const readonly=snapshotView||!live;
@@ -131,7 +131,7 @@ function App(){
     setDraftName('Учебный пример 22220');setInput({bearing:structuredClone(b0),grease:structuredClone(g0),rpm:500,temperature_c:60,same_grease:null,grease_compatible:null,methods:methods.filter(m=>['Q-SKF-SIDE','Q-SKF-RING','T-NKE-LIFE','Q-FILL'].includes(m.id)).map(defaults),assembly:emptyAssembly()});
     setReport(null);setSnapshotView(false);setOperation('');setFilter('');setGroup('');setPreviewId('Q-SKF-SIDE');setReplaceDraftConfirmed(false);setPage('calc');setMessage('Учебный пример 22220 загружен. Подтвердите применимость методов самостоятельно.');
   });}
-  const scopedMethods=methods.filter(m=>matchesOperation(m,operation)&&(!group||m.kind===group)&&searchKey(m.id+' '+m.name+' '+m.source_location).includes(searchKey(filter)));
+  const scopedMethods=methods.filter(m=>matchesOperation(m,operation)&&(!group||m.kind===group)&&searchKey(m.id+' '+m.name+' '+m.source_location+' '+(m.source_url??'')+' '+(kind[m.kind]??m.kind)).includes(searchKey(filter)));
   const hiddenSelections=input.methods.filter(s=>!scopedMethods.some(m=>m.id===s.id)).length;
   const [candidatePage,setCandidatePage]=useState(0);
   useEffect(()=>{setCandidatePage(0);setFocusedMethod('')},[operation,filter,group]);
