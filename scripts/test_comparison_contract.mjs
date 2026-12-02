@@ -1,0 +1,61 @@
+// Execute the actual frontend comparison code against real engine reports
+// for every method, not mock numerical results or DOM-only assertions.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {build} from '../apps/desktop/node_modules/esbuild/lib/main.js';
+const root=resolve(import.meta.dirname,'..');
+const {outputFiles}=await build({entryPoints:[resolve(root,'apps/desktop/src/comparison_model.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {collectComparison,invalidateComparison,comparisonRows}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+const evidence=JSON.parse(readFileSync(process.argv[2],'utf8')),contract=JSON.parse(readFileSync(resolve(root,'apps/desktop/src/comparison_dependencies.json'),'utf8'));
+assert.equal(evidence.cases.length,100);assert.equal(evidence.manual_fields,379);
+const clone=structuredClone;
+let active=0,blocked=0,checks=0,manual=0;
+for(const c of evidence.cases){
+ const {card,report:r}=c,id=card.id,original=r.input,serial=JSON.stringify(r);
+ const cache=collectComparison({},r,[card]);
+ const rows=(input=original,methods=[card],historical=null,cc=cache)=>comparisonRows([id],cc,input,methods,historical);
+ if(card.review==='blocked_source'){assert.equal(rows()[0].state,'pending',id);assert.equal(rows()[0].result,undefined);blocked++;continue;}
+ active++;
+ assert.equal(rows()[0].state,'current',id);assert.deepEqual(rows()[0].result,r.results[0]);
+ function stale(mutator,label){
+   const next=clone(original);mutator(next);
+   const invalid=invalidateComparison(cache,next),row=rows(next,[card],null,invalid)[0];
+   assert.equal(row.state,'stale',id+' '+label);assert.equal(row.result,undefined,id+' '+label);
+   assert.equal(row.report.sha256,r.sha256);assert.equal(rows(original,[card],null,invalidateComparison(invalid,original))[0].state,'stale',id+' sticky '+label);
+   checks++;
+ }
+ for(const f of c.manual_fields){
+   for(const probe of f.probes)stale(n=>{n.methods[0].params[f.field.key]=probe.value},'own '+f.field.key);
+   stale(n=>{delete n.methods[0].params[f.field.key]},'missing '+f.field.key);manual++;
+ }
+ stale(n=>{n.methods[0].conditions_confirmed=!n.methods[0].conditions_confirmed},'confirmation');
+ stale(n=>{n.methods=[]},'selection removed');
+ const extra=clone(original);extra.methods.push({id:'Synthetic unrelated method',params:{changed:12},conditions_confirmed:false});
+ assert.equal(rows(extra,[card],null,invalidateComparison(cache,extra))[0].state,'current',id+' independent selection');
+ for(const k of Object.keys(original.bearing))stale(n=>{n.bearing[k]=n.bearing[k]===null?1:null},'bearing '+k);
+ for(const k of Object.keys(original.grease))stale(n=>{n.grease[k]=n.grease[k]===null?1:null},'grease '+k);
+ for(const k of Object.keys(original.assembly))stale(n=>{n.assembly[k]=n.assembly[k]===null?1:null},'assembly '+k);
+ for(const k of ['side_left','ring','seal_left','escape'])stale(n=>{n.assembly.ports[k]={...n.assembly.ports[k],state:n.assembly.ports[k]?.state==='plugged'?'installed':'plugged'}},'port '+k);
+ stale(n=>{n.same_grease=!n.same_grease},'same grease');stale(n=>{n.grease_compatible=!n.grease_compatible},'compatible');
+ const speed=clone(original);speed.rpm+=1;
+ const rpmPilot=Object.hasOwn(contract.pilots,id);
+ const rp=rows(speed,[card],null,invalidateComparison(cache,speed))[0];
+ assert.equal(rp.state,rpmPilot?'arithmetic':'stale',id+' rpm-only');
+ if(rpmPilot)assert.deepEqual(rp.result,r.results[0]);else assert.equal(rp.result,undefined);
+ const heat=clone(original);heat.temperature_c+=1;
+ const tempPilot=contract.temperature_audit.bounded_old_arithmetic.includes(id);
+ const hp=rows(heat,[card],null,invalidateComparison(cache,heat))[0];
+ assert.equal(hp.state,tempPilot?'arithmetic':'stale',id+' temperature-only');
+ stale(n=>{n.rpm+=1;n.temperature_c+=1},'combined rpm/temp');
+ stale(n=>{n.temperature_c=n.grease.t_max+1},'out of range');
+ const changedCard={...card,source_location:card.source_location+' / changed'};
+ assert.equal(rows(original,[changedCard])[0].state,'stale',id+' source');
+ assert.equal(rows(original,[])[0].state,'stale',id+' missing source');
+ assert.equal(rows(original,[{...card,review:'blocked_source'}])[0].state,'stale',id+' blocked source');
+ const hist=rows(speed,[changedCard],r)[0];
+ assert.equal(hist.state,'historical');assert.deepEqual(hist.result,r.results[0]);assert.equal(hist.report.sha256,r.sha256);
+ assert.equal(JSON.stringify(r),serial,id+' original report immutable');
+}
+assert.equal(active,89);assert.equal(blocked,11);assert.equal(manual,379);
+console.log(JSON.stringify({active,blocked,manual_fields:manual,strict_stale_and_revert_probes:checks,old_arithmetic_rpm:8,old_arithmetic_temperature:2,status:'PASS'}));

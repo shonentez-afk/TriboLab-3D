@@ -951,5 +951,164 @@
     },
     "reference_rule": "Bearing reference must be nonempty; it is passport evidence and may change applicability, not read directly by arithmetic.",
     "all_bearing_changes": "full_context; no exemptions even for same scalar, no implicit rebind or transfer of confirmed conditions."
+  },
+  "assembly_audit": {
+    "scope": "Exact dev5 predicates and observed synthetic probes; no CFD, OEM equivalence, or inferred physical independence.",
+    "split_required": [
+      "Q-HOUSING-SIDE",
+      "Q-HOUSING-RING",
+      "Q-SNL-LOW",
+      "Q-SNV-FILL",
+      "Q-SNCD-FILL",
+      "Q-NSK-SAF"
+    ],
+    "any_housing_required": [
+      "Q-ASSEMBLY-FILL",
+      "Q-SNR-HOUSING-FILL",
+      "Q-RENEW-ASSEMBLY"
+    ],
+    "insert_required": [
+      "Q-KOYO-INSERT-FACTORY",
+      "T-KOYO-INSERT",
+      "T-NSK-SELF-LUBE"
+    ],
+    "seal_required": [
+      "Q-SEAL-FILL",
+      "Q-OEM-SEAL"
+    ],
+    "purge_required": [
+      "Q-PURGE",
+      "Q-KLUBER-PURGE-VOLUME",
+      "Q-FAG-STANDSTILL",
+      "Q-KLUBER-STANDSTILL"
+    ],
+    "dose_route_kinds": [
+      "relube_mass",
+      "relube_volume",
+      "continuous_feed_mass",
+      "continuous_feed_volume",
+      "daily_feed_mass"
+    ],
+    "forced_side": [
+      "Q-SKF-SIDE",
+      "Q-HOUSING-SIDE"
+    ],
+    "forced_ring": [
+      "Q-SKF-RING",
+      "Q-SKF-SEALED-SRB",
+      "Q-HOUSING-RING"
+    ],
+    "forced_preferred": [
+      "Q-NSK-SAF"
+    ],
+    "no_active_escape": [
+      "Q-FAG-LIMITED"
+    ],
+    "nke_displacement": [
+      "Q-NKE-W",
+      "Q-NKE-M",
+      "Q-NKE-Y"
+    ],
+    "conditional_escape_param": "escape_confirmed=yes",
+    "binding_fields": [
+      "designation",
+      "family",
+      "bore_mm",
+      "outer_mm",
+      "width_mm"
+    ],
+    "bearing_volume_match": [
+      "Q-HOUSING-SIDE",
+      "Q-HOUSING-RING",
+      "Q-SNL-LOW",
+      "Q-SNV-FILL",
+      "Q-SNCD-FILL",
+      "Q-ASSEMBLY-FILL",
+      "Q-RENEW-ASSEMBLY"
+    ],
+    "housing_total_match": [
+      "Q-HOUSING-SIDE",
+      "Q-HOUSING-RING",
+      "Q-SNL-LOW",
+      "Q-SNV-FILL",
+      "Q-SNCD-FILL",
+      "Q-ASSEMBLY-FILL",
+      "Q-SNR-HOUSING-FILL",
+      "Q-RENEW-ASSEMBLY"
+    ],
+    "selected_seal_volume_match": [
+      "Q-SEAL-FILL"
+    ],
+    "selected_seal_port_required": [
+      "Q-OEM-SEAL"
+    ],
+    "evidence_only": [
+      "designation",
+      "end_cover",
+      "port.reference",
+      "port.position_mm",
+      "port.axis"
+    ],
+    "all_changes": "full_context; preserve independent left/right volumes, port states, source and association; no automatic transfer or rebind.",
+    "limitations": [
+      "A valid reference and origin do not establish physical truth.",
+      "Q-FILL/Q-RENEW own capacity is a separate explicit input, not automatically the assembly.bearing_volume.",
+      "G1 port position/axis and end_cover are not physical flow boundaries.",
+      "NKE receiver-space check proves only positive stated total, not sufficient capacity, pressure or actual displacement.",
+      "For some generic dose paths with assembly.family unknown the historical dev5 engine skips the housed route predicate; do not claim a route is confirmed. Changing this requires a new report revision and explicit replay migration review."
+    ]
+  },
+  "manual_audit": {
+    "scope": "All active registry fields; required fields validated before calculation; recorded per-method synthetic perturbations, not a proof of universal minimal physical dependencies.",
+    "active_count": 89,
+    "blocked_count": 11,
+    "field_counts": {
+      "number": 216,
+      "choice": 83,
+      "text": 80,
+      "total": 379
+    },
+    "text_keys": [
+      "reading_ref",
+      "basis_ref",
+      "displacement_ref",
+      "equipment"
+    ],
+    "invalidation": "Any own field or conditions_confirmed change invalidates that method's current evidence. Unrelated selections do not. Full card/source content equality required. No manual exemptions.",
+    "parameter_effects": [
+      "value",
+      "status",
+      "trace",
+      "planning",
+      "scene",
+      "mass_equivalent_g",
+      "notes",
+      "passport_only"
+    ],
+    "numerical_role_examples": {
+      "formula": [
+        "Q-SNR:c",
+        "Q-FILL:fraction",
+        "PLAN-EQUIVALENT-LOAD:x"
+      ],
+      "planning": [
+        "PLAN-AUTO:operating_hours",
+        "PLAN-STROKE:tolerance",
+        "PLAN-WORK:supports"
+      ],
+      "trace_or_guard": [
+        "T-SKF:bf",
+        "T-SCHAEFFLER:kf",
+        "T-NTN-MANUAL:f_load",
+        "T-NSK:load_ratio"
+      ],
+      "required_provenance": [
+        "reading_ref",
+        "basis_ref",
+        "displacement_ref",
+        "equipment"
+      ]
+    },
+    "rule": "Synthetic equal-number probes do not establish source applicability; do not digitize or infer unknown curves, coefficients, catalogue capacities, or applicability."
   }
 }

@@ -95,6 +95,34 @@ function bearingReason(before:CalcInput,after:CalcInput,id:string){
  });
  return 'Подшипник / исполнение / источник: '+(parts.join(', ')||'изменена карточка');
 }
+const assemblyLabels:Record<string,string>={family:'тип корпуса',designation:'исполнение корпуса',bearing_ref:'точная связь с подшипником',reference:'источник корпуса / объёмов',origin:'происхождение данных',seal:'уплотнения',end_cover:'торцевая крышка',preferred_route:'предпочтительный маршрут',seal_zone:'выбранная сторона уплотнения',bearing_volume:'свободный объём подшипника',housing_left_volume:'левая полость корпуса',housing_right_volume:'правая полость корпуса',seal_left_volume:'левая полость уплотнения',seal_right_volume:'правая полость уплотнения'};
+const routeLabels:Record<string,string>={side_left:'левый боковой вход',side_right:'правый боковой вход',ring:'подача через кольцо',seal_left:'левое уплотнение',seal_right:'правое уплотнение',escape:'отвод старой смазки'};
+const portLabels:Record<string,string>={state:'состояние',reference:'источник / подтверждение',position_mm:'координаты',axis:'ориентация'};
+function changedKeys(a:Record<string,unknown>,b:Record<string,unknown>){
+ return [...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!sameValue(a[k],b[k])||Object.hasOwn(a,k)!==Object.hasOwn(b,k));
+}
+function assemblyReason(before:CalcInput,after:CalcInput,id:string){
+ const a=before.assembly,b=after.assembly;
+ if(!a||!b)return 'Корпус / маршруты / полости / источник: изменено наличие карточки узла';
+ const keys=changedKeys(a as unknown as Record<string,unknown>,b as unknown as Record<string,unknown>);
+ const c=contracts.assembly_audit;
+ const parts=keys.flatMap(k=>{
+   if(k==='ports'){
+     const routes=changedKeys(a.ports as Record<string,unknown>,b.ports as Record<string,unknown>);
+     return routes.map(route=>{
+       const x=a.ports[route as keyof typeof a.ports],y=b.ports[route as keyof typeof b.ports];
+       const fields=x&&y?changedKeys(x as unknown as Record<string,unknown>,y as unknown as Record<string,unknown>).map(f=>portLabels[f]??f).join(', '):'наличие записи';
+       return (routeLabels[route]??route)+': '+fields;
+     });
+   }
+   const label=assemblyLabels[k]??k;
+   if(k==='bearing_volume'&&c.bearing_volume_match.includes(id))return [label+' (сверка с объёмом метода)'];
+   if((k==='housing_left_volume'||k==='housing_right_volume')&&c.housing_total_match.includes(id))return [label+' (сумма полостей должна совпасть с методом)'];
+   if((k==='seal_left_volume'||k==='seal_right_volume')&&c.selected_seal_volume_match.includes(id))return [label+' (сверка выбранной стороны)'];
+   return [label];
+ });
+ return 'Корпус / маршруты / полости / источник: '+(parts.join(', ')||'изменена карточка');
+}
 function temperatureReason(input:CalcInput,id:string){
  const t=input.temperature_c,lo=input.grease.t_min,hi=input.grease.t_max,c=contracts.temperature_audit.categories;
  if(!finiteBetween(t,-100,500))return 'Температура: отсутствует или вне диапазона входных данных';
@@ -114,7 +142,7 @@ function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMat
  else{
    if(!sameValue(old.params,now.params)){
      const changed=[...new Set([...Object.keys(old.params),...Object.keys(now.params)])].filter(k=>!sameValue(old.params[k],now.params[k])||Object.hasOwn(old.params,k)!==Object.hasOwn(now.params,k));
-     reasons.push('Параметры метода: '+changed.map(k=>e.method.fields.find(f=>f.key===k)?.label??k).join(', '));
+     reasons.push('Параметры метода: '+changed.map(k=>{const f=e.method.fields.find(f=>f.key===k);return (f?.label??k)+(f?.type==='text'?' (источник / обоснование)':'');}).join(', '));
    }
    if(old.conditions_confirmed!==now.conditions_confirmed)reasons.push('Подтверждение условий');
  }
@@ -126,7 +154,7 @@ function contextMatch(e:ComparisonEvidence,input:CalcInput,id:string):ContextMat
    contracts.temperature_audit.bounded_old_arithmetic.includes(id)&&auditedArithmeticPilot(e,id)&&
    inKnownMaterialRange(e.report.input)&&inKnownMaterialRange(input);
  if(onlyTemperature)return {state:'arithmetic',reason:'Температура изменилась внутри указанного диапазона материала; в проверенную арифметику этой карточки она не входит. Показано прежнее значение. Применимость исходных параметров к новому режиму не подтверждена. Паспорт не обновлён; не производственная норма.'};
- if(changed.length)reasons.push(...changed.map(k=>k==='grease'?materialReason(e.report.input,input,id):k==='temperature_c'?temperatureReason(input,id):k==='bearing'?bearingReason(e.report.input,input,id):contextLabels[k]??k));
+ if(changed.length)reasons.push(...changed.map(k=>k==='grease'?materialReason(e.report.input,input,id):k==='temperature_c'?temperatureReason(input,id):k==='bearing'?bearingReason(e.report.input,input,id):k==='assembly'?assemblyReason(e.report.input,input,id):contextLabels[k]??k));
  return reasons.length?{state:'stale',reason:reasons.join('; ')}:{state:'current',reason:'Последний ответ ядра для неизменённых условий.'};
 }
 export function collectComparison(cache:ComparisonCache,report:Report,methods:Method[]):ComparisonCache{

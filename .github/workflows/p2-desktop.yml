@@ -141,6 +141,10 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
+      - name: Complete dependency evidence and actual frontend invalidation gate
+        run: |
+          python scripts/audit_remaining_dependencies.py --output artifacts/dependency-audit.json
+          node scripts/test_comparison_contract.mjs artifacts/dependency-audit.json
       - name: Frontend production build (mandatory)
         working-directory: apps/desktop
         run: npm run build
@@ -233,6 +237,10 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
+      - name: Complete dependency evidence and actual frontend invalidation gate
+        run: |
+          python scripts/audit_remaining_dependencies.py --output artifacts/dependency-audit.json
+          node scripts/test_comparison_contract.mjs artifacts/dependency-audit.json
       - name: Collect original third-party notices and packaging evidence
         run: |
           python tools/supply_chain/test_bundle_evidence.py
@@ -321,6 +329,7 @@ jobs:
             artifacts/native-uninstall.json
             artifacts/bundle-evidence/
             artifacts/method-evidence/
+            artifacts/dependency-audit.json
             artifacts/dependencies.txt
             apps/desktop/package-lock.json
             apps/desktop/src-tauri/Cargo.lock
