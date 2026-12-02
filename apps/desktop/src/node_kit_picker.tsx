@@ -1,17 +1,18 @@
 import {useMemo,useState} from 'react';
-import type {Assembly,Bearing,CalcInput,OEMKit,OEMHousing} from './types';
+import type {Assembly,Bearing,CalcInput,OEMKit,OEMHousing,BearingSizes} from './types';
 import type {CatalogChoice} from './node_workspace';
 import {assemblyBinding,bearingReference,searchKey} from './node_context';
 import {sameValue} from './workspace_ux';
 import {MethodIllustration,routeNames} from './assembly';
+import {SizeCatalog} from './size_catalog';
 
 type Saved={id:string;created:string;data:Assembly};
 type Preview={type:'kit';row:OEMKit}|{type:'saved';row:Saved}|{type:'housing';row:OEMHousing};
-type Props={input:CalcInput;kits:OEMKit[];housings:OEMHousing[];bearings:CatalogChoice<Bearing>[];saved:Saved[];readOnly:boolean;onApplyKit:(row:OEMKit)=>void;onApplySaved:(row:Saved,bearing?:Bearing)=>void;onApplyHousing:(row:OEMHousing)=>void;onBearing:(b:Bearing)=>void};
+type Props={input:CalcInput;kits:OEMKit[];housings:OEMHousing[];bearings:CatalogChoice<Bearing>[];sizes?:BearingSizes;onApplySize:(r:Bearing)=>void;saved:Saved[];readOnly:boolean;onApplyKit:(row:OEMKit)=>void;onApplySaved:(row:Saved,bearing?:Bearing)=>void;onApplyHousing:(row:OEMHousing)=>void;onBearing:(b:Bearing)=>void};
 const number=(v:number|null|undefined)=>v==null?'—':v.toLocaleString('ru-RU',{maximumFractionDigits:4});
 function shortBearing(b:Bearing){return [b.bore_mm,b.outer_mm,b.width_mm].map(number).join(' × ')+' мм'}
 export function knownKit(r:OEMKit,input:CalcInput){return input.assembly?.family===r.family&&input.assembly.designation===r.housing&&sameValue(bearingReference(input.bearing),bearingReference(r.bearing))&&input.bearing.reference===r.bearing.reference&&input.bearing.construction===r.bearing.construction&&input.assembly.reference===r.draft.reference;}
-export function NodeKitPicker({input,kits,housings,bearings,saved,readOnly,onApplyKit,onApplySaved,onApplyHousing,onBearing}:Props){
+export function NodeKitPicker({input,kits,housings,bearings,sizes,onApplySize,saved,readOnly,onApplyKit,onApplySaved,onApplyHousing,onBearing}:Props){
  const [query,setQuery]=useState(''),[preview,setPreview]=useState<Preview|null>(null),[confirm,setConfirm]=useState(false),[showScene,setShowScene]=useState(false);
  const key=searchKey(query);
  const match=(s:string)=>searchKey(s).includes(key);
@@ -53,6 +54,7 @@ export function NodeKitPicker({input,kits,housings,bearings,saved,readOnly,onApp
  <div><h3>Корпуса · {listedHousing.length+kitHousingNames.length}</h3><div className="node-search-list">{kitHousingNames.map(name=><button key={name} type="button" data-testid="kit-housing-option" onClick={()=>search(name)}><b>{name}</b><small>{kits.filter(r=>r.housing===name).length} каталожных комплекта · SKF</small></button>)}{listedHousing.map(r=><button type="button" key={r.designation} onClick={()=>select({type:'housing',row:r})}><b>{r.manufacturer} {r.designation}</b><small>Справка корпуса; полная комплектация не проверена</small></button>)}{!listedHousing.length&&!kitHousingNames.length&&<p className="muted">Нет сведений, не «несовместимо»</p>}</div></div>
  <div><h3>Подшипники · {listedBearings.length+kitBearingNames.length}</h3><div className="node-search-list">{kitBearingNames.map(name=><button key={name} type="button" data-testid="kit-bearing-option" onClick={()=>search(name)}><b>{name}</b><small>Обратный поиск проверенных OEM-строк</small></button>)}{listedBearings.map(r=><button type="button" key={r.id} data-testid="bearing-picker-option" disabled={readOnly} onClick={()=>{onBearing(structuredClone(r.data));setPreview(null)}}><b>{r.label}</b><small>{r.detail} · {r.origin}</small></button>)}{!listedBearings.length&&!kitBearingNames.length&&<p className="muted">Нет совпадений. Ручной ввод доступен ниже.</p>}</div></div>
  </div>}
+ <SizeCatalog catalog={sizes} queryOverride={query} readOnly={readOnly} onApply={onApplySize}/>
  {preview&&<section className="kit-preview" data-testid="kit-preview"><div className="sectionhead"><h3>Предварительный просмотр · {preview.type==='kit'?preview.row.designation:preview.type==='saved'?preview.row.data.designation:preview.row.designation}</h3><button type="button" onClick={()=>setPreview(null)}>Закрыть превью</button></div>
  {preview.type==='kit'&&<><span className="tag">Каталожная совместимость для указанной строки, не монтаж</span><dl className="kit-facts"><div><dt>Подшипник d × D × B</dt><dd>{preview.row.bearing.designation} · {shortBearing(preview.row.bearing)}</dd></div><div><dt>Корпус</dt><dd>{preview.row.housing}</dd></div><div><dt>Вал / отверстие</dt><dd data-testid="kit-shaft-bore">{number(preview.row.shaft_mm)} / {number(preview.row.bearing.bore_mm)} мм</dd></div><div><dt>Посадка</dt><dd>{preview.row.seat}</dd></div><div><dt>Втулка</dt><dd>{preview.row.adapter??'Не предусмотрена'}</dd></div><div><dt>Фиксирующие кольца</dt><dd>{preview.row.locating_ring?preview.row.ring_count+' × '+preview.row.locating_ring:'Не предусмотрены'}</dd></div><div><dt>Уплотнения</dt><dd>{preview.row.seals.join(' / ')}</dd></div><div><dt>Торцевая крышка</dt><dd>{preview.row.end_cover??'Не предусмотрена для этой записи'}</dd></div></dl><p className="muted">{preview.row.seal_note}</p><p><b>Габариты, мм:</b> {Object.entries(preview.row.dimensions_mm).map(([k,v])=>k+' '+number(v)).join(' · ')}</p><details><summary>Источники и ограничения</summary><p>{preview.row.edition} · {preview.row.checked}</p>{preview.row.sources.map((s,i)=><div key={i}><p>{s.locator}</p><p className="url">{s.url}</p></div>)}<p>{preview.row.geometry_note}</p></details>
  {input.bearing.designation&&!sameValue(bearingReference(input.bearing),bearingReference(preview.row.bearing))&&<p className="notice" data-testid="kit-replacement-conflict">Текущий подшипник отличается от строки. Будут заменены оба компонента, а не только корпус.</p>}
