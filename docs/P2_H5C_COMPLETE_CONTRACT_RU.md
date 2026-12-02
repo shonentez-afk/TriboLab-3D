@@ -1,3 +1,9 @@
+## R1 preflight
+
+Three exact fixed numeric fractions in the source registry: Q-SNV-FILL 60%, Q-SNCD-FILL 60%, Q-SNR-HOUSING-FILL 50%. No alternate valid fraction invented; test out_of_domain for a changed value and mark within_field_bounds=false. Comparison reason handles missing/invalid ports card conservatively rather than throwing. No runtime formula changes. Full CI required.
+
+---
+
 # H5c — единый крупный проход: корпус, маршрут, ручные параметры, источник и сравнение
 
 База `d1ad714438e1692316f73905f496830389244604` (Bearing R2, Actions 46885022715: 5/6 SUCCESS at start of work, installed-native still pending). Foundation `47dc5a0b92a1b9757814f10a17993e99b7368e5a` (thermal/material) 6/6 PASS 46884305824. Candidate includes R2 by ancestry; do not promote until all required gates pass. Exact dev5 source blobs pinned by existing contract; no engine formulas, schemas, historical replay, catalogue data, G1 geometry or approval rules changed.

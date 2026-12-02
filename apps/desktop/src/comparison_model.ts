@@ -108,6 +108,7 @@ function assemblyReason(before:CalcInput,after:CalcInput,id:string){
  const c=contracts.assembly_audit;
  const parts=keys.flatMap(k=>{
    if(k==='ports'){
+     if(!a.ports||!b.ports||typeof a.ports!=='object'||typeof b.ports!=='object')return ['наличие карточки маршрутов'];
      const routes=changedKeys(a.ports as Record<string,unknown>,b.ports as Record<string,unknown>);
      return routes.map(route=>{
        const x=a.ports[route as keyof typeof a.ports],y=b.ports[route as keyof typeof b.ports];

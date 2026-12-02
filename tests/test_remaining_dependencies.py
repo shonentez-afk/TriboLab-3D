@@ -55,6 +55,7 @@ def test_inventory_against_engine():
     assert {**counts,'total':sum(counts.values())}==M['field_counts']==dict(number=216,choice=83,text=80,total=379)
     assert {f['key'] for mid in ACTIVE for f in METHODS[mid]['fields'] if f['type']=='text'}==set(M['text_keys'])
     assert len(ACTIVE)==M['active_count']==89 and len(BLOCKED)==M['blocked_count']==11
+    assert {(mid,f['key'],f['min']) for mid in ACTIVE for f in METHODS[mid]['fields'] if f['type']=='number' and f['min']==f['max']}=={('Q-SNV-FILL','housing_fraction',60),('Q-SNCD-FILL','housing_fraction',60),('Q-SNR-HOUSING-FILL','housing_fraction',50)}
 
 @pytest.mark.parametrize('mid',ACTIVE)
 def test_all_assembly_binding_and_ports(mid):
@@ -169,6 +170,9 @@ def alternatives(f,v):
     if f['type']=='text':return [v+' / changed synthetic source']
     if f['type']=='choice':return [q for q in f['options'] if q!=v]
     lo,hi=f['min'],f['max'];step=max(abs(v)*.01,.001)
+    # Three OEM fractions are fixed by the current registry. Probe an
+    # explicitly invalid change rather than invent a second valid fraction.
+    if lo==hi:return [hi+step]
     return list(dict.fromkeys(q for q in (max(lo,v-step),min(hi,v+step)) if q!=v))
 
 def observed_effects(a,b):
@@ -186,9 +190,11 @@ def manual_profile(mid):
             y=deepcopy(x);y['methods'][0]['params'][k]=q
             z=report(y);other=z['results'][0]
             assert z['sha256']!=a['sha256'] and other['status'] in ('conditional','missing_input','out_of_domain')
+            fixed=f['type']=='number' and f['min']==f['max']
+            if fixed:assert_status(other,'out_of_domain')
             assert other['value'] is None if other['status']!='conditional' else isfinite(other['value'])
             assert verify_report(z)==z
-            probes.append(dict(value=q,status=other['status'],effects=observed_effects(base,other)))
+            probes.append(dict(value=q,status=other['status'],within_field_bounds=not fixed,effects=observed_effects(base,other)))
         assert probes,(mid,k)
         records.append(dict(field=f,original=v,probes=probes))
     return dict(card=card,report=a,manual_fields=records,assembly_profile=dict(
