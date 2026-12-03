@@ -1,3 +1,7 @@
+# P2 — method triage / sensitivity candidate
+
+8b66232: CI 47018865130, 6/6 PASS; new candidate includes optional recommendation, numerical sensitivity and fill envelope sanity. See docs/P2_REFERENCE_LIBRARY_RU.md. P2 still OPEN; physical acceptance and CAD pack pending.
+
 # P2 — unified calculator / embedded G1 candidate
 
 Prior 365a0b8: 6/6 PASS (47010335184). New candidate: object above formula, optional manual input, integrated parameter-based G1 preview; see docs/P2_REFERENCE_LIBRARY_RU.md. New CAD pack pending; do not infer free volume. P2 remains OPEN; P3 not started.

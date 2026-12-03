@@ -9,6 +9,9 @@ import type {QuickNodeKind} from './quick_scene';
 import {previewFamilies} from './quick_geometry';
 import {MethodGuide} from './method_guide';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
+import {MethodPicker} from './method_picker';
+import type {FitContext} from './quick_recommendation';
+import {Sensitivity} from './sensitivity';
 import type {GuideSpec} from './method_guide';
 import type {AssemblyFamily,QuickTransferContext} from './types';
 
@@ -68,6 +71,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const [objectFilter,setObjectFilter]=useState(''),[selectedBearing,setSelectedBearing]=useState<ReferenceRow|null>(null),[origins,setOrigins]=useState<Record<string,Record<string,string>>>({});
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
+ const [fitConditions,setFitConditions]=useState<Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>>({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
  const resultRef=useRef<HTMLElement>(null);
  useEffect(()=>{if(!connected)return;let live=true;void rpc<QuickSpec[]>('method.quick.specs').then(s=>{if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e))});return()=>{live=false}},[connected]);
  const byId=useMemo(()=>new Map(specs.map(s=>[s.id,s])),[specs]);
@@ -84,7 +88,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!byId.get(mid)?.shared.some(f=>f.key===key))));
  }
  function clearAssistedBearing(){
-  setSelectedBearing(null);setObjectRevision(n=>n+1);
+  setSelectedBearing(null);setObjectRevision(n=>n+1);setFitConditions({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
   // A geometry change is a new physical context, even for formula-only cards
   // with no dimensions (e.g. a manually supplied free volume). Retain general
   // choices, but not old specimen-specific volumes, catalogue facts or readings.
@@ -99,7 +103,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  }
  function changeLocal(key:string,value:Param){if(Object.is(local[id]?.[key]??null,value))return;setLocal(old=>({...old,[id]:{...old[id],[key]:value}}));setOrigins(old=>{const v={...old[id]};delete v[key];return {...old,[id]:v}});setResults(old=>{const next={...old};delete next[id];return next});setError('');setTransferAsk(false)}
  function applyBearing(row:ReferenceRow){
-  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(null);
+  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(null);setFitConditions({construction:row.construction==='open'||row.construction==='sealed'||row.construction==='shielded'?row.construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:row.metal_cage===true?'yes':row.metal_cage===false?'no':'unknown'});
   const keys=['bore_mm','outer_mm','width_mm','family'];
   setShared(old=>{const n={...old};for(const k of keys)delete n[k];for(const k of keys)n[k]=k==='family'?row.family:row.dimensions_mm[k]??null;return n});
   const additions:Record<string,Values>={};
@@ -116,7 +120,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  function applyVolume(key:string,value:number,source:string){changeLocal(key,value);setOrigins(old=>({...old,[id]:{...old[id],[key]:'Подшипник: '+source}}))}
  function invalidateVolume(key:string){if(origins[id]?.[key]?.startsWith('Подшипник: Оценка SKF'))changeLocal(key,null)}
  function clearHousing(){
-  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setResults({});setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
+  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));setResults({});setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
  }
  function chooseNode(value:QuickNodeKind){if(value===node)return;clearHousing();setNode(value);setHousing(value==='insert'?'pillow':value==='split'?'split':'unknown');setError('');setTransferAsk(false)}
  function applyObject(row:ReferenceRow){if(busy)return;clearHousing();setSelectedHousing(row);setHousingName('');if(row.family==='multi_bearing'){setNode('multi');setHousing('unknown')}else if(row.kind==='unit'||row.kind==='insert'){clearAssistedBearing();setManualName('');setAxialWidth(null);setShared(old=>({...old,bore_mm:null,outer_mm:null,width_mm:null,family:null}));setNode('insert');const k=row.housing_style??'';setHousing(/FL/.test(k)?'flange2':/F/.test(k)?'flange4':/T/.test(k)?'take_up':k?'pillow':'unknown')}else{setNode(row.family==='split'?'split':'custom');setHousing(row.family==='split'?'split':'unknown')}setTransferAsk(false)}
@@ -173,6 +177,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  <div className="quick-workbench"><section className="panel simple-method">
   <div className="simple-selector"><label className="field"><span>Методика</span><select aria-label="Методика калькулятора" value={method?.id??''} disabled={!connected||busy||!cards.length} onChange={e=>choose(e.target.value)}>{!cards.length&&<option value="">Загрузка методик…</option>}{groups.map(g=><optgroup key={g} label={kind[g]??g}>{candidates.filter(m=>m.kind===g).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label><label className="field"><span>Найти по названию</span><input aria-label="Поиск в калькуляторе" value={search} disabled={busy} placeholder="SKF, NKE, периодичность…" onChange={e=>setSearch(e.target.value)}/></label></div>
   <details className="reference-help"><summary>Фильтр по объекту расчёта</summary><label className="field"><span>Объект методики</span><select aria-label="Объект методики" value={objectFilter} onChange={e=>{setObjectFilter(e.target.value);if(e.target.value&&spec?.scope_info?.object!==e.target.value){const m=cards.find(m=>byId.get(m.id)?.scope_info?.object===e.target.value);if(m)choose(m.id)}}}><option value="">Все объекты</option>{objects.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></details>
+  {specs.length>0&&<MethodPicker methods={methods} specs={specs} context={{node,housing,family:typeof shared.family==='string'?shared.family:'',housingRow:selectedHousing,shared,...fitConditions}} local={local} disabled={busy} onConditions={setFitConditions} onChoose={mid=>{setSearch('');setObjectFilter('');choose(mid)}}/>}
   {loadError&&<p className="notice">Калькулятор недоступен: {loadError}</p>}
   {method&&spec&&<><h2 className="simple-title">{method.name}</h2><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
    {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
@@ -193,6 +198,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
     {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     <label className="confirm"><input type="checkbox" aria-label="Добавить результат в сравнение" checked={marked.includes(id)} onChange={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}/>Добавить в сравнение</label>
+    {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
     {result.planning&&<details><summary>Дополнительные результаты</summary><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></details>}
     </>:<p>{result.notes.at(-1)}</p>}
    </section>}

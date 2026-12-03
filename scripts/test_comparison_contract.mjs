@@ -172,3 +172,27 @@ const {housingSegmentVolume}=await import('data:text/javascript;base64,'+Buffer.
 assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:5}),Math.PI*20*(100**2-50**2)/4000-5);
 assert.equal(housingSegmentVolume({diameter:50,shaft:100,length:20,other:0}),null);assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:null}),null);assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:1e6}),null);
 console.log('9 G1 family meshes and cylindrical internal housing volume guard PASS');
+
+// Recommendation is only a triage; every original condition remains intact.
+const fitBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/quick_recommendation.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {assessMethod}=await import('data:text/javascript;base64,'+Buffer.from(fitBundle.outputFiles[0].text).toString('base64'));
+const fitCtx={node:'bare',housing:'unknown',family:'spherical',construction:'open',serviceable:'yes',route:'side',metalCage:'yes',operation:'relube',housingRow:null,shared:{outer_mm:180,width_mm:46},local:{}};
+const card=(id)=>evidence.cases.find(x=>x.card.id===id).card;
+const fields=[{key:'outer_mm',type:'number',label:'D',min:0,max:6000},{key:'width_mm',type:'number',label:'B',min:0,max:3000}];
+const sideSpec={id:'Q-SKF-SIDE',enabled:true,shared:fields,local:[],conditions:['source required'],nke_rows:{},scope_info:{object:'bearing',mounting:'bare_or_mounted'}};
+assert.equal(assessMethod(card('Q-SKF-SIDE'),sideSpec,fitCtx).state,'candidate');
+assert.equal(assessMethod(card('Q-SKF-RING'),{...sideSpec,id:'Q-SKF-RING'},fitCtx).state,'different');
+assert.equal(assessMethod(card('Q-SKF-SIDE'),sideSpec,{...fitCtx,construction:'sealed'}).state,'different');
+assert.equal(assessMethod(card('Q-SKF-SIDE'),sideSpec,{...fitCtx,route:'unknown'}).state,'clarify');
+assert.equal(assessMethod(card('Q-SKF-SIDE'),sideSpec,{...fitCtx,shared:{}}).missing,2);
+assert.equal(assessMethod(card('Q-SKF-SIDE'),{...sideSpec,enabled:false},fitCtx).state,'blocked');
+assert.deepEqual(assessMethod(card('Q-SKF-SIDE'),sideSpec,fitCtx).unverified,['source required']);
+const sensBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/sensitivity_model.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {sensitivityAxes,sweepRequests,impossibleBearingFill,bearingEnvelope}=await import('data:text/javascript;base64,'+Buffer.from(sensBundle.outputFiles[0].text).toString('base64'));
+const sweepBase={id:'Q-SKF-SIDE',shared:{outer_mm:180,width_mm:46},params:{},value:41.4,unit:'g',basis:'open:side',kind:'relube_mass'};
+const originalSweep=JSON.stringify(sweepBase);
+const axes=sensitivityAxes(sideSpec,sweepBase);assert.deepEqual(axes.map(x=>x.key),['outer_mm','width_mm']);
+const requests=sweepRequests(sweepBase,axes[0],100,200);assert.equal(requests.length,9);assert.equal(requests[0].request.shared.outer_mm,100);assert.equal(requests.at(-1).request.shared.outer_mm,200);assert.ok(requests.every(x=>x.request.shared.width_mm===46));assert.equal(JSON.stringify(sweepBase),originalSweep);
+assert.throws(()=>sweepRequests(sweepBase,axes[0],100,7000));assert.throws(()=>sweepRequests(sweepBase,axes[0],200,100));
+assert.equal(bearingEnvelope(25,52,15),Math.PI*15*(52**2-25**2)/4000);assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},200),bearingEnvelope(25,52,15));assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},10),null);assert.equal(impossibleBearingFill({bore_mm:null,outer_mm:52,width_mm:15},200),null);
+console.log('Recommendation triage, single-axis immutable requests and envelope sanity PASS');
