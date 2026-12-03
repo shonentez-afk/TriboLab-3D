@@ -31,6 +31,10 @@ MAX_BODY = 1024*1024
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
+    # Chromium can open several concurrent loopback connections for reads,
+    # draft writes and previews. Avoid the default backlog of five; this is
+    # not a substitute for reconciling an interrupted write.
+    request_queue_size = 32
     @property
     def drafts(self):
         return DraftStore(self.draft_path)

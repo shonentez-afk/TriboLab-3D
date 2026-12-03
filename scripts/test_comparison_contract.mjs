@@ -103,3 +103,54 @@ assert.equal(methodInputs(skf.card,bounded).find(f=>f.key==='temperature_c').rol
 assert.equal(methodInputs({...skf.card,id:'future-method'},bounded),null);
 console.log('Method input projection: all 100 cards, direct edit and negative visibility checks PASS');
 console.log(JSON.stringify({active,blocked,manual_fields:manual,strict_stale_and_revert_probes:checks,old_arithmetic_rpm:8,old_arithmetic_temperature:2,status:'PASS'}));
+
+// Recovery transport fault tests. The production function is executed, not
+// a separate retry implementation; CAS mismatches and invalid input stay errors.
+const recBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/draft_recovery_write.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {writeRecovery,LocalTransportError}=await import('data:text/javascript;base64,'+Buffer.from(recBundle.outputFiles[0].text).toString('base64'));
+const rq={expected_sha256:'old',draft:{name:'next'}};
+const entry=(sha256,name)=>({sha256,draft:{name}});
+function fake(initial,mode){
+ let saved=initial,puts=0,reads=0,packs=0;
+ const call=async(method,p)=>{
+  if(method==='draft.pack'){packs++;assert.deepEqual(p,rq.draft);return {sha256:'wanted',draft:p}}
+  if(method==='draft.recovery.get'){reads++;if(mode==='offline')throw new LocalTransportError();return {entry:saved}}
+  assert.equal(method,'draft.recovery.put');assert.deepEqual(p,rq);puts++;
+  if(mode==='validation')throw Error('invalid input');
+  if(mode==='cas')throw Error('CAS conflict');
+  if(puts===1&&mode==='before')throw new LocalTransportError();
+  if(puts===1&&mode==='after'){saved=entry('wanted','next');throw new LocalTransportError()}
+  if(puts===1&&mode==='other'){saved=entry('another','external');throw new LocalTransportError()}
+  if(puts===1&&mode==='offline')throw new LocalTransportError();
+  if(mode==='both'){if(puts===2)saved=entry('wanted','next');throw new LocalTransportError()}
+  assert.equal(saved?.sha256??null,p.expected_sha256);
+  saved=entry('wanted','next');return saved;
+ };
+ return {call,state:()=>({saved,puts,reads,packs})};
+}
+for(const [mode,puts] of [['normal',1],['before',2],['after',1],['both',2]]){
+ const f=fake(entry('old','base'),mode);
+ assert.equal((await writeRecovery(f.call,rq)).sha256,'wanted',mode);
+ assert.equal(f.state().puts,puts,mode);
+}
+for(const mode of ['validation','cas']){
+ const f=fake(entry('old','base'),mode);
+ await assert.rejects(writeRecovery(f.call,rq),mode==='validation'?/invalid input/:/CAS conflict/);
+ assert.equal(f.state().puts,1);assert.equal(f.state().reads,0);assert.equal(f.state().packs,0);
+}
+{
+ const f=fake(entry('old','base'),'other');
+ await assert.rejects(writeRecovery(f.call,rq),/другим экземпляром/);
+ assert.equal(f.state().puts,1);assert.equal(f.state().saved.sha256,'another');
+}
+{
+ const f=fake(entry('old','base'),'offline');
+ await assert.rejects(writeRecovery(f.call,rq),LocalTransportError);
+ assert.equal(f.state().puts,1);
+}
+{
+ const f=fake(entry('wanted','next'),'normal');
+ assert.equal((await writeRecovery(f.call,rq,true)).sha256,'wanted');
+ assert.equal(f.state().puts,0);
+}
+console.log('Draft recovery: normal, dropped request, lost response, replay response loss, CAS, validation, offline and explicit reconciliation PASS');

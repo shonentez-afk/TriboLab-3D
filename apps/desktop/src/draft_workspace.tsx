@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {rpc} from './api';
+import {LocalTransportError,writeRecovery} from './draft_recovery_write';
 import type {CalcInput} from './types';
 import {operations} from './workspace_ux';
 
@@ -20,14 +21,14 @@ export function makeDraft(input:CalcInput,name:string,operation:string,compariso
 }
 export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
   const [ready,setReady]=useState(false),[state,setState]=useState<RecoveryState>('loading'),[error,setError]=useState(''),[current,setCurrent]=useState<DraftPayload|null>(null),[entry,setEntry]=useState<DraftEntry|null>(null);
-  const base=useRef<string|null>(null),ack=useRef<string|null>(null),pending=useRef<Pending|null>(null),writing=useRef(false),paused=useRef(true);
+  const base=useRef<string|null>(null),ack=useRef<string|null>(null),pending=useRef<Pending|null>(null),uncertain=useRef<Pending|null>(null),writing=useRef(false),paused=useRef(true);
   async function load(apply?:(row:DraftEntry|null)=>void){
     if(writing.current)throw Error('Дождитесь завершения записи черновика');
     paused.current=true;setReady(false);setState('loading');setError('');
     try{
       const data=await rpc<{entry:DraftEntry|null}>('draft.recovery.get');
       const row=data.entry;
-      base.current=row?.sha256??null;ack.current=row?JSON.stringify(row.draft):null;pending.current=null;
+      base.current=row?.sha256??null;ack.current=row?JSON.stringify(row.draft):null;pending.current=null;uncertain.current=null;
       // Hydrate the editable form before enabling the write effect, including
       // explicit reload after a CAS conflict. Never send the pre-load draft.
       setEntry(row);setCurrent(row?.draft??null);apply?.(row);paused.current=false;setReady(true);setState(row?'saved':'idle');
@@ -38,16 +39,22 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
     if(writing.current||paused.current)return;
     writing.current=true;let attempted:Pending|null=null;
     try{
-      while(pending.current){
-        attempted=pending.current;pending.current=null;
-        if(attempted.key===ack.current)continue;
+      while(uncertain.current||pending.current){
+        const recovering=uncertain.current!==null;
+        attempted=uncertain.current??pending.current;
+        if(!attempted)break;
+        if(!recovering)pending.current=null;
+        if(attempted.key===ack.current){uncertain.current=null;continue;}
         setState('saving');
-        const row=await rpc<DraftEntry>('draft.recovery.put',{expected_sha256:base.current,draft:attempted.draft});
-        base.current=row.sha256;ack.current=attempted.key;setEntry(row);
+        const row=await writeRecovery(rpc,{expected_sha256:base.current,draft:attempted.draft},recovering);
+        base.current=row.sha256;ack.current=attempted.key;uncertain.current=null;setEntry(row);
       }
       setError('');setState('saved');
     }catch(e){
-      if(!pending.current&&attempted)pending.current=attempted;
+      // Remember the exact ambiguous write before later edits. Manual retry
+      // reconciles this original request first; never skip to a newer CAS.
+      if(e instanceof LocalTransportError&&attempted)uncertain.current=attempted;
+      else{uncertain.current=null;if(!pending.current&&attempted)pending.current=attempted;}
       paused.current=true;setError(String(e instanceof Error?e.message:e));setState('error');
     }finally{writing.current=false;}
   }
@@ -59,7 +66,7 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
     setCurrent(candidate);
     if(!ready)return;
     const key=JSON.stringify(candidate);
-    if(!writing.current&&key===ack.current){pending.current=null;if(!paused.current)setState('saved');return;}
+    if(!writing.current&&!uncertain.current&&key===ack.current){pending.current=null;if(!paused.current)setState('saved');return;}
     pending.current={key,draft:candidate};
     if(!paused.current){setState('saving');void drain();}
   },[candidate,connected,ready]);

@@ -8,7 +8,7 @@ type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<s
 type QuickSpec={id:string;enabled:boolean;shared:QuickField[];local:QuickField[];conditions:string[];nke_rows:Record<string,[number,number]>};
 type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
-const fmt=(n:number|null|undefined)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:6});
+const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
 const units:Record<string,string>={g:'г',h:'ч',cm3:'см³','g/cm3':'г/см³','cm3/h':'см³/ч','g/h':'г/ч',rpm:'об/мин',mm:'мм',kg:'кг','degC':'°C','1':''};
 const unit=(s?:string)=>s?(units[s]??s):'';
 const choices:Record<string,string>={
@@ -35,7 +35,25 @@ function resultReason(r:QuickResult){
  if(r.method_id==='T-SKF'||r.method_id==='T-SNR')return 'Собственный базовый интервал и поправки источника.';
  return basisLabel(r.basis);
 }
-export function SimpleCalculator({methods,connected,hasDraft,onDetailed,onTransfer,onLab}:{methods:Method[];connected:boolean;hasDraft:boolean;onDetailed:()=>void;onTransfer:(m:Method,shared:Values,local:Values)=>void;onLab:()=>void}){
+const traceLabels:Record<string,string>={D:'Наружный диаметр D, мм',B:'Ширина B, мм',d:'Внутренний диаметр d, мм',n:'Частота вращения n, об/мин',k:'Коэффициент k',a:'Коэффициент a',b:'Коэффициент b',rho:'Плотность ρ, г/см³',V:'Свободный объём V, см³',phi:'Доля заполнения φ',base_hours:'Базовый ресурс, ч',F_T:'Поправка температуры',F_env:'Поправка условий',fraction:'Доля ресурса',base:'Базовое значение',n_dm_bf:'n × dₘ × bf',fb:'Базовый интервал SNR, ч',te:'Коэффициент Te',ta:'Коэффициент Ta',tt:'Коэффициент Tt',bearing_volume:'Объём подшипника, см³',housing_volume:'Объём корпуса, см³',free_volume_cm3:'Свободный объём, см³'};
+function substitution(r:QuickResult){
+ const t=Object.assign({},...r.trace) as Record<string,unknown>;
+ const f=(k:string)=>typeof t[k]==='number'?fmt(t[k] as number):null;
+ if(r.status!=='arithmetic')return null;
+ if(['Q-SKF-SIDE','Q-SKF-RING','Q-SKF-SEALED-SRB'].includes(r.method_id)&&f('k')&&f('D')&&f('B'))return f('k')+' × '+f('D')+' × '+f('B')+' = '+fmt(r.value)+' '+unit(r.unit);
+ if(['Q-FILL','Q-RENEW'].includes(r.method_id)&&f('rho')&&f('V')&&f('phi'))return f('rho')+' × '+f('V')+' × '+f('phi')+' = '+fmt(r.value)+' '+unit(r.unit);
+ if(r.method_id.startsWith('T-NKE-')&&f('a')&&f('b')&&f('d')&&f('n')&&f('base_hours')){
+  const base=f('a')+' × 10⁶ / ('+f('n')+' × √'+f('d')+') − '+f('b')+' × '+f('d')+' = '+f('base_hours')+' ч';
+  return r.method_id==='T-NKE-INITIAL'&&f('F_T')&&f('fraction')&&f('F_env')?base+'; '+f('base_hours')+' × '+f('fraction')+' × '+f('F_T')+' × '+f('F_env')+' = '+fmt(r.value)+' ч':base;
+ }
+ if(r.method_id==='T-SNR'&&['fb','te','ta','tt'].every(k=>f(k)))return ['fb','te','ta','tt'].map(k=>f(k)).join(' × ')+' = '+fmt(r.value)+' '+unit(r.unit);
+ return null;
+}
+function Trace({result}:{result:QuickResult}){
+ if(!result.trace.length)return <p>Дополнительных численных шагов нет.</p>;
+ return <div className="simple-trace">{result.trace.map((step,i)=><dl key={i}>{Object.entries(step).map(([k,v])=><div key={k}><dt>{traceLabels[k]??k}</dt><dd>{typeof v==='number'?fmt(v):typeof v==='string'?v:Array.isArray(v)?v.map(q=>typeof q==='number'?fmt(q):String(q)).join(' · '):JSON.stringify(v)}</dd></div>)}</dl>)}</div>
+}
+export function SimpleCalculator({methods,connected,hasDraft,onTransfer,onLab}:{methods:Method[];connected:boolean;hasDraft:boolean;onTransfer:(m:Method,shared:Values,local:Values)=>void;onLab:()=>void}){
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
  const [results,setResults]=useState<Record<string,QuickResult>>({}),[marked,setMarked]=useState<string[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transferAsk,setTransferAsk]=useState(false);
@@ -87,20 +105,20 @@ export function SimpleCalculator({methods,connected,hasDraft,onDetailed,onTransf
    {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<><p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     <label className="confirm"><input type="checkbox" aria-label="Добавить результат в сравнение" checked={marked.includes(id)} onChange={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}/>Добавить в сравнение</label>
     {result.planning&&<details><summary>Дополнительные результаты</summary><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></details>}
     </>:<p>{result.notes.at(-1)}</p>}
    </section>}
    <details className="simple-source" data-testid="simple-source"><summary>Как считать, источник и условия применения</summary><p>{method.notes}</p><p><b>Формула:</b> {method.formula}</p><p><b>Источник:</b> {method.source_location||'Инженерная формула'}</p>{method.source_url&&<p className="url">{method.source_url}</p>}
     {spec.conditions.length>0&&<><b>Перед применением необходимо подтвердить:</b><ul>{spec.conditions.map(c=><li key={c}>{c}</li>)}</ul></>}
-    {result&&<details><summary>Подстановка и ход расчёта</summary><pre>{JSON.stringify(result.trace,null,2)}</pre></details>}
+    {result&&<details><summary>Ход расчёта</summary><Trace result={result}/></details>}
    </details>
   </>}
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section>
  {marked.length>0&&<section className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>}
- <section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Полный паспорт, узел, смазка, режим и архив — отдельно от калькулятора.</p></div><div className="actions"><button type="button" disabled={busy} onClick={onDetailed}>Открыть подробный расчёт</button><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>
+ <section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Перенесите введённые значения в паспорт или откройте отдельную 3D-лабораторию. Существующие черновики — в разделе «Проекты».</p></div><div className="actions"><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>
  {transferAsk&&<div className="notice"><p>Заменить текущий рабочий черновик введёнными данными? Сохранённые паспорта и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button> <button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}
  </section>
  </section>

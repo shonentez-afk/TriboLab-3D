@@ -1,4 +1,5 @@
 import {invoke} from '@tauri-apps/api/core';
+import {LocalTransportError} from './draft_recovery_write';
 export const native=typeof window!=='undefined' && '__TAURI_INTERNALS__' in window;
 let seq=0;
 const routes:Record<string,string>={'method.list':'/api/methods','method.preview':'/api/method-preview','method.quick.specs':'/api/quick-specs','method.quick.calculate':'/api/quick-calculate','catalog.list':'/api/catalog','catalog.import':'/api/catalog-import','catalog.export':'/api/catalog-export','report.list':'/api/calculations','stand.list':'/api/projects','report.calculate':'/api/calculate','report.sweep':'/api/report-sweep','plan.calendar':'/api/plan-calendar','study.import':'/api/study-import','report.xlsx':'/api/report-xlsx','report.pdf':'/api/report-pdf','project.pack':'/api/project-pack','project.import':'/api/project-import','backup.export':'/api/backup-export','backup.preview':'/api/backup-preview','backup.merge':'/api/backup-merge','report.verify':'/api/calc-verify','report.import':'/api/calc-import','stand.import':'/api/stand-import','report.save':'/api/calculations','catalog.save':'/api/catalog','stand.calculate':'/api/run','stand.verify':'/api/verify','stand.save':'/api/projects','draft.recovery.get':'/api/draft-recovery','draft.recovery.put':'/api/draft-recovery','draft.list':'/api/draft-list','draft.checkpoint':'/api/draft-checkpoint','draft.load':'/api/draft-load','draft.pack':'/api/draft-pack','draft.import':'/api/draft-import'};
@@ -10,5 +11,10 @@ export async function rpc<T>(method:string,params:object={}):Promise<T>{
   if(method==='desktop.hello')return {transport:'diagnostic-http',revision:'p2-0.2.0-dev4',level:'L1',geometry:'G1'} as T;
   const load=method==='report.load'||method==='stand.load';const path=load?`${method==='report.load'?'/api/calculations':'/api/projects'}/${encodeURIComponent((params as {id:string}).id)}`:routes[method];
   if(!path)throw Error('Недоступная операция');const post=!(method.endsWith('.list')||method==='catalog.export'||method==='draft.recovery.get'||load);
-  const res=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store'});const obj=await res.json();if(!res.ok)throw Error(obj.error||`HTTP ${res.status}`);return obj as T;
+  let res:Response,body:string;
+  try{
+    res=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store'});
+    body=await res.text();
+  }catch{throw new LocalTransportError()}
+  const obj=JSON.parse(body);if(!res.ok)throw Error(obj.error||`HTTP ${res.status}`);return obj as T;
 }

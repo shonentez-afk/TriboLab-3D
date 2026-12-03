@@ -162,6 +162,46 @@ def confirmation(page,mid):
 def row_approval(page,mid):
     return page.get_by_test_id('selected-method-'+mid).get_by_test_id('row-confirmation')
 
+def exercise_recovery_transport(page,output):
+    # Diagnostic HTTP only. Inject a single transport failure before commit
+    # and a lost reply after commit. Native stdio recovery remains unchanged.
+    if page.evaluate("('__TAURI_INTERNALS__' in window)"):return
+    status=page.get_by_test_id('draft-autosave')
+    expect(status).to_have_attribute('data-state','saved',timeout=30000)
+    name=page.get_by_label('Название рабочего черновика',exact=True)
+    records=[]
+    for mode in ('before','after'):
+        target='QA transport '+mode
+        seen=[]
+        def intercept(route):
+            if route.request.method!='POST':
+                route.continue_();return
+            data=route.request.post_data_json
+            if data.get('draft',{}).get('name')!=target:
+                route.continue_();return
+            seen.append(data['expected_sha256'])
+            if len(seen)==1:
+                if mode=='after':
+                    response=route.fetch()
+                    assert response.ok,response.status
+                route.abort('connectionreset')
+            else:route.continue_()
+        page.route('**/api/draft-recovery',intercept)
+        try:
+            name.fill(target)
+            expect(status).to_have_attribute('data-state','saved',timeout=30000)
+            token=page.locator('meta[name=tribolab-token]').get_attribute('content')
+            response=page.request.get(page.url.split('/workspace')[0]+'/api/draft-recovery',headers={'X-Tribolab-Token':token})
+            assert response.ok
+            saved=response.json()['entry']
+            assert saved['draft']['name']==target
+            expect(status).to_contain_text(saved['sha256'][:12])
+            assert len(seen)==(2 if mode=='before' else 1),(mode,seen)
+            assert len(set(seen))==1,(mode,seen)
+            records.append(dict(mode=mode,put_attempts=len(seen),sha256=saved['sha256'],verified=True))
+        finally:page.unroute('**/api/draft-recovery',intercept)
+    (output/'draft-transport-reconciliation.json').write_text(json.dumps(records,indent=2),encoding='utf-8')
+
 def simple_calculator_acceptance(page,output):
     expect(page.get_by_role('heading',name='Калькулятор смазки',exact=True)).to_be_visible(timeout=45000)
     q=page.get_by_test_id('simple-calculator')
@@ -180,6 +220,7 @@ def simple_calculator_acceptance(page,output):
         expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
     enter('outer_mm',180);enter('width_mm',46)
     calc('41,4 г')
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
     expect(q.get_by_test_id('simple-source')).not_to_have_attribute('open','')
     q.get_by_label('Добавить результат в сравнение').check()
     select.select_option('Q-SKF-RING')
@@ -191,6 +232,9 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('simple-comparison')).to_contain_text('коэффициент 0,005')
     expect(q.get_by_test_id('simple-comparison')).to_contain_text('коэффициент 0,002')
     page.screenshot(path=str(output/'simple-skf-comparison.png'))
+    # Both selected cards should fit the same row at desktop widths.
+    rects=q.get_by_test_id('simple-compare-row').evaluate_all('(rows)=>rows.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,left:r.left,right:r.right}})')
+    assert abs(rects[0]['top']-rects[1]['top'])<2 and rects[0]['right']<=rects[1]['left'],rects
     enter('width_mm',50)
     expect(q.locator('[data-testid=simple-compare-row][data-state=stale]')).to_have_count(2)
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
@@ -202,6 +246,7 @@ def simple_calculator_acceptance(page,output):
     expect(q.locator('[data-simple-local]')).to_have_count(2)
     enter('density','0,9');enter('capacity',200,True);enter('fraction',30,True)
     calc('54 г')
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,9 × 200 × 0,3 = 54 г')
     page.screenshot(path=str(output/'simple-fill.png'))
     select.select_option('T-NKE-LIFE')
     expect(q.locator('[data-simple-input]')).to_have_count(3)
@@ -211,6 +256,7 @@ def simple_calculator_acceptance(page,output):
     q.locator('[data-simple-local="series"] select').select_option('spherical:222')
     expect(q.get_by_test_id('simple-nke-coefficients')).to_contain_text('a = 20; b = 7')
     calc('3\u00a0300 ч')
+    expect(q.get_by_test_id('simple-substitution')).to_contain_text('20 × 10⁶ / (500 × √100) − 7 × 100')
     page.screenshot(path=str(output/'simple-nke.png'))
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
@@ -227,12 +273,19 @@ def simple_calculator_acceptance(page,output):
     expect(page.get_by_label('Рабочая T, °C',exact=True)).to_have_value('')
     expect(page.get_by_label('Плотность, г/см³',exact=True)).to_have_value('')
     page.get_by_role('button',name='Проекты',exact=True).click()
+    exercise_recovery_transport(page,output)
     page.get_by_label('Подтверждаю замену текущего черновика и открытого результата (не архива, каталога или A/B).',exact=True).check()
     page.get_by_role('button',name='Новый расчёт',exact=True).click()
     page.get_by_role('button',name='Проекты',exact=True).click()
 
 def scenario(page,output):
     page.set_default_timeout(20000)
+    failed_requests=[]
+    def on_failed(req):
+        # Record local path + failure only, not tokens or request bodies.
+        failed_requests.append(dict(method=req.method,path=req.url.split('?',1)[0].split('/api/',1)[-1],failure=req.failure))
+        (output/'request-failures.json').write_text(json.dumps(failed_requests[-100:],ensure_ascii=False,indent=2),encoding='utf-8')
+    page.on('requestfailed',on_failed)
     expect(page.get_by_text('Ядро подключено',exact=False).first).to_be_visible(timeout=45000)
     simple_calculator_acceptance(page,output)
     expect(page.get_by_role('heading',name='Рабочее место',exact=True)).to_be_visible()

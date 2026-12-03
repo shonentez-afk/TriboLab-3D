@@ -1,3 +1,8 @@
+## P2 simple calculator R2 — recovery and compact comparison
+Prior simple build 7511b03: CI 46941182583 5/6, 1307 tests PASS, installed native UI PASS, Windows diagnostic autosave HTTP transport interrupted. R2: bounded exact-CAS reconciliation with fault-injection tests; compact actual substitutions and side-by-side marked comparisons; redundant action removed. [Details](docs/P2_METHOD_FIRST_UX_RU.md). New CI pending; do not call failed run final. P2 OPEN / P3 NOT STARTED.
+ 
+---
+
 ## P2 simple calculator: primary interface redesign candidate
 User explicitly requested a usable minimal calculator. New default screen «Калькулятор смазки»: method → actual inputs → formula result → selected comparison. New sparse endpoint shares existing arithmetic; full reports retain independent checks and exact historical compatibility gate. Explicit transfer to full draft, separate 3D, no fake data. [Details](docs/P2_METHOD_FIRST_UX_RU.md). New CI pending. R1 remains the previously verified binary, not a new accepted candidate. P2 OPEN / P3 NOT STARTED.
 
