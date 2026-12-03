@@ -7,10 +7,12 @@ import {ReferenceLookup,BearingVolumeAssistant} from './reference_lookup';
 import {QuickScene,nodeLabels} from './quick_scene';
 import type {QuickNodeKind} from './quick_scene';
 import {previewFamilies} from './quick_geometry';
+import {MethodGuide} from './method_guide';
+import type {GuideSpec} from './method_guide';
 import type {AssemblyFamily} from './types';
 
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
-type QuickSpec={scope_info?:MethodScope;id:string;enabled:boolean;shared:QuickField[];local:QuickField[];conditions:string[];nke_rows:Record<string,[number,number]>};
+type QuickSpec=GuideSpec;
 type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
 const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
@@ -167,8 +169,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
     {result.planning&&<details><summary>Дополнительные результаты</summary><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></details>}
     </>:<p>{result.notes.at(-1)}</p>}
    </section>}
-   <details className="simple-source" data-testid="simple-source"><summary>Как считать, источник и условия применения</summary><p>{method.notes}</p><p><b>Формула:</b> {method.formula}</p><p><b>Источник:</b> {method.source_location||'Инженерная формула'}</p>{method.source_url&&<p className="url">{method.source_url}</p>}
-    {spec.conditions.length>0&&<><b>Перед применением необходимо подтвердить:</b><ul>{spec.conditions.map(c=><li key={c}>{c}</li>)}</ul></>}
+   <details className="simple-source" data-testid="simple-source"><summary>Как считать, источник и условия применения</summary><p><b>Формула:</b> {method.formula}</p><MethodGuide method={method} spec={spec}/>{method.source_url&&<p className="url">{method.source_url}</p>}
     {result&&<details><summary>Ход расчёта</summary><Trace result={result}/></details>}
    </details>
   </>}

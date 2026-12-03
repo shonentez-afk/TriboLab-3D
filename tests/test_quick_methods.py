@@ -92,3 +92,18 @@ def test_exact_r1_100_report_fingerprints():
         r=report(x);hashes.append(mid+' '+r['sha256'])
     actual=sha256(('\n'.join(sorted(hashes))+'\n').encode()).hexdigest()
     assert actual=='f7554e268c2234e8660a79b62df20a42ad53f9abcb3154059324a57fd7a683b3'
+
+def test_all_teaching_examples_match_independent_fixtures():
+    from tribolab.protocol import canonical, MAX_LINE
+    specs=quick_specs()
+    assert len(specs)==100 and len(canonical(specs))<MAX_LINE//2
+    for s in specs:
+        mid=s['id']
+        if mid in BLOCKED:
+            assert 'example' not in s
+            continue
+        e=s['example'];q=payload(mid)
+        assert e['scope']=='synthetic_teaching_only' and e['production_approved'] is False
+        assert e['shared']==q['shared'] and e['params']==q['params'],mid
+        r=calculate_quick(q)
+        assert e['value']==r['value'] and e['unit']==r['unit'] and e['basis']==r['basis'],mid

@@ -83,7 +83,19 @@ def quick_spec(c):
                 nke_rows={k:list(v) for k,v in NKE_SERIES.items()} if mid.startswith('T-NKE-') else {})
 
 def quick_specs():
-    return [quick_spec(c) for c in METHODS.values()]
+    # Keep examples outside the method registry and immutable report schema.
+    from .teaching_examples import example_request
+    specs=[]
+    for c in METHODS.values():
+        s=quick_spec(c)
+        q=example_request(s)
+        if q is not None:
+            r=calculate_quick(q)
+            if r['status']=='arithmetic':
+                s['example']=dict(shared=q['shared'],params=q['params'],value=r['value'],unit=r['unit'],
+                    kind=r['kind'],basis=r['basis'],scope='synthetic_teaching_only',production_approved=False)
+        specs.append(s)
+    return specs
 
 def calculate_quick(data):
     q=QuickRequest.model_validate(data)
