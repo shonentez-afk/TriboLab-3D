@@ -1,3 +1,7 @@
+# P2 — quick material catalogue expanded
+
+8b66232 last accepted baseline. 543c181 E2E ambiguous locator fixed 687d032. bfda80e adds quick material and own revisions; this candidate adds 12 source-specific material records (18 total), retains GREASES and prior reports unchanged. CI pending. P2 OPEN, P3 not started.
+
 # P2 — quick grease and own catalogue revisions
 
 8b66232 remains last accepted CI baseline. 543c181: 1310 Python PASS; E2E failed on ambiguous teaching summary; fixed 687d032. Current candidate: optional material lookup and save/reuse of user bearing/assembly revisions. See docs/P2_REFERENCE_LIBRARY_RU.md. P2 OPEN, P3 not started.

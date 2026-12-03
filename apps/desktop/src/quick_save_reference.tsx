@@ -1,9 +1,11 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {Bearing,Assembly,SaveQuickReference} from './types';
 import {bearingReference} from './node_context';
 export function QuickSaveReference({bearing,assembly,onSave,disabled}:{bearing:Bearing|null;assembly:Assembly|null;onSave:SaveQuickReference;disabled:boolean}){
  const [reference,setReference]=useState(''),[saving,setSaving]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const validBearing=bearing&&bearingReference(bearing),validAssembly=assembly&&assembly.designation.trim()&&assembly.family!=='bare'&&assembly.family!=='unknown';
+ const contextKey=JSON.stringify([bearing?.designation,bearing?.family,bearing?.bore_mm,bearing?.outer_mm,bearing?.width_mm,bearing?.width_kind,assembly?.designation,assembly?.family]);
+ useEffect(()=>{setReference('');setMessage('');setError('')},[contextKey]);
  async function save(kind:'bearing'|'assembly'){
   const v=kind==='bearing'&&validBearing?bearing:kind==='assembly'&&validAssembly?assembly:null;
   if(!v||!reference.trim()||saving||disabled)return;

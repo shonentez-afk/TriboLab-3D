@@ -8,6 +8,7 @@ from pydantic import Field
 from typing import Literal
 from .units import StrictModel
 from .multicalc import Bearing,Grease,verify_report,BEARINGS,GREASES
+from .material_reference_catalog import additional_greases
 from .protocol import canonical,parse
 from .assembly import Assembly,TEMPLATES
 from .oem_catalog import housing_references
@@ -59,7 +60,7 @@ class EngineeringStore:
         return {**row,'report':s}
     def catalog(self):
         with self.connect() as c:rows=[dict(r) for r in c.execute('SELECT * FROM catalog ORDER BY created DESC,id DESC LIMIT 500')]
-        return {'bearing':BEARINGS,'bearing_sizes':bearing_sizes(),'reference_library':reference_library(),'grease':GREASES,'assembly_templates':TEMPLATES,'oem_housings':housing_references(),'node_kits':node_kits(),'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
+        return {'bearing':BEARINGS,'bearing_sizes':bearing_sizes(),'reference_library':reference_library(),'grease':[*GREASES,*additional_greases()],'assembly_templates':TEMPLATES,'oem_housings':housing_references(),'node_kits':node_kits(),'revisions':[{**{k:v for k,v in r.items() if k!='payload'},'data':parse(r['payload'].encode())} for r in rows]}
     def save_catalog(self,p:SaveCatalog):
         data=normalized(p);r=dict(id=str(uuid4()),kind=p.kind,created=datetime.now(timezone.utc).isoformat())
         with self.connect() as c:c.execute('INSERT INTO catalog VALUES(?,?,?,?)',(*r.values(),canonical(data).decode()))
