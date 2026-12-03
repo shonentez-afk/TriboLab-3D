@@ -98,9 +98,9 @@ OBJECTS = {
     "Q-PURGE",
     "Q-KLUBER-PURGE-VOLUME",
     "Q-FAG-STANDSTILL",
-    "Q-KLUBER-STANDSTILL",
-    "Q-FAG-LIMITED"
+    "Q-KLUBER-STANDSTILL"
   ],
+  "limited": ["Q-FAG-LIMITED"],
   "feed": [
     "Q-SKF-CONTINUOUS",
     "Q-KLUBER-CONTINUOUS",
@@ -128,7 +128,7 @@ OBJECTS = {
 LABELS = {
  'bearing':'Подшипник', 'sealed':'Закрытый / уплотнённый подшипник',
  'assembly':'Узел целиком', 'housing':'Полость корпуса', 'insert':'Вставной / корпусной подшипник',
- 'seal':'Уплотнение', 'purge':'Обновление с вытеснением', 'feed':'Специальная непрерывная подача',
+ 'seal':'Уплотнение', 'limited':'Ограниченная подача без отвода', 'purge':'Обновление с вытеснением', 'feed':'Специальная непрерывная подача',
  'planning':'Планирование / пересчёт', 'machine':'Точное исполнение оборудования / OEM',
  'mechanics':'Нагрузка и долговечность', 'research':'Исследования',
 }
@@ -139,6 +139,7 @@ DESCRIPTIONS = {
  'housing':'Только выделенная полость вне подшипника; не общий объём узла.',
  'insert':'Вставка либо конкретный корпусной узел. Различать диаметр отверстия вставки и вала, B/C/B1 и массу корпуса.',
  'seal':'Отдельная полость или порция уплотнения, не повторно учтённая в общей заправке.',
+ 'limited':'Ограниченная порция, когда свободный отвод не предусмотрен. Не является вытеснением старой смазки.',
  'purge':'Специальная операция обновления; необходимы подтверждённые отвод, процедура и условия.',
  'feed':'Подача за единицу времени, не разовая порция. Требуются разрешённые источник и схема отвода.',
  'planning':'Вспомогательный расчёт из уже обоснованных исходных значений, не норма OEM.',
@@ -156,7 +157,7 @@ def method_scope(card):
     if obj in ('assembly','housing','seal'):mount='housing_required'
     if obj=='insert':mount='insert_specific'
     if obj=='machine':mount='exact_equipment'
-    if obj in ('purge','feed'):mount='procedure_specific'
+    if obj in ('purge','feed','limited'):mount='procedure_specific'
     if mid=='Q-NSK-SAF':
         mount='housing_required'
         desc='Доза одного подшипника в конкретном корпусе SAF, не полная заправка узла.'

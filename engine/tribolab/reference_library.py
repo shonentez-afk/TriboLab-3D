@@ -14,4 +14,5 @@ def reference_library():
             manufacturer=r['manufacturer'],designation=r['designation'],family=r['family'],dimensions_mm=r['dimensions_mm'],
             source_url=r['source_url'],source_locator=r['source_locator'],source_level=r['review'],
             checked=r['checked'],quantities=qs,note=r['applicability']))
+    result['counts']={level:sum(r['source_level']==level for r in result['records']) for level in sorted({r['source_level'] for r in result['records']})}
     return result

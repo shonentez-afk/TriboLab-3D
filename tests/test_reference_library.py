@@ -15,6 +15,7 @@ def test_scope_all_methods():
     assert method_scope(METHODS['Q-NSK-SAF'])['mounting']=='housing_required'
     assert BY_ID['Q-KOYO-INSERT-FACTORY']=='insert'
     assert BY_ID['Q-SEAL-FILL']=='seal'
+    assert BY_ID['Q-FAG-LIMITED']=='limited'
     for s in quick_specs():
         assert s['scope_info']==method_scope(METHODS[s['id']])
         if s['enabled']:
@@ -23,6 +24,7 @@ def test_scope_all_methods():
 def test_reference_inventory_and_semantics():
     lib=reference_library();rows=lib['records'];idx={r['id']:r for r in rows}
     assert len(idx)==len(rows)
+    assert sum(lib['counts'].values())==len(rows)
     assert lib['audit']['prior_total']==422
     assert lib['audit']['units']==172
     assert len(bearing_sizes()['items'])==656

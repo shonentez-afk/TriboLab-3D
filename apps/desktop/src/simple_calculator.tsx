@@ -95,6 +95,7 @@ export function SimpleCalculator({methods,catalog,connected,hasDraft,onTransfer,
   setResults({});setError('');setTransferAsk(false);
  }
  function applyVolume(key:string,value:number,source:string){changeLocal(key,value);setOrigins(old=>({...old,[id]:{...old[id],[key]:'Подшипник: '+source}}))}
+ function invalidateVolume(key:string){if(origins[id]?.[key]?.startsWith('Подшипник: Оценка SKF'))changeLocal(key,null)}
  function applyQuantity(row:ReferenceRow,q:ReferenceQuantity){
   const mid=q.operation==='initial'?'Q-OEM-INITIAL':'Q-OEM-RELUBE';
   if(!byId.get(mid)?.enabled||q.unit!=='g')return;
@@ -126,7 +127,7 @@ export function SimpleCalculator({methods,catalog,connected,hasDraft,onTransfer,
   {method&&spec&&<><h2 className="simple-title">{method.name}</h2><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
    {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
    {needsBearing&&<details className="reference-help" data-testid="simple-bearing-reference"><summary>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</summary><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></details>}
-   {bearingVolumeKey&&<BearingVolumeAssistant key={id+':'+(selectedBearing?.id??'manual')} bearing={selectedBearing} onApply={(v,source)=>applyVolume(bearingVolumeKey,v,source)}/>}
+   {bearingVolumeKey&&<BearingVolumeAssistant key={id+':'+(selectedBearing?.id??'manual')} bearing={selectedBearing} onApply={(v,source)=>applyVolume(bearingVolumeKey,v,source)} onInvalidate={()=>invalidateVolume(bearingVolumeKey)}/>}
    {needsHousing&&<details className="reference-help" data-testid="simple-housing-reference"><summary>Найти корпус, узел и каталожное количество</summary><ReferenceLookup catalog={catalog} mode="housing" onQuantity={applyQuantity}/><p className="muted">Свободная полость корпуса требует подтверждённого внутреннего объёма за вычетом деталей. Каталожную порцию нельзя вводить вместо объёма.</p></details>}
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">

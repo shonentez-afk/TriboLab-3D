@@ -265,6 +265,9 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('reference-applied')).to_contain_text('Оценка SKF')
     cap=q.locator('[data-simple-local="capacity"] input')
     assert abs(float(cap.input_value())-(3.141592653589793*15*(52**2-25**2)/4000-.129/.0078))<1e-8
+    helper.get_by_label('Оценка: масса подшипника, кг').fill('0,13')
+    expect(cap).to_have_value('')
+    expect(q.get_by_test_id('reference-applied')).to_have_count(0)
     helper.locator('summary').click()
     enter('density','0,9');enter('capacity',200,True);enter('fraction',30,True)
     calc('54 г')
@@ -280,6 +283,17 @@ def simple_calculator_acceptance(page,output):
     calc('3\u00a0300 ч')
     expect(q.get_by_test_id('simple-substitution')).to_contain_text('20 × 10⁶ / (500 × √100) − 7 × 100')
     page.screenshot(path=str(output/'simple-nke.png'))
+    # Exact OEM initial grease quantity is used as a quantity, never a capacity.
+    select.select_option('Q-OEM-INITIAL')
+    q.get_by_test_id('simple-housing-reference').locator('summary').click()
+    h=q.get_by_test_id('reference-lookup-housing')
+    h.get_by_label('Поиск обозначения в справочнике').fill('SNL 512-610 VU')
+    h.locator('[data-reference-id="existing:SKF:SNL 512-610 VU"]').click()
+    h.get_by_role('button',name='Взять каталожное количество',exact=True).first.click()
+    expect(q.locator('[data-simple-local="value"] input')).to_have_value('80')
+    expect(q.get_by_test_id('reference-applied')).to_contain_text('20% корпуса')
+    q.get_by_test_id('simple-housing-reference').locator('summary').click()
+    calc('80 г')
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
     select.select_option('Q-SKF-RING')
