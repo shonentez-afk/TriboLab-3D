@@ -193,3 +193,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .quick-node-variant{display:grid;gap:3px;padding:6px;border-top:1px solid #d5dfe6;min-width:0}
 .quick-node-variant .actions{margin:0;gap:6px;flex-wrap:wrap}
 .quick-node-variant button{padding:4px 8px;font-size:12px}
+
+/* Local CAD marker: compact, readable without colour perception. */
+.quick-model-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.quick-model-heading>b{min-width:0;overflow-wrap:anywhere}
+.quick-model-mark{display:inline-flex;flex:0 0 auto;align-items:center;gap:3px;padding:1px 5px;border:1px solid #70b3a5;border-radius:4px;background:#e4f2ee;color:#16524f;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap}
+.quick-model-mark svg{flex:0 0 auto}

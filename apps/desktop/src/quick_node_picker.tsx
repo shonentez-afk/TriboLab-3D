@@ -7,6 +7,12 @@ import type {Catalog,ReferenceRow,OEMKit} from './types';
 import type {QuickCadChoice} from './cad_exact_identity';
 type Entry={id:string;code:string;label:string;search:string;note:string;rank:number;cad?:QuickCadChoice;kit?:OEMKit;row?:ReferenceRow};
 type Group={code:string;entries:Entry[];rank:number};
+// Only entries created from the local CAD registries qualify, not nominal
+// dimensions, similar names, or unverified reference rows.
+const has3d=(e:Entry)=>e.rank===0;
+function ModelMark({group=false}:{group?:boolean}){
+ return <span className="quick-model-mark" data-testid="quick-3d-badge" title={group?'Есть комплектации с локальной 3D-моделью':'В каталоге есть локальная 3D-модель'}><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true"><path d="M8 1.5 14 5v6L8 14.5 2 11V5Z M2 5l6 3.5L14 5 M8 8.5v6"/></svg><span>3D</span></span>;
+}
 const dim=(d:number,D:number,B:number)=>d+' × '+D+' × '+B+' мм';
 const isGeneric=(r:ReferenceRow)=>r.source_level==='nominal'||r.source_level==='prior_reference'||r.manufacturer==='Базовое исполнение';
 export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void}){
@@ -34,14 +40,14 @@ export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,on
   const count=mounts.length+other.length;
   const direct=count===1&&(!mounts.length||mounts[0].length===1)?g.entries[0]:null;
   const opened=expanded===key||(expanded===''&&key===q);
-  if(direct)return <button type="button" disabled={disabled} className="reference-row" key={key} data-node-group={key} data-node-choice={direct.id} onClick={()=>apply(direct)}><b>{direct.cad?g.code:direct.label}</b><small>{direct.note}{direct.cad?' · 3D':''}</small></button>;
-  return <section className="quick-node-group" data-node-group={key} key={key}>
-   <button type="button" className="reference-row" disabled={disabled} aria-expanded={opened} onClick={()=>setExpanded(opened?'!closed':key)}><b>{g.code}</b><small>{count} вариантов</small></button>
+  if(direct)return <button type="button" disabled={disabled} className="reference-row" key={key} data-node-group={key} data-node-choice={direct.id} data-node-has-cad={String(has3d(direct))} onClick={()=>apply(direct)}><span className="quick-model-heading"><b>{direct.cad?g.code:direct.label}</b>{has3d(direct)&&<ModelMark/>}</span><small>{direct.note.replace(' · 3D','')}</small></button>;
+  return <section className="quick-node-group" data-node-group={key} data-node-has-cad={String(g.entries.some(has3d))} key={key}>
+   <button type="button" className="reference-row" disabled={disabled} aria-expanded={opened} onClick={()=>setExpanded(opened?'!closed':key)}><span className="quick-model-heading"><b>{g.code}</b>{g.entries.some(has3d)&&<ModelMark group/>}</span><small>{count} вариантов</small></button>
    {opened&&<div className="quick-node-variants">{mounts.map(variants=>{
     const c=variants[0];
     const mount=c.kind==='bearing'?'': ' · вал Ø'+c.shaft_mm+' мм'+(c.adapter?' · '+c.adapter:' · без втулки');
-    return <div className="quick-node-variant" key={c.key} data-node-mount={c.key}><b>{c.bearing}{mount}</b><small>{dim(c.bore_mm,c.outer_mm,c.width_mm)} · 3D</small><div className="actions">{variants.map(v=><button type="button" key={v.key} data-node-choice={v.key} disabled={disabled} onClick={()=>apply(g.entries.find(e=>e.id===v.key)!)}>{v.seal?v.seal:variants.length>1?'Без модели уплотнения':'Выбрать'}</button>)}</div></div>
-   })}{other.map(e=><button type="button" className="reference-row" key={e.id} data-node-choice={e.id} disabled={disabled} onClick={()=>apply(e)}><b>{e.label}</b><small>{e.note}</small></button>)}</div>}
+    return <div className="quick-node-variant" key={c.key} data-node-mount={c.key} data-node-has-cad="true"><span className="quick-model-heading"><b>{c.bearing}{mount}</b><ModelMark/></span><small>{dim(c.bore_mm,c.outer_mm,c.width_mm)}</small><div className="actions">{variants.map(v=><button type="button" key={v.key} data-node-choice={v.key} data-node-has-cad="true" disabled={disabled} onClick={()=>apply(g.entries.find(e=>e.id===v.key)!)}>{v.seal?v.seal:variants.length>1?'Без модели уплотнения':'Выбрать'}</button>)}</div></div>
+   })}{other.map(e=><button type="button" className="reference-row" key={e.id} data-node-choice={e.id} data-node-has-cad={String(has3d(e))} disabled={disabled} onClick={()=>apply(e)}><span className="quick-model-heading"><b>{e.label}</b>{has3d(e)&&<ModelMark/>}</span><small>{e.note.replace(' · 3D','')}</small></button>)}</div>}
   </section>
  })}{groups.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}>Ещё результаты</button>}</div>}
  {(bearing||housing)&&<div className="quick-node-current" data-testid="quick-node-current"><b>{housing?.designation??''}{housing&&bearing?' · ':''}{bearing?.designation??''}</b>{bearing&&<small> · {bearing.dimensions_mm.bore_mm??'—'}/{bearing.dimensions_mm.outer_mm??'—'}/{bearing.dimensions_mm.width_mm??'—'} мм</small>}{housing?.dimensions_mm.shaft_mm!=null&&<small> · вал Ø{housing.dimensions_mm.shaft_mm} мм{housing.adapter?' · '+housing.adapter:''}</small>}</div>}

@@ -264,6 +264,18 @@ def simple_calculator_acceptance(page,output):
     v=q.get_by_test_id('quick-scene')
     search=front.get_by_label('Найти узел или подшипник')
     cad=v.get_by_test_id('quick-exact-cad')
+    # A standard bearing with dimensions alone must not get a CAD marker.
+    search.fill('30205')
+    plain=front.locator('[data-node-group="30205"]')
+    expect(plain).to_have_count(1)
+    expect(plain).to_have_attribute('data-node-has-cad','false')
+    expect(plain.get_by_test_id('quick-3d-badge')).to_have_count(0)
+    # Open bearing registry must be discoverable without entering another menu.
+    search.fill('6205')
+    open_group=front.locator('[data-node-group="6205"]')
+    expect(open_group).to_have_attribute('data-node-has-cad','true')
+    expect(open_group.get_by_test_id('quick-3d-badge').first).to_be_visible()
+    page.screenshot(path=str(output/'front-search-3d-bearing.png'))
     def pick_node(term,key,shaft,d,D,B,adapter,seal):
         search.fill(term)
         if term=='SNL 520-617':
@@ -271,7 +283,13 @@ def simple_calculator_acceptance(page,output):
             expect(group).to_have_count(1)
             expect(group.locator('[data-node-mount]')).to_have_count(6)
             expect(group.locator('[data-node-choice^="SKF:"]')).to_have_count(10)
-        front.locator('[data-node-choice="'+key+'"]').click()
+            expect(group).to_have_attribute('data-node-has-cad','true')
+            expect(group.get_by_test_id('quick-3d-badge').first).to_be_visible()
+            expect(group.locator('[data-node-mount] [data-testid="quick-3d-badge"]')).to_have_count(6)
+            page.screenshot(path=str(output/'front-search-3d-housing.png'))
+        choice=front.locator('[data-node-choice="'+key+'"]')
+        expect(choice).to_have_attribute('data-node-has-cad','true')
+        choice.click()
         expect(v.get_by_test_id('quick-cad-select')).to_have_count(0)
         expect(search).to_have_value('')
         expect(obj).not_to_have_attribute('open','')
