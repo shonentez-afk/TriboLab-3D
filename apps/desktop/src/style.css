@@ -132,3 +132,38 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .quick-material .reference-detail h4{margin:4px 0 8px}.quick-material .actions{flex-wrap:wrap;gap:6px;margin:8px 0}.quick-grease-edit{margin-top:9px}.quick-object-fields .reference-detail{margin-top:8px}
 
 .open-dgbb-mesh{height:320px;min-height:320px;touch-action:none;cursor:grab}
+
+/* P2 calculator: required method fields and compact result first; context is optional. */
+.simple-calculator .draft-status{padding:5px 10px;margin-bottom:8px}
+.simple-calculator .quick-workbench{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"method" "object" "visual";gap:8px;align-items:start}
+.simple-calculator .simple-method{grid-area:method}
+.simple-calculator .quick-object{grid-area:object}
+.simple-calculator .quick-object>summary{cursor:pointer;font-weight:650;color:#234957}
+.simple-calculator .quick-object>summary small{font-weight:400;color:#536a7b;margin-left:8px}
+.simple-calculator .quick-object[open]>summary{margin-bottom:10px}
+.simple-calculator .quick-visual{grid-area:visual;position:static}
+.simple-calculator .simple-selector{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.simple-calculator .simple-selector .field{margin:0}
+.simple-calculator .simple-title{font-size:17px;margin:9px 0 4px}
+.simple-calculator .simple-formula{font-size:16px;margin:4px 0 6px;padding:6px 10px}
+.simple-calculator .method-scope{margin:5px 0 8px}
+.simple-calculator .simple-fields{gap:7px 12px}
+.simple-calculator .simple-calculate{margin:9px 0 3px;padding:7px 12px}
+.simple-calculator .simple-result{margin:8px 0;padding:9px 12px;gap:3px}
+.simple-calculator .simple-result-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.simple-calculator .simple-result-actions .confirm{margin:0}
+.simple-calculator .simple-go-compare{padding:6px 10px;font-weight:600}
+.simple-calculator .simple-comparison{scroll-margin-top:12px}
+.simple-calculator .simple-comparison:focus{outline:2px solid #148b83;outline-offset:2px}
+.simple-calculator .quick-visual:has(.quick-scene[data-ready=false]){padding:8px 12px}
+.simple-calculator .quick-scene[data-ready=false]>h3{font-size:14px;margin:0 0 3px}
+.simple-calculator .quick-scene[data-ready=false] .quick-scene-empty{min-height:0;display:block;padding:0;border:0;background:transparent;text-align:left}
+.simple-calculator .quick-scene[data-ready=false] .quick-scene-empty p,.simple-calculator .quick-scene[data-ready=false]>p{font-size:12px;margin:3px 0}
+@media(min-width:1180px){
+ .simple-calculator .quick-workbench:has(.quick-scene[data-ready=true]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"method visual" "object visual"}
+}
+@media(max-width:620px){
+ .simple-calculator .simple-selector{grid-template-columns:minmax(0,1fr)}
+ .simple-calculator .quick-object>summary small{display:block;margin-left:18px}
+ .simple-calculator .simple-result-actions{align-items:flex-start}
+}
