@@ -544,7 +544,7 @@ def simple_calculator_acceptance(page,output):
     # Reset to manual geometry so the following transfer test is unchanged.
     manual.get_by_label('Обозначение для 3D').fill('')
     manual.get_by_label('Тип для 3D').select_option('')
-    manual.get_by_label('3D: d, мм').fill('')
+    manual.get_by_label('3D: d, мм',exact=True).fill('')
     manual.locator('summary').click()
     (output/'open-dgbb-calculator.json').write_text(json.dumps({'status':'success','checked':checked,'switches':switches,'negative':['wrong_dimensions','6205-2RS','6205-ZZ','wrong_brand','missing','corrupt','housing'],'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
     # No ordinary simple calculation changed the full working draft.
