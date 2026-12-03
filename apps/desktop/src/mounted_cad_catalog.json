@@ -1,0 +1,3807 @@
+{
+  "housings": [
+    {
+      "id": "C205",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C205.glb",
+        "sha256": "cf51e47157a48008f62baa3e9ac2c3b4442853bb067c05830efc26356521e194",
+        "bytes": 188368,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C206",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C206.glb",
+        "sha256": "3e95cd88eea2b7e05e73d5088886a0922fccd6ce31550157d40a211efc606c20",
+        "bytes": 185096,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C207",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C207.glb",
+        "sha256": "a139c36b431f68f65876bb34f727ef64791b898238fd1ff96916c7610907a075",
+        "bytes": 185056,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C208",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C208.glb",
+        "sha256": "3af982921bfdb1da79ca30934a6e25a7d0506f534f7f62392222848c89230857",
+        "bytes": 181816,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C209",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C209.glb",
+        "sha256": "97e8f7967f8226e54234e051546e1ef9068c94684c21adfdcac6c09628e2cc8e",
+        "bytes": 181820,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C210",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C210.glb",
+        "sha256": "136f86d17c19d62db254069a32f15e6bec88e880b9b3b0b8aee0ef50891ce3a7",
+        "bytes": 181828,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C211",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C211.glb",
+        "sha256": "2d23bb958be2c954440e7fd966dc22083891ef9620e723e6d4d91ad9d63cdf90",
+        "bytes": 181824,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C212",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C212.glb",
+        "sha256": "238c2f55f771445a0ae3d475a13d22a020a4211cbb34b6e40e543716ec58d1b2",
+        "bytes": 181784,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "C213",
+      "family": "unknown",
+      "housing_style": "C",
+      "asset": {
+        "name": "C213.glb",
+        "sha256": "6621beedf5fc930b080feb93de91d7cdd975bce68ecedd9938e853abfae5b014",
+        "bytes": 178540,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCC213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKC213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F205",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F205.glb",
+        "sha256": "06146884baccc9bd160b0da73dabd91a3cfd90fa405590f102afc3007a39bc52",
+        "bytes": 272684,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 35.8,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 36,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F206",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F206.glb",
+        "sha256": "2778333f918258131a5d999dd687a8bbbe996b753c5195cf3e4e31aabe41ff4c",
+        "bytes": 283372,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 40.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 39.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F207",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F207.glb",
+        "sha256": "d2f483f5938f7a4bfcb5b4ae31e16adf4f1a0f87598ce2d6f8cc63d9a5290ae0",
+        "bytes": 278264,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 44.4,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 43,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F208",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F208.glb",
+        "sha256": "356912fe8e112348c41bcb7f9cb8819361eeb21f46ed5628f1961cfa474d7774",
+        "bytes": 272792,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 51.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 48,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F209",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F209.glb",
+        "sha256": "96075107ef1d2cba5893e5b0d4dd734f98bed11130caf95501a47feced426bc6",
+        "bytes": 273876,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 51,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F210",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F210.glb",
+        "sha256": "10e8d44c3f2ffa0f7291adccbed8a4adb0820729144c68fccb47dbcd9aad02f9",
+        "bytes": 276800,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 54.6,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F211",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F211.glb",
+        "sha256": "620a885dc4531b4b073babd3e649f502c6f75c0b3eedbf592687f72fd8fe0fb5",
+        "bytes": 282104,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 58.4,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 57.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F212",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F212.glb",
+        "sha256": "358edfad3657b2d484b2220ac62abb22c97f8c6a1f812b158a237c2d9f5020ed",
+        "bytes": 286728,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 68.7,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 65.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F213",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F213.glb",
+        "sha256": "45bcf1cea797ff32fc118ad8dbddebd6f8106b43056ab5e922335757a389f926",
+        "bytes": 281656,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 69.7,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 67.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F214",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F214.glb",
+        "sha256": "7fc4b1500a1b495fb90296bdeced24e063d2a370739e2ec294c776b2d6ad76ba",
+        "bytes": 280432,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 75.4,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F215",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F215.glb",
+        "sha256": "adfede21315d25bf56618f341fede729dd90df3803c5777fca97bd995cf04523",
+        "bytes": 288068,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 78.5,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF215",
+          "bearing": "UK215",
+          "adapter": "H2315X",
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 51,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 74.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "F216",
+      "family": "flange4",
+      "housing_style": "F",
+      "asset": {
+        "name": "F216.glb",
+        "sha256": "7788fe07c0789b1157ebd138fef5b2390df1369e5baf971b4ea3a9bbfd4f2bce",
+        "bytes": 274536,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCF216",
+          "bearing": "UC216",
+          "adapter": null,
+          "shaft_diameter_mm": 80,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 82.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 83.3,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKF216",
+          "bearing": "UK216",
+          "adapter": "H2316X",
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 55,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 78.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA205",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA205.glb",
+        "sha256": "f4c5f44d4a16ec372703f7fd170a4619eab1a346f3c7034cd55065a4c09e50f8",
+        "bytes": 209752,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 35.8,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFA205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_example"
+        }
+      ]
+    },
+    {
+      "id": "FA206",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA206.glb",
+        "sha256": "a96a09f94fea0d56e61185322852ab81fea39788453c3c4f4aa36fe177007f3a",
+        "bytes": 206456,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 40,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA207",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA207.glb",
+        "sha256": "164e32ed8926fd59d72f922da65c1b62cc58fb9e66f31d6c80998fb347c15bb2",
+        "bytes": 206380,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 44,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA208",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA208.glb",
+        "sha256": "9e297aeafe77ae540f6431e237e888f62af15e63d6b61a07ccc50975b260e388",
+        "bytes": 203132,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 51,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA209",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA209.glb",
+        "sha256": "0e1b7d531633992f5be9caad4d693a995bfb2a5a9ac8d6e003aa52de5eec6340",
+        "bytes": 203104,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA210",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA210.glb",
+        "sha256": "b03969595a1de5eebd7a7a8039cb8cb98f6e94d4d3e17003eae7da39afa7f676",
+        "bytes": 203104,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 55.1,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FA211",
+      "family": "flange2",
+      "housing_style": "FA",
+      "asset": {
+        "name": "FA211.glb",
+        "sha256": "95dabe711fd1ba02b7a0bbf664d151b372da22613927f5131f9572301702415a",
+        "bytes": 203304,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFA211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 59.1,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FB205",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB205.glb",
+        "sha256": "df6e400aa9369012e8ffcc856aa9ba5b8e162a0aa2a3e85d78a851c53193a8cb",
+        "bytes": 219992,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 34.8,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFB205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_example"
+        }
+      ]
+    },
+    {
+      "id": "FB206",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB206.glb",
+        "sha256": "dbc3c701c258f862aa4528654f8a77394a4ce21635beebb53caf36f1363d8550",
+        "bytes": 216484,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 39.2,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FB207",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB207.glb",
+        "sha256": "8309e8807c87048a3a40aa0f6f8fdfa97659db59184da6884a39ebfc0e356267",
+        "bytes": 216580,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 44.4,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FB208",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB208.glb",
+        "sha256": "09524d2536d82e86b78aa817db7fdd99672be42ccb2a1e6702e262fcdf30cd02",
+        "bytes": 213304,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 50.2,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FB209",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB209.glb",
+        "sha256": "f5a620da26f512a83306880e2953506501c8e36a17b1330407f7555683e673ed",
+        "bytes": 213308,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 50.2,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FB210",
+      "family": "unknown",
+      "housing_style": "FB",
+      "asset": {
+        "name": "FB210.glb",
+        "sha256": "7b7d1ec531ba5f868fc1309ffc9789ff42504a1b0509d13a01027c1679ecc188",
+        "bytes": 213304,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFB210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52.6,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC205",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC205.glb",
+        "sha256": "7330760d93640c541d7f3ee6cc5073cffcde7f688e0b7dc6febbba65c7f9c91c",
+        "bytes": 222912,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC206",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC206.glb",
+        "sha256": "fb68a476b43dee3987ff556b1d8adb26a2a4052e69eb10fc5c59950c44816dee",
+        "bytes": 219652,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC207",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC207.glb",
+        "sha256": "872ef37fdcf77c5495db3f0f800301bfa0f83b4a9c95e8d5b2a2916f00baf762",
+        "bytes": 219632,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC208",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC208.glb",
+        "sha256": "5698c0089cfbdf31a3215c1871a80b970ca8e113e2ce0c59f8203237af56ee8d",
+        "bytes": 216388,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC209",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC209.glb",
+        "sha256": "8df5d97903ebfcd632e930a4a252bbf11daf9e427fb7889a592972a8cd22b412",
+        "bytes": 216388,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC210",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC210.glb",
+        "sha256": "b46d10356189319c0e069fd2464b50c17c2a74ac6cb31f1eaf6eefc7398f5ec5",
+        "bytes": 216428,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC211",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC211.glb",
+        "sha256": "52fdd233c0a914a544dea235f661a59355cb0fbf3cae7cb79ddab0333135f5bd",
+        "bytes": 216380,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC212",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC212.glb",
+        "sha256": "863b2bf36d99615090b4edcf31abce8e1fa14cdb8b68660f873c5837a90136ca",
+        "bytes": 216396,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC213",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC213.glb",
+        "sha256": "b4969190fda78b16efbd5cdab6259fc8b8bd9694ce7a191e77779709e34757dd",
+        "bytes": 213160,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC214",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC214.glb",
+        "sha256": "75fc83a945cb8483e0d5bbb71f773d3b9bdea575f93e60b7761599b8a45982aa",
+        "bytes": 216148,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC215",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC215.glb",
+        "sha256": "44828dcac9550d15e85553d0cc26f01a399ff6794d6092c73c63fd6e30b004d6",
+        "bytes": 213116,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC215",
+          "bearing": "UK215",
+          "adapter": "H2315X",
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 51,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FC216",
+      "family": "flange4",
+      "housing_style": "FC",
+      "asset": {
+        "name": "FC216.glb",
+        "sha256": "a99f02691228c2edeac05ce1a9ae82596168a8b5412e8ee5cc8de80d174036b6",
+        "bytes": 216404,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFC216",
+          "bearing": "UC216",
+          "adapter": null,
+          "shaft_diameter_mm": 80,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 82.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFC216",
+          "bearing": "UK216",
+          "adapter": "H2316X",
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 55,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL205",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL205.glb",
+        "sha256": "df6490fccfb3b68fb7a79cd22fc039e583d7ef421fc2501b80422179187b5d3d",
+        "bytes": 213736,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 35.8,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 36,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL206",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL206.glb",
+        "sha256": "b4c3ed3173b5a6dea97f1242a5ebc92a596ea1cf183b49e3a841c99c6949441e",
+        "bytes": 210960,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 40.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 39.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL207",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL207.glb",
+        "sha256": "0078e7532e54527f64978777429a764ba7a44ae584d139cdcc3e0302ca122728",
+        "bytes": 210896,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 44.4,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 43,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL208",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL208.glb",
+        "sha256": "dc98fa3f5dbef6023bedf960795320687224d9ea03b6732b95f679573a1ed817",
+        "bytes": 207708,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 51.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 48,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL209",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL209.glb",
+        "sha256": "4836e4fe037737c6cf0ad988d5319880b19484069d02b6101be8c2a72692fef3",
+        "bytes": 207680,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52.2,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 51,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL210",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL210.glb",
+        "sha256": "b32cfb9eee8ab093432a072bf36771277a6437ca8228586f5beb004a857f1876",
+        "bytes": 207700,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 54.6,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 52,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL211",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL211.glb",
+        "sha256": "1d6b14f1715f0e6e5f80c9edaa694e2fdb7300c849b1fca6d2298b45fca1f485",
+        "bytes": 207604,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 58.4,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 57.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL212",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL212.glb",
+        "sha256": "c156a7342f12c29f1021fd9f1e5550eaec1cf78e75a97af0bf063a74f7aaf6ce",
+        "bytes": 207652,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 68.7,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 65.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL213",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL213.glb",
+        "sha256": "6ed659619ee717c7a1696bc497c39830a863cfa5b26185671436c78e605ff0a5",
+        "bytes": 204412,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 69.7,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 67.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL214",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL214.glb",
+        "sha256": "0dccdd11bb4c5b30cf0d5e4abb63214f262e7e9d5f31c059fad2127b27240781",
+        "bytes": 204172,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 75.4,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL215",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL215.glb",
+        "sha256": "8395b7d530d14514f94cc5849f71e4071d590c970506ca1730897e1d7b07148d",
+        "bytes": 207692,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 78.5,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL215",
+          "bearing": "UK215",
+          "adapter": "H2315X",
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 51,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 74.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "FL216",
+      "family": "flange2",
+      "housing_style": "FL",
+      "asset": {
+        "name": "FL216.glb",
+        "sha256": "eed5afbf5c1d8ca7189fa8dee52b057e8198e5babf7543b37480a4cae99e6ab0",
+        "bytes": 204120,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCFL216",
+          "bearing": "UC216",
+          "adapter": null,
+          "shaft_diameter_mm": 80,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 82.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 83.3,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKFL216",
+          "bearing": "UK216",
+          "adapter": "H2316X",
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 55,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": 78.5,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA205",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA205.glb",
+        "sha256": "7e84b48b0ce17e5210fff9b7e76da35b19adc47a19750a60a5ee7ce4cfb50c8e",
+        "bytes": 191280,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA206",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA206.glb",
+        "sha256": "baaf4f77c1303798228480d23ce37f68e99a272a5dde20b9ff0754076bd899ef",
+        "bytes": 188004,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA207",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA207.glb",
+        "sha256": "df8476a1ba3e2413636e3926b963adc30bacc3f22227e291b5f378d35c721954",
+        "bytes": 188140,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA208",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA208.glb",
+        "sha256": "7243fca493c149d1526d6c4cc3787f2f357ac9809538421acc34bb7fb7607fc0",
+        "bytes": 184872,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA209",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA209.glb",
+        "sha256": "834f5faaf2d5b7cb02d7a8e8a61283820c7af5c8247e150003d06789f9a4679a",
+        "bytes": 184872,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA210",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA210.glb",
+        "sha256": "3d61a84a3eb8ac49c46b7eca227d7b78e4cc975f334fceb218c74d0a99cf0a6e",
+        "bytes": 185088,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA211",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA211.glb",
+        "sha256": "d884e537ba776d646f1a9ac772c097f1c37603d07e50409b0baf3a8d763d235f",
+        "bytes": 185036,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA212",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA212.glb",
+        "sha256": "46f443743a17b8c0087a6f996328b240434c25339fd018a87e3b790807868cf3",
+        "bytes": 185072,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA213",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA213.glb",
+        "sha256": "353fab35ce035da95ad5916a5c25e5b70fc069929623d53035aae5cfc6beb995",
+        "bytes": 181776,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA214",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA214.glb",
+        "sha256": "b8072ee3b06cea7283cdd7008f96e06bd8644993102af4933a4a0317587578c8",
+        "bytes": 181776,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "HA215",
+      "family": "unknown",
+      "housing_style": "HA",
+      "asset": {
+        "name": "HA215.glb",
+        "sha256": "a68a16ac0d11f1ce7b0587e8d73330323b7ac67c71d74cc478351c433c5813fa",
+        "bytes": 185016,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCHA215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP208",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP208.glb",
+        "sha256": "e735afd08a762a5dc872f78b2257f22b1aec7c8993048e39cecef24ae58290d6",
+        "bytes": 205936,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP209",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP209.glb",
+        "sha256": "2051da63d67ebabf31230538cf4da93e8a5302e8c24b6517b1f7c7ae9607dd12",
+        "bytes": 205868,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP210",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP210.glb",
+        "sha256": "94f1ae833e59e17ea0aeea2b6482d06bda2fa17b54a51ba5111b05290468ffc6",
+        "bytes": 206084,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP211",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP211.glb",
+        "sha256": "02ea36b416bd447c988805771b06d81c19105c092e4794fb215ae69bb6774015",
+        "bytes": 206088,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP212",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP212.glb",
+        "sha256": "2f1d0e1987c001cbe216fd0dc1de1f62f0975a5004981492374d9ba41e548be9",
+        "bytes": 206092,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "IP213",
+      "family": "pillow",
+      "housing_style": "IP",
+      "asset": {
+        "name": "IP213.glb",
+        "sha256": "77fdb8c475564ac4f47049cca40050b5128a21683c8d1293600bf4699b627bc2",
+        "bytes": 202852,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCIP213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKIP213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P205",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P205.glb",
+        "sha256": "935d4a4354cf4fd4d35085d4b2036f5bc3adf160e3ccdcbed9bf79576567970f",
+        "bytes": 216660,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P206",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P206.glb",
+        "sha256": "35f62ee5501ad3049249a53f5bda8120ab6c2237c650ff16483dc9e914ae837c",
+        "bytes": 213936,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P207",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P207.glb",
+        "sha256": "f91edfdf7b8b5c0c54e7a00802b49d43828b1c0610b004fe31dc8e0118e7d7f5",
+        "bytes": 213384,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P208",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P208.glb",
+        "sha256": "08c8f51c59b7c5e24da0fe777f38cc4194efe8834b7df0219a8489dfdcabf8c4",
+        "bytes": 210156,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P209",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P209.glb",
+        "sha256": "5ada0760db6cefa4284ab9da454c24ef8b5c37b13704f93e482a800da3765712",
+        "bytes": 210152,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P210",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P210.glb",
+        "sha256": "103c895553ae7d0d1759818ecdca87e9f3469c2b37c188b041160a6991ab6913",
+        "bytes": 210468,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P211",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P211.glb",
+        "sha256": "c0d49dda52dfb98f2c69528d577aacaaf252a70eaee7d99b246270c02a549772",
+        "bytes": 210500,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P212",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P212.glb",
+        "sha256": "43df7b560d62f9b3de8ddc5b4572d383f169c8199d6c4df842606f4478b88d65",
+        "bytes": 210092,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P213",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P213.glb",
+        "sha256": "d8071e9de3a2cfe15d861f49afe171a1a708e702435e9a24f29228d58d24cbea",
+        "bytes": 206840,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P214",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P214.glb",
+        "sha256": "4e66683b504b78958746258aad3faf1a5a0c95a8496be4e9ce8a9dbe89e39e22",
+        "bytes": 206996,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P215",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P215.glb",
+        "sha256": "c6d17fbe95978c4b16e6e4cb8aac012cbb1c806cbfe7c9b73bc91504f6ddeb9f",
+        "bytes": 210320,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP215",
+          "bearing": "UK215",
+          "adapter": "H2315X",
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 51,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "P216",
+      "family": "pillow",
+      "housing_style": "P",
+      "asset": {
+        "name": "P216.glb",
+        "sha256": "b88fd160ec721d40c684bd89f07faf724ce8f3238b483dcffbb9d6db8c23ac1d",
+        "bytes": 206836,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCP216",
+          "bearing": "UC216",
+          "adapter": null,
+          "shaft_diameter_mm": 80,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 82.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKP216",
+          "bearing": "UK216",
+          "adapter": "H2316X",
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 55,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PA205",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA205.glb",
+        "sha256": "f45a67f7e7adc774ba7e0213b1b6575dec264b4f31a996ccff53073c757678c7",
+        "bytes": 212752,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKPA205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_example"
+        }
+      ]
+    },
+    {
+      "id": "PA206",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA206.glb",
+        "sha256": "85f8ad156abfbcf0355841e8af67a178520eeae9028e1973cd5c42f57b56486f",
+        "bytes": 209456,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PA207",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA207.glb",
+        "sha256": "d1e61b415d4e0b0476f558598078383c090b2448bd5b71abce8b4f72469d7677",
+        "bytes": 212744,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PA208",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA208.glb",
+        "sha256": "b0fdd611f2aeb938efe287a2e0c233e85efe349ba804cf3e4d96818a09c6090a",
+        "bytes": 207228,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PA209",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA209.glb",
+        "sha256": "f85ff4208576708fd67ebc210e5495f5a91b390a19a019ea2c40b15160daf861",
+        "bytes": 206148,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PA210",
+      "family": "pillow",
+      "housing_style": "PA",
+      "asset": {
+        "name": "PA210.glb",
+        "sha256": "7cbfb7a9b651f549d98e6b04f8c0d0487ec114c73757263d42303ae3439aba7d",
+        "bytes": 209952,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPA210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PH205",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH205.glb",
+        "sha256": "deef6aa382d6c3850a8905a324dd6afede718f4e884322074bc706587e5620ae",
+        "bytes": 217016,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKPH205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_example"
+        }
+      ]
+    },
+    {
+      "id": "PH206",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH206.glb",
+        "sha256": "d4d5dea7e829443ba27f8b7d694d1444907fc31292f37d1a9d05da7ce360d0fe",
+        "bytes": 213888,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PH207",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH207.glb",
+        "sha256": "ecf977962d7c4ae2cb9301730966f42840555359fceaa04ac7dc4b4fedfbcd9a",
+        "bytes": 213492,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PH208",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH208.glb",
+        "sha256": "96831c16f9e1695fc3b8585dd9ec41aec3c71c252121ca7871cc2257c769c14f",
+        "bytes": 210736,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PH209",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH209.glb",
+        "sha256": "f026876be75a5a791d7f49b2ccf49bffd3040e6a214d597d760a0b6acb59fdfd",
+        "bytes": 210220,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "PH210",
+      "family": "pillow",
+      "housing_style": "PH",
+      "asset": {
+        "name": "PH210.glb",
+        "sha256": "71a9d037c2d4464371d17e38dc3ba310766b6018424512017f98f33eaf33e81d",
+        "bytes": 210264,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCPH210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T205",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T205.glb",
+        "sha256": "eded334c469ea392ef336b332d3811563371138f773468ea072398cb5bcb5dbe",
+        "bytes": 204436,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT205",
+          "bearing": "UC205",
+          "adapter": null,
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 34.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT205",
+          "bearing": "UK205",
+          "adapter": "H2305X",
+          "shaft_diameter_mm": 20,
+          "nominal_insert_bore_mm": 25,
+          "insert_outer_mm": 52,
+          "insert_width_mm": 24,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T206",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T206.glb",
+        "sha256": "6b0f86f69cbe5f4b7501818e0cdc6d8b24c451705bf1e2887ed1a25394f81618",
+        "bytes": 201208,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT206",
+          "bearing": "UC206",
+          "adapter": null,
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 38.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT206",
+          "bearing": "UK206",
+          "adapter": "H2306X",
+          "shaft_diameter_mm": 25,
+          "nominal_insert_bore_mm": 30,
+          "insert_outer_mm": 62,
+          "insert_width_mm": 27,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T207",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T207.glb",
+        "sha256": "ff9b575a4ca19307557353b54c3e50af95d938b72483aba0986d7be968a15b94",
+        "bytes": 201228,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT207",
+          "bearing": "UC207",
+          "adapter": null,
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 42.9,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT207",
+          "bearing": "UK207",
+          "adapter": "H2307X",
+          "shaft_diameter_mm": 30,
+          "nominal_insert_bore_mm": 35,
+          "insert_outer_mm": 72,
+          "insert_width_mm": 30,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T208",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T208.glb",
+        "sha256": "183053f104127961399c082bc55c7575dced1ddf4bb12387b99d7727cd402b6e",
+        "bytes": 197832,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT208",
+          "bearing": "UC208",
+          "adapter": null,
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT208",
+          "bearing": "UK208",
+          "adapter": "H2308X",
+          "shaft_diameter_mm": 35,
+          "nominal_insert_bore_mm": 40,
+          "insert_outer_mm": 80,
+          "insert_width_mm": 34,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T209",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T209.glb",
+        "sha256": "226b303f4784cdcd638b1b12a1c92586c0ad421e53d07b0af73f87dd8791ef87",
+        "bytes": 197972,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT209",
+          "bearing": "UC209",
+          "adapter": null,
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 49.2,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT209",
+          "bearing": "UK209",
+          "adapter": "H2309X",
+          "shaft_diameter_mm": 40,
+          "nominal_insert_bore_mm": 45,
+          "insert_outer_mm": 85,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T210",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T210.glb",
+        "sha256": "e6f4a07dbaad7c1deef7d15c8a546480057f8478288801cba65336e92ed50c71",
+        "bytes": 197944,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT210",
+          "bearing": "UC210",
+          "adapter": null,
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 51.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT210",
+          "bearing": "UK210",
+          "adapter": "H2310X",
+          "shaft_diameter_mm": 45,
+          "nominal_insert_bore_mm": 50,
+          "insert_outer_mm": 90,
+          "insert_width_mm": 36,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T211",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T211.glb",
+        "sha256": "78b1b0cb2bbb33b51389ac25fe8e22796a3319988ff69261eb8b6ce6d02ff23c",
+        "bytes": 197748,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT211",
+          "bearing": "UC211",
+          "adapter": null,
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 55.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT211",
+          "bearing": "UK211",
+          "adapter": "H2311X",
+          "shaft_diameter_mm": 50,
+          "nominal_insert_bore_mm": 55,
+          "insert_outer_mm": 100,
+          "insert_width_mm": 40,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T212",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T212.glb",
+        "sha256": "567b7edfe73d85a9cd164a40348128392c861a3eedcd2b4e2195e3a048ec0566",
+        "bytes": 197724,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT212",
+          "bearing": "UC212",
+          "adapter": null,
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT212",
+          "bearing": "UK212",
+          "adapter": "H2312X",
+          "shaft_diameter_mm": 55,
+          "nominal_insert_bore_mm": 60,
+          "insert_outer_mm": 110,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T213",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T213.glb",
+        "sha256": "d2ab28802a6fdb35d3ba5f5f1c1868aea80d8d61dac10f1c7b58614a15b4b0b8",
+        "bytes": 194556,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT213",
+          "bearing": "UC213",
+          "adapter": null,
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 65.1,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT213",
+          "bearing": "UK213",
+          "adapter": "H2313X",
+          "shaft_diameter_mm": 60,
+          "nominal_insert_bore_mm": 65,
+          "insert_outer_mm": 120,
+          "insert_width_mm": 47,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T214",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T214.glb",
+        "sha256": "3059ef9be1d0003fdc1e28ef9284b8f82ca0309b6d16d38bafbd8128e27af1ed",
+        "bytes": 194308,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT214",
+          "bearing": "UC214",
+          "adapter": null,
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 70,
+          "insert_outer_mm": 125,
+          "insert_width_mm": 74.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T215",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T215.glb",
+        "sha256": "59844b95214ad4384f3926cd3720672910acef8715e8345f4ed33737e1f86dfd",
+        "bytes": 197712,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT215",
+          "bearing": "UC215",
+          "adapter": null,
+          "shaft_diameter_mm": 75,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 77.8,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT215",
+          "bearing": "UK215",
+          "adapter": "H2315X",
+          "shaft_diameter_mm": 65,
+          "nominal_insert_bore_mm": 75,
+          "insert_outer_mm": 130,
+          "insert_width_mm": 51,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    },
+    {
+      "id": "T216",
+      "family": "take_up",
+      "housing_style": "T",
+      "asset": {
+        "name": "T216.glb",
+        "sha256": "40eef0b09f96ddda9e43dffa7a01dbaf13f8082581e84af3735a1c80ed7f4292",
+        "bytes": 194640,
+        "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+      },
+      "combinations": [
+        {
+          "assembly": "UCT216",
+          "bearing": "UC216",
+          "adapter": null,
+          "shaft_diameter_mm": 80,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 82.6,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        },
+        {
+          "assembly": "UKT216",
+          "bearing": "UK216",
+          "adapter": "H2316X",
+          "shaft_diameter_mm": 70,
+          "nominal_insert_bore_mm": 80,
+          "insert_outer_mm": 140,
+          "insert_width_mm": 55,
+          "required_width_kind": "B",
+          "catalog_front_axial_mm": null,
+          "catalogue_support": "catalog_table"
+        }
+      ]
+    }
+  ],
+  "inserts": {
+    "UC205": {
+      "name": "UC205.glb",
+      "sha256": "2a4c9bf25fa2ff7730916dbb4ccbc69ef847ea61a54788b0758012a96f3ffc3f",
+      "bytes": 1296856,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK205": {
+      "name": "UK205.glb",
+      "sha256": "b747a6e4da2ec7b50b4b44dac5f7b0c9192e01412560b4681abe21a54e12cec2",
+      "bytes": 1352016,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC206": {
+      "name": "UC206.glb",
+      "sha256": "da28159a22c4d2eca4a2c2f3878a5806efb30996290963d0aa763386c0bca970",
+      "bytes": 1293248,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK206": {
+      "name": "UK206.glb",
+      "sha256": "88d511e3a3904b073f8c199f2969fba45ff0b335c5dfe707eb591762eda47c34",
+      "bytes": 1346848,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC207": {
+      "name": "UC207.glb",
+      "sha256": "b7a5654a5f6d266da537418b7a0c2e080fbd8ed7be281b8bcf4d5a11b64270fe",
+      "bytes": 1293300,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK207": {
+      "name": "UK207.glb",
+      "sha256": "6c43ea2117394e2a793a97152add200709f0840b1156189f2c7bd144dc184fed",
+      "bytes": 1346796,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC208": {
+      "name": "UC208.glb",
+      "sha256": "7c5b90bf3ab457f889ba443dddb01a7c111dc38e3a63c9178140f467b926c302",
+      "bytes": 1290024,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK208": {
+      "name": "UK208.glb",
+      "sha256": "a61a68d2113fd14d075c29897b1601d13fa976e9f2bd63babe53cd5402391bf7",
+      "bytes": 1343844,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC209": {
+      "name": "UC209.glb",
+      "sha256": "4d19ac4b5156df94f1d9558fe6959bc5e2605a3aa7a89138a36afa4025f917b1",
+      "bytes": 1290024,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK209": {
+      "name": "UK209.glb",
+      "sha256": "4f6fe01ead0333cfa44cc0462cdde0656cec7ef2f14ec5bf74e7eec8b6463ccb",
+      "bytes": 1339392,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC210": {
+      "name": "UC210.glb",
+      "sha256": "f1a3b883c57310e95abe084ad5a02cf1b9e7e956190392fb1118bf188f02b02e",
+      "bytes": 1290020,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK210": {
+      "name": "UK210.glb",
+      "sha256": "85b327b1e9298271fa8cd75fbae32c451c68b85205f672a49d5877c6a136b654",
+      "bytes": 1339456,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC211": {
+      "name": "UC211.glb",
+      "sha256": "f59a869c1dec91e857b93378dacd2ea8e5754a813adde5b3c362f3de4f06b78a",
+      "bytes": 1290336,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK211": {
+      "name": "UK211.glb",
+      "sha256": "8e356ecbcee1da00366b2a8a384d71750dcb89e66c5b2609af38b75f192b7e34",
+      "bytes": 1339492,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC212": {
+      "name": "UC212.glb",
+      "sha256": "a51b08e1af412b3d07574508674f8703b142843d84e6611a9be8bde933f07336",
+      "bytes": 1290320,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK212": {
+      "name": "UK212.glb",
+      "sha256": "cd0a10c7abb49eb808c0381faddff6d5ec4af047850bb9ed91725e7da0fcf1c0",
+      "bytes": 1339532,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC213": {
+      "name": "UC213.glb",
+      "sha256": "d2435cf80fbdf19e6966e67f25fdd99e9c9059bdf60d1336c4795c1c2a9c80b2",
+      "bytes": 1286320,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK213": {
+      "name": "UK213.glb",
+      "sha256": "e13f4ade4fd54ad2bd7230756d57acf5f0da501d86f3fd995b74b265a235c7a0",
+      "bytes": 1336176,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC214": {
+      "name": "UC214.glb",
+      "sha256": "a1a09e0101ead0cf94ebd1d748e43f1c2056e830afc3d3b337dd787c2cacd0c7",
+      "bytes": 1286400,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC215": {
+      "name": "UC215.glb",
+      "sha256": "6cc6a1ea0c3b02edc6d2ff61830a991da01877b1b6531da925719c1a4b41d98f",
+      "bytes": 1289572,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK215": {
+      "name": "UK215.glb",
+      "sha256": "3e014e76a72535a07d5ea97184dd03da7a35711ace1c5eadc0b958ca270e4af2",
+      "bytes": 1339724,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UC216": {
+      "name": "UC216.glb",
+      "sha256": "910aac1df25647f4db9e49eb77738b8f92a3030fb192ab584346d79e73ee7bd0",
+      "bytes": 1286368,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    },
+    "UK216": {
+      "name": "UK216.glb",
+      "sha256": "9b393343c2aed0e196fbba274aa75f48475e3111d5aa7138de8a8c7a2528ac1d",
+      "bytes": 1336536,
+      "source": "https://koyo.jtekt.co.jp/en/support/catalog-download/uploads/catbs006en.pdf"
+    }
+  }
+}
