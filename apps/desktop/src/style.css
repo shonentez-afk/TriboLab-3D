@@ -181,3 +181,15 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .quick-primary:has(.quick-material[open]){grid-template-columns:minmax(0,1fr)}
 .quick-primary:has(.quick-material[open]) .quick-material{grid-column:1/-1}
 @media(max-width:720px){.simple-calculator .quick-primary{grid-template-columns:minmax(0,1fr)}.quick-node-search{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact main calculator: one selector and an explicit comparison action. */
+.simple-calculator .simple-selector{grid-template-columns:minmax(0,1fr)}
+.simple-calculator .quick-primary{padding:5px 10px;margin-bottom:6px}
+.simple-calculator .simple-result-actions{justify-content:flex-start}
+.simple-result-actions button[aria-pressed=true]{border-color:#16857e;background:#e4f2ee;color:#16524f}
+.quick-node-group{border:1px solid #d5dfe6;border-radius:6px;min-width:0}
+.quick-node-group>.reference-row{width:100%;border:0}
+.quick-node-variants{display:grid;gap:4px;padding:4px 8px 8px}
+.quick-node-variant{display:grid;gap:3px;padding:6px;border-top:1px solid #d5dfe6;min-width:0}
+.quick-node-variant .actions{margin:0;gap:6px;flex-wrap:wrap}
+.quick-node-variant button{padding:4px 8px;font-size:12px}

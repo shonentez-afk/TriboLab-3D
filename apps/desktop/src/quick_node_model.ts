@@ -29,3 +29,34 @@ export function cadChoicesForHousing(choices:readonly QuickCadChoice[],r:Referen
  const shaft=r.dimensions_mm.shaft_mm??r.dimensions_mm.shaft_diameter_mm;
  return choices.filter(c=>c.kind!=='bearing'&&nodeSearch(c.manufacturer)===manufacturer&&[c.housing,c.assembly].some(n=>n&&nodeSearch(n)===nodeSearch(r.designation))&&(!r.insert_designation||nodeSearch(r.insert_designation)===nodeSearch(c.bearing))&&(shaft==null||shaft===c.shaft_mm)&&(!r.adapter||nodeSearch(r.adapter)===nodeSearch(c.adapter??'')));
 }
+
+/** Presentation groups, not interchangeability. A standard code is independent
+ * of the catalogue author; preserve distinct dimensions and shaft/adapter/seal. */
+export function referenceLabel(r:ReferenceRow){
+ return r.source_level==='user_revision'?r.designation+' · моя карточка':r.designation;
+}
+export function cadGroupCode(c:QuickCadChoice){return c.kind==='bearing'?c.bearing:c.kind==='insert'?c.assembly!:c.housing!}
+export function cadMountKey(c:QuickCadChoice){
+ return JSON.stringify([c.kind,c.manufacturer,nodeSearch(c.housing??''),nodeSearch(c.assembly??''),nodeSearch(c.bearing),c.bore_mm,c.outer_mm,c.width_mm,c.width_kind,c.shaft_mm,c.adapter,c.construction]);
+}
+export function groupCadMounts(rows:readonly QuickCadChoice[]){
+ const byMount=new Map<string,QuickCadChoice[]>();
+ for(const c of rows){const key=cadMountKey(c);const a=byMount.get(key)??[];if(!a.some(x=>x.key===c.key))a.push(c);byMount.set(key,a)}
+ return [...byMount.values()].map(v=>v.sort((a,b)=>Number(!!a.seal)-Number(!!b.seal)));
+}
+export function withoutSupersededPrior(rows:readonly ReferenceRow[],cad:readonly QuickCadChoice[],open:readonly ReferenceRow[]=[]){
+ const covered=new Set<string>();
+ for(const r of rows)if(r.source_level!=='prior_reference'&&r.source_level!=='user_revision')covered.add(nodeSearch(r.designation));
+ for(const c of cad)for(const d of [c.housing,c.assembly,c.bearing])if(d)covered.add(nodeSearch(d));
+ for(const r of open)covered.add(nodeSearch(r.designation));
+ const seen=new Set<string>();
+ return rows.filter(r=>{
+  if(seen.has(r.id))return false;
+  seen.add(r.id);
+  return r.source_level!=='prior_reference'||!covered.has(nodeSearch(r.designation));
+ });
+}
+export function standardOpenCoversNominal(r:ReferenceRow,open:readonly ReferenceRow[]){
+ if(r.source_level!=='nominal'||r.kind!=='bearing')return false;
+ return open.some(o=>o.manufacturer==='Базовое исполнение'&&nodeSearch(o.designation)===nodeSearch(r.designation)&&o.family===r.family&&o.width_kind===r.width_kind&&['bore_mm','outer_mm','width_mm'].every(k=>o.dimensions_mm[k]===r.dimensions_mm[k]));
+}

@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {buildQuickCadChoices,availableQuickCadChoices,explicitQuickCadChoice,automaticQuickCadChoice} from '../apps/desktop/src/cad_exact_identity.ts';
 const json=name=>JSON.parse(readFileSync(new URL('../apps/desktop/src/'+name,import.meta.url),'utf8'));
-import {cadNodeRows,selectedCadNode,cadChoicesForHousing} from '../apps/desktop/src/quick_node_model.ts';
+import {cadNodeRows,selectedCadNode,cadChoicesForHousing,groupCadMounts,withoutSupersededPrior,referenceLabel,standardOpenCoversNominal} from '../apps/desktop/src/quick_node_model.ts';
 const choices=buildQuickCadChoices(json('mounted_cad_catalog.json'),json('snl_range_registry.json'));
 const context={node:'split',housingFamily:'split',bearingName:'22220 E',bearingManufacturer:'SKF',housingName:'SNL 520-617',housingManufacturer:'SKF',family:'spherical',construction:'open',widthKind:'B',d:100,D:180,B:46};
 const find=(q,key)=>explicitQuickCadChoice(choices,q,key);
@@ -63,7 +63,22 @@ test('all exact catalogue selections project bearing dimensions and roundtrip mo
   assert.equal(automaticQuickCadChoice(choices,q)?.key,c.key);
  }
  const shell={id:'fixture',kind:'housing',manufacturer:'SKF',designation:'SNL 520-617',family:'split',dimensions_mm:{},source_level:'manufacturer_pdf_text'};
- assert.equal(cadChoicesForHousing(choices,shell).length,4);
- assert.equal(cadChoicesForHousing(choices,{...shell,dimensions_mm:{shaft_mm:90}}).length,2);
+ const snl=cadChoicesForHousing(choices,shell);
+ assert.equal(snl.length,10);
+ assert.equal(groupCadMounts(snl).length,6);
+ assert.equal(snl.filter(x=>x.bearing==='22220 E'||x.bearing==='22220 EK').length,4);
+ assert.equal(cadChoicesForHousing(choices,{...shell,dimensions_mm:{shaft_mm:90}}).length,4);
  assert.equal(cadChoicesForHousing(choices,{...shell,manufacturer:'FAG'}).length,0);
+});
+
+test('standard search removes legacy duplicates but not valid differing executions or user revisions',()=>{
+ const fixture=(id,designation,source_level,kind='housing')=>({id,designation,source_level,kind,manufacturer:'',family:'split',dimensions_mm:{},source_url:'',source_locator:''});
+ const rows=[fixture('prior-520','SNL 520-617','prior_reference'),fixture('prior-unknown','SN 12345','prior_reference'),fixture('real-520','SNL 520-617','manufacturer_web_text'),fixture('own-520','SNL 520-617','user_revision'),fixture('prior-ucp','UCP205','prior_reference','unit'),fixture('nominal','6205','nominal','bearing'),fixture('prior-6205','6205','prior_reference','bearing')];
+ assert.deepEqual(withoutSupersededPrior(rows,choices).map(r=>r.id),['prior-unknown','real-520','own-520','nominal']);
+ assert.equal(referenceLabel(rows[3]),'SNL 520-617 · моя карточка');
+ assert.equal(referenceLabel({...rows[5],manufacturer:'Стандартный размер'}),'6205');
+ const r={...rows[5],family:'ball',width_kind:'B',dimensions_mm:{bore_mm:25,outer_mm:52,width_mm:15}};
+ const o={...r,manufacturer:'Базовое исполнение',source_level:'manufacturer_pdf_text'};
+ assert.equal(standardOpenCoversNominal(r,[o]),true);
+ assert.equal(standardOpenCoversNominal({...r,dimensions_mm:{...r.dimensions_mm,width_mm:16}},[o]),false);
 });

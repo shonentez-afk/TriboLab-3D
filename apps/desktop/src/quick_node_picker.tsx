@@ -1,25 +1,49 @@
 import {useMemo,useState} from 'react';
-import {quickCadCatalog,cadChoiceLabel} from './quick_catalog_cad';
+import {quickCadCatalog} from './quick_catalog_cad';
 import {openDgbbModels,dgbbReferenceRow} from './open_dgbb_catalog';
 import {referenceRows,canApplyBearing} from './reference_lookup';
-import {nodeSearch} from './quick_node_model';
+import {nodeSearch,referenceLabel,cadGroupCode,groupCadMounts,standardOpenCoversNominal} from './quick_node_model';
 import type {Catalog,ReferenceRow,OEMKit} from './types';
 import type {QuickCadChoice} from './cad_exact_identity';
-type Entry={id:string;label:string;search:string;note:string;rank:number;cad?:QuickCadChoice;kit?:OEMKit;row?:ReferenceRow};
+type Entry={id:string;code:string;label:string;search:string;note:string;rank:number;cad?:QuickCadChoice;kit?:OEMKit;row?:ReferenceRow};
+type Group={code:string;entries:Entry[];rank:number};
 const dim=(d:number,D:number,B:number)=>d+' × '+D+' × '+B+' мм';
+const isGeneric=(r:ReferenceRow)=>r.source_level==='nominal'||r.source_level==='prior_reference'||r.manufacturer==='Базовое исполнение';
 export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void}){
- const [query,setQuery]=useState(''),[limit,setLimit]=useState(12);
- const entries=useMemo<Entry[]>(()=>[
- ...quickCadCatalog.map(c=>({id:c.key,label:cadChoiceLabel(c),search:[c.manufacturer,c.housing,c.assembly,c.bearing,c.adapter,c.seal,c.shaft_mm].filter(v=>v!=null).join(' '),note:dim(c.bore_mm,c.outer_mm,c.width_mm)+' · 3D',rank:0,cad:c})),
- ...openDgbbModels.map(m=>{const row=dgbbReferenceRow(m);return {id:row.id,label:row.manufacturer+' '+row.designation,search:row.manufacturer+' '+row.designation,note:dim(m.d_mm,m.D_mm,m.B_mm)+' · 3D',rank:0,row}}),
- ...(catalog?.node_kits??[]).filter(k=>!quickCadCatalog.some(c=>c.kind!=='bearing'&&c.manufacturer===k.manufacturer&&nodeSearch(c.housing??'')===nodeSearch(k.housing)&&nodeSearch(c.bearing)===nodeSearch(k.bearing.designation)&&c.shaft_mm===k.shaft_mm&&c.adapter===k.adapter&&c.bore_mm===k.bearing.bore_mm&&c.outer_mm===k.bearing.outer_mm&&c.width_mm===k.bearing.width_mm)).map(k=>({id:'quick-kit:'+k.id,label:k.manufacturer+' '+k.designation+' · вал Ø'+k.shaft_mm,search:k.manufacturer+' '+k.designation+' '+k.housing+' '+k.bearing.designation,note:'Каталожный узел · без подтверждённой 3D-модели',rank:1,kit:k})),
- ...referenceRows(catalog).filter(r=>r.kind!=='bearing'||canApplyBearing(r)).map(r=>({id:r.id,label:r.manufacturer+' '+r.designation,search:r.manufacturer+' '+r.designation+' '+(r.insert_designation??''),note:r.kind==='bearing'?'Размеры из справочника · исполнение проверить':r.user_assembly?.bearing_ref?'Сохранённый узел · без 3D':'Справочная карточка · комплектацию уточнить',rank:2,row:r}))
- ],[catalog]);
- const q=nodeSearch(query),matches=q?entries.filter(e=>nodeSearch(e.search+' '+e.label).includes(q)||query.trim().split(/\s+/).every(t=>nodeSearch(e.search+' '+e.label).includes(nodeSearch(t)))).sort((a,b)=>a.rank-b.rank||a.label.localeCompare(b.label,undefined,{numeric:true})):[];
- function apply(e:Entry){if(e.cad)onCad(e.cad);else if(e.kit)onKit(e.kit);else if(e.row?.kind==='bearing')onBearing(e.row);else if(e.row)onHousing(e.row);setQuery('');setLimit(12)}
+ const [query,setQuery]=useState(''),[limit,setLimit]=useState(12),[expanded,setExpanded]=useState('');
+ const entries=useMemo<Entry[]>(()=>{
+  const open=openDgbbModels.map(dgbbReferenceRow);
+  return [
+   ...quickCadCatalog.map(c=>({id:c.key,code:cadGroupCode(c),label:c.bearing,search:[c.manufacturer,c.housing,c.assembly,c.bearing,c.adapter,c.seal,c.shaft_mm].filter(v=>v!=null).join(' '),note:dim(c.bore_mm,c.outer_mm,c.width_mm),rank:0,cad:c})),
+   ...open.map(row=>({id:row.id,code:row.designation,label:isGeneric(row)?row.designation+' · открытый':row.designation+' · '+row.manufacturer,search:row.manufacturer+' '+row.designation,note:dim(row.dimensions_mm.bore_mm,row.dimensions_mm.outer_mm,row.dimensions_mm.width_mm)+' · 3D',rank:0,row})),
+   ...(catalog?.node_kits??[]).filter(k=>!quickCadCatalog.some(c=>c.kind!=='bearing'&&c.manufacturer===k.manufacturer&&nodeSearch(c.housing??'')===nodeSearch(k.housing)&&nodeSearch(c.bearing)===nodeSearch(k.bearing.designation)&&c.shaft_mm===k.shaft_mm&&c.adapter===k.adapter&&c.bore_mm===k.bearing.bore_mm&&c.outer_mm===k.bearing.outer_mm&&c.width_mm===k.bearing.width_mm)).map(k=>({id:'quick-kit:'+k.id,code:k.family==='split'?k.housing:k.designation,label:k.family==='split'?k.bearing.designation+' · вал Ø'+k.shaft_mm+' мм'+(k.adapter?' · '+k.adapter:''):k.designation,search:k.manufacturer+' '+k.designation+' '+k.housing+' '+k.bearing.designation,note:[k.bearing.bore_mm,k.bearing.outer_mm,k.bearing.width_mm].join(' × ')+' мм · источник '+k.manufacturer+' · без 3D',rank:1,kit:k})),
+   ...referenceRows(catalog).filter(r=>(r.kind!=='bearing'||canApplyBearing(r))&&!standardOpenCoversNominal(r,open)).map(r=>({id:r.id,code:r.designation,label:referenceLabel(r)+(r.kind==='housing'?' · только корпус':r.source_level==='nominal'?' · стандартные размеры':''),search:r.manufacturer+' '+r.designation+' '+(r.insert_designation??''),note:r.source_level==='prior_reference'?'Требует сверки · без автоподстановки':r.user_assembly?.bearing_ref?'Сохранённый узел · без 3D':r.source_level==='nominal'?[r.dimensions_mm.bore_mm,r.dimensions_mm.outer_mm,r.dimensions_mm.width_mm].join(' × ')+' мм':'Данные источника '+r.manufacturer+' · без подтверждённой 3D-модели',rank:2,row:r}))
+  ];
+ },[catalog]);
+ const q=nodeSearch(query);
+ const matches=q?entries.filter(e=>nodeSearch(e.search+' '+e.code).includes(q)||query.trim().split(/\s+/).every(t=>nodeSearch(e.search+' '+e.code).includes(nodeSearch(t)))):[];
+ const byCode=new Map<string,Group>();
+ for(const e of matches){const key=nodeSearch(e.code);const g=byCode.get(key)??{code:e.code,entries:[],rank:e.rank};g.entries.push(e);g.rank=Math.min(g.rank,e.rank);byCode.set(key,g)}
+ const groups=[...byCode.entries()].sort(([ak,a],[bk,b])=>Number(bk===q)-Number(ak===q)||a.rank-b.rank||a.code.localeCompare(b.code,undefined,{numeric:true}));
+ function apply(e:Entry){if(e.cad)onCad(e.cad);else if(e.kit)onKit(e.kit);else if(e.row?.kind==='bearing')onBearing(e.row);else if(e.row)onHousing(e.row);setQuery('');setExpanded('');setLimit(12)}
  return <section className="quick-node-picker" data-testid="quick-node-picker">
- <label className="quick-node-search"><span>Узел / подшипник</span><input aria-label="Найти узел или подшипник" value={query} disabled={disabled} placeholder="SNL 520-617, UCP205, 6205…" onChange={e=>{setQuery(e.target.value);setLimit(12)}}/></label>
- {q&&<div className="quick-node-matches"><small>{matches.length?'Выберите точную комплектацию · '+matches.length:'Не найдено. Проверьте обозначение или используйте ручной ввод.'}</small>{matches.slice(0,limit).map(e=><button type="button" disabled={disabled} className="reference-row" key={e.id} data-node-choice={e.id} onClick={()=>apply(e)}><b>{e.label}</b><small>{e.note}</small></button>)}{matches.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}>Ещё результаты</button>}</div>}
- {(bearing||housing)&&<div className="quick-node-current" data-testid="quick-node-current"><b>{housing?housing.manufacturer+' '+housing.designation:''}{housing&&bearing?' · ':''}{bearing?bearing.designation:''}</b>{bearing&&<small> d/D/B: {bearing.dimensions_mm.bore_mm??'—'}/{bearing.dimensions_mm.outer_mm??'—'}/{bearing.dimensions_mm.width_mm??'—'} мм</small>}{housing?.dimensions_mm.shaft_mm!=null&&<small> · вал Ø{housing.dimensions_mm.shaft_mm} мм{housing.adapter?' · '+housing.adapter:''}</small>}</div>}
+ <label className="quick-node-search"><span>Узел / подшипник</span><input aria-label="Найти узел или подшипник" value={query} disabled={disabled} placeholder="SNL 520-617, UCP205, 6205…" onChange={e=>{setQuery(e.target.value);setExpanded('');setLimit(12)}}/></label>
+ {q&&<div className="quick-node-matches"><small>{groups.length?'Найдено: '+groups.length:'Не найдено. Проверьте обозначение или используйте ручной ввод.'}</small>{groups.slice(0,limit).map(([key,g])=>{
+  const mounts=groupCadMounts(g.entries.flatMap(e=>e.cad?[e.cad]:[]));
+  const other=g.entries.filter(e=>!e.cad);
+  const count=mounts.length+other.length;
+  const direct=count===1&&(!mounts.length||mounts[0].length===1)?g.entries[0]:null;
+  const opened=expanded===key||(expanded===''&&key===q);
+  if(direct)return <button type="button" disabled={disabled} className="reference-row" key={key} data-node-group={key} data-node-choice={direct.id} onClick={()=>apply(direct)}><b>{direct.cad?g.code:direct.label}</b><small>{direct.note}{direct.cad?' · 3D':''}</small></button>;
+  return <section className="quick-node-group" data-node-group={key} key={key}>
+   <button type="button" className="reference-row" disabled={disabled} aria-expanded={opened} onClick={()=>setExpanded(opened?'!closed':key)}><b>{g.code}</b><small>{count} вариантов</small></button>
+   {opened&&<div className="quick-node-variants">{mounts.map(variants=>{
+    const c=variants[0];
+    const mount=c.kind==='bearing'?'': ' · вал Ø'+c.shaft_mm+' мм'+(c.adapter?' · '+c.adapter:' · без втулки');
+    return <div className="quick-node-variant" key={c.key} data-node-mount={c.key}><b>{c.bearing}{mount}</b><small>{dim(c.bore_mm,c.outer_mm,c.width_mm)} · 3D</small><div className="actions">{variants.map(v=><button type="button" key={v.key} data-node-choice={v.key} disabled={disabled} onClick={()=>apply(g.entries.find(e=>e.id===v.key)!)}>{v.seal?v.seal:variants.length>1?'Без модели уплотнения':'Выбрать'}</button>)}</div></div>
+   })}{other.map(e=><button type="button" className="reference-row" key={e.id} data-node-choice={e.id} disabled={disabled} onClick={()=>apply(e)}><b>{e.label}</b><small>{e.note}</small></button>)}</div>}
+  </section>
+ })}{groups.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}>Ещё результаты</button>}</div>}
+ {(bearing||housing)&&<div className="quick-node-current" data-testid="quick-node-current"><b>{housing?.designation??''}{housing&&bearing?' · ':''}{bearing?.designation??''}</b>{bearing&&<small> · {bearing.dimensions_mm.bore_mm??'—'}/{bearing.dimensions_mm.outer_mm??'—'}/{bearing.dimensions_mm.width_mm??'—'} мм</small>}{housing?.dimensions_mm.shaft_mm!=null&&<small> · вал Ø{housing.dimensions_mm.shaft_mm} мм{housing.adapter?' · '+housing.adapter:''}</small>}</div>}
  </section>
 }

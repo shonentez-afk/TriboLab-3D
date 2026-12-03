@@ -30,7 +30,8 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  const contextKey=JSON.stringify(cadContext);
  useEffect(()=>{setManual(null)},[contextKey]);
  const options=availableQuickCadChoices(quickCadCatalog,cadContext);
- const chosen=manual?.context===contextKey?explicitQuickCadChoice(options,cadContext,manual.key):automaticQuickCadChoice(options,cadContext);
+ const automatic=automaticQuickCadChoice(options,cadContext);
+ const chosen=manual?.context===contextKey?explicitQuickCadChoice(options,cadContext,manual.key):automatic;
  const d=num(values.bore_mm),D=num(values.outer_mm),B=num(values.width_mm),family=typeof values.family==='string'?values.family:'';
  const valid=validPreview(d,D,B,family),requestedFill=explicitFill(result);
  const bearingVolume=result?.input.params.capacity??result?.input.params.bearing_volume??result?.input.params.volume;
@@ -39,7 +40,7 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  const dgbb=node==='bare'&&(!!dgbbModel||options.length===0);
  return <section className="quick-scene" data-testid="quick-scene" data-geometry={dgbb?'DGBB-CATALOG':chosen?'CATALOG-GLB':'NONE'} data-ready={String(dgbb?!!dgbbModel:!!chosen)} data-family={family} data-bore-mm={d??''} data-outer-mm={D??''} data-width={B??''} data-bearing-fill={f.bearing??''} data-housing-fill={f.housing??''} data-fill-inconsistent={String(impossible!=null)}>
  <h3>3D-модель</h3>
- {dgbb?<OpenDgbbView active={active} model={dgbbModel??null}/>:<>{options.length>0&&<label className="field"><span>Точное каталожное исполнение для 3D</span><select data-testid="quick-cad-select" aria-label="Точное каталожное исполнение для 3D" value={chosen?.key??''} onChange={e=>setManual({context:contextKey,key:e.target.value})}><option value="">Не выбрано / неизвестно</option>{options.map(c=><option key={c.key} value={c.key}>{cadChoiceLabel(c)}</option>)}</select></label>}
+ {dgbb?<OpenDgbbView active={active} model={dgbbModel??null}/>:<>{options.length>0&&!automatic&&<label className="field"><span>Точное каталожное исполнение для 3D</span><select data-testid="quick-cad-select" aria-label="Точное каталожное исполнение для 3D" value={chosen?.key??''} onChange={e=>setManual({context:contextKey,key:e.target.value})}><option value="">Не выбрано / неизвестно</option>{options.map(c=><option key={c.key} value={c.key}>{cadChoiceLabel(c)}</option>)}</select></label>}
  {chosen?<ExactCadView active={active} choice={chosen}/>:<p data-testid="quick-cad-unavailable" className="muted">3D-модель недоступна: {options.length?'подтвердите точное исполнение, вал, втулку и уплотнение в каталожном выборе.':'нет точного совпадения обозначения, размеров и исполнения.'} Расчёт доступен без 3D.</p>}</>}
  {method?.planned_scene==='bearing_ring'||method?.planned_scene==='split_ring'||method?.planned_scene==='bearing_side'||method?.planned_scene==='split_side'?<p className="muted">Путь подачи по методике: {method.planned_scene.endsWith('ring')?'через кольцо':'сбоку'}, не проверка фактического канала.</p>:null}
  {impossible!=null?<p className="notice" data-testid="quick-volume-warning">Введённый свободный объём превышает даже весь габаритный кольцевой объём подшипника ({fmt(impossible)} см³). Проверьте размеры и единицы. Расчёт по формуле оставлен.</p>:f.bearing!=null||f.housing!=null?<p className="quick-fill-label">Заданная доля заполнения: {f.bearing!=null?'подшипник '+fmt(f.bearing)+'%':''}{f.housing!=null?' · корпус '+fmt(f.housing)+'%':''}. GLB не показывает распределение смазки.</p>:<p className="muted">Заполнение не определено. Масса порции сама по себе не даёт процент свободной полости.</p>}

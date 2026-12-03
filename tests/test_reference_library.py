@@ -28,7 +28,11 @@ def test_reference_inventory_and_semantics():
     assert lib['audit']['prior_total']==422
     assert lib['audit']['units']==172
     assert len(bearing_sizes()['items'])==656
-    assert all(r['source_url'].startswith('https://') and r['source_locator'] for r in rows)
+    assert all(r['source_locator'] for r in rows)
+    assert all(r['source_url'].startswith('https://') for r in rows if r['source_level']!='prior_reference')
+    assert all(not r['source_url'] for r in rows if r['source_level']=='prior_reference')
+    assert not any('github.com/shonentez-afk/lubrica' in str(r).lower() for r in rows)
+    assert 'upstream' not in lib
     assert all('free_volume_cm3' not in r for r in rows)
     assert idx['oem:NSK:6205']['mass_kg']==.129
     assert idx['oem:NSK:6205']['grease_limit_rpm']==15000
