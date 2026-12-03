@@ -1,3 +1,7 @@
+# P2 reference library candidate
+
+R2 6/6 PASS. New reference backend and method scopes: see docs/P2_REFERENCE_LIBRARY_RU.md. No acceptance of new candidate yet.
+
 ## P2 simple calculator R2 — recovery and compact comparison
 Prior simple build 7511b03: CI 46941182583 5/6, 1307 tests PASS, installed native UI PASS, Windows diagnostic autosave HTTP transport interrupted. R2: bounded exact-CAS reconciliation with fault-injection tests; compact actual substitutions and side-by-side marked comparisons; redundant action removed. [Details](docs/P2_METHOD_FIRST_UX_RU.md). New CI pending; do not call failed run final. P2 OPEN / P3 NOT STARTED.
  

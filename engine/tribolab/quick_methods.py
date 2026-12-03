@@ -5,6 +5,7 @@ from pydantic import Field
 from math import isfinite
 from .units import StrictModel
 from .multicalc import METHODS, NKE_SERIES, ASSEMBLY_REV, params, evaluate_formula, Missing, Domain, require
+from .method_scope import method_scope
 from .quick_contract import SHARED, OPTIONAL_DENSITY, WIDTH_B, CONFIRM_ONLY
 
 SCOPE='formula_only'
@@ -60,7 +61,7 @@ def is_proof(c,f):
 def quick_spec(c):
     mid=c['id']
     if c['review']=='blocked_source':
-        return dict(id=mid,enabled=False,shared=[],local=[],conditions=[],nke_rows={})
+        return dict(id=mid,enabled=False,shared=[],local=[],conditions=[],nke_rows={},scope_info=method_scope(c))
     shared=[]
     for k in SHARED[mid]:
         f={**SHARED_FIELDS[k],'key':k,'optional':k=='density' and mid in OPTIONAL_DENSITY}
@@ -78,7 +79,7 @@ def quick_spec(c):
         conditions.append('Строка таблицы должна соответствовать точному обозначению подшипника; в быстром расчёте оно не проверяется.')
     if mid in WIDTH_B:conditions.append('В формуле используется именно ширина B, не T или H.')
     conditions.append('Проверить оригинальную редакцию, рабочий диапазон смазки и фактическую конструкцию перед применением.')
-    return dict(id=mid,enabled=True,shared=shared,local=local,conditions=list(dict.fromkeys(conditions)),
+    return dict(id=mid,enabled=True,shared=shared,local=local,conditions=list(dict.fromkeys(conditions)),scope_info=method_scope(c),
                 nke_rows={k:list(v) for k,v in NKE_SERIES.items()} if mid.startswith('T-NKE-') else {})
 
 def quick_specs():
