@@ -20,6 +20,9 @@ import {QuickSaveReference} from './quick_save_reference';
 import {effectiveGrease,greaseInputs,userBoundBearing} from './quick_catalog_model';
 import {bearingReference} from './node_context';
 import {emptyAssembly} from './assembly';
+import {OpenDgbbPicker} from './open_dgbb_picker';
+import {blankManualDgbb,resolveQuickDgbb} from './open_dgbb_catalog';
+import type {ManualDgbb} from './open_dgbb_catalog';
 
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
@@ -28,7 +31,7 @@ type Values=Record<string,Param>;
 type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
 const unknownFit:QuickFit={construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'};
 function fitFromBearing(row:ReferenceRow|null):QuickFit{return {...unknownFit,construction:row?.construction==='open'||row?.construction==='sealed'||row?.construction==='shielded'?row.construction:'unknown',metalCage:row?.metal_cage===true?'yes':row?.metal_cage===false?'no':'unknown'}}
-type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null};
+type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null};
 const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
 const units:Record<string,string>={g:'г',h:'ч',cm3:'см³','g/cm3':'г/см³','cm3/h':'см³/ч','g/h':'г/ч',rpm:'об/мин',mm:'мм',kg:'кг','degC':'°C','1':''};
 const unit=(s?:string)=>s?(units[s]??s):'';
@@ -92,15 +95,16 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
  const [fitConditions,setFitConditions]=useState<QuickFit>(unknownFit);
+ const [manualDgbb,setManualDgbb]=useState<ManualDgbb>(blankManualDgbb);
  const resultRef=useRef<HTMLElement>(null);
- const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions]);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);setLocal(d.local);setOrigins(d.origins);
   setGreaseProfile(d.greaseProfile);setSelectedBearing(d.selectedBearing);setSelectedHousing(d.selectedHousing);
   setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
   setResults({});setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
-  setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));
+  setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));setManualDgbb(d.manualDgbb??blankManualDgbb);
  }
  useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
  useEffect(()=>{if(!connected)return;let live=true;void rpc<QuickSpec[]>('method.quick.specs').then(s=>{if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e))});return()=>{live=false}},[connected]);
@@ -125,7 +129,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!byId.get(mid)?.shared.some(f=>f.key===key))));
  }
  function clearAssistedBearing(){
-  setSelectedBearing(null);setObjectRevision(n=>n+1);setFitConditions({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
+  setSelectedBearing(null);setObjectRevision(n=>n+1);setFitConditions(unknownFit);setManualDgbb(blankManualDgbb);
   // A geometry change is a new physical context, even for formula-only cards
   // with no dimensions (e.g. a manually supplied free volume). Retain general
   // choices, but not old specimen-specific volumes, catalogue facts or readings.
@@ -197,6 +201,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const dimension=(k:string)=>typeof shared[k]==='number'?shared[k] as number:null;
  const ownBearing:Bearing={designation:(selectedBearing?.designation??manualName).trim(),family:typeof shared.family==='string'?shared.family:'',bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?axialWidth:dimension('width_mm'),width_kind:shared.family==='tapered'?'T':shared.family==='thrust'?'H':'B',construction:'unknown',serviceable:null,side:null,ring:null,metal_cage:null,housing_applicable:null,single_row_deep_groove:null,reference:''};
  const ownAssembly:Assembly|null=node==='bare'||node==='multi'||node==='machine'?null:{...emptyAssembly(),family:housing,designation:(selectedHousing?.designation??housingName).trim(),bearing_ref:bearingReference(ownBearing),origin:'unknown'};
+ const dgbbModel=resolveQuickDgbb({node,row:selectedBearing,manual:manualDgbb,designation:ownBearing.designation,family:ownBearing.family,construction:fitConditions.construction,widthKind:ownBearing.width_kind,d:ownBearing.bore_mm,D:ownBearing.outer_mm,B:ownBearing.width_mm});
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
@@ -210,14 +215,20 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  <section className="panel quick-object" data-testid="quick-object"><fieldset disabled={busy} className="quick-object-fields">
   <div className="quick-object-head"><label className="field"><span>Объект смазывания (необязательно)</span><select aria-label="Объект смазывания" value={node} disabled={busy} onChange={e=>chooseNode(e.target.value as QuickNodeKind)}>{Object.entries(nodeLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><div><small>Подшипник</small><b data-testid="quick-bearing-name">{selectedBearing?selectedBearing.manufacturer+' '+selectedBearing.designation:manualName||'Ручной ввод'}</b></div>{node!=='bare'&&<div><small>Корпус / узел</small><b>{selectedHousing?selectedHousing.manufacturer+' '+selectedHousing.designation:housingName||'Не выбран'}</b></div>}</div>
   {needsBearing&&<details className="reference-help" data-testid="simple-bearing-reference"><summary>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</summary><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></details>}
+  {node==='bare'&&<OpenDgbbPicker disabled={busy||!spec} onApply={applyBearing}/>}
   {needsHousing&&<details className="reference-help" data-testid="simple-housing-reference"><summary>Найти корпус, узел и каталожное количество</summary><ReferenceLookup catalog={catalog} mode="housing" onQuantity={applyQuantity} onObject={applyObject}/><p className="muted">Свободная полость требует подтверждённого внутреннего объёма. Каталожную порцию нельзя вводить вместо объёма.</p></details>}
   <details className="reference-help" data-testid="quick-manual"><summary>Ручной ввод / уточнение геометрии для 3D</summary><fieldset className="simple-fields" disabled={busy}>
   <label className="field"><span>Обозначение (по желанию)</span><input aria-label="Обозначение для 3D" value={selectedBearing?.designation??manualName} onChange={e=>{clearAssistedBearing();setManualName(e.target.value)}}/></label>
   <label className="field"><span>Тип для 3D</span><select aria-label="Тип для 3D" value={String(shared.family??'')} onChange={e=>changeShared('family',e.target.value||null)}><option value="">Не задан</option>{Object.entries(previewFamilies).filter(([k])=>k!=='insert').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   {['bore_mm','outer_mm','width_mm'].map((k,i)=><LocaleNumber key={k} label={i===2&&separateWidth?'3D: полная ширина '+(shared.family==='tapered'?'T':'H')+', мм':['3D: d, мм','3D: D, мм','3D: ширина, мм'][i]} value={i===2&&separateWidth?axialWidth:typeof shared[k]==='number'?shared[k] as number:null} min={.000001} onChange={v=>{if(i===2&&separateWidth){clearAssistedBearing();setAxialWidth(v)}else changeShared(k,v)}}/>)}
+  {node==='bare'&&shared.family==='ball'&&<div className="reference-help" data-testid="open-dgbb-manual">
+   <label className="confirm"><input type="checkbox" aria-label="Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием" disabled={selectedBearing?.id.startsWith('open-dgbb:')||selectedBearing?.construction==='sealed'||selectedBearing?.construction==='shielded'} checked={fitConditions.construction==='open'&&(!!selectedBearing?.id.startsWith('open-dgbb:')||manualDgbb.confirmed)} onChange={e=>{setManualDgbb(v=>({...v,confirmed:e.target.checked}));setFitConditions(v=>({...v,construction:e.target.checked?'open':'unknown'}))}}/>Открытый однорядный радиальный шариковый с цилиндрическим отверстием (для 3D)</label>
+   {!selectedBearing&&<label className="field"><span>Производитель фирменного исполнения</span><select aria-label="Производитель для 3D" value={manualDgbb.brand} onChange={e=>setManualDgbb(v=>({...v,brand:e.target.value}))}><option value="">Не указан / базовое исполнение</option><option value="Timken">Timken</option><option value="SKF">SKF</option><option value="other">Другой</option></select></label>}
+   <small className="muted">Уточнение только для подбора. Не является подтверждением применимости формулы; неизвестное исполнение не отображается.</small>
+  </div>}
   <LocaleNumber label="3D: обороты, об/мин" value={typeof shared.rpm==='number'?shared.rpm:null} min={0} onChange={v=>changeShared('rpm',v)}/>
   {node!=='bare'&&<><label className="field"><span>Обозначение корпуса</span><input aria-label="Обозначение корпуса для 3D" value={selectedHousing?.designation??housingName} onChange={e=>{clearHousing();setHousingName(e.target.value)}}/></label><label className="field"><span>Типовая форма корпуса</span><select aria-label="Типовая форма корпуса" value={housing} onChange={e=>{clearHousing();setHousing(e.target.value as AssemblyFamily)}}>{Object.entries({unknown:'Не задана',split:'Разъёмный',pillow:'Стоечный',flange2:'Фланец 2 болта',flange4:'Фланец 4 болта',take_up:'Натяжной'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></>}
-  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Внутренняя геометрия G1 условна. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></details>
+  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Для одиночного подшипника модель выбирается только по точному каталогу. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></details>
  <QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/>
  <QuickSaveReference bearing={ownBearing} assembly={ownAssembly} onSave={onSaveReference} disabled={busy||!connected}/></fieldset>
  </section>
@@ -254,7 +265,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
    </details>
   </>}
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
- </section><section className="panel quick-visual"><QuickScene active={active} values={previewValues} node={node} housing={housing} method={method} result={result}/></section></div>
+ </section><section className="panel quick-visual"><QuickScene active={active} values={previewValues} node={node} housing={housing} method={method} result={result} dgbbModel={dgbbModel}/></section></div>
  {marked.length>0&&<section className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>}
  <section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Перенесите введённые значения в паспорт или откройте отдельную 3D-лабораторию. Существующие черновики — в разделе «Проекты».</p></div><div className="actions"><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>
  {transferAsk&&<div className="notice"><p>Заменить текущий рабочий черновик введёнными данными? Сохранённые паспорта и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button> <button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}

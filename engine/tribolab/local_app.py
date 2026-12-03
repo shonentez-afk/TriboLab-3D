@@ -30,7 +30,7 @@ WORKSPACE = Path(__file__).with_name('workspace')
 MIME = {'/':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/scene.js':'text/javascript; charset=utf-8'}
 MAX_BODY = 1024*1024
 CAD_ASSET_LIMIT = 16*1024*1024
-CAD_ASSET_ROUTE = re.compile(r'/workspace/(mounted-cad|snl-range)/([A-Za-z0-9_-]+\.glb)')
+CAD_ASSET_ROUTE = re.compile(r'/workspace/(mounted-cad|snl-range|open-dgbb/glb/(?:60|62|63))/([A-Za-z0-9_-]+\.glb)')
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -97,6 +97,7 @@ class Handler(BaseHTTPRequestHandler):
                 file=directory/cad.group(2)
                 if (directory.is_symlink() or file.is_symlink() or
                     not file.is_file() or file.resolve().parent!=directory.resolve() or
+                    not file.resolve().is_relative_to(WORKSPACE.resolve()) or
                     not 0<file.stat().st_size<=CAD_ASSET_LIMIT):
                     self.response(404,{'error':'CAD asset not found'}); return
                 self.response(200,file.read_bytes(),'model/gltf-binary'); return

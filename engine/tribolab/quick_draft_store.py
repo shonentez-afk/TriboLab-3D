@@ -61,6 +61,10 @@ class QuickFitConditions(StrictModel):
     route:Literal['unknown','side','ring','other']
     metalCage:Literal['unknown','yes','no']
 
+class ManualDgbb(StrictModel):
+    confirmed:bool
+    brand:Literal['','Timken','SKF','other']
+
 class QuickDraft(StrictModel):
     version:Literal[1]
     id:MethodId
@@ -78,6 +82,7 @@ class QuickDraft(StrictModel):
     marked:list[MethodId]=Field(max_length=100)
     # Optional for backwards-compatible recovery of existing quick draft digests.
     fitConditions:QuickFitConditions|None=None
+    manualDgbb:ManualDgbb|None=None
 
     @model_validator(mode='after')
     def known_keys(self):

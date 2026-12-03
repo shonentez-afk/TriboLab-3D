@@ -243,9 +243,10 @@ def simple_calculator_acceptance(page,output):
     expect(q.locator('[data-simple-input="outer_mm"] input')).to_have_value('180')
     expect(q.locator('[data-simple-input="width_mm"] input')).to_have_value('46')
     v=q.get_by_test_id('quick-scene')
-    expect(v).to_have_attribute('data-ready','true')
+    expect(v).to_have_attribute('data-ready','false')
     expect(v).to_have_attribute('data-family','spherical')
-    expect(v.locator('canvas')).to_be_visible(timeout=30000)
+    expect(v.get_by_test_id('open-dgbb-view')).to_contain_text('3D-модель недоступна')
+    expect(v.locator('canvas')).to_have_count(0)
     expect(v).to_have_attribute('data-bearing-fill','')
     q.get_by_test_id('simple-bearing-reference').locator('summary').click()
     calc('41,4 г')
@@ -455,6 +456,97 @@ def simple_calculator_acceptance(page,output):
     expect(v).to_have_attribute('data-bearing-fill','')
     grease.get_by_role('button',name='Снять выбор смазки',exact=True).click()
     grease.locator('summary').first.click()
+    # Real catalogue GLB in the same calculator, not a separate demo viewer.
+    q.get_by_label('Объект смазывания',exact=True).select_option('bare')
+    select.select_option('Q-SKF-SIDE')
+    cp=q.get_by_test_id('open-dgbb-catalog')
+    cp.locator('summary').click()
+    choice=cp.get_by_label('Подшипник каталога 3D',exact=True)
+    view=v.get_by_test_id('open-dgbb-view')
+    rows=json.loads((ROOT/'apps/desktop/src/CATALOG_OPEN_DGBB.json').read_text(encoding='utf-8'))['models']
+    rows={r['id']:r for r in rows}
+    checked=[];switches=0
+    def choose_model(mid):
+        choice.select_option(mid)
+        cp.get_by_role('button',name='Выбрать каталожное исполнение',exact=True).click()
+    def no_model():
+        expect(view).to_have_attribute('data-state','unavailable')
+        expect(view).to_contain_text('3D-модель недоступна')
+        expect(v.locator('canvas')).to_have_count(0)
+    for mid,value in [('DGBB-6000','1,04 г'),('DGBB-6205','3,9 г'),('DGBB-62-22','3,5 г'),('DGBB-6326','81,2 г'),('DGBB-TIMKEN-6326MB','81,2 г'),('DGBB-SKF-6326-M','81,2 г')]:
+        row=rows[mid];choose_model(mid);switches+=1
+        expect(view).to_have_attribute('data-model-id',mid)
+        expect(view).to_have_attribute('data-state','ready',timeout=30000)
+        expect(view).to_have_attribute('data-sha256',row['sha256']['glb'])
+        expect(view.locator('canvas')).to_be_visible()
+        expect(view).to_contain_text('Габариты по каталогу; внутренняя геометрия показана схематически')
+        calc(value)
+        total=row['ball_count']+(3 if row.get('reference_brand') else 4)
+        counts=[]
+        for label,mode,parts in [('Без наружного кольца','no_outer',total-1),('Только сепаратор','cage',1 if row.get('reference_brand') else 2),('В сборе','all',total)]:
+            view.get_by_role('button',name=label,exact=True).click();switches+=1
+            expect(view).to_have_attribute('data-mode',mode)
+            expect(view).to_have_attribute('data-parts',str(parts))
+            expect(view).to_have_attribute('data-state','ready')
+            assert int(view.get_attribute('data-triangles'))>0
+            expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
+            counts.append(parts)
+            if mid in ('DGBB-TIMKEN-6326MB','DGBB-SKF-6326-M') and mode=='cage':
+                page.screenshot(path=str(output/(mid+'-cage.png')))
+        checked.append({'id':mid,'sha256':row['sha256']['glb'],'result':value,'parts':counts})
+        page.screenshot(path=str(output/(mid+'.png')))
+    assert switches>=20
+    # Wrong dimensions and all sealed/suffixed variants must not load a legacy model.
+    choose_model('DGBB-6205')
+    expect(view).to_have_attribute('data-state','ready',timeout=30000)
+    enter('width_mm',16);no_model();calc('4,16 г')
+    manual=q.get_by_test_id('quick-manual')
+    manual.locator('summary').click()
+    manual.get_by_label('Обозначение для 3D').fill('6205-2RS')
+    manual.get_by_label('3D: ширина, мм').fill('15')
+    manual.get_by_label('Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием',exact=True).check()
+    no_model();calc('3,9 г')
+    manual.get_by_label('Обозначение для 3D').fill('6205-ZZ')
+    manual.get_by_label('Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием',exact=True).check()
+    no_model()
+    choose_model('DGBB-TIMKEN-6326MB')
+    expect(view).to_have_attribute('data-state','ready',timeout=30000)
+    manual.get_by_label('Обозначение для 3D').fill('6326MB-test')
+    manual.get_by_label('Обозначение для 3D').fill('6326MB')
+    manual.get_by_label('Производитель для 3D').select_option('SKF')
+    manual.get_by_label('Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием',exact=True).check()
+    no_model();calc('81,2 г')
+    manual.get_by_label('Производитель для 3D').select_option('Timken')
+    expect(view).to_have_attribute('data-model-id','DGBB-TIMKEN-6326MB')
+    expect(view).to_have_attribute('data-state','ready',timeout=30000)
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('81,2 г')
+    # Inject exactly one local asset fault in each case. Native WebView2 uses
+    # its actual fetch implementation for the real files above and below.
+    for fault in ('missing','corrupt'):
+        choose_model('DGBB-6000')
+        expect(view).to_have_attribute('data-state','ready',timeout=30000)
+        page.evaluate("(function(){window.__qaOriginalFetch=window.fetch;const fault="+json.dumps(fault)+";window.fetch=function(input,init){if(String(input).endsWith('/DGBB-6205.glb'))return Promise.resolve(fault==='missing'?new Response('',{status:404}):new Response(new Uint8Array([0,1,2,3]),{status:200}));return window.__qaOriginalFetch.call(this,input,init)};return true})()")
+        try:
+            choose_model('DGBB-6205')
+            expect(view).to_have_attribute('data-state','error',timeout=30000)
+            expect(view).to_contain_text('3D-модель недоступна')
+            expect(v.locator('canvas')).to_have_count(0)
+            calc('3,9 г')
+        finally:page.evaluate("(function(){window.fetch=window.__qaOriginalFetch;delete window.__qaOriginalFetch;return true})()")
+    choose_model('DGBB-6000')
+    expect(view).to_have_attribute('data-state','ready',timeout=30000)
+    choose_model('DGBB-6205')
+    expect(view).to_have_attribute('data-state','ready',timeout=30000)
+    q.get_by_label('Объект смазывания',exact=True).select_option('split')
+    expect(v.get_by_test_id('open-dgbb-view')).to_have_count(0)
+    q.get_by_label('Объект смазывания',exact=True).select_option('bare')
+    expect(cp).to_be_visible()
+    # Reset to manual geometry so the following transfer test is unchanged.
+    manual.get_by_label('Обозначение для 3D').fill('')
+    manual.get_by_label('Тип для 3D').select_option('')
+    manual.get_by_label('3D: d, мм').fill('')
+    manual.locator('summary').click()
+    (output/'open-dgbb-calculator.json').write_text(json.dumps({'status':'success','checked':checked,'switches':switches,'negative':['wrong_dimensions','6205-2RS','6205-ZZ','wrong_brand','missing','corrupt','housing'],'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
     select.select_option('Q-SKF-RING')

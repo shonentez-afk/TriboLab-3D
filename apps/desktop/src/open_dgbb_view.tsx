@@ -1,0 +1,73 @@
+import {useEffect,useRef,useState} from 'react';
+import * as THREE from 'three';
+import {loadReference,MAX_CAD_BYTES} from './cad_reference';
+import type {CadReference} from './cad_reference';
+import {CAD_BACKGROUND,createCadScene} from './cad_scene';
+import {localDgbbPath,partVisible,validateDgbbParts} from './open_dgbb_match';
+import type {OpenDgbbModel,OpenDgbbViewMode} from './open_dgbb_match';
+const views:Record<OpenDgbbViewMode,string>={all:'В сборе',no_outer:'Без наружного кольца',cage:'Только сепаратор'};
+const cameraDefault={yaw:.75,pitch:.42,zoom:1,cut:false,cutAxis:'x',cutOffset:0};
+type FrameState={status:'loading'|'ready'|'error';parts:number;triangles:number;sha:string};
+const initial:FrameState={status:'loading',parts:0,triangles:0,sha:''};
+export function OpenDgbbView({active,model}:{active:boolean;model:OpenDgbbModel|null}){
+ if(!model||!active)return <div data-testid="open-dgbb-view" data-state="unavailable" className="quick-scene-empty"><b>3D-модель недоступна</b><p>Требуется точное открытое исполнение из каталога, с совпадающими обозначением и d/D/B. Расчёт доступен без 3D.</p></div>;
+ return <LoadedDgbb key={model.id+':'+model.sha256.glb} model={model}/>;
+}
+function LoadedDgbb({model}:{model:OpenDgbbModel}){
+ const host=useRef<HTMLDivElement>(null),draw=useRef<null|(()=>void)>(null);
+ const [mode,setMode]=useState<OpenDgbbViewMode>('all'),[camera,setCamera]=useState(cameraDefault),[frame,setFrame]=useState<FrameState>(initial),[error,setError]=useState('');
+ const state=useRef({mode,camera});state.current={mode,camera};
+ const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
+ useEffect(()=>{
+  let stopped=false;const abort=new AbortController();let renderer:THREE.WebGLRenderer|undefined,scene:ReturnType<typeof createCadScene>|undefined,observer:ResizeObserver|undefined;
+  const el=host.current!;
+  const fail=(e:unknown)=>{if(stopped)return;setFrame({status:'error',parts:0,triangles:0,sha:''});setError(e instanceof Error?e.message:String(e));if(renderer)renderer.domElement.style.visibility='hidden';};
+  const lost=(e:Event)=>{e.preventDefault();fail('WebGL недоступен или потерян контекст')};
+  const dispose=()=>{observer?.disconnect();draw.current=null;scene?.dispose();scene=undefined;if(renderer){renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer=undefined;}};
+  async function load(){
+   try{
+    const path=localDgbbPath(model),url=new URL(path,document.baseURI);
+    if(url.origin!==location.origin)throw Error('Только локальная модель');
+    const response=await fetch(url,{signal:abort.signal,cache:'no-store',credentials:'same-origin',redirect:'error'});
+    if(!response.ok)throw Error('Локальный GLB не найден');
+    const length=response.headers.get('Content-Length');if(length!==null&&Number(length)>MAX_CAD_BYTES)throw Error('GLB превышает допустимый размер');
+    const data=await response.arrayBuffer();
+    if(data.byteLength<=0||data.byteLength>MAX_CAD_BYTES)throw Error('Некорректный размер GLB');
+    const ref:CadReference=await loadReference(new File([data],model.id+'.glb',{type:'model/gltf-binary'}),{source:model.dimensions_source,author:'TriboLab 3D: предоставленная реконструкция',license:'local-only',accuracy:'reference',expectedSha:model.sha256.glb,localRights:true},null);
+    validateDgbbParts(model,ref.geometry.parts.map(p=>p.name),ref.geometry.sizeMm);
+    if(stopped)return;
+    renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(CAD_BACKGROUND);
+    renderer.domElement.setAttribute('aria-label','3D '+model.reference_designation);renderer.domElement.addEventListener('webglcontextlost',lost);el.appendChild(renderer.domElement);
+    scene=createCadScene(ref);
+    const render=()=>{
+      if(stopped||!renderer||!scene)return;
+      try{
+       if(renderer.getContext().isContextLost())throw Error('WebGL потерян');
+       const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);
+       if(w<=1||h<=1)return;
+       const {mode,camera}=state.current;let parts=0;
+       scene.scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.visible=partVisible(obj.name,mode);if(obj.visible)parts++;}});
+       renderer.setSize(w,h,false);scene.frame(camera,w/h);renderer.render(scene.scene,scene.camera);
+       const triangles=renderer.info.render.triangles;
+       if(parts===0||triangles<=0||renderer.getContext().isContextLost())throw Error('Пустой кадр GLB');
+       renderer.domElement.style.visibility='visible';
+       setFrame({status:'ready',parts,triangles,sha:ref.file.sha256});setError('');
+      }catch(e){fail(e);}
+    };
+    draw.current=render;observer=new ResizeObserver(render);observer.observe(el);render();
+   }catch(e){if(!stopped){dispose();fail(e);}}
+  }
+  void load();
+  return ()=>{stopped=true;abort.abort();dispose()};
+ },[model]);
+ useEffect(()=>{draw.current?.()},[mode,camera]);
+ return <div data-testid="open-dgbb-view" data-state={frame.status} data-model-id={model.id} data-mode={mode} data-parts={frame.parts} data-triangles={frame.triangles} data-sha256={frame.sha}>
+ <div className="sectionhead"><b>{model.reference_brand?model.reference_brand+' ':''}{model.reference_designation}</b><span className="tag">Справочная GLB</span></div>
+ <div ref={host} className="cad-mesh open-dgbb-mesh" style={{height:320,touchAction:'none',cursor:'grab'}} onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,yaw:camera.yaw,pitch:camera.pitch}}} onPointerMove={e=>{const d=drag.current;if(d)setCamera(c=>({...c,yaw:d.yaw-(e.clientX-d.x)*.008,pitch:Math.max(-1.35,Math.min(1.35,d.pitch+(e.clientY-d.y)*.008))}))}} onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}/>
+ {frame.status==='loading'&&<p role="status">Проверка локального GLB…</p>}
+ {frame.status==='error'&&<p role="alert" className="notice" data-testid="open-dgbb-error"><b>3D-модель недоступна</b> · {error}. Расчёт доступен без 3D.</p>}
+ {frame.status==='ready'&&<><div className="actions" data-testid="open-dgbb-modes">{Object.entries(views).map(([v,label])=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v as OpenDgbbViewMode)}>{label}</button>)}</div>
+ <div className="actions"><button type="button" aria-label="Повернуть 3D влево" onClick={()=>setCamera(c=>({...c,yaw:c.yaw+.45}))}>↶</button><button type="button" aria-label="Повернуть 3D вправо" onClick={()=>setCamera(c=>({...c,yaw:c.yaw-.45}))}>↷</button><button type="button" aria-label="Приблизить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.min(2,c.zoom*1.15)}))}>+</button><button type="button" aria-label="Отдалить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.max(.5,c.zoom/1.15)}))}>−</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div></>}
+ <p className="muted">Габариты по каталогу; внутренняя геометрия показана схематически. {model.d_mm} × {model.D_mm} × {model.B_mm} мм. Не OEM CAD. Свободный объём смазки и зазоры из модели не рассчитываются; материал базового сепаратора не определён.</p>
+ </div>
+}
