@@ -1,0 +1,26 @@
+name: P2 CAD asset intake (not product acceptance)
+on:
+  push:
+    branches: ['feature/p2-cad-intake-20261203']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Intake verifier regression
+        run: python -m unittest discover -s tools/cad_intake -p 'test_*.py' -v
+      - name: Verify actual staged assets and patch applicability
+        shell: bash
+        run: |
+          if [ -f tools/cad_intake/staged/intake-result.json ]; then
+            python tools/cad_intake/stage_bundle.py --verify-staged
+          else
+            echo "NOT_STAGED: user binary files not yet transferred. This run proves only verifier regression."
+          fi

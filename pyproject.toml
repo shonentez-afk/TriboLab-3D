@@ -26,4 +26,4 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [tool.setuptools.package-data]
-tribolab = ["static/*.html", "static/*.css", "static/*.js", "workspace/*.html", "workspace/assets/*.js", "workspace/assets/*.css"]
+tribolab = ["static/*.html", "static/*.css", "static/*.js", "workspace/*.html", "workspace/assets/*.js", "workspace/assets/*.css", "workspace/mounted-cad/*.glb", "workspace/snl-range/*.glb"]
