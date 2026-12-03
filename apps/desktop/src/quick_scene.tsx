@@ -30,7 +30,7 @@ export function QuickScene({active,values,node,housing,method,result}:{active:bo
  // Do not infer the mounted bearing or a specific OEM construction from a selected housing.
  const assembly=useMemo(()=>drawHousing?{...emptyAssembly(),family:housing}:undefined,[drawHousing,housing]);
  const f=explicitFill(result);
- const zoneFills=useMemo(()=>drawHousing&&f.housing!=null?{housing_left:f.housing,housing_right:f.housing}:{},[drawHousing,f.housing]);
+ const zoneFills=useMemo<Record<string,number>>(()=>drawHousing&&f.housing!=null&&result?.method_id!=='Q-SNR-HOUSING-FILL'?{housing_left:f.housing,housing_right:f.housing}:{},[drawHousing,f.housing,result?.method_id]);
  const size=valid?geometryLayout({bore_mm:d!,outer_mm:D!,width_mm:B!},family):null;
  return <aside className="quick-scene" data-testid="quick-scene" data-geometry="G1" data-ready={String(valid)} data-family={family} data-d={d??''} data-D={D??''} data-width={B??''} data-bearing-fill={f.bearing??''} data-housing-fill={f.housing??''}>
  <div className="sectionhead"><h3>3D-модель</h3><span className="tag">G1 · схема</span></div>
@@ -39,7 +39,7 @@ export function QuickScene({active,values,node,housing,method,result}:{active:bo
  {node==='multi'||node==='machine'?<p className="notice">Показана только одна выбранная опора, не вся машина или многоподшипниковая сборка.</p>:null}
  {housed&&<p className="muted">Корпус типовой, не размеры OEM. Посадка и путь подачи не подтверждены.</p>}
  {path!=='unknown'&&<p className="muted">Путь по методике: {path==='ring'?'через кольцо':'сбоку'}, не проверка фактического канала.</p>}
- {f.bearing!=null||f.housing!=null?<p className="quick-fill-label">Заданная доля заполнения: {f.bearing!=null?'подшипник '+fmt(f.bearing)+'%':''}{f.bearing!=null&&f.housing!=null?' · ':''}{f.housing!=null?'корпус '+fmt(f.housing)+'%':''}. Цветовая схема, не форма слоя и не CFD.</p>:<p className="muted">Заполнение не определено. Масса порции сама по себе не даёт процент свободной полости.</p>}
+ {f.bearing!=null||f.housing!=null?<p className="quick-fill-label">Заданная доля заполнения: {f.bearing!=null?'подшипник '+fmt(f.bearing)+'%':''}{f.bearing!=null&&f.housing!=null?' · ':''}{f.housing!=null?'корпус '+fmt(f.housing)+'%':''}. {result?.method_id==='Q-SNR-HOUSING-FILL'?'Сторона соседней полости не задана — сектор не рисуется. ':!drawHousing&&f.housing!=null?'Корпус не показан. ':''}Цветовая схема, не форма слоя и не CFD.</p>:<p className="muted">Заполнение не определено. Масса порции сама по себе не даёт процент свободной полости.</p>}
  <small>Габариты масштабируются по вводу. Внутренние размеры, сепаратор и число тел качения условные. Обороты — только замедленная анимация, не расчёт кинематики.</small>
  </aside>
 }

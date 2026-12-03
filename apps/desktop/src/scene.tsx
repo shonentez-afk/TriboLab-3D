@@ -6,7 +6,7 @@ import {buildParametricBearing} from './quick_geometry';
 import {readRenderer,summarizeIntervals} from './render_diagnostics';
 import type {RenderDiagnostics} from './render_diagnostics';
 export type CameraState={yaw:number;pitch:number;zoom:number};
-type Props={input:Pick<StandInput,'bore_mm'|'outer_mm'|'width_mm'|'rpm'>;parametric?:boolean;showCage?:boolean;fill:number|null;cut:boolean;outer:boolean;playing:boolean;camera:CameraState;onCamera:(s:CameraState)=>void;label:string;assembly?:Assembly;route?:PortRoute|'unknown';family?:string;automatic?:boolean;sealed?:boolean;zoneFills?:Record<string,number>;diagnosticDownload?:(name:string,data:string,mime:string)=>void};
+type Props={input:StandInput|Pick<StandInput,'bore_mm'|'outer_mm'|'width_mm'|'rpm'>;parametric?:boolean;showCage?:boolean;fill:number|null;cut:boolean;outer:boolean;playing:boolean;camera:CameraState;onCamera:(s:CameraState)=>void;label:string;assembly?:Assembly;route?:PortRoute|'unknown';family?:string;automatic?:boolean;sealed?:boolean;zoneFills?:Record<string,number>;diagnosticDownload?:(name:string,data:string,mime:string)=>void};
 function annulus(r1:number,r2:number,width:number,angle:number,start:number){
   const shape=new THREE.Shape();shape.absarc(0,0,r2,start,start+angle,false);shape.lineTo(r1*Math.cos(start+angle),r1*Math.sin(start+angle));shape.absarc(0,0,r1,start+angle,start,true);shape.closePath();
   const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,curveSegments:56});geo.translate(0,0,-width/2);return geo;
