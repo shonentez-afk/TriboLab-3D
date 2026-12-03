@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {readFileSync} from 'node:fs';
+import {buildQuickCadChoices,availableQuickCadChoices,explicitQuickCadChoice,automaticQuickCadChoice} from '../apps/desktop/src/cad_exact_identity.ts';
+const json=name=>JSON.parse(readFileSync(new URL('../apps/desktop/src/'+name,import.meta.url),'utf8'));
+const choices=buildQuickCadChoices(json('mounted_cad_catalog.json'),json('snl_range_registry.json'));
+const context={node:'split',housingFamily:'split',bearingName:'22220 E',bearingManufacturer:'SKF',housingName:'SNL 520-617',housingManufacturer:'SKF',family:'spherical',construction:'open',widthKind:'B',d:100,D:180,B:46};
+const find=(q,key)=>explicitQuickCadChoice(choices,q,key);
+test('real registry: direct and sleeve exact shaft and seal, no guessed selection',()=>{
+ const direct=availableQuickCadChoices(choices,context);
+ assert.equal(direct.length,2);
+ assert.ok(direct.every(c=>c.shaft_mm===100&&c.adapter===null));
+ assert.deepEqual(new Set(direct.map(c=>c.seal)),new Set([null,'TSN 220 L']));
+ const q={...context,bearingName:'22220 EK',shaft:90,adapter:'H 320'};
+ const sleeve=availableQuickCadChoices(choices,q);
+ assert.equal(sleeve.length,2);
+ assert.ok(sleeve.every(c=>c.shaft_mm===90&&c.adapter==='H 320'));
+ assert.deepEqual(new Set(sleeve.map(c=>c.seal)),new Set([null,'TSN 520 L']));
+ assert.equal(automaticQuickCadChoice(choices,context),null);
+ assert.equal(automaticQuickCadChoice(choices,{...q,seal:'none',endCover:'none'})?.shaft_mm,90);
+ assert.equal(availableQuickCadChoices(choices,{...q,shaft:100}).length,0);
+ assert.equal(availableQuickCadChoices(choices,{...q,adapter:'H 321'}).length,0);
+ assert.equal(availableQuickCadChoices(choices,{...q,sealArticle:'TSN 220 L'}).length,0);
+ assert.equal(find(q,direct[0].key),null);
+});
+test('real registry: no wrong maker, suffix, size, oil, cover, or unknown adapter inference',()=>{
+ for(const patch of [{bearingManufacturer:'FAG'},{housingManufacturer:'BRM'},{B:45.99},{bearingName:'22220 E/C3'},{housingName:'SNL 522-619'},{endCover:'left'},{seal:'labyrinth'},{widthKind:'T'},{d:null},{node:'multi'}])assert.equal(availableQuickCadChoices(choices,{...context,...patch}).length,0,JSON.stringify(patch));
+ assert.equal(choices.filter(c=>c.housing?.startsWith('SONL')).length,0);
+ assert.equal(automaticQuickCadChoice(choices,{...context,bearingManufacturer:null}),null);
+});
+test('real registry: UC/UK/FC dimensions and shaft independent; SNL 528, SE 508, bare SKF',()=>{
+ const uc={node:'insert',housingFamily:'flange4',bearingName:'UC216',bearingManufacturer:'JTEKT',housingName:'FC216',housingManufacturer:'JTEKT',family:'ball',construction:'sealed',widthKind:'B',d:80,D:140,B:82.6};
+ assert.equal(availableQuickCadChoices(choices,uc)[0]?.shaft_mm,80);
+ const uk={...uc,bearingName:'UK216',B:55,adapter:'H2316X',shaft:70};
+ assert.equal(availableQuickCadChoices(choices,uk)[0]?.shaft_mm,70);
+ assert.equal(availableQuickCadChoices(choices,{...uk,shaft:80}).length,0);
+ assert.equal(availableQuickCadChoices(choices,{...uk,bearingManufacturer:'BRM'}).length,0);
+ for(const [house,bearingName,d,D,B,shaft,adapter,sealArticle] of [['SNL 528','22228 CCK/W33',140,250,68,125,'H 3128','TSN 528 L'],['SE 508-607','22208 EK',40,80,23,35,'H 308','TSN 508 L']]){
+  const choice=availableQuickCadChoices(choices,{...context,housingName:house,bearingName,d,D,B,shaft,adapter,sealArticle});
+  assert.equal(choice.length,1,house);
+  assert.equal(choice[0].assets.filter(a=>a.role==='seal').length,1);
+ }
+ const b=json('snl_range_registry.json').bearings.find(x=>x.bearing==='23228 CC/W33');
+ const bare={...context,node:'bare',housingFamily:'bare',housingName:'',housingManufacturer:null,bearingName:b.bearing,d:b.d,D:b.D,B:b.B};
+ assert.equal(automaticQuickCadChoice(choices,bare)?.kind,'bearing');
+ assert.equal(automaticQuickCadChoice(choices,bare)?.shaft_mm,null);
+});

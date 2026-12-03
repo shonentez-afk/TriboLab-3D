@@ -5,7 +5,7 @@ import type {RenderFrame} from './cad_library_audit';
 const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
 export const CAD_BACKGROUND=0xe9eef4;
 export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number};
-export function createCadScene(model:CadReference){
+export function createCadScene(model:Pick<CadReference,'geometry'>){
  const scene=new THREE.Scene(),group=new THREE.Group(),g=model.geometry;
  const min=new THREE.Vector3().fromArray(g.min),max=new THREE.Vector3().fromArray(g.max),center=min.clone().add(max).multiplyScalar(.5);
  const scale=1.6/Math.max(...max.clone().sub(min).toArray());

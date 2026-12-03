@@ -16,7 +16,7 @@ const accuracyLabels:Record<string,string>={unknown:'Не установлена
 const msg=(e:unknown)=>e instanceof Error?e.message:String(e);
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:4,useGrouping:false});
 
-function ReferenceMesh({model,slot}:{model:CadReference;slot:'A'|'B'}){
+export function ReferenceMesh({model,slot}:{model:Pick<CadReference,'geometry'>;slot:'A'|'B'}){
  const host=useRef<HTMLDivElement>(null),draw=useRef<null|(()=>void)>(null);
  const [yaw,setYaw]=useState(.85),[pitch,setPitch]=useState(.45),[zoom,setZoom]=useState(1);
  const [cut,setCut]=useState(false),[cutAxis,setCutAxis]=useState('x'),[cutOffset,setCutOffset]=useState(0);
