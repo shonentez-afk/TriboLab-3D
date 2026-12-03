@@ -262,7 +262,7 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
     q.get_by_test_id('simple-source').locator('summary').first.click()
     expect(q.get_by_test_id('guide-fields')).to_contain_text('Наружный диаметр')
-    q.get_by_test_id('guide-example').locator('summary').click()
+    q.get_by_test_id('guide-example').get_by_text('Учебный пример с расчётом',exact=True).click()
     expect(q.get_by_test_id('guide-example')).to_contain_text('41,4 г')
     q.get_by_test_id('simple-source').locator('summary').first.click()
     expect(q.get_by_test_id('simple-source')).not_to_have_attribute('open','')
