@@ -3,6 +3,9 @@ import {LocaleNumber} from './focused_method';
 import {rpc} from './api';
 import type {Catalog,ReferenceRow,ReferenceQuantity} from './types';
 import {userReferenceRows} from './quick_catalog_model';
+import {quickCadCatalog,cadChoiceLabel} from './quick_catalog_cad';
+import {cadChoicesForHousing} from './quick_node_model';
+import type {QuickCadChoice} from './cad_exact_identity';
 const norm=(s:string)=>s.toLocaleLowerCase('ru').replace(/\s/g,'');
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:6});
 const dimNames:Record<string,string>={bore_mm:'d',outer_mm:'D',outer_ring_width_mm:'C (наружное кольцо)',overall_width_mm:'B1 (общая)',shaft_mm:'вал',seat_diameter:'посадка',seat_width:'ширина посадки',center_height:'высота оси',overall_length:'длина',overall_width:'ширина корпуса',overall_height:'высота корпуса',bolt_centres:'межосевое креплений',foot_height:'основание'};
@@ -14,7 +17,7 @@ export function canApplyQuantity(r:ReferenceRow,q:ReferenceQuantity){return r.so
 export function referenceRows(catalog:Catalog|null|undefined):ReferenceRow[]{
  return [...(catalog?.bearing_sizes?.items??[]).map((b):ReferenceRow=>({id:'nominal:'+b.designation,kind:'bearing',manufacturer:'Стандартный размер',designation:b.designation,family:b.family,width_kind:b.width_kind,dimensions_mm:Object.fromEntries(Object.entries({bore_mm:b.bore_mm,outer_mm:b.outer_mm,width_mm:b.width_mm}).filter((e):e is [string,number]=>typeof e[1]==='number')),source_url:b.source_url,source_locator:'MyBearings CC BY 4.0; '+catalog?.bearing_sizes?.source.version,source_level:'nominal',note:'Только номинальные размеры. Масса и исполнение не подтверждены.'})),...(catalog?.reference_library?.records??[]),...userReferenceRows(catalog)];
 }
-export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObject}:{catalog:Catalog|null|undefined;mode?:'all'|'bearing'|'housing';onBearing?:(r:ReferenceRow)=>void;onQuantity?:(r:ReferenceRow,q:ReferenceQuantity)=>void;onObject?:(r:ReferenceRow)=>void}){
+export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObject,onCadChoice}:{catalog:Catalog|null|undefined;mode?:'all'|'bearing'|'housing';onBearing?:(r:ReferenceRow)=>void;onQuantity?:(r:ReferenceRow,q:ReferenceQuantity)=>void;onObject?:(r:ReferenceRow)=>void;onCadChoice?:(c:QuickCadChoice)=>void}){
  const [query,setQuery]=useState(''),[selected,setSelected]=useState<string|null>(null),[limit,setLimit]=useState(12);
  const all=useMemo(()=>referenceRows(catalog),[catalog]);
  const rows=all.filter(r=>mode==='all'||(mode==='bearing'?r.kind!=='housing':r.kind!=='bearing'));
@@ -23,6 +26,7 @@ export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObjec
  const priority=(r:ReferenceRow)=>r.source_level==='user_revision'?-1:r.source_level==='manufacturer_web_text'?0:r.source_level==='nominal'?1:r.source_level==='prior_reference'?3:2;
  const sorted=q?[...matches].sort((a,b)=>Number(norm(b.designation)===q)-Number(norm(a.designation)===q)||priority(a)-priority(b)||a.designation.localeCompare(b.designation,undefined,{numeric:true})):matches;
  const chosen=rows.find(r=>r.id===selected);
+ const cadChoices=chosen&&onCadChoice?cadChoicesForHousing(quickCadCatalog,chosen):[];
  return <section className="reference-lookup" data-testid={'reference-lookup-'+mode}>
  <label className="field"><span>Поиск обозначения</span><input aria-label="Поиск обозначения в справочнике" value={query} placeholder={mode==='housing'?'SNL 512-610, SNV, ZLG…':'22220, 6205, UCP205…'} onChange={e=>{setQuery(e.target.value);setSelected(null);setLimit(12)}}/></label>
  <small className="muted">{rows.length} справочных записей · {q?'Найдено: '+matches.length:'Введите обозначение'}</small>
@@ -37,7 +41,8 @@ export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObjec
  {onBearing&&canApplyBearing(chosen)&&chosen.width_kind!=='B'&&<p className="muted">Полная ширина {chosen.width_kind} заполняет только геометрию 3D. Ширину B для формулы, если нужна, задайте отдельно.</p>}
  {onBearing&&canApplyBearing(chosen)&&<button type="button" className="primary" data-testid="apply-reference-bearing" onClick={()=>onBearing(chosen)}>Использовать данные подшипника</button>}
  {onBearing&&!canApplyBearing(chosen)&&<p className="muted">Автоподстановка не предусмотрена: требуется сверить исполнение и смысл ширины.</p>}
- {onObject&&chosen.kind!=='bearing'&&<button type="button" data-testid="apply-reference-object" onClick={()=>onObject(chosen)}>Выбрать корпус / узел (как справку)</button>}
+ {cadChoices.length>0&&<div className="reference-matches"><b>Комплектации с 3D — выбор сразу подставит размеры</b>{cadChoices.map(c=><button type="button" key={c.key} data-reference-cad-choice={c.key} className="reference-row" onClick={()=>onCadChoice?.(c)}><b>{cadChoiceLabel(c)}</b><small>{c.bore_mm} × {c.outer_mm} × {c.width_mm} мм</small></button>)}</div>}
+ {onObject&&chosen.kind!=='bearing'&&<button type="button" data-testid="apply-reference-object" onClick={()=>onObject(chosen)}>{chosen.user_assembly?.bearing_ref?'Выбрать сохранённый узел':'Выбрать только корпус (без подшипника)'}</button>}
  {chosen.kind!=='bearing'&&<p className="muted">Количество смазки и свободная полость — разные величины.</p>}
  </div>}
  </section>

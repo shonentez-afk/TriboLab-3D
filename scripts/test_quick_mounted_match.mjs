@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {buildQuickCadChoices,availableQuickCadChoices,explicitQuickCadChoice,automaticQuickCadChoice} from '../apps/desktop/src/cad_exact_identity.ts';
 const json=name=>JSON.parse(readFileSync(new URL('../apps/desktop/src/'+name,import.meta.url),'utf8'));
+import {cadNodeRows,selectedCadNode,cadChoicesForHousing} from '../apps/desktop/src/quick_node_model.ts';
 const choices=buildQuickCadChoices(json('mounted_cad_catalog.json'),json('snl_range_registry.json'));
 const context={node:'split',housingFamily:'split',bearingName:'22220 E',bearingManufacturer:'SKF',housingName:'SNL 520-617',housingManufacturer:'SKF',family:'spherical',construction:'open',widthKind:'B',d:100,D:180,B:46};
 const find=(q,key)=>explicitQuickCadChoice(choices,q,key);
@@ -45,4 +46,24 @@ test('real registry: UC/UK/FC dimensions and shaft independent; SNL 528, SE 508,
  const bare={...context,node:'bare',housingFamily:'bare',housingName:'',housingManufacturer:null,bearingName:b.bearing,d:b.d,D:b.D,B:b.B};
  assert.equal(automaticQuickCadChoice(choices,bare)?.kind,'bearing');
  assert.equal(automaticQuickCadChoice(choices,bare)?.shaft_mm,null);
+});
+
+test('all exact catalogue selections project bearing dimensions and roundtrip mounting independently',()=>{
+ for(const c of choices){
+  const {bearing,housing}=cadNodeRows(c);
+  assert.deepEqual(bearing.dimensions_mm,{bore_mm:c.bore_mm,outer_mm:c.outer_mm,width_mm:c.width_mm},c.key);
+  if(!housing){assert.equal(c.kind,'bearing');continue}
+  assert.equal(housing.dimensions_mm.shaft_mm,c.shaft_mm,c.key);
+  const restored=JSON.parse(JSON.stringify({bearing,housing}));
+  assert.equal(selectedCadNode(choices,restored.bearing,restored.housing)?.key,c.key);
+  assert.equal(selectedCadNode(choices,{...bearing,designation:bearing.designation+' fake'},housing),null);
+  assert.equal(selectedCadNode(choices,bearing,{...housing,dimensions_mm:{shaft_mm:c.shaft_mm+1}}),null);
+  assert.equal(selectedCadNode(choices,bearing,{...housing,adapter:'wrong'}),null);
+  const q={node:c.kind==='insert'?'insert':'split',housingFamily:c.housingFamily,bearingName:bearing.designation,bearingManufacturer:bearing.manufacturer,housingName:housing.designation,housingManufacturer:housing.manufacturer,family:bearing.family,construction:bearing.construction,widthKind:bearing.width_kind,d:c.bore_mm,D:c.outer_mm,B:c.width_mm,shaft:c.shaft_mm,adapter:c.adapter,seal:c.seal?'contact':'none',sealArticle:c.seal,endCover:'none'};
+  assert.equal(automaticQuickCadChoice(choices,q)?.key,c.key);
+ }
+ const shell={id:'fixture',kind:'housing',manufacturer:'SKF',designation:'SNL 520-617',family:'split',dimensions_mm:{},source_level:'manufacturer_pdf_text'};
+ assert.equal(cadChoicesForHousing(choices,shell).length,4);
+ assert.equal(cadChoicesForHousing(choices,{...shell,dimensions_mm:{shaft_mm:90}}).length,2);
+ assert.equal(cadChoicesForHousing(choices,{...shell,manufacturer:'FAG'}).length,0);
 });

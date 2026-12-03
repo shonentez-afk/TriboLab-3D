@@ -167,3 +167,17 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .simple-calculator .quick-object>summary small{display:block;margin-left:18px}
  .simple-calculator .simple-result-actions{align-items:flex-start}
 }
+
+/* Primary workflow: one search for the real node and one material control. */
+.simple-calculator .quick-primary{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;gap:6px 12px;padding:7px 12px;margin:0 0 8px;min-width:0}
+.quick-node-picker{min-width:0}
+.quick-node-search{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;font-size:13px;font-weight:600}
+.quick-node-search input{min-width:0;width:100%;padding:5px 8px;min-height:32px}
+.quick-node-matches{display:grid;gap:5px;max-height:300px;overflow:auto;margin-top:6px}
+.quick-node-matches .reference-row{display:grid;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.quick-node-current{font-size:12px;overflow-wrap:anywhere;margin-top:4px}
+.quick-primary .quick-material{margin:0;min-width:0}
+.quick-primary .quick-material>summary{padding:7px 0;overflow-wrap:anywhere}
+.quick-primary:has(.quick-material[open]){grid-template-columns:minmax(0,1fr)}
+.quick-primary:has(.quick-material[open]) .quick-material{grid-column:1/-1}
+@media(max-width:720px){.simple-calculator .quick-primary{grid-template-columns:minmax(0,1fr)}.quick-node-search{grid-template-columns:minmax(0,1fr)}}
