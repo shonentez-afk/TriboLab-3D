@@ -23,6 +23,7 @@ from .export_pdf import report_pdf
 from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
 from .backup import BackupService,BackupImport,BackupMerge
 from .draft_store import DraftStore
+from .quick_draft_store import QuickDraftStore
 
 ASSETS = Path(__file__).with_name('static')
 WORKSPACE = Path(__file__).with_name('workspace')
@@ -38,11 +39,15 @@ class LocalServer(ThreadingHTTPServer):
     @property
     def drafts(self):
         return DraftStore(self.draft_path)
+    @property
+    def quick_drafts(self):
+        return QuickDraftStore(self.quick_draft_path)
     def __init__(self, store, port=0):
         self.store = store
         self.engineering = EngineeringStore(store.path.with_name(store.path.stem+"-engineering.sqlite3"))
         self.backup = BackupService(self.engineering,self.store)
         self.draft_path = store.path.with_name(store.path.stem+'-drafts.sqlite3')
+        self.quick_draft_path = store.path.with_name(store.path.stem+'-quick-drafts.sqlite3')
         self.token = token_urlsafe(32)
         super().__init__(('127.0.0.1',port), Handler)
         self.host = f'127.0.0.1:{self.server_port}'
@@ -87,6 +92,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/': body=body.replace(b'__LOCAL_TOKEN__',self.server.token.encode('ascii'))
                 self.response(200,body,MIME[path]); return
             if path=='/api/draft-recovery': result=self.server.drafts.dispatch('draft.recovery.get',{})
+            elif path=='/api/quick-draft-recovery': result=self.server.quick_drafts.dispatch('quick.draft.recovery.get',{})
             elif path=='/api/draft-list': result=self.server.drafts.dispatch('draft.list',{})
             elif path=='/api/methods': result=list(METHODS.values())
             elif path=='/api/catalog': result=self.server.engineering.catalog()
@@ -109,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/method-preview','/api/quick-specs','/api/quick-calculate'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/quick-draft-recovery','/api/quick-draft-pack','/api/method-preview','/api/quick-specs','/api/quick-calculate'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -122,6 +128,8 @@ class Handler(BaseHTTPRequestHandler):
             data=parse(self.rfile.read(length)); canonical(data)
             draft_routes={'/api/draft-recovery':'draft.recovery.put','/api/draft-checkpoint':'draft.checkpoint','/api/draft-load':'draft.load','/api/draft-pack':'draft.pack','/api/draft-import':'draft.import'}
             if path in draft_routes:result=self.server.drafts.dispatch(draft_routes[path],data)
+            elif path=='/api/quick-draft-recovery':result=self.server.quick_drafts.dispatch('quick.draft.recovery.put',data)
+            elif path=='/api/quick-draft-pack':result=self.server.quick_drafts.dispatch('quick.draft.pack',data)
             elif path=='/api/run': result=make_stand(StandInput.model_validate(data))
             elif path=='/api/verify': result=check_stand(data)
             elif path=='/api/projects': result=self.server.store.save(ProjectInput.model_validate(data))

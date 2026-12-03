@@ -23,7 +23,7 @@ from selenium.webdriver.edge.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from playwright.sync_api import sync_playwright,expect
-from e2e_workspace import scenario,free_port,diagnostic_endpoint,capture_failure
+from e2e_workspace import scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,verify_quick_restart
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -191,9 +191,11 @@ def attach(exe,driver,output,profile,full):
                 try:
                     if full:
                         scenario(page,output)
+                        prepare_quick_restart(page,output)
                     else:
                         # New WebView2 profile must not lose Python/SQLite draft recovery.
                         expect(page.get_by_role('heading',name='Калькулятор смазки',exact=True)).to_be_visible(timeout=45000)
+                        verify_quick_restart(page,output)
                         page.get_by_role('button',name='Проекты',exact=True).click()
                         expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик',timeout=45000)
                         expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)

@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
+import {useDraftRecovery} from './draft_workspace';
 import {LocaleNumber,nkeLabel} from './focused_method';
 import {kind,basisLabel,statuses} from './result_labels';
 import type {FieldSpec,Method,Param,Catalog,MethodScope,ReferenceRow,ReferenceQuantity} from './types';
@@ -24,6 +25,7 @@ type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<s
 type QuickSpec=GuideSpec;
 type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
+type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[]};
 const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
 const units:Record<string,string>={g:'г',h:'ч',cm3:'см³','g/cm3':'г/см³','cm3/h':'см³/ч','g/h':'г/ч',rpm:'об/мин',mm:'мм',kg:'кг','degC':'°C','1':''};
 const unit=(s?:string)=>s?(units[s]??s):'';
@@ -79,6 +81,16 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
  const [fitConditions,setFitConditions]=useState<Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>>({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
  const resultRef=useRef<HTMLElement>(null);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked]);
+ const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
+ function restoreQuick(d:QuickDraft){
+  setId(d.id);setShared(d.shared);setLocal(d.local);setOrigins(d.origins);
+  setGreaseProfile(d.greaseProfile);setSelectedBearing(d.selectedBearing);setSelectedHousing(d.selectedHousing);
+  setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
+  setResults({});setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
+  setFitConditions({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
+ }
+ useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
  useEffect(()=>{if(!connected)return;let live=true;void rpc<QuickSpec[]>('method.quick.specs').then(s=>{if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e))});return()=>{live=false}},[connected]);
  const byId=useMemo(()=>new Map(specs.map(s=>[s.id,s])),[specs]);
  const cards=useMemo(()=>methods.filter(m=>byId.get(m.id)?.enabled),[methods,byId]);
@@ -177,7 +189,12 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}}/></div>;
+ if(!connected||recovery.state==='loading')return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  return <section className="simple-calculator" data-testid="simple-calculator">
+ <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
+ <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>
+ {recovery.error&&<><p>{recovery.error}. Расчёт доступен, но ввод может не восстановиться.</p><div className="actions"><button type="button" disabled={!recovery.ready} onClick={recovery.retry}>Повторить сохранение</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Заменить текущий быстрый ввод сохранённым черновиком? Паспорта не изменятся.'))void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}}>Загрузить сохранённый быстрый черновик</button></div></>}
+ </section>
  <section className="panel quick-object" data-testid="quick-object"><fieldset disabled={busy} className="quick-object-fields">
   <div className="quick-object-head"><label className="field"><span>Объект смазывания (необязательно)</span><select aria-label="Объект смазывания" value={node} disabled={busy} onChange={e=>chooseNode(e.target.value as QuickNodeKind)}>{Object.entries(nodeLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><div><small>Подшипник</small><b data-testid="quick-bearing-name">{selectedBearing?selectedBearing.manufacturer+' '+selectedBearing.designation:manualName||'Ручной ввод'}</b></div>{node!=='bare'&&<div><small>Корпус / узел</small><b>{selectedHousing?selectedHousing.manufacturer+' '+selectedHousing.designation:housingName||'Не выбран'}</b></div>}</div>
   {needsBearing&&<details className="reference-help" data-testid="simple-bearing-reference"><summary>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</summary><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></details>}

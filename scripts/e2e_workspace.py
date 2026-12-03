@@ -218,7 +218,18 @@ def simple_calculator_acceptance(page,output):
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
+    # Fresh startup manual path: no bearing, housing or grease required.
     expect(q.get_by_test_id('method-scope')).to_contain_text('Подшипник')
+    expect(q.get_by_label('Объект смазывания')).to_have_value('bare')
+    expect(q.get_by_test_id('quick-grease-selected')).to_have_count(0)
+    expect(q.get_by_test_id('quick-bearing-name')).to_have_text('Ручной ввод')
+    enter('outer_mm',180);enter('width_mm',46)
+    calc('41,4 г')
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
+    enter('width_mm',50)
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    calc('45 г')
+    page.screenshot(path=str(output/'quick-manual-first.png'))
     q.get_by_test_id('simple-bearing-reference').locator('summary').click()
     refs=q.get_by_test_id('reference-lookup-bearing')
     refs.get_by_label('Поиск обозначения в справочнике').fill('22220')
@@ -425,9 +436,18 @@ def simple_calculator_acceptance(page,output):
     expect(q.locator('[data-simple-local="value"] input')).to_have_value('80')
     expect(q.get_by_test_id('reference-applied')).to_contain_text('20% корпуса')
     q.get_by_test_id('simple-housing-reference').locator('summary').click()
+    # Exact catalogue quantity and explicitly selected material in one workflow.
+    grease.locator('summary').first.click()
+    grease.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
+    grease.get_by_label('Карточка смазки в калькуляторе').select_option(label='Shell Gadus S2 V220 2 · Встроенная карточка')
+    grease.get_by_role('button',name='Использовать смазку',exact=True).click()
+    expect(grease.get_by_test_id('quick-grease-selected')).to_contain_text('Shell Gadus S2 V220 2')
     calc('80 г')
+    page.screenshot(path=str(output/'quick-catalogue-material.png'))
     expect(v).to_have_attribute('data-housing-fill','')
     expect(v).to_have_attribute('data-bearing-fill','')
+    grease.get_by_role('button',name='Снять выбор смазки',exact=True).click()
+    grease.locator('summary').first.click()
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
     select.select_option('Q-SKF-RING')
@@ -2519,6 +2539,50 @@ def scenario(page,output):
     (output/'result.json').write_text(json.dumps({'status':'success','checks':['startup','Simple calculator default: actual SKF/FILL/NKE with sparse inputs, selected comparison and stale rows, explicit transfer with no invented context','UX v2 six operation paths and blank draft','UX-3 bounded candidate pages, source-blocked selection, operation-specific candidates, selected cards remain visible under no-match/filter, local field and actual inline result status','UX-3 actual initial/renewal/domain/interval/automatic-feed/closed-grease-life short forms','UX-2 shared node editor, exact explicit catalogue selection/no-match, unknown grease, material decisions reset, association mismatch, explicit rebind clears dependent data and saved revision unchanged','explicit tutorial, scope preserves selections, shared vs per-method confirmation invalidation, historical snapshot approvals not inherited','SKF side/ring','report persistence','JSON export/import','tamper reject','catalog revision','exact OEM references and unconfirmed draft, no inferred volume/route','legacy dev1/dev2 replay','handbook Klüber volume','assembly side/ring paths and independent capacities','different route render','responsive fit wide/narrow: viewport bounds, actual bitmap resize, occupancy and visible feed pixels','independent immutable A/B scenarios (bare vs split, installed vs plugged) + export/import','NKE designation mismatch rejection, sweep through Python core and exact re-import','portable project with nested verification, tamper rejection and study restore','XLSX five-sheet export','offline searchable PDF with exact passport SHA and Cyrillic','calendar interval/PPR, discrete counts and reimport','plugged inlet rejects calculation','assembly catalogue revision','TDS range and unknown density','catalog batch export/import/dedup','Three.js scenes','cutaway change','play/pause and actual WebGL2 context/frame diagnostics JSON','stand persistence','full logical backup preview, idempotent merge, tamper rejection','UX-4 all 100 library IDs, paging, independent review/evidence filters, combined family/operation, exact source and parameter card, blocked selection','UX-4 immutable browsing, explicit new selection, filtered selection and historical read-only','UX-5 separate comparison uses report groups and exact SHA; current-node scene vs teaching stand','UX-5 linked real 3D camera/cut and independent scenarios; explicit copy resets approvals, pair unchanged','UX-6 immutable history, active draft recovery, named checkpoint and portable draft, reload and tamper rejection','UX-7 positive compatible SKF/SNR interval graph excludes NKE resource; original HTML/CSV SHA and methods','UX-7 historical catalogue apply guards and stand-only package preserves independent draft from history and edit mode','P2 handoff four work tabs without sidebar duplicates, separate grease/rpm/T, six method purposes, real result visible at 1366 and 390','H3 one focused method editor, independent browse of all 100 cards, single-method passport and visible result at wide/narrow widths','H3 NKE exact coefficients and mismatch; SKF/fill provenance, comma/empty and density preflight link with original arithmetic','H2 exact UCP205 and two SNL528 OEM rows: preview before apply, shaft vs bore, reverse search, no match, atomic route/volume reset and grease/mode preserved','H2-C1 656 separate standard dimensions, 30205 T/B/C preview and explicit apply, no CAD required, unbound route/volumes cleared, unknown suffix and family bounded search','H2-C2 SNL520 direct 100/100 vs adapter 90/100, reverse sleeve and bearing search, independent seals, explicit apply clears old route/volumes without CAD','H2-C2b exact SKF SNL518 metric row, NTN/SNR independent component search, 34.1 vs 34 mm inner widths, explicit apply and quarantine no-match','H2-C2c exact FAG SNV160 kit and distinct SES housing-only reference; nullable fill/ports, no inferred assembly, apply clears old volumes/routes','H4a independent comparison flags, persisted draft flags without results, source-bound filtered groups, stale route invalidation and recalculation','H4b audited RPM-independent calibration arithmetic, strict stale reasons, no active passport/3D/chart reuse and focused recomputation','H4c1 local GLB geometry bytes and actual WebGL pixels, independent references A/B, SHA and STEP provenance-only, rejection of external/invalid assets, responsive and original passport unchanged','H4c2b isolated OCCT converted STEP fixtures with manifest hash/size/geometry validation, independent visual clipping A/B and unchanged passport','H4c3 local CAD library index (23), no inferred exact OEM, multiple-file converted fixtures and original passport context, independent A/B','H4c3b shared geometry audit, actual two-view WebGL pixels, independent local rights and explicit non-production export','H5a responsive selected comparison with real column/cell bounds, exact values and unchanged stale/source state at four widths','H5b same-session working tab/filter/focus/scroll return, direct 3D and Home paths, mobile list position and direct immutable recent passport','H5c source-bound RPM audit of 100 methods and old Q-RENEW balance scalar only, density invalidation and no revival or 3D','H5c bounded temperature old calibration arithmetic, unknown and exceeded material bounds stale, unchanged original SHA and no new passport','H5c exact bearing dimension reason, conservative stale even for unchanged scalar, original evidence and no automatic revival','H5c assembly route reason, restricted comparison-result stand and no stale 3D access','P2-FINAL-FIX: two SKF result values and input overviews unobstructed at four viewport widths; actual hit tests and source-bound comparison reasons; B 46 to 50 invalidates both rows, actual 45/18 g and exact saved passport replay','UX-7 plus simple calculator and grease: all 14 screens at four CSS widths (56 checks), keyboard navigation, plan and transfer hub; no document overflow or JS page errors']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
+def prepare_quick_restart(page,output):
+    # Separate quick recovery, full draft and immutable passports remain untouched.
+    page.get_by_role('button',name='Калькулятор',exact=True).click()
+    q=page.get_by_test_id('simple-calculator')
+    q.get_by_label('Объект смазывания').select_option('split')
+    h=q.get_by_test_id('simple-housing-reference')
+    if h.get_attribute('open') is None:h.locator('summary').click()
+    h.get_by_label('Поиск обозначения в справочнике').fill('QA-QUICK-HOUSING')
+    h.locator('[data-reference-id^="user:"]').click()
+    h.get_by_test_id('apply-reference-object').click()
+    h.locator('summary').click()
+    q.get_by_label('Методика калькулятора').select_option('Q-FILL')
+    g=q.get_by_test_id('quick-material')
+    if g.get_attribute('open') is None:g.locator('summary').first.click()
+    g.get_by_label('Поиск смазки в калькуляторе').fill('QA quick material')
+    opt=g.get_by_label('Карточка смазки в калькуляторе').locator('option').filter(has_text='QA quick material').get_attribute('value')
+    g.get_by_label('Карточка смазки в калькуляторе').select_option(opt)
+    g.get_by_role('button',name='Использовать смазку',exact=True).click()
+    q.locator('[data-simple-local="capacity"] input').fill('10')
+    q.locator('[data-simple-local="fraction"] input').fill('')
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    page.screenshot(path=str(output/'quick-incomplete-saved.png'))
+
+def verify_quick_restart(page,output):
+    q=page.get_by_test_id('simple-calculator')
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    expect(q.get_by_label('Методика калькулятора')).to_have_value('Q-FILL',timeout=45000)
+    expect(q.get_by_label('Объект смазывания')).to_have_value('split')
+    expect(q.get_by_test_id('quick-bearing-name')).to_contain_text('QA-QUICK-6205')
+    expect(q.get_by_test_id('quick-object')).to_contain_text('QA-QUICK-HOUSING')
+    expect(q.locator('[data-simple-input="density"] input')).to_have_value('0.92')
+    expect(q.locator('[data-simple-local="capacity"] input')).to_have_value('10')
+    expect(q.locator('[data-simple-local="fraction"] input')).to_have_value('')
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    expect(q.locator('[data-testid=simple-compare-row][data-state=current]')).to_have_count(0)
+    g=q.get_by_test_id('quick-material');g.locator('summary').first.click()
+    expect(g.get_by_test_id('quick-grease-selected')).to_contain_text('QA quick material')
+    q.locator('[data-simple-local="fraction"] input').fill('30')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('2,76 г')
+    page.screenshot(path=str(output/'quick-restarted.png'))
+    (output/'quick-restart.json').write_text(json.dumps({'status':'success','method':'Q-FILL','density':0.92,'volume':10,'fraction_after_restart':30,'value_g':2.76,'prior_result_restored':False},ensure_ascii=False),encoding='utf-8')
+
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
     # must not replace the first failure with a screenshot timeout).
@@ -2567,7 +2631,12 @@ def run(exe,output):
                                 with socket.create_connection(('127.0.0.1',port),timeout=.5):break
                             except OSError:time.sleep(.2)
                         browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']);page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.goto(f'http://127.0.0.1:{port}/workspace/');expect(page.get_by_role('status')).to_contain_text('HTTP',timeout=30000)
-                    try:scenario(page,output)
+                    try:
+                        scenario(page,output)
+                        prepare_quick_restart(page,output)
+                        if not exe:
+                            page.reload()
+                            verify_quick_restart(page,output)
                     except Exception:
                         capture_failure(page,output)
                         raise

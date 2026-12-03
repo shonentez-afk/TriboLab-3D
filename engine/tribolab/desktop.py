@@ -21,6 +21,7 @@ from .project_bundle import ProjectPack,ProjectImport,pack_project,open_project
 from .backup import BackupService,BackupImport,BackupMerge
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 from .draft_store import DraftStore,DRAFT_METHODS
+from .quick_draft_store import QuickDraftStore,QUICK_DRAFT_METHODS
 from .method_preview import method_preview
 from .quick_methods import quick_specs, calculate_quick
 
@@ -45,9 +46,11 @@ class DesktopService:
         # Open the independent draft store only when requested. A broken or
         # future-version recovery database must not disable the calculation core.
         self.draft_path=root/'drafts.sqlite3'
+        self.quick_draft_path=root/'quick-drafts.sqlite3'
 
     def dispatch(self, method, p):
         if method in DRAFT_METHODS:return DraftStore(self.draft_path).dispatch(method,p)
+        if method in QUICK_DRAFT_METHODS:return QuickDraftStore(self.quick_draft_path).dispatch(method,p)
         if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list','catalog.export'):
             if p: raise ValueError('This operation accepts no parameters')
             if method=='desktop.hello':return dict(protocol=1,engine_version=VERSION,revision=ASSEMBLY_REV,method_revision=REV,transport='stdio',level='L1',geometry='G1',methods=len(METHODS))

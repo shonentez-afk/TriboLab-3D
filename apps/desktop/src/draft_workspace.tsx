@@ -5,10 +5,10 @@ import type {CalcInput} from './types';
 import {operations} from './workspace_ux';
 
 export type DraftPayload={version:1;name:string;operation:string;input:CalcInput;comparison_ids?:string[]};
-export type DraftPackage={schema:'tribolab-draft/1';draft:DraftPayload;sha256:string};
-export type DraftEntry=DraftPackage&{id:string;updated:string};
+export type DraftPackage<T=DraftPayload>={schema:T extends DraftPayload?'tribolab-draft/1':'tribolab-quick-draft/1';draft:T;sha256:string};
+export type DraftEntry<T=DraftPayload>=DraftPackage<T>&{id:string;updated:string};
 export type DraftSummary={id:string;name:string;operation:string;updated:string;sha256:string};
-type Pending={key:string;draft:DraftPayload};
+type Pending<T>={key:string;draft:T};
 type RecoveryState='loading'|'idle'|'saving'|'saved'|'error';
 
 // A recovery file is deliberately not a passport. JSON null represents an
@@ -19,14 +19,14 @@ export function makeDraft(input:CalcInput,name:string,operation:string,compariso
   copy.methods=copy.methods.map(s=>({...s,conditions_confirmed:false}));
   return {version:1,name,operation,input:copy,...(comparisonIds.length?{comparison_ids:[...comparisonIds]}:{})};
 }
-export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
-  const [ready,setReady]=useState(false),[state,setState]=useState<RecoveryState>('loading'),[error,setError]=useState(''),[current,setCurrent]=useState<DraftPayload|null>(null),[entry,setEntry]=useState<DraftEntry|null>(null);
-  const base=useRef<string|null>(null),ack=useRef<string|null>(null),pending=useRef<Pending|null>(null),uncertain=useRef<Pending|null>(null),writing=useRef(false),paused=useRef(true);
-  async function load(apply?:(row:DraftEntry|null)=>void){
+export function useDraftRecovery<T extends object=DraftPayload>(candidate:T|null,connected:boolean,namespace='draft'){
+  const [ready,setReady]=useState(false),[state,setState]=useState<RecoveryState>('loading'),[error,setError]=useState(''),[current,setCurrent]=useState<T|null>(null),[entry,setEntry]=useState<DraftEntry<T>|null>(null);
+  const base=useRef<string|null>(null),ack=useRef<string|null>(null),pending=useRef<Pending<T>|null>(null),uncertain=useRef<Pending<T>|null>(null),writing=useRef(false),paused=useRef(true);
+  async function load(apply?:(row:DraftEntry<T>|null)=>void){
     if(writing.current)throw Error('Дождитесь завершения записи черновика');
     paused.current=true;setReady(false);setState('loading');setError('');
     try{
-      const data=await rpc<{entry:DraftEntry|null}>('draft.recovery.get');
+      const data=await rpc<{entry:DraftEntry<T>|null}>(namespace+'.recovery.get');
       const row=data.entry;
       base.current=row?.sha256??null;ack.current=row?JSON.stringify(row.draft):null;pending.current=null;uncertain.current=null;
       // Hydrate the editable form before enabling the write effect, including
@@ -37,7 +37,7 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
   }
   async function drain(){
     if(writing.current||paused.current)return;
-    writing.current=true;let attempted:Pending|null=null;
+    writing.current=true;let attempted:Pending<T>|null=null;
     try{
       while(uncertain.current||pending.current){
         const recovering=uncertain.current!==null;
@@ -46,7 +46,7 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
         if(!recovering)pending.current=null;
         if(attempted.key===ack.current){uncertain.current=null;continue;}
         setState('saving');
-        const row=await writeRecovery(rpc,{expected_sha256:base.current,draft:attempted.draft},recovering);
+        const row=await writeRecovery(rpc,{expected_sha256:base.current,draft:attempted.draft},recovering,namespace);
         base.current=row.sha256;ack.current=attempted.key;uncertain.current=null;setEntry(row);
       }
       setError('');setState('saved');
@@ -76,7 +76,7 @@ export function useDraftRecovery(candidate:DraftPayload|null,connected:boolean){
   const displayed:RecoveryState=ready&&!paused.current&&candidate&&JSON.stringify(candidate)!==ack.current?'saving':state;
   return {ready,state:displayed,error,current,entry,load,retry};
 }
-export function DraftStatus({recovery,onReload}:{recovery:ReturnType<typeof useDraftRecovery>;onReload:()=>void}){
+export function DraftStatus({recovery,onReload}:{recovery:ReturnType<typeof useDraftRecovery<DraftPayload>>;onReload:()=>void}){
   const labels:Record<RecoveryState,string>={loading:'Проверяется локальное восстановление…',idle:'Сохранённого черновика нет',saving:'Черновик записывается — дождитесь подтверждения',saved:'Черновик сохранён локально',error:'Автосохранение остановлено'};
   return <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="draft-autosave" data-state={recovery.state}>
     <b>{labels[recovery.state]}</b>{recovery.entry&&<small> · {recovery.entry.updated.replace('T',' ').slice(0,19)} UTC · SHA-256 {recovery.entry.sha256.slice(0,12)}…</small>}

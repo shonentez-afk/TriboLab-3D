@@ -6,15 +6,15 @@ export class LocalTransportError extends Error{
  constructor(){super('Прервана связь с локальным ядром');this.name='LocalTransportError'}
 }
 type Call=<T>(method:string,params?:object)=>Promise<T>;
-type Write={expected_sha256:string|null;draft:DraftPayload};
+type Write<T>={expected_sha256:string|null;draft:T};
 const CONFLICT='Черновик изменён другим экземпляром. Сначала сохраните отдельную копию и загрузите восстановление.';
-export async function writeRecovery(call:Call,request:Write,reconcileFirst=false):Promise<DraftEntry>{
+export async function writeRecovery<T extends object=DraftPayload>(call:Call,request:Write<T>,reconcileFirst=false,namespace='draft'):Promise<DraftEntry<T>>{
  if(!reconcileFirst){
-  try{return await call<DraftEntry>('draft.recovery.put',request)}
+  try{return await call<DraftEntry<T>>(namespace+'.recovery.put',request)}
   catch(e){if(!(e instanceof LocalTransportError))throw e}
  }
- const target=await call<DraftPackage>('draft.pack',request.draft);
- const read=async()=> (await call<{entry:DraftEntry|null}>('draft.recovery.get')).entry;
+ const target=await call<DraftPackage<T>>(namespace+'.pack',request.draft);
+ const read=async()=> (await call<{entry:DraftEntry<T>|null}>(namespace+'.recovery.get')).entry;
  const observed=await read();
  // The response may have been lost after the transaction was committed.
  if(observed?.sha256===target.sha256)return observed;
@@ -22,7 +22,7 @@ export async function writeRecovery(call:Call,request:Write,reconcileFirst=false
  // At most one replay, with the ORIGINAL CAS value. Never overwrite another
  // writer. A delayed original commit may race this replay; read back rather
  // than treating a rejected second write as permission to use a newer base.
- try{return await call<DraftEntry>('draft.recovery.put',request)}
+ try{return await call<DraftEntry<T>>(namespace+'.recovery.put',request)}
  catch(e){
   const final=await read();
   if(final?.sha256===target.sha256)return final;
