@@ -1,5 +1,12 @@
 # P2 — bearing-only Shell Gadus
 
+## 03.12.2026 — актуальный P2 DGBB CI PASS / физическая приёмка OPEN
+
+Проверенный бинарный код `96b4c92a29075a524994c5af248340d9b31c4ab6`, ветка `feature/p2-cad-intake-20261203`; [Actions 47037612863](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863) 6/6 SUCCESS, Windows 1339 pytest, 62 проверки установленного WebView2, 116/116 original GLB parser PASS, 24 смены моделей/видов. [Точный Windows ZIP 15686824816](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863/artifacts/15686824816) 327959627 bytes SHA-256 `2841efbc7d3136515f91dd9f72d7bac9645d3a19992fb2410e30915c309fde04`; EXE 327878461 bytes SHA-256 `5b10def27d3021550fb5d4f221d31f0fe24e51c8d20e50db042e5dfaf217f915`. [Native diagnostics 15688245104](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863/artifacts/15688245104) 9749080 bytes SHA-256 `c24f1c004c6d39c4f01cce8c282482bea265feb6caed3d3e1086d0cb41081b72`. Оба архива скачаны, SHA-256 и CRC независимо сверены, EXE совпал с внутренней контрольной суммой и installed-files.json. 523/523 ожидаемых файлов, 0 mismatches/missing, startup/restart/WM_CLOSE/uninstall PASS. [Запись фактических доказательств](docs/P2_CI_EVIDENCE_47037612863_RU.md); [актуальный физический протокол DGBB](docs/P2_DGBB_PHYSICAL_20261203_RU.md). Старая история ниже не является текущим кандидатом. CI использовал SwiftShader; Radeon 780M/чистая offline VM/Office NOT_RUN. Новые 293 GLB UC/UK и SNL/SE ранее не интегрированы; по последнему указанию пользователя корпусную часть в DGBB-проходе не менять. Источники/права/подпись открыты. P2 OPEN, P3 NOT STARTED, main untouched. Документальный коммит не меняет бинарный код.
+
+---
+
+
 User narrowed scope to rolling bearing greases. 45 Gadus records, 63 built-in grease records total. Removed non-bearing-only and unconfirmed regional entries; retained verified special bearing applications. Previous catalogue and user revisions preserved. Fixed HTML case-insensitive test attribute collision. CI pending. P2 OPEN.
 
 # P2 — Shell Gadus public reference catalogue

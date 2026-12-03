@@ -1,5 +1,12 @@
 # P2 — отдельные открытые радиальные шариковые подшипники 60/62/63
 
+## 03.12.2026 — актуальный P2 DGBB CI PASS / физическая приёмка OPEN
+
+Проверенный бинарный код `96b4c92a29075a524994c5af248340d9b31c4ab6`, ветка `feature/p2-cad-intake-20261203`; [Actions 47037612863](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863) 6/6 SUCCESS, Windows 1339 pytest, 62 проверки установленного WebView2, 116/116 original GLB parser PASS, 24 смены моделей/видов. [Точный Windows ZIP 15686824816](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863/artifacts/15686824816) 327959627 bytes SHA-256 `2841efbc7d3136515f91dd9f72d7bac9645d3a19992fb2410e30915c309fde04`; EXE 327878461 bytes SHA-256 `5b10def27d3021550fb5d4f221d31f0fe24e51c8d20e50db042e5dfaf217f915`. [Native diagnostics 15688245104](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47037612863/artifacts/15688245104) 9749080 bytes SHA-256 `c24f1c004c6d39c4f01cce8c282482bea265feb6caed3d3e1086d0cb41081b72`. Оба архива скачаны, SHA-256 и CRC независимо сверены, EXE совпал с внутренней контрольной суммой и installed-files.json. 523/523 ожидаемых файлов, 0 mismatches/missing, startup/restart/WM_CLOSE/uninstall PASS. [Запись фактических доказательств](P2_CI_EVIDENCE_47037612863_RU.md); [актуальный физический протокол DGBB](P2_DGBB_PHYSICAL_20261203_RU.md). Старая история ниже не является текущим кандидатом. CI использовал SwiftShader; Radeon 780M/чистая offline VM/Office NOT_RUN. Новые 293 GLB UC/UK и SNL/SE ранее не интегрированы; по последнему указанию пользователя корпусную часть в DGBB-проходе не менять. Источники/права/подпись открыты. P2 OPEN, P3 NOT STARTED, main untouched. Документальный коммит не меняет бинарный код.
+
+---
+
+
 Основание: пользовательский архив TriboLab_6_до_6326_01_Каталог_GLB.zip; SHA-256 `09ad6ff18b0674ba7feb09061085b65d2024826093409a71b39b4061c99f9d49`. Прочитаны README_RU.md, ЧТО_ПЕРЕДАТЬ_ЧАТУ.md, select_open_dgbb.mjs и исходный CATALOG_OPEN_DGBB.json. CRC OK; 116 GLB (16 797 240 байт), 84 базовых, 31 Timken MB, SKF 6326 M. Все SHA-256 сверены с оригинальным индексом; Git blob SHA совпал с исходными байтами. Индекс передан без изменений (SHA-256 `b626b6ac60603f1c9f0f10655aa12e4d9afbc8365af12ccd901d7be2be87f9fb`). STEP/FCStd, внешний просмотрщик, старые модели не добавлялись.
 
 Предыдущий отдельный калькуляторный коммит `c36aa0a5a3efa0106326d3c76b368a5aa893929f`. Формулы и старые паспорта не менялись. Ветка feature/p2-cad-intake-20261203; P3 не начат, main не тронут.
