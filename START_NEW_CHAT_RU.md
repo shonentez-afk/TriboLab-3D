@@ -1,3 +1,7 @@
+# P2 — quick grease and own catalogue revisions
+
+8b66232 remains last accepted CI baseline. 543c181: 1310 Python PASS; E2E failed on ambiguous teaching summary; fixed 687d032. Current candidate: optional material lookup and save/reuse of user bearing/assembly revisions. See docs/P2_REFERENCE_LIBRARY_RU.md. P2 OPEN, P3 not started.
+
 # P2 — method triage / sensitivity candidate
 
 8b66232: CI 47018865130, 6/6 PASS; new candidate includes optional recommendation, numerical sensitivity and fill envelope sanity. See docs/P2_REFERENCE_LIBRARY_RU.md. P2 still OPEN; physical acceptance and CAD pack pending.

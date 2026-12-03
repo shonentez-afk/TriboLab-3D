@@ -196,3 +196,23 @@ const requests=sweepRequests(sweepBase,axes[0],100,200);assert.equal(requests.le
 assert.throws(()=>sweepRequests(sweepBase,axes[0],100,7000));assert.throws(()=>sweepRequests(sweepBase,axes[0],200,100));
 assert.equal(bearingEnvelope(25,52,15),Math.PI*15*(52**2-25**2)/4000);assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},200),bearingEnvelope(25,52,15));assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},10),null);assert.equal(impossibleBearingFill({bore_mm:null,outer_mm:52,width_mm:15},200),null);
 console.log('Recommendation triage, single-axis immutable requests and envelope sanity PASS');
+
+// User-material choice preserves unknowns and explicit provenance; saved context is not approval.
+const qcatBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/quick_catalog_model.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const qc=await import('data:text/javascript;base64,'+Buffer.from(qcatBundle.outputFiles[0].text).toString('base64'));
+const sampleGrease={...qc.blankGrease(),name:'QA',reference:'TDS',nlgi:'2',base_oil:'Синтетическое PAO',density:null};
+assert.equal(qc.greaseIssue(sampleGrease),null);assert.deepEqual(qc.greaseInputs(sampleGrease),{density:null,base_oil:'Синтетическое'});
+const updated=qc.effectiveGrease(sampleGrease,{density:.92,base_oil:'Синтетическое'});
+assert.equal(updated.density,.92);assert.equal(updated.base_oil,'Синтетическое PAO');assert.match(updated.reference,/изменена вручную/);assert.equal(sampleGrease.density,null);
+assert.equal(qc.effectiveGrease(sampleGrease,{density:null,base_oil:'Синтетическое'}).reference,'TDS');
+assert.notEqual(qc.greaseIssue({...sampleGrease,penetration:200}),null);
+assert.notEqual(qc.greaseIssue({...sampleGrease,t_min:100,t_max:0}),null);
+assert.notEqual(qc.greaseIssue({...sampleGrease,reference:''}),null);
+assert.equal(qc.oilCategory('Литиевая'),null);
+const refBearing={designation:'QA',family:'tapered',bore_mm:25,outer_mm:52,width_mm:16};
+const bound=qc.userBoundBearing({designation:'QA-H',bearing_ref:refBearing,reference:'QA'});
+assert.equal(bound.width_kind,'T');assert.equal(bound.dimensions_mm.width_mm,16);assert.equal(bound.construction,undefined);
+assert.equal(qc.userBoundBearing({designation:'QA-H',bearing_ref:{...refBearing,outer_mm:20},reference:'QA'}),null);
+const ownRows=qc.userReferenceRows({revisions:[{id:'one',kind:'bearing',created:'2026-12-03',data:{...refBearing,width_kind:'T',construction:'unknown',reference:'QA'}}]});
+assert.equal(ownRows[0].id,'user:one');assert.equal(ownRows[0].source_level,'user_revision');
+console.log('Quick material unknown/override and user catalogue binding PASS');

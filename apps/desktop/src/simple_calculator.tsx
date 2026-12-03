@@ -13,7 +13,12 @@ import {MethodPicker} from './method_picker';
 import type {FitContext} from './quick_recommendation';
 import {Sensitivity} from './sensitivity';
 import type {GuideSpec} from './method_guide';
-import type {AssemblyFamily,QuickTransferContext} from './types';
+import type {Assembly,AssemblyFamily,Bearing,Grease,QuickTransferContext,SaveQuickReference} from './types';
+import {QuickMaterial} from './quick_material';
+import {QuickSaveReference} from './quick_save_reference';
+import {effectiveGrease,greaseInputs,userBoundBearing} from './quick_catalog_model';
+import {bearingReference} from './node_context';
+import {emptyAssembly} from './assembly';
 
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
@@ -64,9 +69,10 @@ function Trace({result}:{result:QuickResult}){
  if(!result.trace.length)return <p>Дополнительных численных шагов нет.</p>;
  return <div className="simple-trace">{result.trace.map((step,i)=><dl key={i}>{Object.entries(step).map(([k,v])=><div key={k}><dt>{traceLabels[k]??k}</dt><dd>{typeof v==='number'?fmt(v):typeof v==='string'?v:Array.isArray(v)?v.map(q=>typeof q==='number'?fmt(q):String(q)).join(' · '):JSON.stringify(v)}</dd></div>)}</dl>)}</div>
 }
-export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTransfer,onLab}:{methods:Method[];active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft:boolean;onTransfer:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab:()=>void}){
+export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTransfer,onLab,onSaveReference}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft:boolean;onTransfer:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab:()=>void}){
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
+ const [greaseProfile,setGreaseProfile]=useState<Grease|null>(null);
  const [results,setResults]=useState<Record<string,QuickResult>>({}),[marked,setMarked]=useState<string[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transferAsk,setTransferAsk]=useState(false);
  const [objectFilter,setObjectFilter]=useState(''),[selectedBearing,setSelectedBearing]=useState<ReferenceRow|null>(null),[origins,setOrigins]=useState<Record<string,Record<string,string>>>({});
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
@@ -84,6 +90,13 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const fields=spec?visibleShared(spec,shared):[];
  const input=Object.fromEntries(fields.map(f=>[f.key,shared[f.key]??null]));
  const mainFields=fields.filter(f=>!f.optional),optionalFields=fields.filter(f=>f.optional);
+ const material=effectiveGrease(greaseProfile,shared);
+ function applyGrease(g:Grease|null){
+  if(busy)return;setGreaseProfile(g);setShared(old=>({...old,...greaseInputs(g)}));setResults({});setError('');setTransferAsk(false);
+  const stale=new Set(['f10','gpf','l10','life','base_interval','fb','f_temp','f_load']);
+  setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale.has(k)))])));
+  setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale.has(k)))])));
+ }
  function invalidate(key:string){
   setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!byId.get(mid)?.shared.some(f=>f.key===key))));
  }
@@ -103,9 +116,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  }
  function changeLocal(key:string,value:Param){if(Object.is(local[id]?.[key]??null,value))return;setLocal(old=>({...old,[id]:{...old[id],[key]:value}}));setOrigins(old=>{const v={...old[id]};delete v[key];return {...old,[id]:v}});setResults(old=>{const next={...old};delete next[id];return next});setError('');setTransferAsk(false)}
  function applyBearing(row:ReferenceRow){
-  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(null);setFitConditions({construction:row.construction==='open'||row.construction==='sealed'||row.construction==='shielded'?row.construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:row.metal_cage===true?'yes':row.metal_cage===false?'no':'unknown'});
+  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(row.width_kind==='T'||row.width_kind==='H'?row.dimensions_mm.width_mm??null:null);setFitConditions({construction:row.construction==='open'||row.construction==='sealed'||row.construction==='shielded'?row.construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:row.metal_cage===true?'yes':row.metal_cage===false?'no':'unknown'});
   const keys=['bore_mm','outer_mm','width_mm','family'];
-  setShared(old=>{const n={...old};for(const k of keys)delete n[k];for(const k of keys)n[k]=k==='family'?row.family:row.dimensions_mm[k]??null;return n});
+  setShared(old=>{const n={...old};for(const k of keys)delete n[k];for(const k of keys)n[k]=k==='family'?row.family:k==='width_mm'&&row.width_kind!=='B'?null:row.dimensions_mm[k]??null;return n});
   const additions:Record<string,Values>={};
   for(const s of specs.filter(s=>s.enabled)){
    const v:Values={};
@@ -123,7 +136,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));setResults({});setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
  }
  function chooseNode(value:QuickNodeKind){if(value===node)return;clearHousing();setNode(value);setHousing(value==='insert'?'pillow':value==='split'?'split':'unknown');setError('');setTransferAsk(false)}
- function applyObject(row:ReferenceRow){if(busy)return;clearHousing();setSelectedHousing(row);setHousingName('');if(row.family==='multi_bearing'){setNode('multi');setHousing('unknown')}else if(row.kind==='unit'||row.kind==='insert'){clearAssistedBearing();setManualName('');setAxialWidth(null);setShared(old=>({...old,bore_mm:null,outer_mm:null,width_mm:null,family:null}));setNode('insert');const k=row.housing_style??'';setHousing(/FL/.test(k)?'flange2':/F/.test(k)?'flange4':/T/.test(k)?'take_up':k?'pillow':'unknown')}else{setNode(row.family==='split'?'split':'custom');setHousing(row.family==='split'?'split':'unknown')}setTransferAsk(false)}
+ function applyObject(row:ReferenceRow){if(busy)return;clearHousing();setSelectedHousing(row);setHousingName('');if(row.user_assembly){const a=row.user_assembly;const ref=userBoundBearing(a);if(ref)applyBearing(ref);else{clearAssistedBearing();setManualName('');setAxialWidth(null);setShared(old=>({...old,bore_mm:null,outer_mm:null,width_mm:null,family:null}))}setHousing(a.family);setNode(a.family==='split'?'split':['pillow','flange2','flange4','take_up'].includes(a.family)?'insert':a.family==='machine'?'machine':'custom');setError('');setTransferAsk(false);return;}if(row.family==='multi_bearing'){setNode('multi');setHousing('unknown')}else if(row.kind==='unit'||row.kind==='insert'){clearAssistedBearing();setManualName('');setAxialWidth(null);setShared(old=>({...old,bore_mm:null,outer_mm:null,width_mm:null,family:null}));setNode('insert');const k=row.housing_style??'';setHousing(/FL/.test(k)?'flange2':/F/.test(k)?'flange4':/T/.test(k)?'take_up':k?'pillow':'unknown')}else{setNode(row.family==='split'?'split':'custom');setHousing(row.family==='split'?'split':'unknown')}setTransferAsk(false)}
  function applyQuantity(row:ReferenceRow,q:ReferenceQuantity){
   if(busy)return;const mid=q.operation==='initial'?'Q-OEM-INITIAL':'Q-OEM-RELUBE';
   if(!byId.get(mid)?.enabled||q.unit!=='g')return;
@@ -142,21 +155,24 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   }catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
  }
  function transfer(){if(!method||!spec)return;setTransferAsk(false);const source=origins[id]?.value;
-  const context:QuickTransferContext={};
+  const context:QuickTransferContext={};if(material)context.grease=material;
   // Keep the explicit chosen/identified node, not fabricated defaults.
   if(selectedBearing||manualName.trim()){
    const row=selectedBearing;
    const num=(k:string)=>typeof shared[k]==='number'?shared[k] as number:null;
    const family=typeof shared.family==='string'?shared.family:'';
-   context.bearing={designation:(row?.designation??manualName).slice(0,100),family,bore_mm:num('bore_mm'),outer_mm:num('outer_mm'),width_mm:family==='tapered'||family==='thrust'?axialWidth:num('width_mm'),width_kind:family==='tapered'?'T':family==='thrust'?'H':'B',reference:row?row.source_url+' · '+row.source_locator+'; точное исполнение и условия проверить.':'Ручной ввод; точное исполнение и источник проверить.'};
+   context.bearing={designation:(row?.designation??manualName).slice(0,100),family,bore_mm:num('bore_mm'),outer_mm:num('outer_mm'),width_mm:family==='tapered'||family==='thrust'?axialWidth:num('width_mm'),width_kind:family==='tapered'?'T':family==='thrust'?'H':'B',reference:row?[row.source_url,row.source_locator,'точное исполнение и условия проверить.'].filter(Boolean).join(' · ').slice(0,1000):'Ручной ввод; точное исполнение и источник проверить.'};
   }
-  if(node!=='bare'&&(selectedHousing||housingName.trim()))context.assembly={family:node==='multi'||node==='machine'?'unknown':housing,designation:(selectedHousing?.designation??housingName).slice(0,100),reference:selectedHousing?selectedHousing.source_url+' · '+selectedHousing.source_locator+'; посадка и маршрут не подтверждены.':'Ручной ввод; геометрия и монтаж не подтверждены.',origin:'unknown'};
+  if(node!=='bare'&&(selectedHousing||housingName.trim()))context.assembly={family:node==='multi'||node==='machine'?'unknown':housing,designation:(selectedHousing?.designation??housingName).slice(0,100),reference:selectedHousing?[selectedHousing.source_url,selectedHousing.source_locator,'посадка и маршрут не подтверждены.'].filter(Boolean).join(' · ').slice(0,1000):'Ручной ввод; геометрия и монтаж не подтверждены.',origin:'unknown'};
   onTransfer(method,input,source?{...params,equipment:source,reading_ref:source}:params,context)
  }
  const bearingVolumeKey=Object.entries(spec?.scope_info?.volume_inputs??{}).find(([,v])=>v==='bearing')?.[0];
  const housingVolumeKey=Object.entries(spec?.scope_info?.volume_inputs??{}).find(([,v])=>v==='housing')?.[0];
  const separateWidth=shared.family==='tapered'||shared.family==='thrust';
  const previewValues=separateWidth?{...shared,width_mm:axialWidth}:shared;
+ const dimension=(k:string)=>typeof shared[k]==='number'?shared[k] as number:null;
+ const ownBearing:Bearing={designation:(selectedBearing?.designation??manualName).trim(),family:typeof shared.family==='string'?shared.family:'',bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?axialWidth:dimension('width_mm'),width_kind:shared.family==='tapered'?'T':shared.family==='thrust'?'H':'B',construction:'unknown',serviceable:null,side:null,ring:null,metal_cage:null,housing_applicable:null,single_row_deep_groove:null,reference:''};
+ const ownAssembly:Assembly|null=node==='bare'||node==='multi'||node==='machine'?null:{...emptyAssembly(),family:housing,designation:(selectedHousing?.designation??housingName).trim(),bearing_ref:bearingReference(ownBearing),origin:'unknown'};
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
@@ -172,7 +188,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   {['bore_mm','outer_mm','width_mm'].map((k,i)=><LocaleNumber key={k} label={i===2&&separateWidth?'3D: полная ширина '+(shared.family==='tapered'?'T':'H')+', мм':['3D: d, мм','3D: D, мм','3D: ширина, мм'][i]} value={i===2&&separateWidth?axialWidth:typeof shared[k]==='number'?shared[k] as number:null} min={.000001} onChange={v=>{if(i===2&&separateWidth){clearAssistedBearing();setAxialWidth(v)}else changeShared(k,v)}}/>)}
   <LocaleNumber label="3D: обороты, об/мин" value={typeof shared.rpm==='number'?shared.rpm:null} min={0} onChange={v=>changeShared('rpm',v)}/>
   {node!=='bare'&&<><label className="field"><span>Обозначение корпуса</span><input aria-label="Обозначение корпуса для 3D" value={selectedHousing?.designation??housingName} onChange={e=>{clearHousing();setHousingName(e.target.value)}}/></label><label className="field"><span>Типовая форма корпуса</span><select aria-label="Типовая форма корпуса" value={housing} onChange={e=>{clearHousing();setHousing(e.target.value as AssemblyFamily)}}>{Object.entries({unknown:'Не задана',split:'Разъёмный',pillow:'Стоечный',flange2:'Фланец 2 болта',flange4:'Фланец 4 болта',take_up:'Натяжной'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></>}
-  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Внутренняя геометрия G1 условна. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></details></fieldset>
+  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Внутренняя геометрия G1 условна. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></details>
+ <QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/>
+ <QuickSaveReference bearing={ownBearing} assembly={ownAssembly} onSave={onSaveReference} disabled={busy||!connected}/></fieldset>
  </section>
  <div className="quick-workbench"><section className="panel simple-method">
   <div className="simple-selector"><label className="field"><span>Методика</span><select aria-label="Методика калькулятора" value={method?.id??''} disabled={!connected||busy||!cards.length} onChange={e=>choose(e.target.value)}>{!cards.length&&<option value="">Загрузка методик…</option>}{groups.map(g=><optgroup key={g} label={kind[g]??g}>{candidates.filter(m=>m.kind===g).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label><label className="field"><span>Найти по названию</span><input aria-label="Поиск в калькуляторе" value={search} disabled={busy} placeholder="SKF, NKE, периодичность…" onChange={e=>setSearch(e.target.value)}/></label></div>
