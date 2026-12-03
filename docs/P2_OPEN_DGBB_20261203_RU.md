@@ -10,3 +10,7 @@
 - CI: exact source integrity + actual application parser 116/116 mandatory; общий E2E для браузеров и установленного WebView2: 6 требуемых обозначений, 24 смены моделей/видов, подтверждение чисел до/после видов, отрицательные случаи, инъекции missing/corrupt, корпус. Отдельно проверяется физическая машина с Radeon 780M без сети. CI не является физической приёмкой.
 
 Статус до завершения CI и физической проверки: P2 OPEN.
+
+## Повторная нативная приёмка
+
+На `6d128b41839dcee3384fed5d7f02b5a4db542aad` [Actions 47036078979](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47036078979) 5/6 jobs PASS, Windows/Ubuntu browser E2E PASS, native pytest 1337 PASS. Native job failed before launching EXE: subprocess.TimeoutExpired in processes(exe), full Get-CimInstance Win32_Process pipeline exceeded 30 seconds. Not a demonstrated calculation or CAD defect. Replaced that particular inventory call with local Win32 Toolhelp snapshot + QueryFullProcessImageNameW, checking exact installed-directory prefix, name, PID and parent. Unexpected enumeration/access errors remain fatal; no change to gate timeouts, worker exit-code checks, WebDriver/CDP or user WM_CLOSE. Added actual Windows process lifecycle regression tests (Windows only). Other evidence collection remains unchanged. New native result and installer must be verified before closing P2; physical offline Radeon 780M remains untested.

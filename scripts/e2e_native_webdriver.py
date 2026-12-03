@@ -23,18 +23,14 @@ from selenium.webdriver.edge.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from playwright.sync_api import sync_playwright,expect
+from native_process_inventory import installed_processes
 from e2e_workspace import scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,verify_quick_restart
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
 
 def processes(exe):
-    script=r"""[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object {$_.Name -in @('tribolab3d.exe','tribolab-engine.exe')} | Select-Object ProcessId,ParentProcessId,ExecutablePath,Name | ConvertTo-Json -Compress"""
-    p=subprocess.run(['powershell','-NoProfile','-Command',script],capture_output=True,encoding='utf-8',timeout=30,check=True)
-    data=json.loads(p.stdout or 'null')
-    entries=data if isinstance(data,list) else [data] if data else []
-    prefix=str(exe.parent.resolve()).casefold()+os.sep
-    return [x for x in entries if (x.get('ExecutablePath') or '').casefold().startswith(prefix)]
+    return installed_processes(exe.parent,('tribolab3d.exe','tribolab-engine.exe'))
 
 def windows_for(pid):
     from ctypes import wintypes
