@@ -4,13 +4,15 @@ from tribolab.multicalc import Grease
 def test_gadus_coverage_and_no_invented_values():
     rows=shell_gadus_greases()
     meta=shell_gadus_metadata()
-    assert len(rows)==106==len(meta)
+    assert len(rows)==45==len(meta)
     assert len({r['name'] for r in rows})==len(rows)
     by_name={r['name']:r for r in rows}
     for r in rows:
         Grease.model_validate(r)
         m=meta[r['name']]
         assert m['sources'] and m['evidence_note'] and r['reference']
+        assert m['category']=='bearing'
+        assert m['level']!='secondary_name'
         assert r['penetration'] is None
         if m['level'] in ('name_only','secondary_name'):
             assert r['density'] is None and r['nu40'] is None and r['nu100'] is None
@@ -24,7 +26,11 @@ def test_gadus_coverage_and_no_invented_values():
     assert by_name['Shell Gadus S2 V220AC 2']['penetration_min'] is None
     assert by_name['Shell Gadus S3 V220C 2']['density']==1
     assert by_name['Shell Gadus S5 V100 2']['density']==.9
-    assert by_name['Shell Gadus S4 OG Multi-Season']['nlgi'] is None
-    assert meta['Shell Gadus S4 OG Multi-Season']['category']=='open_gear'
-    assert 'OGMS' in meta['Shell Gadus S4 OG Multi-Season']['aliases']
-    assert meta['Shell Gadus S5 V460KP 1.5']['level']=='secondary_name'
+    for name in ('S4 OG Multi-Season','S3 Wirerope T','S3 High Speed Coupling Grease','Fifth Wheel Grease','S2 A320 2','S5 V142W 00','Rail S3 EU','Rail S4 WFB 000'):
+        assert 'Shell Gadus '+name not in by_name
+    assert meta['Shell Gadus S5 V460KP 1.5']['level']=='manufacturer_family'
+    assert by_name['Shell Gadus S5 V42P 2.5']['nlgi'] is None
+    assert by_name['Shell Gadus S5 V460C 00']['t_max']==80
+    assert by_name['Shell Gadus S5 U150X 1.5']['base_oil']=='PFPE (перфторполиэфир)'
+    assert by_name['Shell Gadus Rail S2 Traction Motor Bearing Grease']['nlgi']=='3'
+    assert 'Shell Gadus S3 V460DM 2' in by_name

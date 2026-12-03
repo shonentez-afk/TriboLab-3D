@@ -1,3 +1,7 @@
+# P2 — bearing-only Shell Gadus
+
+User narrowed scope to rolling bearing greases. 45 Gadus records, 63 built-in grease records total. Removed non-bearing-only and unconfirmed regional entries; retained verified special bearing applications. Previous catalogue and user revisions preserved. Fixed HTML case-insensitive test attribute collision. CI pending. P2 OPEN.
+
 # P2 — Shell Gadus public reference catalogue
 
 106 Shell Gadus entries, S1–S5/Rail/special, exact variants and explicit evidence levels; 18 prior grease rows unchanged. Includes repairs for previous E2E locator / controlled input race. P2 remains OPEN, CI pending, P3 not started.
