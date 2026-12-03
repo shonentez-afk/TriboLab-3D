@@ -1,3 +1,7 @@
+# P2 — Shell Gadus public reference catalogue
+
+106 Shell Gadus entries, S1–S5/Rail/special, exact variants and explicit evidence levels; 18 prior grease rows unchanged. Includes repairs for previous E2E locator / controlled input race. P2 remains OPEN, CI pending, P3 not started.
+
 # P2 — quick material catalogue expanded
 
 8b66232 last accepted baseline. 543c181 E2E ambiguous locator fixed 687d032. bfda80e adds quick material and own revisions; this candidate adds 12 source-specific material records (18 total), retains GREASES and prior reports unchanged. CI pending. P2 OPEN, P3 not started.

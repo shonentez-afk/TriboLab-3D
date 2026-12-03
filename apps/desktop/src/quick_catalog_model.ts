@@ -1,4 +1,4 @@
-import type {Bearing,Grease,Param,Assembly,Catalog,ReferenceRow} from './types';
+import type {Bearing,Grease,Param,Assembly,Catalog,ReferenceRow,ShellGadusMeta} from './types';
 import {bearingReference} from './node_context';
 export const blankGrease=():Grease=>({name:'',nlgi:null,penetration:null,penetration_min:null,penetration_max:null,penetration_standard:'',density:null,base_oil:'',thickener:'',nu40:null,nu100:null,t_min:null,t_max:null,reference:''});
 export function oilCategory(oil:string):'Минеральное'|'Синтетическое'|null{
@@ -36,8 +36,8 @@ export function greaseIssue(g:Grease):string|null{
  }
  return null;
 }
-export function materialRows(catalog:Catalog|null|undefined){
- return [...(catalog?.grease??[]).map((g,i)=>({id:'builtin:'+i,profile:g,label:'Встроенная карточка'})),...(catalog?.revisions??[]).filter(r=>r.kind==='grease').map(r=>({id:r.id,profile:r.data as Grease,label:'Моя ревизия · '+r.created.slice(0,10)}))];
+export function materialRows(catalog:Catalog|null|undefined):{id:string;profile:Grease;label:string;meta?:ShellGadusMeta}[]{
+ return [...(catalog?.grease??[]).map((g,i)=>({id:'builtin:'+i,profile:g,label:'Встроенная карточка',meta:catalog?.shell_gadus_meta?.[g.name]})),...(catalog?.revisions??[]).filter(r=>r.kind==='grease').map(r=>({id:r.id,profile:r.data as Grease,label:'Моя ревизия · '+r.created.slice(0,10)}))];
 }
 export function userReferenceRows(catalog:Catalog|null|undefined):ReferenceRow[]{
  const out:ReferenceRow[]=[];

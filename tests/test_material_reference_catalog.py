@@ -26,7 +26,9 @@ def test_material_catalog_does_not_change_frozen_rows_or_user_schema(tmp_path):
     lib=store.catalog()
     assert len(GREASES)==6
     assert lib['grease'][:6]==GREASES
-    assert lib['grease'][6:]==additional_greases()
-    assert len(lib['grease'])==18
+    assert lib['grease'][6:18]==additional_greases()
+    from tribolab.shell_gadus_catalog import shell_gadus_greases,shell_gadus_metadata
+    assert lib['grease'][18:]==shell_gadus_greases()
+    assert lib['shell_gadus_meta']==shell_gadus_metadata()
     assert len(canonical(lib))<MAX_LINE
     assert store.export_catalog()=={'schema_version':1,'items':[]}
