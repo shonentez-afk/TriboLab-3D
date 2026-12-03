@@ -25,7 +25,10 @@ type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<s
 type QuickSpec=GuideSpec;
 type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
-type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[]};
+type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
+const unknownFit:QuickFit={construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'};
+function fitFromBearing(row:ReferenceRow|null):QuickFit{return {...unknownFit,construction:row?.construction==='open'||row?.construction==='sealed'||row?.construction==='shielded'?row.construction:'unknown',metalCage:row?.metal_cage===true?'yes':row?.metal_cage===false?'no':'unknown'}}
+type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null};
 const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
 const units:Record<string,string>={g:'г',h:'ч',cm3:'см³','g/cm3':'г/см³','cm3/h':'см³/ч','g/h':'г/ч',rpm:'об/мин',mm:'мм',kg:'кг','degC':'°C','1':''};
 const unit=(s?:string)=>s?(units[s]??s):'';
@@ -71,6 +74,15 @@ function Trace({result}:{result:QuickResult}){
  if(!result.trace.length)return <p>Дополнительных численных шагов нет.</p>;
  return <div className="simple-trace">{result.trace.map((step,i)=><dl key={i}>{Object.entries(step).map(([k,v])=><div key={k}><dt>{traceLabels[k]??k}</dt><dd>{typeof v==='number'?fmt(v):typeof v==='string'?v:Array.isArray(v)?v.map(q=>typeof q==='number'?fmt(q):String(q)).join(' · '):JSON.stringify(v)}</dd></div>)}</dl>)}</div>
 }
+function ActualInputs({result:r,spec:s}:{result:QuickResult;spec:QuickSpec}){
+ const rows=[...s.shared.map(f=>({f,value:r.input.shared[f.key]})),...s.local.map(f=>({f,value:r.input.params[f.key]}))].filter(({value})=>value!=null);
+ return <details className="simple-source" data-testid="simple-actual-inputs" open><summary>Подстановка исходных данных и ход расчёта</summary>
+ <p><b>Формула:</b> {r.formula}</p>
+ {rows.length>0&&<div className="tablewrap"><table><thead><tr><th>Величина</th><th>Подставлено</th></tr></thead><tbody>{rows.map(({f,value},i)=><tr key={f.key+':'+i}><td>{f.label}</td><td>{typeof value==='number'?fmt(value)+(unit(f.unit)?' '+unit(f.unit):''):typeof value==='string'?f.option_labels?.[value]??(s.nke_rows[value]?nkeLabel(value):choices[value]??value):String(value)}</td></tr>)}</tbody></table></div>}
+ {r.trace.length>0&&<><h4>Численные шаги ядра</h4><Trace result={r}/></>}
+ <p className="muted">Использованы значения именно этого результата, не текущие поля другой методики. Численные шаги переданы расчётным ядром; если отдельный шаг не возвращён, он не реконструируется предположением.</p>
+ </details>
+}
 export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTransfer,onLab,onSaveReference}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft:boolean;onTransfer:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab:()=>void}){
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
@@ -79,16 +91,16 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const [objectFilter,setObjectFilter]=useState(''),[selectedBearing,setSelectedBearing]=useState<ReferenceRow|null>(null),[origins,setOrigins]=useState<Record<string,Record<string,string>>>({});
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
- const [fitConditions,setFitConditions]=useState<Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>>({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
+ const [fitConditions,setFitConditions]=useState<QuickFit>(unknownFit);
  const resultRef=useRef<HTMLElement>(null);
- const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked]);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);setLocal(d.local);setOrigins(d.origins);
   setGreaseProfile(d.greaseProfile);setSelectedBearing(d.selectedBearing);setSelectedHousing(d.selectedHousing);
   setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
   setResults({});setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
-  setFitConditions({construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'});
+  setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));
  }
  useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
  useEffect(()=>{if(!connected)return;let live=true;void rpc<QuickSpec[]>('method.quick.specs').then(s=>{if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e))});return()=>{live=false}},[connected]);
@@ -128,7 +140,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  }
  function changeLocal(key:string,value:Param){if(Object.is(local[id]?.[key]??null,value))return;setLocal(old=>({...old,[id]:{...old[id],[key]:value}}));setOrigins(old=>{const v={...old[id]};delete v[key];return {...old,[id]:v}});setResults(old=>{const next={...old};delete next[id];return next});setError('');setTransferAsk(false)}
  function applyBearing(row:ReferenceRow){
-  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(row.width_kind==='T'||row.width_kind==='H'?row.dimensions_mm.width_mm??null:null);setFitConditions({construction:row.construction==='open'||row.construction==='sealed'||row.construction==='shielded'?row.construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:row.metal_cage===true?'yes':row.metal_cage===false?'no':'unknown'});
+  if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(row.width_kind==='T'||row.width_kind==='H'?row.dimensions_mm.width_mm??null:null);setFitConditions(fitFromBearing(row));
   const keys=['bore_mm','outer_mm','width_mm','family'];
   setShared(old=>{const n={...old};for(const k of keys)delete n[k];for(const k of keys)n[k]=k==='family'?row.family:k==='width_mm'&&row.width_kind!=='B'?null:row.dimensions_mm[k]??null;return n});
   const additions:Record<string,Values>={};
@@ -231,7 +243,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
    {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<ActualInputs result={result} spec={spec}/><p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     <label className="confirm"><input type="checkbox" aria-label="Добавить результат в сравнение" checked={marked.includes(id)} onChange={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}/>Добавить в сравнение</label>
     {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
     {result.planning&&<details><summary>Дополнительные результаты</summary><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></details>}
@@ -243,7 +255,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
   </>}
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section><section className="panel quick-visual"><QuickScene active={active} values={previewValues} node={node} housing={housing} method={method} result={result}/></section></div>
- {marked.length>0&&<section className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>}
+ {marked.length>0&&<section className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>}
  <section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Перенесите введённые значения в паспорт или откройте отдельную 3D-лабораторию. Существующие черновики — в разделе «Проекты».</p></div><div className="actions"><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>
  {transferAsk&&<div className="notice"><p>Заменить текущий рабочий черновик введёнными данными? Сохранённые паспорта и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button> <button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}
  </section>

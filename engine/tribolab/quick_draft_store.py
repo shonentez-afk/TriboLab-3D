@@ -55,6 +55,12 @@ class ReferenceSnapshot(StrictModel):
     quantities:list[QuantitySnapshot]|None=Field(default=None,max_length=128)
     user_assembly:DraftAssembly|None=None
 
+class QuickFitConditions(StrictModel):
+    construction:Literal['unknown','open','sealed','shielded']
+    serviceable:Literal['unknown','yes','no']
+    route:Literal['unknown','side','ring','other']
+    metalCage:Literal['unknown','yes','no']
+
 class QuickDraft(StrictModel):
     version:Literal[1]
     id:MethodId
@@ -70,6 +76,8 @@ class QuickDraft(StrictModel):
     housingName:Text
     axialWidth:float|None
     marked:list[MethodId]=Field(max_length=100)
+    # Optional for backwards-compatible recovery of existing quick draft digests.
+    fitConditions:QuickFitConditions|None=None
 
     @model_validator(mode='after')
     def known_keys(self):

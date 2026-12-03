@@ -39,3 +39,18 @@ def test_corrupt_quick_store_never_overwritten(tmp_path):
     with pytest.raises(ValueError):s.dispatch('quick.draft.recovery.get',{})
     with pytest.raises(ValueError):s.dispatch('quick.draft.recovery.put',{'expected_sha256':row['sha256'],'draft':d})
     assert DraftStore(tmp_path/'other.sqlite').recovery()=={'entry':None}
+
+def test_fit_context_roundtrip_old_digest_and_invalid(tmp_path):
+    old=sample()
+    packed=pack_quick(QuickDraft.model_validate(old))
+    assert packed['draft']==old
+    store=QuickDraftStore(tmp_path/'quick.sqlite')
+    saved=store.dispatch('quick.draft.recovery.put',{'expected_sha256':None,'draft':old})
+    assert saved['sha256']==packed['sha256']
+    new=deepcopy(old)
+    new['fitConditions']={'construction':'open','serviceable':'unknown','route':'side','metalCage':'unknown'}
+    edited=store.dispatch('quick.draft.recovery.put',{'expected_sha256':saved['sha256'],'draft':new})
+    assert QuickDraftStore(store.path).dispatch('quick.draft.recovery.get',{})['entry']==edited
+    assert edited['draft']['fitConditions']==new['fitConditions']
+    new['fitConditions']['construction']='assumed_open'
+    with pytest.raises(ValueError):pack_quick(QuickDraft.model_validate(new))
