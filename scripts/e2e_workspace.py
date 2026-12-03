@@ -226,6 +226,11 @@ def simple_calculator_acceptance(page,output):
     refs.get_by_test_id('apply-reference-bearing').click()
     expect(q.locator('[data-simple-input="outer_mm"] input')).to_have_value('180')
     expect(q.locator('[data-simple-input="width_mm"] input')).to_have_value('46')
+    v=q.get_by_test_id('quick-scene')
+    expect(v).to_have_attribute('data-ready','true')
+    expect(v).to_have_attribute('data-family','spherical')
+    expect(v.locator('canvas')).to_be_visible(timeout=30000)
+    expect(v).to_have_attribute('data-bearing-fill','')
     q.get_by_test_id('simple-bearing-reference').locator('summary').click()
     calc('41,4 г')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
@@ -271,6 +276,7 @@ def simple_calculator_acceptance(page,output):
     helper.locator('summary').click()
     enter('density','0,9');enter('capacity',200,True);enter('fraction',30,True)
     calc('54 г')
+    expect(v).to_have_attribute('data-bearing-fill','30')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,9 × 200 × 0,3 = 54 г')
     page.screenshot(path=str(output/'simple-fill.png'))
     select.select_option('T-NKE-LIFE')
@@ -294,6 +300,8 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('reference-applied')).to_contain_text('20% корпуса')
     q.get_by_test_id('simple-housing-reference').locator('summary').click()
     calc('80 г')
+    expect(v).to_have_attribute('data-housing-fill','')
+    expect(v).to_have_attribute('data-bearing-fill','')
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
     select.select_option('Q-SKF-RING')

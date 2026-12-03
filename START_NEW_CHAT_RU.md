@@ -1,3 +1,7 @@
+# P2 — unified calculator / embedded G1 candidate
+
+Prior 365a0b8: 6/6 PASS (47010335184). New candidate: object above formula, optional manual input, integrated parameter-based G1 preview; see docs/P2_REFERENCE_LIBRARY_RU.md. New CAD pack pending; do not infer free volume. P2 remains OPEN; P3 not started.
+
 # P2 reference library candidate
 
 R2 6/6 PASS. New reference backend and method scopes: see docs/P2_REFERENCE_LIBRARY_RU.md. No acceptance of new candidate yet.

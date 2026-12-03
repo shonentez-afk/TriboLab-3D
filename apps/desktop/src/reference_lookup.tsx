@@ -13,7 +13,7 @@ export function canApplyQuantity(r:ReferenceRow,q:ReferenceQuantity){return r.so
 export function referenceRows(catalog:Catalog|null|undefined):ReferenceRow[]{
  return [...(catalog?.bearing_sizes?.items??[]).map((b):ReferenceRow=>({id:'nominal:'+b.designation,kind:'bearing',manufacturer:'Стандартный размер',designation:b.designation,family:b.family,width_kind:b.width_kind,dimensions_mm:Object.fromEntries(Object.entries({bore_mm:b.bore_mm,outer_mm:b.outer_mm,width_mm:b.width_mm}).filter((e):e is [string,number]=>typeof e[1]==='number')),source_url:b.source_url,source_locator:'MyBearings CC BY 4.0; '+catalog?.bearing_sizes?.source.version,source_level:'nominal',note:'Только номинальные размеры. Масса и исполнение не подтверждены.'})),...(catalog?.reference_library?.records??[])];
 }
-export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity}:{catalog:Catalog|null|undefined;mode?:'all'|'bearing'|'housing';onBearing?:(r:ReferenceRow)=>void;onQuantity?:(r:ReferenceRow,q:ReferenceQuantity)=>void}){
+export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObject}:{catalog:Catalog|null|undefined;mode?:'all'|'bearing'|'housing';onBearing?:(r:ReferenceRow)=>void;onQuantity?:(r:ReferenceRow,q:ReferenceQuantity)=>void;onObject?:(r:ReferenceRow)=>void}){
  const [query,setQuery]=useState(''),[selected,setSelected]=useState<string|null>(null),[limit,setLimit]=useState(12);
  const all=useMemo(()=>referenceRows(catalog),[catalog]);
  const rows=all.filter(r=>mode==='all'||(mode==='bearing'?r.kind!=='housing':r.kind!=='bearing'));
@@ -34,6 +34,7 @@ export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity}:{catal
  <p className="muted">{chosen.note}</p><small className="reference-source">{chosen.source_locator} · {chosen.source_url}</small>
  {onBearing&&canApplyBearing(chosen)&&<button type="button" className="primary" data-testid="apply-reference-bearing" onClick={()=>onBearing(chosen)}>Использовать данные подшипника</button>}
  {onBearing&&!canApplyBearing(chosen)&&<p className="muted">Автоподстановка не предусмотрена: требуется сверить исполнение и смысл ширины.</p>}
+ {onObject&&chosen.kind!=='bearing'&&<button type="button" data-testid="apply-reference-object" onClick={()=>onObject(chosen)}>Выбрать корпус / узел (как справку)</button>}
  {chosen.kind!=='bearing'&&<p className="muted">Количество смазки и свободная полость — разные величины.</p>}
  </div>}
  </section>

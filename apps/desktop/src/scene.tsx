@@ -2,10 +2,11 @@ import {useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import type {StandInput,Assembly,PortRoute} from './types';
 import {buildHousing} from './housing_mesh';
+import {buildParametricBearing} from './quick_geometry';
 import {readRenderer,summarizeIntervals} from './render_diagnostics';
 import type {RenderDiagnostics} from './render_diagnostics';
 export type CameraState={yaw:number;pitch:number;zoom:number};
-type Props={input:StandInput;fill:number|null;cut:boolean;outer:boolean;playing:boolean;camera:CameraState;onCamera:(s:CameraState)=>void;label:string;assembly?:Assembly;route?:PortRoute|'unknown';family?:string;automatic?:boolean;sealed?:boolean;zoneFills?:Record<string,number>;diagnosticDownload?:(name:string,data:string,mime:string)=>void};
+type Props={input:Pick<StandInput,'bore_mm'|'outer_mm'|'width_mm'|'rpm'>;parametric?:boolean;showCage?:boolean;fill:number|null;cut:boolean;outer:boolean;playing:boolean;camera:CameraState;onCamera:(s:CameraState)=>void;label:string;assembly?:Assembly;route?:PortRoute|'unknown';family?:string;automatic?:boolean;sealed?:boolean;zoneFills?:Record<string,number>;diagnosticDownload?:(name:string,data:string,mime:string)=>void};
 function annulus(r1:number,r2:number,width:number,angle:number,start:number){
   const shape=new THREE.Shape();shape.absarc(0,0,r2,start,start+angle,false);shape.lineTo(r1*Math.cos(start+angle),r1*Math.sin(start+angle));shape.absarc(0,0,r1,start+angle,start,true);shape.closePath();
   const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,curveSegments:56});geo.translate(0,0,-width/2);return geo;
@@ -58,16 +59,18 @@ const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const key=[a.camera.
   },[]);
   useEffect(()=>{const r=refs.current;if(!r)return;release(r.shaft);release(r.rollers);for(const o of [...r.model.children])if(o!==r.shaft&&o!==r.rollers){release(o);r.model.remove(o);}
     const D=p.input.outer_mm,d=p.input.bore_mm,B=p.input.width_mm;const radius=1,bore=d/D,width=Math.min(3,2*B/D),gap=radius-bore,t=gap*.20,rollerRadius=gap*.22,rm=(radius+bore)/2;
+    if(p.parametric){buildParametricBearing(r.model,r.shaft,r.rollers,p.input,p.family!,p.cut,p.outer,p.showCage!==false);}else{
     const metal=(c:number)=>new THREE.MeshStandardMaterial({color:c,metalness:.65,roughness:.27});const add=(parent:THREE.Group,geo:THREE.BufferGeometry,mat:THREE.Material)=>{const mesh=new THREE.Mesh(geo,mat);parent.add(mesh);return mesh;};
     add(r.shaft,annulus(bore,bore+t,width,Math.PI*2,0),metal(0x9ca9b9));if(p.outer)add(r.model,annulus(radius-t,radius,width,p.cut?Math.PI*1.52:Math.PI*2,p.cut?Math.PI*.14:0),metal(0x62758c));
     const family=p.family||'spherical',rows=family==='spherical'||family==='self_aligning'?2:1,balls=['ball','angular','self_aligning','thrust'].includes(family);
     for(let row=0;row<rows;row++)for(let i=0;i<15;i++){const a=i*2*Math.PI/15+row*.1;const len=width*(rows===2?.39:.76);const profile=[];for(let j=0;j<=12;j++){const v=j/12;profile.push(new THREE.Vector2(rollerRadius*(.77+.23*Math.sin(Math.PI*v)),(v-.5)*len));}const m=add(r.rollers,balls?new THREE.SphereGeometry(Math.min(rollerRadius,width*.28),18,12):new THREE.LatheGeometry(profile,20),metal(0xc9d2dc));m.position.set(rm*Math.cos(a),rm*Math.sin(a),rows===2?(row?1:-1)*width*.24:0);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3((row?1:-1)*Math.cos(a)*.24,(row?1:-1)*Math.sin(a)*.24,1).normalize());}
+    }
     if(p.assembly){const housing=new THREE.Group();r.model.add(housing);buildHousing(housing,p.assembly,bore,width,p.cut,p.route??'unknown',p.automatic??false,p.sealed??false,p.zoneFills??{},D);}
-    if(p.fill!==null&&p.fill>0){const f=Math.min(1,p.fill/100);const angle=Math.max(.02,Math.PI*2*f);add(r.model,annulus(bore+t*.97,radius-t*.97,width*.92,angle,-Math.PI/2-angle/2),new THREE.MeshStandardMaterial({color:0xc98626,roughness:.64,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide}));}
+    if(p.fill!==null&&p.fill>0){const f=Math.min(1,p.fill/100);const angle=Math.max(.02,Math.PI*2*f);r.model.add(new THREE.Mesh(annulus(bore+t*.97,radius-t*.97,width*.92,angle,-Math.PI/2-angle/2),new THREE.MeshStandardMaterial({color:0xc98626,roughness:.64,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide})));}
     r.model.updateMatrixWorld(true);
     dirty.current=true;
     r.box.setFromObject(r.model);
     if(!r.box.isEmpty())r.box.getBoundingSphere(r.bounds);
-  },[p.input.bore_mm,p.input.outer_mm,p.input.width_mm,p.fill,p.cut,p.outer,p.assembly,p.route,p.family,p.automatic,p.sealed,p.zoneFills]);
+  },[p.input.bore_mm,p.input.outer_mm,p.input.width_mm,p.fill,p.cut,p.outer,p.assembly,p.route,p.family,p.automatic,p.sealed,p.zoneFills,p.parametric,p.showCage]);
   return <><div className="scene" ref={host} data-testid="scene">{unavailable&&<div className="note">WebGL2 недоступен. Численные результаты сохранены.</div>}</div>{p.diagnosticDownload&&<details className="render-diagnostics note" data-testid="scene-diagnostics"><summary>Диагностика 3D · {unavailable?'WebGL2 недоступен':diag?.context??'не получена'}</summary>{diag?<><p><b>Рендерер:</b> {diag.unmasked_renderer||diag.renderer}</p><p className="muted">{diag.unmasked_vendor||diag.vendor} · {diag.version} · {diag.canvas_px.width}×{diag.canvas_px.height} px · DPR {diag.pixel_ratio}</p>{diag.software_hint&&<p className="notice">Обнаружен признак программного рендерера. Не засчитывать аппаратную приёмку.</p>}{diag.context_lost&&<p className="notice">WebGL-контекст потерян.</p>}<p data-testid="render-sample">{diag.sample?'Последний завершённый замер: '+diag.sample.fps+' кадр/с · p95 '+diag.sample.p95_ms+' мс · '+diag.sample.interval_count+' интервалов':'Запустите вращение минимум на 3 секунды для замера.'}</p><p className="muted">Интервалы кадров при видимом вращении, включая нагрузку интерфейса и оба стенда. Не GPU benchmark и не CFD. Название GPU само по себе не подтверждает аппаратное ускорение.</p><button onClick={()=>p.diagnosticDownload?.('tribolab-render-'+p.label+'.json',JSON.stringify(diag,null,2),'application/json')}>Экспорт диагностики 3D JSON</button></>:<p>Нет доступного отчёта контекста; зафиксируйте скриншот и причину.</p>}</details>}</>;
 }
