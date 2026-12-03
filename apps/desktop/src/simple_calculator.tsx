@@ -108,7 +108,10 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft,onTr
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);setLocal(d.local);setOrigins(d.origins);
-  setGreaseProfile(d.greaseProfile);setSelectedBearing(d.selectedBearing);setSelectedHousing(d.selectedHousing);
+  // Old quick-draft snapshots remain readable; unverified references are no
+  // longer linked to an external project or treated as a confirmed maker.
+  const clean=(row:ReferenceRow|null):ReferenceRow|null=>row?.source_level==='prior_reference'?{...row,manufacturer:'',source_url:'',note:'Неподтверждённая справочная запись. Требует сверки.'}:row;
+  setGreaseProfile(d.greaseProfile);setSelectedBearing(clean(d.selectedBearing));setSelectedHousing(clean(d.selectedHousing));
   setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
   setResults({});setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
   setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));setManualDgbb(d.manualDgbb??blankManualDgbb);
