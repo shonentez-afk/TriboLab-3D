@@ -154,3 +154,21 @@ for(const mode of ['validation','cas']){
  assert.equal(f.state().puts,0);
 }
 console.log('Draft recovery: normal, dropped request, lost response, replay response loss, CAS, validation, offline and explicit reconciliation PASS');
+
+// Independent G1 mesh and volume helper checks, without WebGL or OEM claims.
+const gBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/quick_geometry.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const g=await import('data:text/javascript;base64,'+Buffer.from(gBundle.outputFiles[0].text).toString('base64'));
+const THREE=await import('../apps/desktop/node_modules/three/build/three.module.js');
+for(const family of Object.keys(g.previewFamilies)){
+ const dim={bore_mm:100,outer_mm:180,width_mm:46};assert.equal(g.validPreview(dim.bore_mm,dim.outer_mm,dim.width_mm,family),true);
+ const model=new THREE.Group(),inner=new THREE.Group(),rolling=new THREE.Group();model.add(inner,rolling);
+ const info=g.buildParametricBearing(model,inner,rolling,dim,family,true,true,true);
+ assert.equal(info.rows,['spherical','self_aligning'].includes(family)?2:1);assert.ok(info.count>=4&&info.count<=64);
+ let meshes=0;model.traverse(o=>{if(o.geometry){meshes++;assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));o.geometry.dispose();o.material?.dispose()}});assert.ok(meshes>=info.rows*info.count+2);
+}
+assert.equal(g.validPreview(100,50,20,'ball'),false);assert.equal(g.validPreview(100,180,46,''),false);assert.equal(g.validPreview(100,180,0,'ball'),false);
+const vBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/housing_volume_assistant.tsx')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {housingSegmentVolume}=await import('data:text/javascript;base64,'+Buffer.from(vBundle.outputFiles[0].text).toString('base64'));
+assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:5}),Math.PI*20*(100**2-50**2)/4000-5);
+assert.equal(housingSegmentVolume({diameter:50,shaft:100,length:20,other:0}),null);assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:null}),null);assert.equal(housingSegmentVolume({diameter:100,shaft:50,length:20,other:1e6}),null);
+console.log('9 G1 family meshes and cylindrical internal housing volume guard PASS');

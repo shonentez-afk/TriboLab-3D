@@ -28,3 +28,5 @@ export type Port={state:PortState;reference:string;position_mm:number[]|null;axi
 export type BearingRef={designation:string;family:string;bore_mm:number;outer_mm:number;width_mm:number};
 export type Assembly={family:AssemblyFamily;designation:string;bearing_ref:BearingRef|null;reference:string;origin:'unknown'|'assumed'|'user'|'manufacturer'|'measured';seal:'none'|'contact'|'labyrinth'|'unknown';end_cover:'none'|'left'|'right'|'unknown';preferred_route:'side_left'|'side_right'|'ring'|'unknown';seal_zone:'seal_left'|'seal_right'|'unknown';ports:Partial<Record<PortRoute,Port>>;bearing_volume:number|null;housing_left_volume:number|null;housing_right_volume:number|null;seal_left_volume:number|null;seal_right_volume:number|null};
 export type AssemblyTemplate={id:AssemblyFamily;label:string;revision:string;geometry_level:string;reference:string};
+
+export type QuickTransferContext={bearing?:Pick<Bearing,'designation'|'family'|'bore_mm'|'outer_mm'|'width_mm'|'width_kind'|'reference'>;assembly?:Pick<Assembly,'family'|'designation'|'reference'|'origin'>};

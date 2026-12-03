@@ -30,7 +30,7 @@ export function QuickScene({active,values,node,housing,method,result}:{active:bo
  // Do not infer the mounted bearing or a specific OEM construction from a selected housing.
  const assembly=useMemo(()=>drawHousing?{...emptyAssembly(),family:housing}:undefined,[drawHousing,housing]);
  const f=explicitFill(result);
- const zoneFills=useMemo<Record<string,number>>(()=>drawHousing&&f.housing!=null&&result?.method_id!=='Q-SNR-HOUSING-FILL'?{housing_left:f.housing,housing_right:f.housing}:{},[drawHousing,f.housing,result?.method_id]);
+ const zoneFills=useMemo(()=>{const z:Record<string,number>={};if(drawHousing&&f.housing!=null&&result?.method_id!=='Q-SNR-HOUSING-FILL'){z.housing_left=f.housing;z.housing_right=f.housing}return z},[drawHousing,f.housing,result?.method_id]);
  const size=valid?geometryLayout({bore_mm:d!,outer_mm:D!,width_mm:B!},family):null;
  return <aside className="quick-scene" data-testid="quick-scene" data-geometry="G1" data-ready={String(valid)} data-family={family} data-d={d??''} data-D={D??''} data-width={B??''} data-bearing-fill={f.bearing??''} data-housing-fill={f.housing??''}>
  <div className="sectionhead"><h3>3D-модель</h3><span className="tag">G1 · схема</span></div>

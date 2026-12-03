@@ -39,8 +39,8 @@ export function ReferenceLookup({catalog,mode='all',onBearing,onQuantity,onObjec
  </div>}
  </section>
 }
-export function BearingVolumeAssistant({bearing,onApply,onInvalidate}:{bearing:ReferenceRow|null;onApply:(v:number,source:string)=>void;onInvalidate:()=>void}){
- const dm=bearing?.dimensions_mm;
+export function BearingVolumeAssistant({bearing,geometry,onApply,onInvalidate}:{bearing:ReferenceRow|null;geometry?:{bore_mm:number|null;outer_mm:number|null;width_mm:number|null};onApply:(v:number,source:string)=>void;onInvalidate:()=>void}){
+ const dm=bearing?.dimensions_mm??geometry;
  const [d,sd]=useState<number|null>(dm?.bore_mm??null),[D,sD]=useState<number|null>(dm?.outer_mm??null),[B,sB]=useState<number|null>(dm?.width_mm??null),[mass,sm]=useState<number|null>(bearing?.source_level==='manufacturer_web_text'&&bearing.construction==='open'&&bearing.metal_cage===true?bearing.mass_kg??null:null);
  const [confirmed,sc]=useState(false),[busy,sbusy]=useState(false),[error,se]=useState('');
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);

@@ -27,7 +27,7 @@ import {MethodLibrary} from './method_library';
 import {useMethodGuide,previewLabels,previewOrder,NKEChooser,LocaleNumber,FormulaExplanation} from './focused_method';
 import type {MethodGuide,PreviewCheck} from './focused_method';
 import {NodeKitPicker,knownKit} from './node_kit_picker';
-import type {OEMKit,OEMHousing} from './types';
+import type {OEMKit,OEMHousing,QuickTransferContext} from './types';
 import {WorkspaceNavigation,WorkspaceTabs,TransferHub,DevelopmentRoadmap,pageTitles} from './workspace_navigation';
 import {version as desktopVersion} from '../package.json';
 import {kind,statuses} from './result_labels';
@@ -161,11 +161,13 @@ function App(){
   const hasDraft=report!==null||!sameValue(input,blankInput())||!!draftName.trim()||workingCompareIds.length>0;
   function applyDraft(d:DraftPayload){resetViewPosition();setCandidatePage(0);setQuickMethod('');setNodePreview(false);const safe=makeDraft(d.input,d.name,d.operation,d.comparison_ids??[]);resetComparison(safe.comparison_ids??[]);setInput(safe.input);setDraftName(safe.name);setFocusedMethod('');setOperation(safe.operation);setReport(null);setSnapshotView(false);setFilter('');setGroup('');setReplaceDraftConfirmed(false);setPreviewId(safe.input.methods[0]?.id??'');}
   async function reloadDrafts(){setDraftEntries(await rpc<DraftSummary[]>('draft.list'))}
-  function transferSimple(m:Method,shared:Record<string,Param>,local:Record<string,Param>){
+  function transferSimple(m:Method,shared:Record<string,Param>,local:Record<string,Param>,context?:QuickTransferContext){
     const x=blankInput();
     const num=(key:string)=>typeof shared[key]==='number'?shared[key] as number:null;
     const family=typeof shared.family==='string'?shared.family:'';
     x.bearing={...x.bearing,family,bore_mm:num('bore_mm'),outer_mm:num('outer_mm'),width_mm:num('width_mm'),width_kind:family==='tapered'?'T':family==='thrust'?'H':'B'};
+    if(context?.bearing)x.bearing={...x.bearing,...context.bearing};
+    if(context?.assembly)x.assembly={...emptyAssembly(),...context.assembly};
     x.grease={...x.grease,density:num('density'),base_oil:typeof shared.base_oil==='string'?shared.base_oil:''};
     x.rpm=num('rpm');x.temperature_c=num('temperature_c');
     x.methods=[{id:m.id,params:Object.fromEntries(m.fields.map(f=>[f.key,local[f.key]??null])),conditions_confirmed:false}];
