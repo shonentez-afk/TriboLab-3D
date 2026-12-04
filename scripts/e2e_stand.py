@@ -1,6 +1,7 @@
 """Exercise the local stand in Chromium; works against source or portable EXE."""
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -11,9 +12,40 @@ from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def motion_frame(page, view, expected_box, destination):
+    """Capture real compositor pixels without locator screenshot auto-wait.
+
+    Locator.screenshot scrolls the target into view and waits for stable
+    animation frames. Under Windows software WebGL that wait can time out
+    while both scenes are animating. Scroll once while paused, then capture
+    the viewport and crop the actual visible canvas. No fake frames, stopped
+    animation, or relaxed pixel assertion.
+    """
+    def bounds():
+        box=view.bounding_box(timeout=10000)
+        assert box is not None, 'Animated canvas is not visible'
+        assert all(abs(box[k]-expected_box[k])<=1 for k in ('x','y','width','height')), (expected_box,box)
+        return box
+
+    bounds()
+    img=Image.open(BytesIO(page.screenshot(scale='css',timeout=45000))).convert('RGB')
+    bounds()
+    # Inset the crop by two CSS pixels to exclude fractional canvas borders.
+    x=math.ceil(expected_box['x'])+2
+    y=math.ceil(expected_box['y'])+2
+    right=math.floor(expected_box['x']+expected_box['width'])-2
+    bottom=math.floor(expected_box['y']+expected_box['height'])-2
+    assert 0<=x<right<=img.width and 0<=y<bottom<=img.height, (expected_box,img.size)
+    frame=img.crop((x,y,right,bottom))
+    assert sum(1 for r,g,b in frame.getdata() if r>75 and g>75 and b>65)>100, 'Animated canvas appears blank'
+    frame.save(destination)
+    return frame
+
 
 def run(exe=None, output=ROOT/'artifacts'/'browser', chromium=None):
     output=output.resolve(); output.mkdir(parents=True,exist_ok=True)
@@ -52,7 +84,23 @@ def run(exe=None, output=ROOT/'artifacts'/'browser', chromium=None):
                 # Validate actual visual change, not simply button attributes.
                 view=page.locator('#scene-side');before=view.screenshot();page.locator('#outer').click();page.wait_for_timeout(160);after=view.screenshot();assert before!=after,'Outer ring toggle did not change render'
                 page.locator('#outer').click();page.locator('#cut').click();page.wait_for_timeout(160);assert view.screenshot()!=before,'Cut toggle did not change render';page.locator('#cut').click()
-                page.locator('#play').click();expect(page.locator('#play')).to_have_attribute('aria-pressed','true');img1=view.screenshot();page.wait_for_timeout(400);assert view.screenshot()!=img1,'No kinematic motion';page.locator('#play').click()
+                # Establish a fully visible, fixed crop while paused. During
+                # play use compositor screenshots rather than Locator.screenshot.
+                view.scroll_into_view_if_needed(timeout=15000)
+                motion_box=view.bounding_box()
+                assert motion_box is not None
+                play=page.locator('#play')
+                play.click()
+                expect(play).to_have_attribute('aria-pressed','true')
+                try:
+                    first=motion_frame(page,view,motion_box,output/'05-motion-a.png')
+                    page.wait_for_timeout(400)
+                    second=motion_frame(page,view,motion_box,output/'06-motion-b.png')
+                    assert ImageChops.difference(first,second).getbbox() is not None, 'No kinematic motion'
+                    (output/'motion.json').write_text(json.dumps({'status':'passed','capture':'viewport crop','size_css_px':list(first.size),'frames':['05-motion-a.png','06-motion-b.png'],'actual_pixels_changed':True},indent=2),encoding='utf-8')
+                finally:
+                    play.click()
+                    expect(play).to_have_attribute('aria-pressed','false')
                 bounds=view.bounding_box();page.mouse.move(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2);page.mouse.down();page.mouse.move(bounds['x']+bounds['width']/2+65,bounds['y']+bounds['height']/2+30,steps=6);page.mouse.up();page.locator('#camera').click()
                 page.locator('[name=capacity_cm3]').fill('50');expect(page.locator('#save')).to_be_disabled();page.locator('#calculate').click();expect(page.locator('#warning-side')).to_contain_text('Переполнение');page.screenshot(path=str(output/'02-overflow.png'),full_page=True)
                 page.locator('[name=ring_possible]').uncheck();page.locator('#calculate').click();expect(page.locator('#status-ring')).to_have_text('Не применим');expect(page.locator('#dose-ring')).to_have_text('—')
