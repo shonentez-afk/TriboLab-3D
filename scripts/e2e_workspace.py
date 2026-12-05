@@ -2967,6 +2967,17 @@ def calculator_only_acceptance(page,output):
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_be_visible()
     mouse_check(host,'calculator-snl-mouse')
     page.screenshot(path=str(output/'calculator-only-snl.png'))
+    # The legacy scenario intentionally persists its comparison selections.
+    # On a real restart the marks survive, but the prior calculation results
+    # do not. Reset the marks only through the visible UI in this disposable
+    # QA database; never silently toggle a previously selected method off.
+    comparison=q.get_by_test_id('simple-comparison')
+    rows=comparison.get_by_test_id('simple-compare-row')
+    previous_marks=rows.count()
+    for remaining in range(previous_marks,0,-1):
+        rows.first.get_by_role('button',name=re.compile(r'^Убрать из сравнения ')).click()
+        expect(rows).to_have_count(remaining-1)
+    expect(comparison).to_have_count(0)
     # Formula, source, numerical input table and marked comparison must be
     # accessible in the shipped calculator itself, not just in legacy QA.
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
@@ -2981,13 +2992,19 @@ def calculator_only_acceptance(page,output):
     expect(source).to_contain_text('Формула:')
     expect(source.get_by_test_id('guide-fields')).to_contain_text('Наружный диаметр')
     source.locator('summary').first.click()
-    q.get_by_role('button',name='Сравнить результат',exact=True).click()
+    toggle=q.get_by_test_id('simple-compare-toggle')
+    expect(toggle).to_have_attribute('aria-pressed','false')
+    toggle.click()
+    expect(toggle).to_have_attribute('aria-pressed','true')
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
     select.select_option('Q-SKF-RING')
     calculate('16,56 г')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,002 × 180 × 46 = 16,56 г')
-    q.get_by_role('button',name='Сравнить результат',exact=True).click()
-    comparison=q.get_by_test_id('simple-comparison')
-    expect(comparison.get_by_test_id('simple-compare-row')).to_have_count(2)
+    expect(toggle).to_have_attribute('aria-pressed','false')
+    toggle.click()
+    expect(toggle).to_have_attribute('aria-pressed','true')
+    expect(rows).to_have_count(2)
     for mid,value in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
         row=comparison.locator('[data-method-id="'+mid+'"]')
         expect(row).to_have_attribute('data-state','current')
@@ -3011,7 +3028,7 @@ def calculator_only_acceptance(page,output):
     expect(v).to_have_attribute('data-bearing-fill','30')
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_have_count(0)
     page.screenshot(path=str(output/'calculator-only-fill.png'))
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
