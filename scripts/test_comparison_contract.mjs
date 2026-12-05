@@ -227,3 +227,19 @@ for(const {card:m} of evidence.cases){if(m.review==='blocked_source')continue; i
 assert.equal(needsSourceChart('Q-SKF-SIDE'),false);assert.equal(needsSourceChart('Q-FILL'),false);
 assert.equal(sourceChartsFor('PLAN-SNR-PAIR').length,2);assert.equal(sourceChartsFor('T-NTN-MANUAL')[0].review,'page_reviewed');assert.equal(sourceChartsFor('Q-SNR')[0].review,'text_only');assert.equal(sourceChartsFor('T-KLUBER-F10Q')[0].review,'pending');
 console.log('OEM source chart coverage and separate review levels PASS');
+
+// Exact source evidence for capacity; no substitute mass from another maker, suffix, or size.
+const capacityBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/bearing_capacity_evidence.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {bearingCapacityEvidence}=await import('data:text/javascript;base64,'+Buffer.from(capacityBundle.outputFiles[0].text).toString('base64'));
+const dimCap={bore_mm:80,outer_mm:140,width_mm:33};
+const exactCap={id:'oem:SKF:22216 EK',kind:'bearing',manufacturer:'SKF',designation:'22216 EK',family:'spherical',width_kind:'B',construction:'open',metal_cage:true,dimensions_mm:dimCap,mass_kg:2.05,source_level:'manufacturer_web_text',source_url:'https://www.skf.com/ng/products/rolling-bearings/roller-bearings/spherical-roller-bearings/productid-22216%20EK'};
+const cadCap={...exactCap,id:'quick-cad-bearing:example',source_level:'manufacturer_pdf_text',mass_kg:undefined,metal_cage:undefined};
+assert.equal(bearingCapacityEvidence(cadCap,[exactCap],dimCap),exactCap);
+assert.equal(bearingCapacityEvidence({...cadCap,designation:'22216 E'},[exactCap],dimCap),null);
+assert.equal(bearingCapacityEvidence({...cadCap,manufacturer:'NSK'},[exactCap],dimCap),null);
+assert.equal(bearingCapacityEvidence(cadCap,[exactCap],{...dimCap,bore_mm:70}),null);
+assert.equal(bearingCapacityEvidence({...cadCap,construction:'sealed'},[exactCap],dimCap),null);
+assert.equal(bearingCapacityEvidence({...cadCap,source_level:'nominal'},[exactCap],dimCap),null);
+assert.equal(bearingCapacityEvidence(cadCap,[{...exactCap,metal_cage:false}],dimCap),null);
+assert.equal(bearingCapacityEvidence(cadCap,[exactCap,{...exactCap,mass_kg:2.10}],dimCap),null);
+console.log('Exact bearing capacity source matching and conflict guards PASS');

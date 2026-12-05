@@ -19,6 +19,7 @@ import {needsSourceChart} from './source_chart_catalog';
 import {SourceLibrary} from './source_chart_guide';
 import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
+import {BearingCapacityCard} from './bearing_capacity_card';
 import {MethodPicker} from './method_picker';
 import type {FitContext} from './quick_recommendation';
 import {Sensitivity} from './sensitivity';
@@ -320,7 +321,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section>
  {!flat&&nodeSettings}
- <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/></section></div>
+ <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}</section></div>
  {flat&&<>
  <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
  <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>

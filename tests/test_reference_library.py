@@ -34,6 +34,9 @@ def test_reference_inventory_and_semantics():
     assert not any('github.com/shonentez-afk/lubrica' in str(r).lower() for r in rows)
     assert 'upstream' not in lib
     assert all('free_volume_cm3' not in r for r in rows)
+    assert idx['oem:SKF:22216 EK']['mass_kg']==2.05
+    assert idx['oem:SKF:22216 EK']['dimensions_mm']==dict(bore_mm=80,outer_mm=140,width_mm=33)
+    assert idx['oem:SKF:22216 EK']['construction']=='open' and idx['oem:SKF:22216 EK']['metal_cage'] is True
     assert idx['oem:NSK:6205']['mass_kg']==.129
     assert idx['oem:NSK:6205']['grease_limit_rpm']==15000
     assert idx['oem:NSK:UK205D1']['dimensions_mm']==dict(bore_mm=25,outer_mm=52,width_mm=23,outer_ring_width_mm=17,overall_width_mm=35,shaft_mm=20)
