@@ -32,6 +32,7 @@ import {WorkspaceNavigation,WorkspaceTabs,TransferHub,DevelopmentRoadmap,pageTit
 import {version as desktopVersion} from '../package.json';
 import {kind,statuses} from './result_labels';
 import {SimpleCalculator} from './simple_calculator';
+import {CalculatorApp} from './calculator_app';
 import {ReferenceLookup} from './reference_lookup';
 import {methodInputs,patchMethodInput,roleLabels} from './method_input_projection';
 import './style.css';
@@ -380,4 +381,12 @@ function App(){
   {page==='roadmap'&&<DevelopmentRoadmap onNavigate={navigate}/>}
   </fieldset><footer>TriboLab 3D · {desktopVersion} · P2 · G1/L1 · Инженерный прототип. Не аттестованная система нормирования.</footer></main></div>
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+// No navigation into the previous workspace in the user interface. Keep the
+// existing regression harness explicitly addressable by QA only, without
+// exposing or initializing it in the normal calculator entry point.
+function Root(){
+ const [legacy,setLegacy]=useState(location.hash==='#qa-legacy');
+ useEffect(()=>{const update=()=>setLegacy(location.hash==='#qa-legacy');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[]);
+ return legacy?<App/>:<CalculatorApp/>;
+}
+createRoot(document.getElementById('root')!).render(<Root/>);

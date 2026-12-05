@@ -2891,6 +2891,82 @@ def verify_quick_restart(page,output):
     page.screenshot(path=str(output/'quick-restarted.png'))
     (output/'quick-restart.json').write_text(json.dumps({'status':'success','method':'Q-FILL','density':0.92,'volume':10,'fraction_after_restart':30,'value_g':2.76,'prior_result_restored':False},ensure_ascii=False),encoding='utf-8')
 
+def calculator_only_acceptance(page,output):
+    # Actual default user screen (not the retained legacy QA workspace).
+    expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
+    q=page.get_by_test_id('simple-calculator')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    expect(select).to_be_enabled(timeout=45000)
+    expect(page.locator('aside')).to_have_count(0)
+    expect(page.get_by_test_id('work-tabs')).to_have_count(0)
+    expect(q.locator('.simple-advanced')).to_have_count(0)
+    g=q.get_by_test_id('quick-material')
+    if g.get_attribute('open') is None:g.locator('summary').first.click()
+    clear=g.get_by_role('button',name='Снять выбор смазки',exact=True)
+    if clear.count():clear.click()
+    g.locator('summary').first.click()
+    obj=q.get_by_test_id('quick-object')
+    if obj.get_attribute('open') is not None:obj.locator('summary').first.click()
+    select.select_option('Q-SKF-SIDE')
+    front=q.get_by_test_id('quick-node-picker')
+    v=q.get_by_test_id('quick-scene')
+    search=front.get_by_label('Найти узел или подшипник')
+    def pick(term,key):
+        search.fill(term)
+        front.locator('[data-node-choice="'+key+'"]').click()
+        expect(search).to_have_value('')
+    def calculate(expected):
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result-value')).to_have_text(expected)
+    def mouse_check(host,name):
+        canvas=host.locator('canvas')
+        expect(canvas).to_be_visible(timeout=30000)
+        canvas.scroll_into_view_if_needed()
+        before=canvas.screenshot(path=str(output/(name+'-before.png')),timeout=45000)
+        yaw=float(host.get_attribute('data-camera-yaw'))
+        box=canvas.bounding_box()
+        assert box and box['width']>80 and box['height']>80
+        x=box['x']+box['width']/2;y=box['y']+box['height']/2
+        page.mouse.move(x,y);page.mouse.down()
+        page.mouse.move(x+55,y+25,steps=6);page.mouse.up()
+        expect(host).not_to_have_attribute('data-camera-yaw',str(yaw))
+        assert abs(float(host.get_attribute('data-camera-yaw'))-yaw)>.1
+        after=canvas.screenshot(path=str(output/(name+'-rotated.png')),timeout=45000)
+        assert before!=after,'Mouse drag did not change actual CAD pixels'
+        zoom=float(host.get_attribute('data-camera-zoom'))
+        page.mouse.move(x,y);page.mouse.wheel(0,-240)
+        page.wait_for_function("(old)=>Array.from(document.querySelectorAll('.interactive-cad')).some(e=>Number(e.dataset.cameraZoom)>old+.01)",arg=zoom,timeout=10000)
+        assert float(host.get_attribute('data-camera-zoom'))>zoom
+        close=canvas.screenshot(path=str(output/(name+'-zoom.png')),timeout=45000)
+        assert close!=after,'Mouse wheel did not change actual CAD pixels'
+    pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
+    host=v.get_by_test_id('cad-mesh')
+    expect(host).to_have_attribute('data-state','ready',timeout=30000)
+    calculate('41,4 г')
+    quantity=v.get_by_test_id('quick-grease-quantity')
+    expect(quantity).to_have_attribute('data-mass-g','41.4')
+    expect(quantity).to_have_attribute('data-volume-cm3','')
+    quantity.get_by_label('Плотность для объёма, г/см³').fill('0,9')
+    assert abs(float(quantity.get_attribute('data-volume-cm3'))-46)<1e-9
+    expect(quantity.get_by_test_id('quick-retained-unknown')).to_be_visible()
+    mouse_check(host,'calculator-snl-mouse')
+    page.screenshot(path=str(output/'calculator-only-snl.png'))
+    # Same interaction for an open DGBB, with physically distinct fill semantics.
+    pick('6205','open-dgbb:DGBB-6205')
+    expect(v.get_by_test_id('open-dgbb-view')).to_have_attribute('data-state','ready',timeout=30000)
+    mouse_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb-mouse')
+    select.select_option('Q-FILL')
+    q.locator('[data-simple-input="density"] input').fill('0,9')
+    q.locator('[data-simple-local="capacity"] input').fill('10')
+    q.locator('[data-simple-local="fraction"] input').fill('30')
+    calculate('2,7 г')
+    expect(quantity).to_have_attribute('data-volume-cm3','3')
+    expect(quantity.get_by_role('progressbar')).to_have_count(1)
+    expect(v).to_have_attribute('data-bearing-fill','30')
+    expect(quantity.get_by_test_id('quick-retained-unknown')).to_have_count(0)
+    page.screenshot(path=str(output/'calculator-only-fill.png'))
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30},indent=2),encoding='utf-8')
+
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
     # must not replace the first failure with a screenshot timeout).
@@ -2940,11 +3016,22 @@ def run(exe,output):
                             except OSError:time.sleep(.2)
                         browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']);page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.goto(f'http://127.0.0.1:{port}/workspace/');expect(page.get_by_role('status')).to_contain_text('HTTP',timeout=30000)
                     try:
+                        # Verify shipped default before entering the preserved
+                        # legacy regression harness. No legacy navigation is
+                        # visible in the calculator-only user entry point.
+                        expect(page.get_by_test_id('calculator-only')).to_be_visible()
+                        expect(page.locator('aside')).to_have_count(0)
+                        expect(page.get_by_test_id('simple-calculator').get_by_label('Методика калькулятора',exact=True)).to_be_enabled(timeout=45000)
+                        expect(page.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+                        page.evaluate("location.hash='#qa-legacy'")
+                        expect(page.locator('aside')).to_be_visible(timeout=45000)
                         scenario(page,output)
                         prepare_quick_restart(page,output)
-                        if not exe:
-                            page.reload()
-                            verify_quick_restart(page,output)
+                        page.evaluate("location.hash=''")
+                        expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
+                        if not exe:page.reload()
+                        verify_quick_restart(page,output)
+                        calculator_only_acceptance(page,output)
                     except Exception:
                         capture_failure(page,output)
                         raise

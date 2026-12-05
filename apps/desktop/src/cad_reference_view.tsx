@@ -18,6 +18,7 @@ const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:4,useGroup
 
 export function ReferenceMesh({model,slot}:{model:Pick<CadReference,'geometry'>;slot:'A'|'B'}){
  const host=useRef<HTMLDivElement>(null),draw=useRef<null|(()=>void)>(null);
+ const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
  const [yaw,setYaw]=useState(.85),[pitch,setPitch]=useState(.45),[zoom,setZoom]=useState(1);
  const [cut,setCut]=useState(false),[cutAxis,setCutAxis]=useState('x'),[cutOffset,setCutOffset]=useState(0);
  const latest=useRef({yaw,pitch,zoom,cut,cutAxis,cutOffset});latest.current={yaw,pitch,zoom,cut,cutAxis,cutOffset};
@@ -44,7 +45,11 @@ export function ReferenceMesh({model,slot}:{model:Pick<CadReference,'geometry'>;
    return ()=>{stopped=true;draw.current=null;resize.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.domElement.removeEventListener('webglcontextrestored',restored);scene.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
  },[model,slot]);
  useEffect(()=>{draw.current?.();},[yaw,pitch,zoom,cut,cutAxis,cutOffset]);
- return <><div className="cad-mesh" ref={host} data-testid="cad-mesh" data-state={state}/>{state==='error'&&<p className="notice">WebGL недоступен или потерян контекст; модель не считается визуально проверенной.</p>}
+ useEffect(()=>{const el=host.current!;const wheel=(e:WheelEvent)=>{e.preventDefault();setZoom(v=>Math.max(.5,Math.min(2,v*Math.exp(-e.deltaY*.0015))))};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[]);
+ return <><div className="cad-mesh interactive-cad" ref={host} data-testid="cad-mesh" data-state={state} data-camera-yaw={yaw} data-camera-pitch={pitch} data-camera-zoom={zoom}
+ onPointerDown={e=>{if(e.button!==0||state!=='ready')return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,yaw,pitch}}}
+ onPointerMove={e=>{const d=drag.current;if(d){setYaw(d.yaw-(e.clientX-d.x)*.008);setPitch(Math.max(-1.35,Math.min(1.35,d.pitch+(e.clientY-d.y)*.008)))}}}
+ onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}/>{state==='error'&&<p className="notice">WebGL недоступен или потерян контекст; модель не считается визуально проверенной.</p>}
  <div className="actions"><label className="confirm"><input type="checkbox" aria-label={'Разрез CAD '+slot} checked={cut} onChange={e=>setCut(e.target.checked)}/>Визуальный разрез</label><label>Ось <select aria-label={'Ось разреза CAD '+slot} value={cutAxis} disabled={!cut} onChange={e=>setCutAxis(e.target.value)}><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label><label>Положение <input aria-label={'Положение разреза CAD '+slot} type="range" min={-100} max={100} value={cutOffset} disabled={!cut} onChange={e=>setCutOffset(Number(e.target.value))}/></label></div>{cut&&<p className="muted" data-testid="cad-cut-active">Визуальная отсечка по плоскости; не расчёт сечения или полости.</p>}
  <div className="actions"><button type="button" onClick={()=>setYaw(a=>a+.45)}>Повернуть влево</button><button type="button" onClick={()=>setYaw(a=>a-.45)}>Повернуть вправо</button><button type="button" onClick={()=>setPitch(a=>Math.min(1.35,a+.25))}>Выше</button><button type="button" onClick={()=>setPitch(a=>Math.max(-1.35,a-.25))}>Ниже</button><button type="button" onClick={()=>setZoom(a=>Math.min(2,a*1.15))}>Приблизить</button><button type="button" onClick={()=>setZoom(a=>Math.max(.5,a/1.15))}>Отдалить</button><button type="button" onClick={()=>{setYaw(.85);setPitch(.45);setZoom(1)}}>Сброс ракурса</button></div></>;
 }

@@ -82,3 +82,20 @@ test('standard search removes legacy duplicates but not valid differing executio
  assert.equal(standardOpenCoversNominal(r,[o]),true);
  assert.equal(standardOpenCoversNominal({...r,dimensions_mm:{...r.dimensions_mm,width_mm:16}},[o]),false);
 });
+
+import {greaseQuantity,greaseZone} from '../apps/desktop/src/quick_grease_quantity.ts';
+test('grease overlay reports a quantity, not an invented cavity or retained mass',()=>{
+ const res=(kind,unit,value,shared={})=>({status:'arithmetic',kind,unit,value,method_id:'fixture',input:{shared,params:{}}});
+ const dose=greaseQuantity(res('relube_mass','g',41.4),.9);
+ assert.equal(dose.label,'Порция пополнения');assert.equal(dose.retainedUnknown,true);assert.ok(Math.abs(dose.volume-46)<1e-10);
+ assert.equal(greaseQuantity(res('relube_mass','g',41.4),null).volume,null);
+ assert.equal(greaseQuantity(res('relube_mass','g',41.4),0).volume,null);
+ const fill=greaseQuantity(res('initial_mass','g',2.7,{density:.9}),1);
+ assert.equal(fill.mass,2.7);assert.equal(fill.volume,3);assert.equal(fill.retainedUnknown,false);
+ assert.equal(greaseQuantity(res('initial_volume','cm3',3),.9).mass,2.7);
+ assert.equal(greaseQuantity(res('free_volume','cm3',10),.9).kind,'capacity');
+ assert.equal(greaseQuantity(res('free_volume','cm3',10),.9).mass,null);
+ for(const k of ['average_feed','relube_interval','continuous_feed_mass','fatigue_life'])assert.equal(greaseQuantity(res(k,'g',3),.9),null);
+ assert.equal(greaseQuantity({...res('initial_mass','g',3),status:'missing_input'},.9),null);
+ assert.equal(greaseZone(10,30),3);assert.equal(greaseZone(null,30),null);assert.equal(greaseZone(10,110),null);
+});

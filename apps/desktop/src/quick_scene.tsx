@@ -1,5 +1,8 @@
 import {useEffect,useState} from 'react';
 import {validPreview} from './quick_geometry';
+import {LocaleNumber} from './focused_method';
+import {greaseQuantity,greaseZone} from './quick_grease_quantity';
+import type {QuantityResult} from './quick_grease_quantity';
 import {impossibleBearingFill} from './sensitivity_model';
 import {OpenDgbbView} from './open_dgbb_view';
 import type {OpenDgbbModel} from './open_dgbb_match';
@@ -9,7 +12,7 @@ import {availableQuickCadChoices,explicitQuickCadChoice,automaticQuickCadChoice}
 import {quickCadCatalog,cadChoiceLabel,ExactCadView} from './quick_catalog_cad';
 export type QuickNodeKind='bare'|'split'|'insert'|'multi'|'machine'|'custom';
 export const nodeLabels:Record<QuickNodeKind,string>={bare:'Отдельный подшипник',split:'Подшипник в корпусе',insert:'Готовый корпусной узел',multi:'Несколько опор',machine:'Специальное оборудование',custom:'Собственная конструкция'};
-type ResultLike={status:string;value:number|null;kind:string;unit:string;method_id:string;input:{params:Record<string,Param>;shared:Record<string,Param>}};
+type ResultLike=QuantityResult;
 const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
 const pct=(v:unknown)=>{const n=num(v);return n!=null&&n>=0&&n<=100?n:null};
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:4});
@@ -25,7 +28,7 @@ export function explicitFill(r:ResultLike|undefined){
  return {bearing:null,housing:null};
 }
 
-export function QuickScene({active,values,node,method,result,dgbbModel,cadContext}:{active:boolean;values:Record<string,Param>;node:QuickNodeKind;method?:Method;result?:ResultLike;dgbbModel?:OpenDgbbModel|null;cadContext:QuickCadContext}){
+export function QuickScene({active,values,node,method,result,dgbbModel,cadContext,density=null,densityEditable=false,onDensity}:{active:boolean;values:Record<string,Param>;node:QuickNodeKind;method?:Method;result?:ResultLike;dgbbModel?:OpenDgbbModel|null;cadContext:QuickCadContext;density?:number|null;densityEditable?:boolean;onDensity?:(v:number|null)=>void}){
  const [manual,setManual]=useState<{context:string;key:string}|null>(null);
  const contextKey=JSON.stringify(cadContext);
  useEffect(()=>{setManual(null)},[contextKey]);
@@ -38,8 +41,26 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  const impossible=requestedFill.bearing!=null&&valid?impossibleBearingFill(values,bearingVolume):null;
  const f=impossible!=null?{bearing:null,housing:null}:requestedFill;
  const dgbb=node==='bare'&&(!!dgbbModel||options.length===0);
+ const quantity=greaseQuantity(result,density);
+ const bearingGrease=greaseZone(bearingVolume,f.bearing);
+ const housingGrease=greaseZone(result?.input.params.housing_volume,f.housing);
+ const zone=(label:string,percent:number,volume:number|null)=><div className="quick-grease-zone"><div><span>{label}</span><b>{fmt(percent)}%{volume!=null?' · '+fmt(volume)+' см³':''}</b></div><progress aria-label={'Доля заполнения: '+label} max={100} value={percent}/></div>;
  return <section className="quick-scene" data-testid="quick-scene" data-geometry={dgbb?'DGBB-CATALOG':chosen?'CATALOG-GLB':'NONE'} data-ready={String(dgbb?!!dgbbModel:!!chosen)} data-family={family} data-bore-mm={d??''} data-outer-mm={D??''} data-width={B??''} data-bearing-fill={f.bearing??''} data-housing-fill={f.housing??''} data-fill-inconsistent={String(impossible!=null)}>
  <h3>3D-модель</h3>
+ {quantity&&<section className="quick-grease-quantity" data-testid="quick-grease-quantity" data-kind={quantity.kind} data-mass-g={quantity.mass??''} data-volume-cm3={quantity.volume??''}>
+ <div className="quick-grease-title"><b>{quantity.label}</b><small>по выбранной методике</small></div>
+ <div className="quick-grease-metrics">{quantity.kind==='grease'&&<div><small>Масса смазки</small><strong>{quantity.mass==null?'—':fmt(quantity.mass)+' г'}</strong></div>}<div><small>{quantity.kind==='capacity'?'Ёмкость полости':'Объём смазки'}</small><strong>{quantity.volume==null?'—':fmt(quantity.volume)+' см³'}</strong></div></div>
+ {quantity.kind==='capacity'?<small>Свободное пространство, не количество находящейся в нём смазки.</small>:<>
+ {quantity.density!=null&&<small>Плотность для пересчёта: {fmt(quantity.density)} г/см³</small>}
+ {quantity.density==null&&(quantity.mass==null||quantity.volume==null)&&<small>Для перевода между массой и объёмом нужна плотность выбранной смазки.</small>}
+ {densityEditable&&onDensity&&<LocaleNumber label="Плотность для объёма, г/см³" min={.01000001} max={10} value={density} onChange={onDensity}/>}
+ {quantity.retainedUnknown?<small data-testid="quick-retained-unknown">Это добавляемая порция. Остаток смазки и фактическое заполнение узла неизвестны.</small>:<small>Расчётное количество, не измеренный остаток в узле.</small>}
+ {f.bearing!=null&&zone('Подшипник',f.bearing,bearingGrease)}
+ {f.housing!=null&&zone('Корпус',f.housing,housingGrease)}
+ {(f.bearing!=null||f.housing!=null)&&<small>Цветная шкала — доля известной или заданной свободной полости; не распределение смазки внутри GLB.</small>}
+ </>}
+ </section>}
+ {(chosen||dgbbModel)&&<p className="quick-mouse-hint">Перетащите модель мышью для вращения · колесо — масштаб</p>}
  {dgbb?<OpenDgbbView active={active} model={dgbbModel??null}/>:<>{options.length>0&&!automatic&&<label className="field"><span>Точное каталожное исполнение для 3D</span><select data-testid="quick-cad-select" aria-label="Точное каталожное исполнение для 3D" value={chosen?.key??''} onChange={e=>setManual({context:contextKey,key:e.target.value})}><option value="">Не выбрано / неизвестно</option>{options.map(c=><option key={c.key} value={c.key}>{cadChoiceLabel(c)}</option>)}</select></label>}
  {chosen?<ExactCadView active={active} choice={chosen}/>:<p data-testid="quick-cad-unavailable" className="muted">3D-модель недоступна: {options.length?'подтвердите точное исполнение, вал, втулку и уплотнение в каталожном выборе.':'нет точного совпадения обозначения, размеров и исполнения.'} Расчёт доступен без 3D.</p>}</>}
  {method?.planned_scene==='bearing_ring'||method?.planned_scene==='split_ring'||method?.planned_scene==='bearing_side'||method?.planned_scene==='split_side'?<p className="muted">Путь подачи по методике: {method.planned_scene.endsWith('ring')?'через кольцо':'сбоку'}, не проверка фактического канала.</p>:null}
