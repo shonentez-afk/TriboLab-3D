@@ -37,12 +37,12 @@ function parseDecimal(s:string){
  if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(t))return null;
  const n=Number(t.replace(',','.'));return Number.isFinite(n)?n:null;
 }
-export function LocaleNumber({label,value,min,max,onChange}:{label:string;value:number|null;min?:number;max?:number;onChange:(v:number|null)=>void}){
+export function LocaleNumber({label,value,min,max,onChange,hint}:{label:string;value:number|null;min?:number;max?:number;onChange:(v:number|null)=>void;hint?:string}){
  const [text,setText]=useState(value==null?'':String(value));
  const parsed=parseDecimal(text);
  useEffect(()=>{if(parseDecimal(text)!==value)setText(value==null?'':String(value))},[value]);
  const invalid=(!!text.trim()&&parsed==null)||(parsed!=null&&((min!=null&&parsed<min)||(max!=null&&parsed>max)));
- return <label className="field"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>{invalid&&<small className="field-error">Проверьте число{min!=null||max!=null?' и диапазон '+(min??'—')+'…'+(max??'—'):''}.</small>}</label>
+ return <label className="field"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>{hint&&<small className="muted">{hint}</small>}{invalid&&<small className="field-error">{hint?'Число вне допустимой области поля.':'Проверьте число и условия применимости поля.'}</small>}</label>
 }
 type SymbolRow={symbol:string;value:number|null;unit:string;meaning:string;origin:string};
 export function FormulaExplanation({method:m,input,selection,result,guide,snapshot}:{method:Method;input:CalcInput;selection:Selection;result?:Result;guide:MethodGuide|null;snapshot:boolean}){

@@ -14,6 +14,7 @@ import {cadNodeRows,kitNodeRows,selectedCadNode} from './quick_node_model';
 import type {OEMKit} from './types';
 import {previewFamilies} from './quick_geometry';
 import {MethodGuide} from './method_guide';
+import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {MethodPicker} from './method_picker';
 import type {FitContext} from './quick_recommendation';
@@ -37,9 +38,8 @@ type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
 const unknownFit:QuickFit={construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'};
 function fitFromBearing(row:ReferenceRow|null):QuickFit{return {...unknownFit,construction:row?.construction==='open'||row?.construction==='sealed'||row?.construction==='shielded'?row.construction:'unknown',metalCage:row?.metal_cage===true?'yes':row?.metal_cage===false?'no':'unknown'}}
 type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null};
-const fmt=(n:number|null|undefined)=>n==null?'—':n!==0&&Math.abs(n)<1e-6?n.toExponential(5).replace('.',','):n.toLocaleString('ru-RU',{maximumFractionDigits:6});
-const units:Record<string,string>={g:'г',h:'ч',cm3:'см³','g/cm3':'г/см³','cm3/h':'см³/ч','g/h':'г/ч',rpm:'об/мин',mm:'мм',kg:'кг','degC':'°C','1':''};
-const unit=(s?:string)=>s?(units[s]??s):'';
+const fmt=(n:number|null|undefined)=>n==null?'—':decimal(n);
+const unit=engineeringUnit;
 const choices:Record<string,string>={
  yes:'Да',no:'Нет',week:'Неделя',month:'Месяц',year:'Год',conservative:'Консервативная',special:'Специальная',
  base:'Базовая доза',plus20:'С увеличением на 20%',horizontal:'Горизонтально',vertical:'Вертикально','45deg':'45°',
@@ -51,10 +51,10 @@ const choices:Record<string,string>={
 const planningLabels:Record<string,string>={annual_average_g:'Расход за год, г',cartridge_operating_h:'Ресурс картриджа, ч',strokes_exact:'Расчётное число ходов',daily_g:'Расход за сутки, г',cartridge_feed_hours:'Ресурс картриджа, ч',cartridge_days:'Ресурс картриджа, дни',dose_g:'Доза, г',average_feed_g_h:'Средняя подача, г/ч',g_per_stroke:'Масса за ход, г',floor_strokes:'Ходов с округлением вниз',ceil_strokes:'Ходов с округлением вверх',floor_mass:'Масса при округлении вниз, г',ceil_mass:'Масса при округлении вверх, г',floor_within_tolerance:'Округление вниз в допуске',ceil_within_tolerance:'Округление вверх в допуске',interval_days:'Интервал, дней',ppr_cycles:'Циклы ППР',ppr_days:'Дни ППР',remaining_hours:'Остаток, ч',operations_per_support_average:'Операций на опору в год'};
 function localValues(s:QuickSpec,values:Values){return Object.fromEntries(s.local.map(f=>[f.key,f.type==='number'&&f.min===f.max?f.min??null:values[f.key]??null]))}
 function visibleShared(s:QuickSpec,values:Values){return s.shared.filter(f=>f.when!=='hot'||(typeof values.temperature_c==='number'&&values.temperature_c>70))}
-function Field({f,value,onChange,rows}:{f:QuickField;value:Param;onChange:(v:Param)=>void;rows:QuickSpec['nke_rows']}){
+function Field({f,value,onChange,rows,mid}:{f:QuickField;value:Param;onChange:(v:Param)=>void;rows:QuickSpec['nke_rows'];mid:string}){
  const label=f.label+(unit(f.unit)?', '+unit(f.unit):'');
  if(f.type==='number'&&f.min===f.max)return <div className="simple-fixed"><small>{f.label}</small><b>{fmt(f.min)} {unit(f.unit)}</b></div>;
- if(f.type==='number')return <LocaleNumber label={label} value={typeof value==='number'?value:null} min={f.min} max={f.max} onChange={onChange}/>;
+ if(f.type==='number'){const b=sourceBounds(mid,f),hint=sourceHint(mid,f);return <LocaleNumber label={label} value={typeof value==='number'?value:null} min={b?.min??f.min} max={b?.max??f.max} onChange={onChange} hint={hint}/>;}
  if(f.type==='choice')return <label className="field"><span>{f.label}</span><select aria-label={f.label} value={String(value??'')} onChange={e=>onChange(e.target.value||null)}><option value="">Выберите…</option>{f.options?.map(o=><option key={o} value={o}>{rows[o]?nkeLabel(o)+' · a='+rows[o][0]+', b='+rows[o][1]:f.option_labels?.[o]??choices[o]??o}</option>)}</select></label>;
  return <label className="field"><span>{f.label}</span><input aria-label={f.label} value={String(value??'')} onChange={e=>onChange(e.target.value)}/></label>;
 }
@@ -75,6 +75,7 @@ function substitution(r:QuickResult){
   const base=f('a')+' × 10⁶ / ('+f('n')+' × √'+f('d')+') − '+f('b')+' × '+f('d')+' = '+f('base_hours')+' ч';
   return r.method_id==='T-NKE-INITIAL'&&f('F_T')&&f('fraction')&&f('F_env')?base+'; '+f('base_hours')+' × '+f('fraction')+' × '+f('F_T')+' × '+f('F_env')+' = '+fmt(r.value)+' ч':base;
  }
+ if(r.method_id==='Q-SNR'&&['c','D','B'].every(k=>f(k)))return ['c','D','B'].map(k=>f(k)).join(' × ')+' = '+fmt(r.value)+' '+unit(r.unit);
  if(r.method_id==='T-SNR'&&['fb','te','ta','tt'].every(k=>f(k)))return ['fb','te','ta','tt'].map(k=>f(k)).join(' × ')+' = '+fmt(r.value)+' '+unit(r.unit);
  return null;
 }
@@ -189,6 +190,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  function choose(mid:string){setId(mid);setError('');setTransferAsk(false)}
  async function calculate(){
   if(!method||!spec?.enabled||!connected||busy)return;
+  const sourceIssue=[...spec.shared.map(f=>sourceInputIssue(id,f,input[f.key])),...spec.local.map(f=>sourceInputIssue(id,f,params[f.key]))].find(Boolean);
+  if(sourceIssue){setResults(old=>{const next={...old};delete next[id];return next});setError(sourceIssue);return}
   setBusy(true);setError('');setTransferAsk(false);
   setResults(old=>{const next={...old};delete next[id];return next});
   try{
@@ -225,7 +228,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
- const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}}/></div>;
+ const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/></div>;
  if(!connected||recovery.state==='loading')return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  return <section className="simple-calculator" data-testid="simple-calculator">
  <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
@@ -243,7 +246,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
-    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows}/></div>)}
+    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/></div>)}
    </fieldset>
    {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
    {optionalFields.length>0&&<details className="simple-optional"><summary>Дополнительно: пересчёт объёма в массу</summary><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></details>}

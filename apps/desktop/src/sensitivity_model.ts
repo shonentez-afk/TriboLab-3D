@@ -21,12 +21,14 @@ const localAxes:Record<string,string[]>={
  'T-STLE-CATEGORIES':['housing_temp'],'T-STLE':['housing_temp'],
 };
 const scalarShared:Record<string,string[]>={rpm:audit.rpm_audit.categories.scalar,temperature_c:audit.temperature_audit.categories.scalar,density:audit.material_audit.density_categories.required_scalar,bore_mm:audit.bearing_audit.dimensions.bore_mm.scalar,outer_mm:audit.bearing_audit.dimensions.outer_mm.scalar,width_mm:audit.bearing_audit.dimensions.width_mm.scalar};
-export function sensitivityAxes(s:GuideSpec,base:SweepBase):Axis[]{
+const fixedGeometry=new Set(['bore_mm','outer_mm','width_mm','inner_width','mass_kg','capacity','volume','bearing_volume','housing_volume']);
+export function sensitivityAxes(s:GuideSpec,base:SweepBase,teaching=false):Axis[]{
  if(!s.enabled||s.id!==base.id||!Number.isFinite(base.value))return [];
  const axes:Axis[]=[];
  for(const [section,fields] of [['shared',s.shared],['params',s.local]] as const)for(const f of fields){
   const current=base[section][f.key];
   if(f.type!=='number'||typeof current!=='number'||!Number.isFinite(current)||f.min===f.max)continue;
+  if(!teaching&&fixedGeometry.has(f.key))continue;
   if(section==='shared'?!scalarShared[f.key]?.includes(base.id):!localAxes[base.id]?.includes(f.key))continue;
   axes.push({section,key:f.key,label:f.label,unit:f.unit??'',min:f.min,max:f.max,current});
  }
@@ -34,7 +36,7 @@ export function sensitivityAxes(s:GuideSpec,base:SweepBase):Axis[]{
  return axes.sort((a,b)=>(priority.includes(a.key)?priority.indexOf(a.key):99)-(priority.includes(b.key)?priority.indexOf(b.key):99));
 }
 export function defaultSweepRange(a:Axis):[number,number]{
- const span=a.key==='temperature_c'||a.key==='housing_temp'?15:Math.max(Math.abs(a.current)*.2,(a.max!=null&&a.min!=null?Math.min((a.max-a.min)/4,1):1e-6));
+ const span=a.key==='temperature_c'||a.key==='housing_temp'?15:(Math.abs(a.current)*.2||((a.max!=null&&a.min!=null)?Math.min((a.max-a.min)/4,1):1));
  let low=Math.max(a.min??-Infinity,a.current-span),high=Math.min(a.max??Infinity,a.current+span);
  if(!(low<high)){low=a.min??a.current-1;high=a.max??a.current+1}
  return [Number(low.toPrecision(10)),Number(high.toPrecision(10))];
