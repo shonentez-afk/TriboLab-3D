@@ -1,4 +1,6 @@
-import {QuickSection} from './quick_sections';
+import {QuickSection,QuickFlatContext} from './quick_sections';
+import {useContext} from 'react';
+import {needsSourceChart} from './source_chart_catalog';
 import {useEffect,useRef,useState} from 'react';
 import {LocaleNumber} from './focused_method';
 import {rpc} from './api';
@@ -53,6 +55,11 @@ function SweepControls({base,axes,teaching}:{base:SweepBase;axes:Axis[];teaching
  </div>
 }
 export function Sensitivity({base,spec,teaching=false}:{base:SweepBase;spec:GuideSpec;teaching?:boolean}){
+ const flat=useContext(QuickFlatContext);
+ // The normal application must not substitute a synthetic sweep for any
+ // source-dependent curve (including changes that invalidate a manual reading).
+ if(flat&&teaching)return null;
+ if(flat&&needsSourceChart(base.id))return <section className="reference-help" data-testid="working-sensitivity"><h4>Оригинальная диаграмма методики</h4><p>Для этой методики график нужен из первоисточника. Откройте «Методики» и считайте значение с оригинальной диаграммы. Расчётный график не формируется вместо неё.</p></section>;
  const axes=sensitivityAxes(spec,base,teaching);
- return <QuickSection className="reference-help sensitivity" data-testid={teaching?'teaching-sensitivity':'working-sensitivity'} title={<>{teaching?'Учебный график чувствительности (условные размеры)':'График чувствительности рабочего режима'}</>}>{axes.length?<SweepControls key={JSON.stringify(base)} base={base} axes={axes} teaching={teaching}/>:<p className="muted">{teaching?'Для этой карточки пока нет проверенной числовой оси.':'Для этой методики нет изменяемого рабочего параметра. Размеры и полости фиксированы; для другого подшипника выберите его из каталога. Условное изменение размеров доступно только в учебном примере.'} Ручные таблицы, дискретные категории и каталожные значения не интерполируются.</p>}</QuickSection>
+ return <QuickSection className="reference-help sensitivity" data-testid={teaching?'teaching-sensitivity':'working-sensitivity'} title={<>{teaching?'Учебный график чувствительности (условные размеры)':'Расчётный анализ рабочего режима (не номограмма OEM)'}</>}>{axes.length?<SweepControls key={JSON.stringify(base)} base={base} axes={axes} teaching={teaching}/>:<p className="muted">{teaching?'Для этой карточки пока нет проверенной числовой оси.':'Для этой методики нет изменяемого рабочего параметра. Размеры и полости фиксированы; для другого подшипника выберите его из каталога. Условное изменение размеров доступно только в учебном примере.'} Ручные таблицы, дискретные категории и каталожные значения не интерполируются.</p>}</QuickSection>
 }

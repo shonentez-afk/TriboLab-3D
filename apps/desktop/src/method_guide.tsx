@@ -1,4 +1,6 @@
-import {QuickSection} from './quick_sections';
+import {QuickSection,QuickFlatContext} from './quick_sections';
+import {useContext} from 'react';
+import {SourceChartGuide} from './source_chart_guide';
 import {useEffect,useState} from 'react';
 import {rpc} from './api';
 import {nkeLabel} from './focused_method';
@@ -91,11 +93,12 @@ function valueLabel(f:GuideField,v:Param,s:GuideSpec){
 }
 export function MethodGuide({method:m,spec:s}:{method:Method;spec?:GuideSpec}){
  const fields=s?.enabled?[...s.shared,...s.local]:[];
- const e=s?.example;
+ const e=s?.example,flat=useContext(QuickFlatContext);
  return <div className="method-guide" data-testid="method-guide">
   {s?.scope_info&&<p><b>Объект:</b> {s.scope_info.label}. {s.scope_info.description}</p>}
   <p><b>Что означает результат:</b> {m.notes}</p><p><b>Статус источника:</b> {reviewLabels[m.review]??m.review}. {m.source_location||'Нет закреплённого оригинала; требуется источник точного узла.'}</p>
   {m.source_evidence&&<QuickSection title={<>Что проверено в оригинале</>}><p>{m.source_evidence.edition} · {m.source_evidence.locator}</p><p>{m.source_evidence.finding}</p><p><b>Осталось проверить:</b> {m.source_evidence.remaining}</p></QuickSection>}
+  {flat&&<SourceChartGuide methodId={m.id}/>}
   {!s?<p className="muted">Расчётная карточка ещё не получена от ядра.</p>:!s.enabled?<p className="notice">Расчёт заблокирован по источнику. Учебный численный результат и график не формируются.</p>:<>
   <h4>Какие значения нужны и откуда их брать</h4>
   {fields.length?<div className="tablewrap"><table data-testid="guide-fields"><thead><tr><th>Величина</th><th>Ед. / область применения</th><th>Источник данных</th></tr></thead><tbody>{fields.map(f=><tr key={f.key}><td>{f.label}{f.optional?' (необязательно)':''}{f.when==='hot'?' (только при T > 70 °C)':''}</td><td>{unit(f.unit)||'—'}<small style={{display:'block'}}>{engineeringRange(m.id,f)}</small></td><td>{origin(f,m)}</td></tr>)}</tbody></table></div>:<p>В этой карточке нет вводимых чисел.</p>}

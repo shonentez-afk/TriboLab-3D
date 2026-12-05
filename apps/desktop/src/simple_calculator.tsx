@@ -15,6 +15,7 @@ import {cadNodeRows,kitNodeRows,selectedCadNode} from './quick_node_model';
 import type {OEMKit} from './types';
 import {previewFamilies} from './quick_geometry';
 import {MethodGuide} from './method_guide';
+import {needsSourceChart} from './source_chart_catalog';
 import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {MethodPicker} from './method_picker';
@@ -292,6 +293,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   {loadError&&<p className="notice">Калькулятор недоступен: {loadError}</p>}
   {method&&spec&&<><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
    {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
+   {flat&&needsSourceChart(id)&&<button type="button" className="quick-text-link" data-testid="open-method-source" onClick={()=>choosePane('method')}>Оригинальный график методики →</button>}
    {flat?<>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<button type="button" className="quick-text-link" onClick={()=>choosePane('node')}>Определить свободный объём в разделе «Узел»</button>}</>:volumeTools}
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">

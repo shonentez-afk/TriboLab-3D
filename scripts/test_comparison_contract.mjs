@@ -217,3 +217,13 @@ assert.equal(qc.userBoundBearing({designation:'QA-H',bearing_ref:{...refBearing,
 const ownRows=qc.userReferenceRows({revisions:[{id:'one',kind:'bearing',created:'2026-12-03',data:{...refBearing,width_kind:'T',construction:'unknown',reference:'QA'}}]});
 assert.equal(ownRows[0].id,'user:one');assert.equal(ownRows[0].source_level,'user_revision');
 console.log('Quick material unknown/override and user catalogue binding PASS');
+
+// Primary-source graphs are not generated from synthetic inputs. Coverage of all
+// active fields that explicitly consume graph readings, plus STLE factors.
+const chartBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/source_chart_catalog.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {sourceChartsFor,needsSourceChart}=await import('data:text/javascript;base64,'+Buffer.from(chartBundle.outputFiles[0].text).toString('base64'));
+const graphFields=new Set(['base_interval','fb','f10','v_ref','gpf']);
+for(const {card:m} of evidence.cases){if(m.review==='blocked_source')continue; if((m.fields??[]).some(f=>graphFields.has(f.key)||(f.key==='c'&&f.unit==='g/mm2')))assert.ok(needsSourceChart(m.id),'Missing original chart: '+m.id);}
+assert.equal(needsSourceChart('Q-SKF-SIDE'),false);assert.equal(needsSourceChart('Q-FILL'),false);
+assert.equal(sourceChartsFor('PLAN-SNR-PAIR').length,2);assert.equal(sourceChartsFor('T-NTN-MANUAL')[0].review,'page_reviewed');assert.equal(sourceChartsFor('Q-SNR')[0].review,'text_only');assert.equal(sourceChartsFor('T-KLUBER-F10Q')[0].review,'pending');
+console.log('OEM source chart coverage and separate review levels PASS');
