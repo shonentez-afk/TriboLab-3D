@@ -1,3 +1,4 @@
+import {QuickSection} from './quick_sections';
 import {useState} from 'react';
 import {LocaleNumber} from './focused_method';
 type Segment={diameter:number|null;shaft:number|null;length:number|null;other:number|null};
@@ -18,7 +19,7 @@ export function HousingVolumeAssistant({onApply,onInvalidate}:{onApply:(v:number
  const total=valid?vols.reduce<number>((sum,v)=>sum+(v??0),0):null;
  function edited(next:Segment[]){setSegments(next);setConfirmed(false);if(applied){onInvalidate();setApplied(false)}}
  function change(i:number,k:keyof Segment,v:number|null){edited(segments.map((s,j)=>j===i?{...s,[k]:v}:s))}
- return <details className="reference-help" data-testid="housing-volume-assistant"><summary>Оценить свободную полость корпуса по внутренним размерам</summary>
+ return <QuickSection className="reference-help" data-testid="housing-volume-assistant" title={<>Оценить свободную полость корпуса по внутренним размерам</>}>
  <p className="muted">Только непересекающиеся цилиндрические участки вне подшипника. Измерьте внутренний диаметр и длину полости. Вычтите вал, втулки, кольца и другие занимающие пространство детали, не учтённые ранее. Для сложной отливки это приближение, не OEM-объём.</p>
  <p className="simple-formula">V = Σ [π L (Dвн² − dвала²) / 4000 − Vдеталей], см³</p>
  {segments.map((s,i)=><div className="housing-segment" key={i}><div className="sectionhead"><b>Участок {i+1}</b>{segments.length>1&&<button type="button" onClick={()=>edited(segments.filter((_,j)=>j!==i))}>Удалить</button>}</div><fieldset className="simple-fields">
@@ -31,5 +32,5 @@ export function HousingVolumeAssistant({onApply,onInvalidate}:{onApply:(v:number
  <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);if(!e.target.checked&&applied){onInvalidate();setApplied(false)}}}/>Введены внутренние размеры непересекающихся полостей вне подшипника; все детали вычтены</label>
  <p><b>Суммарная оценка:</b> {total==null?'—':fmt(total)+' см³'}</p>
  <button type="button" disabled={!confirmed||total==null||total<=0} onClick={()=>{if(total==null||!confirmed||total<=0)return;onApply(total,'Оценка цилиндрических внутренних участков вне подшипника: '+segments.map((s,i)=>'№'+(i+1)+' Dвн='+s.diameter+' мм; dвала='+s.shaft+' мм; L='+s.length+' мм; детали='+s.other+' см³').join(' | ')+'; условная геометрическая оценка, не измеренный объём.');setApplied(true)}}>Рассчитать и подставить объём корпуса</button>
- </details>
+ </QuickSection>
 }

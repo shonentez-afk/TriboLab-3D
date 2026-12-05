@@ -30,6 +30,6 @@ export function CalculatorApp(){
  return <div className="shell calculator-only" data-testid="calculator-only"><main>
   <header><div><div className="eyebrow">TRIBOLAB 3D</div><h1>Калькулятор смазки</h1></div><span className={'connection '+(connected?'online':'')}>{connected?'● Ядро подключено':'○ Нет связи'}</span></header>
   <div role="status" className={connected?'calculator-connection':'banner'}>{message}</div>
-  <fieldset disabled={busy} className="workspace"><SimpleCalculator methods={methods} catalog={catalog} onSaveReference={saveQuickReference} active connected={connected}/></fieldset>
+  <fieldset disabled={busy} className="workspace"><SimpleCalculator methods={methods} catalog={catalog} onSaveReference={saveQuickReference} active connected={connected} flat/></fieldset>
  </main></div>
 }

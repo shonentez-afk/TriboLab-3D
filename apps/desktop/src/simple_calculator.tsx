@@ -1,3 +1,4 @@
+import {QuickSection,QuickFlatContext} from './quick_sections';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
 import {useDraftRecovery} from './draft_workspace';
@@ -85,14 +86,18 @@ function Trace({result}:{result:QuickResult}){
 }
 function ActualInputs({result:r,spec:s}:{result:QuickResult;spec:QuickSpec}){
  const rows=[...s.shared.map(f=>({f,value:r.input.shared[f.key]})),...s.local.map(f=>({f,value:r.input.params[f.key]}))].filter(({value})=>value!=null);
- return <details className="simple-source" data-testid="simple-actual-inputs"><summary>Подстановка исходных данных и ход расчёта</summary>
+ return <QuickSection className="simple-source" data-testid="simple-actual-inputs" title={<>Подстановка исходных данных и ход расчёта</>}>
  <p><b>Формула:</b> {r.formula}</p>
  {rows.length>0&&<div className="tablewrap"><table><thead><tr><th>Величина</th><th>Подставлено</th></tr></thead><tbody>{rows.map(({f,value},i)=><tr key={f.key+':'+i}><td>{f.label}</td><td>{typeof value==='number'?fmt(value)+(unit(f.unit)?' '+unit(f.unit):''):typeof value==='string'?f.option_labels?.[value]??(s.nke_rows[value]?nkeLabel(value):choices[value]??value):String(value)}</td></tr>)}</tbody></table></div>}
  {r.trace.length>0&&<><h4>Численные шаги ядра</h4><Trace result={r}/></>}
  <p className="muted">Использованы значения именно этого результата, не текущие поля другой методики. Численные шаги переданы расчётным ядром; если отдельный шаг не возвращён, он не реконструируется предположением.</p>
- </details>
+ </QuickSection>
 }
-export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onSaveReference}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void}){
+const quickTabs=[['calc','Расчёт'],['node','Узел'],['grease','Смазка'],['method','Методики'],['analysis','Графики и таблицы'],['compare','Сравнение']] as const;
+type QuickPane=typeof quickTabs[number][0];
+export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onSaveReference,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;flat?:boolean}){
+ const [pane,setPane]=useState<QuickPane>('calc');
+ const focusComparison=useRef(false);
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
  const [greaseProfile,setGreaseProfile]=useState<Grease|null>(null);
@@ -104,7 +109,10 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [manualDgbb,setManualDgbb]=useState<ManualDgbb>(blankManualDgbb);
  const resultRef=useRef<HTMLElement>(null);
  const comparisonRef=useRef<HTMLElement>(null);
- function goComparison(){const el=comparisonRef.current;if(el){el.focus({preventScroll:true});el.scrollIntoView({block:"start"});}}
+ function focusCompare(){const el=comparisonRef.current;if(el){el.focus({preventScroll:true});el.scrollIntoView({block:"start"});}}
+ function goComparison(){if(flat&&pane!=='compare'){focusComparison.current=true;setPane('compare')}else focusCompare()}
+ useEffect(()=>{if(pane==='compare'&&focusComparison.current){focusComparison.current=false;focusCompare()}},[pane]);
+ function choosePane(next:QuickPane){setPane(next);}
  const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
@@ -187,7 +195,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(!byId.get(mid)?.enabled||q.unit!=='g')return;
   applyObject(row);setLocal(old=>({...old,[mid]:{...old[mid],value:q.value}}));setOrigins(old=>({...old,[mid]:{...old[mid],value:'Корпус: '+row.manufacturer+' '+row.designation+'; '+(q.housing_fill_percent!=null?q.housing_fill_percent+'% корпуса; ':'')+q.scope+'; '+row.source_locator+'; '+row.source_url}}));setResults(old=>{const n={...old};delete n[mid];return n});setObjectFilter('');setSearch('');choose(mid);
  }
- function choose(mid:string){setId(mid);setError('');setTransferAsk(false)}
+ function choose(mid:string){setId(mid);setError('');setTransferAsk(false);if(flat)setPane('calc')}
  async function calculate(){
   if(!method||!spec?.enabled||!connected||busy)return;
   const sourceIssue=[...spec.shared.map(f=>sourceInputIssue(id,f,input[f.key])),...spec.local.map(f=>sourceInputIssue(id,f,params[f.key]))].find(Boolean);
@@ -230,51 +238,28 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/></div>;
  if(!connected||recovery.state==='loading')return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
- return <section className="simple-calculator" data-testid="simple-calculator">
- <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
- <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>
- {recovery.error&&<><p>{recovery.error}. Расчёт доступен, но ввод может не восстановиться.</p><div className="actions"><button type="button" disabled={!recovery.ready} onClick={recovery.retry}>Повторить сохранение</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Заменить текущий быстрый ввод сохранённым черновиком? Паспорта не изменятся.'))void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}}>Загрузить сохранённый быстрый черновик</button></div></>}
- </section>
- <section className="panel quick-primary" data-testid="quick-primary"><QuickNodePicker catalog={catalog} bearing={selectedBearing} housing={selectedHousing} disabled={busy||!spec} onCad={applyCadNode} onKit={applyKitNode} onBearing={applyStandalone} onHousing={applyObject}/><QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/></section>
- <div className="quick-workbench"><section className="panel simple-method">
-  <div className="simple-selector"><label className="field"><span>Методика</span><select aria-label="Методика калькулятора" value={method?.id??''} disabled={!connected||busy||!cards.length} onChange={e=>choose(e.target.value)}>{!cards.length&&<option value="">Загрузка методик…</option>}{groups.map(g=><optgroup key={g} label={kind[g]??g}>{candidates.filter(m=>m.kind===g).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label></div>
-  {loadError&&<p className="notice">Калькулятор недоступен: {loadError}</p>}
-  {method&&spec&&<><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
-   {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
+ const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/>;
+ const volumeTools=<>
    {bearingVolumeKey&&!separateWidth&&<BearingVolumeAssistant key={id+':'+objectRevision} bearing={selectedBearing} geometry={{bore_mm:typeof shared.bore_mm==='number'?shared.bore_mm:null,outer_mm:typeof shared.outer_mm==='number'?shared.outer_mm:null,width_mm:typeof shared.width_mm==='number'?shared.width_mm:null}} onApply={(v,source)=>applyVolume(bearingVolumeKey,v,source)} onInvalidate={()=>invalidateVolume(bearingVolumeKey)}/>}
    {housingVolumeKey&&<HousingVolumeAssistant key={id+':'+objectRevision} onApply={(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}} onInvalidate={()=>{if(origins[id]?.[housingVolumeKey]?.startsWith('Корпус: Оценка цилиндрических'))changeLocal(housingVolumeKey,null)}}/>}
-   {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
-   <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
-    {mainFields.map(sharedField)}
-    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/></div>)}
-   </fieldset>
-   {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
-   {optionalFields.length>0&&<details className="simple-optional"><summary>Дополнительно: пересчёт объёма в массу</summary><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></details>}
-   <button type="submit" className="primary simple-calculate" disabled={!connected||busy}>{busy?'Расчёт…':'Рассчитать'}</button>
-   </form>
-   {error&&<p className="notice" data-testid="simple-error">{error}</p>}
-   {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
-    <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
-    <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div><ActualInputs result={result} spec={spec}/><p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
-    
-    {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
-    {result.planning&&<details><summary>Дополнительные результаты</summary><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></details>}
-    </>:<p>{result.notes.at(-1)}</p>}
-   </section>}
-   <details className="simple-source" data-testid="simple-source"><summary>Как считать, источник и условия применения</summary><p><b>Формула:</b> {method.formula}</p><MethodGuide method={method} spec={spec}/>{method.source_url&&<p className="url">{method.source_url}</p>}
-    {result&&<details><summary>Ход расчёта</summary><Trace result={result}/></details>}
-   </details>
-  </>}
-
-  <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
- </section>
- <details className="panel quick-object" data-testid="quick-object"><summary>Ручной ввод и дополнительные настройки <small>необязательно</small></summary><fieldset disabled={busy} className="quick-object-fields">
+</>;
+ const methodGuide=method&&spec?<>
+   <QuickSection className="simple-source" data-testid="simple-source" title={<>Как считать, источник и условия применения</>}><p><b>Формула:</b> {method.formula}</p><MethodGuide method={method} spec={spec}/>{method.source_url&&<p className="url">{method.source_url}</p>}
+    {result&&<QuickSection title={<>Ход расчёта</>}><Trace result={result}/></QuickSection>}
+   </QuickSection>
+</>:null;
+ const methodSearch=<>
+ <QuickSection className="reference-help" title={<>Расширенный поиск методик</>}><label className="field"><span>Найти по названию</span><input aria-label="Поиск в калькуляторе" value={search} disabled={busy} placeholder="SKF, NKE, периодичность…" onChange={e=>setSearch(e.target.value)}/></label>
+  <QuickSection className="reference-help" title={<>Фильтр по объекту расчёта</>}><label className="field"><span>Объект методики</span><select aria-label="Объект методики" value={objectFilter} onChange={e=>{setObjectFilter(e.target.value);if(e.target.value&&spec?.scope_info?.object!==e.target.value){const m=cards.find(m=>byId.get(m.id)?.scope_info?.object===e.target.value);if(m)choose(m.id)}}}><option value="">Все объекты</option>{objects.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></QuickSection>
+  {specs.length>0&&<MethodPicker methods={methods} specs={specs} context={{node,housing,family:typeof shared.family==='string'?shared.family:'',housingRow:selectedHousing,shared,...fitConditions}} local={local} disabled={busy} onConditions={setFitConditions} onChoose={mid=>{setSearch('');setObjectFilter('');choose(mid)}}/>}</QuickSection>
+</>;
+ const nodeSettings=<>
+ <QuickSection className="panel quick-object" data-testid="quick-object" title={<>Ручной ввод и дополнительные настройки <small>необязательно</small></>}><fieldset disabled={busy} className="quick-object-fields">
   <div className="quick-object-head"><label className="field"><span>Объект смазывания (необязательно)</span><select aria-label="Объект смазывания" value={node} disabled={busy} onChange={e=>chooseNode(e.target.value as QuickNodeKind)}>{Object.entries(nodeLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><div><small>Подшипник</small><b data-testid="quick-bearing-name">{selectedBearing?selectedBearing.designation:manualName||'Ручной ввод'}</b></div>{node!=='bare'&&<div><small>Корпус / узел</small><b>{selectedHousing?selectedHousing.designation:housingName||'Не выбран'}</b></div>}</div>
-  {needsBearing&&<details className="reference-help" data-testid="simple-bearing-reference"><summary>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</summary><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></details>}
+  {needsBearing&&<QuickSection className="reference-help" data-testid="simple-bearing-reference" title={<>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</>}><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></QuickSection>}
   {node==='bare'&&<OpenDgbbPicker disabled={busy||!spec} onApply={applyBearing}/>}
-  {needsHousing&&<details className="reference-help" data-testid="simple-housing-reference"><summary>Найти корпус, узел и каталожное количество</summary><ReferenceLookup catalog={catalog} mode="housing" onQuantity={applyQuantity} onObject={applyObject} onCadChoice={applyCadNode}/><p className="muted">Свободная полость требует подтверждённого внутреннего объёма. Каталожную порцию нельзя вводить вместо объёма.</p></details>}
-  <details className="reference-help" data-testid="quick-manual"><summary>Ручной ввод / уточнение геометрии для 3D</summary><fieldset className="simple-fields" disabled={busy}>
+  {needsHousing&&<QuickSection className="reference-help" data-testid="simple-housing-reference" title={<>Найти корпус, узел и каталожное количество</>}><ReferenceLookup catalog={catalog} mode="housing" onQuantity={applyQuantity} onObject={applyObject} onCadChoice={applyCadNode}/><p className="muted">Свободная полость требует подтверждённого внутреннего объёма. Каталожную порцию нельзя вводить вместо объёма.</p></QuickSection>}
+  <QuickSection className="reference-help" data-testid="quick-manual" title={<>Ручной ввод / уточнение геометрии для 3D</>}><fieldset className="simple-fields" disabled={busy}>
   <label className="field"><span>Обозначение (по желанию)</span><input aria-label="Обозначение для 3D" value={selectedBearing?.designation??manualName} onChange={e=>{clearAssistedBearing();setManualName(e.target.value)}}/></label>
   <label className="field"><span>Тип для 3D</span><select aria-label="Тип для 3D" value={String(shared.family??'')} onChange={e=>changeShared('family',e.target.value||null)}><option value="">Не задан</option>{Object.entries(previewFamilies).filter(([k])=>k!=='insert').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   {['bore_mm','outer_mm','width_mm'].map((k,i)=><LocaleNumber key={k} label={i===2&&separateWidth?'3D: полная ширина '+(shared.family==='tapered'?'T':'H')+', мм':['3D: d, мм','3D: D, мм','3D: ширина, мм'][i]} value={i===2&&separateWidth?axialWidth:typeof shared[k]==='number'?shared[k] as number:null} min={.000001} onChange={v=>{if(i===2&&separateWidth){clearAssistedBearing();setAxialWidth(v)}else changeShared(k,v)}}/>)}
@@ -285,16 +270,63 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   </div>}
   <LocaleNumber label="3D: обороты, об/мин" value={typeof shared.rpm==='number'?shared.rpm:null} min={0} onChange={v=>changeShared('rpm',v)}/>
   {node!=='bare'&&<><label className="field"><span>Обозначение корпуса</span><input aria-label="Обозначение корпуса для 3D" value={selectedHousing?.designation??housingName} onChange={e=>{clearHousing();setHousingName(e.target.value)}}/></label><label className="field"><span>Типовая форма корпуса</span><select aria-label="Типовая форма корпуса" value={housing} onChange={e=>{clearHousing();setHousing(e.target.value as AssemblyFamily)}}>{Object.entries({unknown:'Не задана',split:'Разъёмный',pillow:'Стоечный',flange2:'Фланец 2 болта',flange4:'Фланец 4 болта',take_up:'Натяжной'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></>}
-  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Для одиночного подшипника модель выбирается только по точному каталогу. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></details>
- <details className="reference-help"><summary>Расширенный поиск методик</summary><label className="field"><span>Найти по названию</span><input aria-label="Поиск в калькуляторе" value={search} disabled={busy} placeholder="SKF, NKE, периодичность…" onChange={e=>setSearch(e.target.value)}/></label>
-  <details className="reference-help"><summary>Фильтр по объекту расчёта</summary><label className="field"><span>Объект методики</span><select aria-label="Объект методики" value={objectFilter} onChange={e=>{setObjectFilter(e.target.value);if(e.target.value&&spec?.scope_info?.object!==e.target.value){const m=cards.find(m=>byId.get(m.id)?.scope_info?.object===e.target.value);if(m)choose(m.id)}}}><option value="">Все объекты</option>{objects.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></details>
-  {specs.length>0&&<MethodPicker methods={methods} specs={specs} context={{node,housing,family:typeof shared.family==='string'?shared.family:'',housingRow:selectedHousing,shared,...fitConditions}} local={local} disabled={busy} onConditions={setFitConditions} onChoose={mid=>{setSearch('');setObjectFilter('');choose(mid)}}/>}</details>
+  </fieldset><p className="muted">Ручные поля не обязательны для формулы. Для одиночного подшипника модель выбирается только по точному каталогу. Для конического и упорного подшипника полная осевая ширина T/H для 3D хранится отдельно от ширины, требуемой формулой.</p></QuickSection>
+ {!flat&&methodSearch}
  <QuickSaveReference bearing={ownBearing} assembly={ownAssembly} onSave={onSaveReference} disabled={busy||!connected}/></fieldset>
- </details>
- <section className="panel quick-visual"><QuickScene active={active} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/></section></div>
- {marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>}
+ </QuickSection>
+</>;
+ const analysisTools=result&&spec&&result.status==='arithmetic'?<>
+    {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
+    {result.planning&&<QuickSection title={<>Дополнительные результаты</>}><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></QuickSection>}
+</>:null;
+ const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
+ return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat':'')} data-testid="simple-calculator">
+ <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
+ <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>
+ {recovery.error&&<><p>{recovery.error}. Расчёт доступен, но ввод может не восстановиться.</p><div className="actions"><button type="button" disabled={!recovery.ready} onClick={recovery.retry}>Повторить сохранение</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Заменить текущий быстрый ввод сохранённым черновиком? Паспорта не изменятся.'))void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}}>Загрузить сохранённый быстрый черновик</button></div></>}
+ </section>
+ <section className="panel quick-primary" data-testid="quick-primary"><QuickNodePicker catalog={catalog} bearing={selectedBearing} housing={selectedHousing} disabled={busy||!spec} onCad={applyCadNode} onKit={applyKitNode} onBearing={applyStandalone} onHousing={applyObject}/>{flat?<button type="button" className="quick-material-shortcut" onClick={()=>choosePane('grease')}><span>Смазка</span><b>{material?.name??(dimension('density')!=null?'Плотность '+fmt(dimension('density'))+' г/см³':'Выбрать смазку')}</b><span>→</span></button>:materialCard}</section>
+ {flat&&<nav className="quick-tabs" aria-label="Разделы калькулятора" data-testid="quick-tabs">{quickTabs.map(([key,label])=><button type="button" key={key} data-quick-tab={key} aria-pressed={pane===key} onClick={()=>choosePane(key)}>{label}{key==='compare'&&marked.length>0?' ('+marked.length+')':''}</button>)}</nav>}
+ <div className="quick-workbench" data-quick-pane="calc" hidden={flat&&pane!=='calc'}><section className="panel simple-method">
+  <div className="simple-selector"><label className="field"><span>Методика</span><select aria-label="Методика калькулятора" value={method?.id??''} disabled={!connected||busy||!cards.length} onChange={e=>choose(e.target.value)}>{!cards.length&&<option value="">Загрузка методик…</option>}{groups.map(g=><optgroup key={g} label={kind[g]??g}>{candidates.filter(m=>m.kind===g).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label></div>
+  {loadError&&<p className="notice">Калькулятор недоступен: {loadError}</p>}
+  {method&&spec&&<><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
+   {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
+   {flat?<>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<button type="button" className="quick-text-link" onClick={()=>choosePane('node')}>Определить свободный объём в разделе «Узел»</button>}</>:volumeTools}
+   {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
+   <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
+    {mainFields.map(sharedField)}
+    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/></div>)}
+   </fieldset>
+   {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
+   {optionalFields.length>0&&<QuickSection className="simple-optional" title={<>Дополнительно: пересчёт объёма в массу</>}><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></QuickSection>}
+   <button type="submit" className="primary simple-calculate" disabled={!connected||busy}>{busy?'Расчёт…':'Рассчитать'}</button>
+   </form>
+   {error&&<p className="notice" data-testid="simple-error">{error}</p>}
+   {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
+    <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
+    <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<button type="button" className="quick-text-link" onClick={()=>choosePane('analysis')}>Подстановка, график и таблицы →</button>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    
+    {!flat&&analysisTools}
+    </>:<p>{result.notes.at(-1)}</p>}
+   </section>}
+   {!flat&&methodGuide}
+  </>}
+
+  <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
+ </section>
+ {!flat&&nodeSettings}
+ <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/></section></div>
+ {flat&&<>
+ <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
+ <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>
+ <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel">{methodSearch}</section><section className="panel">{methodGuide||<p>Выберите методику.</p>}</section></div>
+ <div className="quick-pane" data-quick-pane="analysis" hidden={pane!=='analysis'}><section className="panel">{result&&spec&&result.status==='arithmetic'?<><h3>Результат: {fmt(result.value)} {unit(result.unit)}</h3><ActualInputs result={result} spec={spec}/>{analysisTools}</>:<p>Выполните расчёт, чтобы открыть численные шаги, графики и таблицы.</p>}</section></div>
+ </>}
+ {flat?<div className="quick-pane" data-quick-pane="compare" hidden={pane!=='compare'}>{comparison||<section className="panel"><h3>Сравнение методик</h3><p>Рассчитайте нужные методики и отметьте результаты кнопкой «В сравнение».</p></section>}</div>:comparison}
  {onTransfer&&onLab&&<section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Перенесите введённые значения в паспорт или откройте отдельную 3D-лабораторию. Существующие черновики — в разделе «Проекты».</p></div><div className="actions"><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>
  {transferAsk&&<div className="notice"><p>Заменить текущий рабочий черновик введёнными данными? Сохранённые паспорта и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button> <button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}
  </section>}
- </section>
+ </section></QuickFlatContext.Provider>
 }

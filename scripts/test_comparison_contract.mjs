@@ -191,7 +191,8 @@ const sensBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/sensit
 const {sensitivityAxes,sweepRequests,impossibleBearingFill,bearingEnvelope}=await import('data:text/javascript;base64,'+Buffer.from(sensBundle.outputFiles[0].text).toString('base64'));
 const sweepBase={id:'Q-SKF-SIDE',shared:{outer_mm:180,width_mm:46},params:{},value:41.4,unit:'g',basis:'open:side',kind:'relube_mass'};
 const originalSweep=JSON.stringify(sweepBase);
-const axes=sensitivityAxes(sideSpec,sweepBase);assert.deepEqual(axes.map(x=>x.key),['outer_mm','width_mm']);
+assert.deepEqual(sensitivityAxes(sideSpec,sweepBase),[],'No geometry sweep in a working calculation');
+const axes=sensitivityAxes(sideSpec,sweepBase,true);assert.deepEqual(axes.map(x=>x.key),['outer_mm','width_mm']);
 const requests=sweepRequests(sweepBase,axes[0],100,200);assert.equal(requests.length,9);assert.equal(requests[0].request.shared.outer_mm,100);assert.equal(requests.at(-1).request.shared.outer_mm,200);assert.ok(requests.every(x=>x.request.shared.width_mm===46));assert.equal(JSON.stringify(sweepBase),originalSweep);
 assert.throws(()=>sweepRequests(sweepBase,axes[0],100,7000));assert.throws(()=>sweepRequests(sweepBase,axes[0],200,100));
 assert.equal(bearingEnvelope(25,52,15),Math.PI*15*(52**2-25**2)/4000);assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},200),bearingEnvelope(25,52,15));assert.equal(impossibleBearingFill({bore_mm:25,outer_mm:52,width_mm:15},10),null);assert.equal(impossibleBearingFill({bore_mm:null,outer_mm:52,width_mm:15},200),null);

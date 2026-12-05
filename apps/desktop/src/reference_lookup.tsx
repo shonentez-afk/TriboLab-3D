@@ -1,3 +1,4 @@
+import {QuickSection} from './quick_sections';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {LocaleNumber} from './focused_method';
 import {rpc} from './api';
@@ -60,7 +61,7 @@ export function BearingVolumeAssistant({bearing,geometry,onApply,onInvalidate}:{
  if(r.method_id!=='Q-SKF-VOL'||r.scope!=='formula_only'||r.status!=='arithmetic'||r.unit!=='cm3'||r.production_approved!==false||r.value==null||!Number.isFinite(r.value)||r.value<=0)throw Error(r.notes?.join('; ')||'Оценка неприменима');
  if(alive.current)onApply(r.value,'Оценка SKF (металлический сепаратор); d/D/B='+d+'/'+D+'/'+B+' мм, M='+mass+' кг; '+(bearing?'выбранная строка '+bearing.manufacturer+' '+bearing.designation+'; '+bearing.source_url:'введено вручную')+'. Не измеренный объём.');
  }catch(e){se(String(e instanceof Error?e.message:e))}finally{sbusy(false)}}
- return <details className="reference-help" data-testid="bearing-volume-assistant"><summary>Определить свободный объём подшипника</summary><p className="muted">Приближение SKF по размерам и массе обычного открытого подшипника с металлическим сепаратором. Для закрытых, вставных и особых исполнений используйте подтверждённый объём.</p><fieldset disabled={busy} className="simple-fields">
+ return <QuickSection className="reference-help" data-testid="bearing-volume-assistant" title={<>Определить свободный объём подшипника</>}><p className="muted">Приближение SKF по размерам и массе обычного открытого подшипника с металлическим сепаратором. Для закрытых, вставных и особых исполнений используйте подтверждённый объём.</p><fieldset disabled={busy} className="simple-fields">
  <LocaleNumber label="Оценка: d, мм" value={d} min={.000001} onChange={v=>{sd(v);edited()}}/><LocaleNumber label="Оценка: D, мм" value={D} min={.000001} onChange={v=>{sD(v);edited()}}/><LocaleNumber label="Оценка: B, мм" value={B} min={.000001} onChange={v=>{sB(v);edited()}}/><LocaleNumber label="Оценка: масса подшипника, кг" value={mass} min={.000001} onChange={v=>{sm(v);edited()}}/>
- </fieldset><label className="confirm"><input type="checkbox" checked={confirmed} onChange={e=>{sc(e.target.checked);if(!e.target.checked)onInvalidate()}} disabled={busy}/>Открытый подшипник, металлический сепаратор; размеры и масса одного исполнения</label><button type="button" disabled={!valid||!confirmed||busy} onClick={()=>void apply()}>{busy?'Расчёт…':'Рассчитать и подставить объём'}</button>{error&&<p className="notice">{error}</p>}</details>
+ </fieldset><label className="confirm"><input type="checkbox" checked={confirmed} onChange={e=>{sc(e.target.checked);if(!e.target.checked)onInvalidate()}} disabled={busy}/>Открытый подшипник, металлический сепаратор; размеры и масса одного исполнения</label><button type="button" disabled={!valid||!confirmed||busy} onClick={()=>void apply()}>{busy?'Расчёт…':'Рассчитать и подставить объём'}</button>{error&&<p className="notice">{error}</p>}</QuickSection>
 }
