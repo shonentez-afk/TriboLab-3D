@@ -243,3 +243,20 @@ assert.equal(bearingCapacityEvidence({...cadCap,source_level:'nominal'},[exactCa
 assert.equal(bearingCapacityEvidence(cadCap,[{...exactCap,metal_cage:false}],dimCap),null);
 assert.equal(bearingCapacityEvidence(cadCap,[exactCap,{...exactCap,mass_kg:2.10}],dimCap),null);
 console.log('Exact bearing capacity source matching and conflict guards PASS');
+
+
+// The browser uses diagnostic HTTP; Windows uses a strict Rust allowlist.
+// Every public renderer RPC must be present in both routes, with no wildcard.
+const nativeBridge=readFileSync(resolve(root,'apps/desktop/src-tauri/src/main.rs'),'utf8');
+const rendererApi=readFileSync(resolve(root,'apps/desktop/src/api.ts'),'utf8');
+const allowExpression=nativeBridge.match(/if !matches!\(method,([^)]*)\)\{return Err\("Method not permitted"/);
+const routeExpression=rendererApi.match(/const routes:Record<string,string>=\{([^}]+)\};/);
+assert.ok(allowExpression,'Missing explicit Rust RPC allowlist');
+assert.ok(routeExpression,'Missing renderer route dictionary');
+const bridgeMethods=new Set([...allowExpression[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]));
+const rendererMethods=new Set([...routeExpression[1].matchAll(/'([^']+)':'\/api\//g)].map(m=>m[1]));
+for(const name of ['desktop.hello','report.load','stand.load'])rendererMethods.add(name);
+assert.ok(rendererMethods.size>=40,'Renderer RPC inventory unexpectedly incomplete');
+for(const op of ['status','get','save','fetch','remove'])assert.ok(rendererMethods.has('source.chart.'+op),'Missing source library RPC: '+op);
+assert.deepEqual([...bridgeMethods].sort(),[...rendererMethods].sort(),'Native RPC allowlist differs from renderer routes');
+console.log('Native RPC allowlist matches renderer routes: '+bridgeMethods.size+' exact operations PASS');

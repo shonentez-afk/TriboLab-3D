@@ -52,7 +52,7 @@ export function SourceChartGuide({methodId}:{methodId:string}){
 const groupNames:Record<string,string>={'ntn-11-2':'NTN · интервал','ntn-9-factors':'NTN · поправки скорости','jtekt-12-2':'JTEKT','nachi-8-37':'NACHI','snr-fb':'SNR · интервал','snr-c':'SNR · доза','skf-b4-2':'SKF','nsk-11-2':'NSK','schaeffler-tpi176':'Schaeffler'};
 export function SourceLibrary(){
  const [pages,setPages]=useState<Page[]>([]),[busy,setBusy]=useState(false),[current,setCurrent]=useState(''),[errors,setErrors]=useState<string[]>([]),[error,setError]=useState('');
- useEffect(()=>{let live=true;const refresh=()=>void rpc<Page[]>('source.chart.status').then(p=>{if(live)setPages(p)}).catch(e=>{if(live)setError(String(e))});refresh();window.addEventListener(SOURCE_CHANGE,refresh);return()=>{live=false;window.removeEventListener(SOURCE_CHANGE,refresh)}},[]);
+ useEffect(()=>{let live=true;const refresh=()=>void rpc<Page[]>('source.chart.status').then(p=>{if(live){setPages(p);setError('')}}).catch(e=>{if(live)setError(String(e))});refresh();window.addEventListener(SOURCE_CHANGE,refresh);return()=>{live=false;window.removeEventListener(SOURCE_CHANGE,refresh)}},[]);
  const downloadable=pages.filter(p=>p.can_fetch),ready=downloadable.filter(p=>p.available).length,missing=downloadable.filter(p=>!p.available);
  async function prepare(){
   if(busy||!missing.length)return;
@@ -67,12 +67,12 @@ export function SourceLibrary(){
    setPages(await rpc<Page[]>('source.chart.status'));notify();
   }catch(e){setError(String(e))}finally{setCurrent('');setBusy(false)}
  }
- return <section className="source-library" data-testid="source-library"><h3>Библиотека оригинальных диаграмм</h3><p data-testid="source-library-count">Доступно без сети: <b>{ready} / {downloadable.length}</b> страниц каталогов.</p>
+ return <section className="source-library" data-testid="source-library"><h3>Библиотека оригинальных диаграмм</h3><p data-testid="source-library-count">{error?'Не удалось получить состояние библиотеки.':pages.length>0?<>Доступно без сети: <b>{ready} / {downloadable.length}</b> страниц каталогов.</>:'Загрузка состояния библиотеки…'}</p>
  {downloadable.length>0&&<div className="source-library-pages">{downloadable.map(p=><span key={p.id} data-ready={String(p.available)}>{p.available?'✓':'○'} {groupNames[p.id]??p.id}</span>)}</div>}
  <p>Одна подготовка для всех методик. Уже сохранённые и встроенные страницы не скачиваются повторно. Используйте материалы в пределах разрешений правообладателей.</p>
- <button type="button" className="primary" data-testid="source-library-prepare" disabled={busy||!missing.length} onClick={()=>void prepare()}>{busy?'Получение: '+current:missing.length?'Подготовить все доступные диаграммы':'Все доступные страницы сохранены'}</button>
+ <button type="button" className="primary" data-testid="source-library-prepare" disabled={busy||!pages.length||!!error||!missing.length} onClick={()=>void prepare()}>{busy?'Получение: '+current:missing.length?'Подготовить все доступные диаграммы':pages.length&&!error?'Все доступные страницы сохранены':'Подготовить диаграммы'}</button>
  {busy&&<p role="status">Каждый оригинал сохраняется локально сразу после получения.</p>}
  {errors.length>0&&<div role="alert" className="notice"><b>Не удалось получить {errors.length} страниц:</b>{errors.map(x=><p key={x}>{x}</p>)}<p>Для этих методик добавьте точный оригинал отдельно; замены вымышленными графиками нет.</p></div>}
- {error&&<p role="alert" className="notice">{error}</p>}
+ {error&&<div role="alert" className="notice"><p>{error}</p><button type="button" disabled={busy} onClick={notify}>Повторить проверку библиотеки</button></div>}
  </section>
 }
