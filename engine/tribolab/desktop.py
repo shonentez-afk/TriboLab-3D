@@ -48,7 +48,10 @@ class DesktopService:
         # future-version recovery database must not disable the calculation core.
         self.draft_path=root/'drafts.sqlite3'
         self.quick_draft_path=root/'quick-drafts.sqlite3'
-        self.source_charts=SourceChartStore(root/'source-charts')
+        # A privately built, authorized source pack may be shipped beside the
+        # executable. The public build never includes third-party pages.
+        seed=Path(sys.executable).parent/'source-charts' if getattr(sys,'frozen',False) else None
+        self.source_charts=SourceChartStore(root/'source-charts',seed=seed)
 
     def dispatch(self, method, p):
         if method in DRAFT_METHODS:return DraftStore(self.draft_path).dispatch(method,p)

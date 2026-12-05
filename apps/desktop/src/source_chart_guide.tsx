@@ -2,7 +2,9 @@ import {useEffect,useState} from 'react';
 import {rpc} from './api';
 import {sourceChartsFor} from './source_chart_catalog';
 import type {SourceChart} from './source_chart_catalog';
-type Page={id:string;available:boolean;can_fetch:boolean;source_url:string|null;page:number|null;image?:string;name?:string;origin?:'catalog_download'|'user_page';pdf_url?:string;pdf_page?:number;pdf_pages?:number;pdf_sha256?:string;warning?:string};
+type Page={id:string;available:boolean;can_fetch:boolean;source_url:string|null;page:number|null;image?:string;name?:string;origin?:'catalog_download'|'user_page'|'local_catalog';bundled?:boolean;pdf_url?:string;pdf_page?:number;pdf_pages?:number;pdf_sha256?:string;warning?:string};
+const SOURCE_CHANGE='tribolab-source-chart-updated';
+const notify=()=>window.dispatchEvent(new Event(SOURCE_CHANGE));
 const reviewLabels={page_reviewed:'Оригинальная страница проверена визуально',text_only:'Текст и обозначения источника сверены; изображение страницы не подтверждено',pending:'Оригинальная страница требует сверки'};
 async function toJpeg(f:File):Promise<string>{
  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024)throw Error('Выберите PNG, JPEG или WebP до 20 МБ.');
@@ -18,20 +20,20 @@ async function toJpeg(f:File):Promise<string>{
 }
 function OriginalPage({chart}:{chart:SourceChart}){
  const [page,setPage]=useState<Page|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[zoom,setZoom]=useState(0);
- useEffect(()=>{let live=true;void rpc<Page>('source.chart.get',{id:chart.id}).then(p=>{if(live)setPage(p)}).catch(e=>{if(live)setError(String(e))});return()=>{live=false}},[chart.id]);
+ useEffect(()=>{let live=true;const refresh=()=>void rpc<Page>('source.chart.get',{id:chart.id}).then(p=>{if(live)setPage(p)}).catch(e=>{if(live)setError(String(e))});refresh();window.addEventListener(SOURCE_CHANGE,refresh);return()=>{live=false;window.removeEventListener(SOURCE_CHANGE,refresh)}},[chart.id]);
  async function action(method:string,extra:object={}){
   if(busy)return;setBusy(true);setError('');
-  try{const p=await rpc<Page>(method,{id:chart.id,...extra});setPage(p);setZoom(0)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
+  try{const p=await rpc<Page>(method,{id:chart.id,...extra});setPage(p);setZoom(0);notify()}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
  }
  async function upload(f:File){
   if(busy)return;setBusy(true);setError('');
-  try{setPage(await rpc<Page>('source.chart.save',{id:chart.id,name:f.name,image:await toJpeg(f)}));setZoom(0)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
+  try{setPage(await rpc<Page>('source.chart.save',{id:chart.id,name:f.name,image:await toJpeg(f)}));setZoom(0);notify()}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
  }
  const src=page?.available&&page.image?'data:image/jpeg;base64,'+page.image:'';
  return <article className="source-chart-card" data-testid="source-chart-card" data-chart-id={chart.id} data-source-review={chart.review} data-page-available={String(!!src)}>
   <h4>{chart.title}</h4><p><b>{chart.edition}</b> · {chart.locator}</p>
   <p className="source-chart-status">{reviewLabels[chart.review]}</p><p>{chart.reading}</p>
-  {src&&<figure data-testid="local-source-chart"><figcaption>{page?.origin==='catalog_download'?'Страница, полученная из каталога · PDF № '+page.pdf_page+' из '+page.pdf_pages:'Локальный файл пользователя: '+page?.name}. Хранится на этом компьютере, доступна без интернета. Сверьте номер рисунка, редакцию и применимость; автоматического считывания нет.</figcaption><button type="button" className="source-chart-image-button" aria-label="Увеличить диаграмму" onClick={()=>setZoom(1)}><img src={src} alt={'Страница источника: '+chart.title} onError={()=>setError('Не удалось отобразить сохранённую страницу.')}/></button><div className="actions"><button type="button" onClick={()=>setZoom(1)}>Увеличить</button><button type="button" disabled={busy} onClick={()=>void action('source.chart.remove')}>Удалить локальную страницу</button></div>{page?.pdf_sha256&&<small className="reference-source">SHA-256 PDF: {page.pdf_sha256}</small>}</figure>}
+  {src&&<figure data-testid="local-source-chart"><figcaption>{page?.bundled?'Оригинал из локальной сборки · '+page.name:page?.origin==='catalog_download'?'Страница, полученная из каталога · PDF № '+page.pdf_page+' из '+page.pdf_pages:'Локальный файл пользователя: '+page?.name}. Хранится на этом компьютере, доступна без интернета. Сверьте номер рисунка, редакцию и применимость; автоматического считывания нет.</figcaption><button type="button" className="source-chart-image-button" aria-label="Увеличить диаграмму" onClick={()=>setZoom(1)}><img src={src} alt={'Страница источника: '+chart.title} onError={()=>setError('Не удалось отобразить сохранённую страницу.')}/></button><div className="actions"><button type="button" onClick={()=>setZoom(1)}>Увеличить</button>{!page?.bundled&&<button type="button" disabled={busy} onClick={()=>void action('source.chart.remove')}>Удалить локальную страницу</button>}</div>{page?.pdf_sha256&&<small className="reference-source">SHA-256 PDF: {page.pdf_sha256}</small>}</figure>}
   {zoom>0&&src&&<div className="source-chart-modal" role="dialog" aria-modal="true" aria-label="Оригинальная диаграмма"><div className="source-chart-modal-toolbar"><b>{chart.title}</b><button type="button" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button type="button" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button type="button" onClick={()=>setZoom(0)}>Закрыть</button></div><div className="source-chart-modal-scroll"><img src={src} alt={chart.title} style={{width:zoom*100+'%'}}/></div></div>}
   {!src&&<p className="source-chart-missing" data-testid="source-chart-missing">Оригинальная страница ещё не загружена на этот компьютер.</p>}
   {page?.warning&&<p className="notice">{page.warning}</p>}
@@ -44,5 +46,33 @@ function OriginalPage({chart}:{chart:SourceChart}){
 }
 export function SourceChartGuide({methodId}:{methodId:string}){
  const charts=sourceChartsFor(methodId);if(!charts.length)return null;
- return <section className="source-chart-guide" data-testid="source-chart-guide"><h3>Оригинальные графики и номограммы</h3><p>Оригинальные страницы отображаются здесь и сохраняются для автономной работы. При первом открытии загрузите доступный каталог или добавьте страницу точного исполнения. Загрузка из сети только по явной команде. Никаких искусственных OEM-кривых и автоматической подстановки непроверенных коэффициентов.</p>{charts.map(c=><OriginalPage key={c.id} chart={c}/>)}</section>
+ return <section className="source-chart-guide" data-testid="source-chart-guide"><h3>Оригинальные графики и номограммы</h3><p>Оригинальные страницы отображаются здесь и сохраняются для автономной работы. Страницы локальной сборки доступны сразу; остальные можно подготовить вместе через библиотеку или добавить из каталога точного исполнения. Загрузка из сети только по явной команде. Никаких искусственных OEM-кривых и автоматической подстановки непроверенных коэффициентов.</p>{charts.map(c=><OriginalPage key={c.id} chart={c}/>)}</section>
+}
+
+const groupNames:Record<string,string>={'ntn-11-2':'NTN · интервал','ntn-9-factors':'NTN · поправки скорости','jtekt-12-2':'JTEKT','nachi-8-37':'NACHI','snr-fb':'SNR · интервал','snr-c':'SNR · доза','skf-b4-2':'SKF','nsk-11-2':'NSK','schaeffler-tpi176':'Schaeffler'};
+export function SourceLibrary(){
+ const [pages,setPages]=useState<Page[]>([]),[busy,setBusy]=useState(false),[current,setCurrent]=useState(''),[errors,setErrors]=useState<string[]>([]),[error,setError]=useState('');
+ useEffect(()=>{let live=true;const refresh=()=>void rpc<Page[]>('source.chart.status').then(p=>{if(live)setPages(p)}).catch(e=>{if(live)setError(String(e))});refresh();window.addEventListener(SOURCE_CHANGE,refresh);return()=>{live=false;window.removeEventListener(SOURCE_CHANGE,refresh)}},[]);
+ const downloadable=pages.filter(p=>p.can_fetch),ready=downloadable.filter(p=>p.available).length,missing=downloadable.filter(p=>!p.available);
+ async function prepare(){
+  if(busy||!missing.length)return;
+  setBusy(true);setError('');setErrors([]);
+  const failures:string[]=[];
+  try{
+   for(const p of missing){
+    setCurrent(groupNames[p.id]??p.id);
+    try{await rpc<Page>('source.chart.fetch',{id:p.id});setPages(old=>old.map(x=>x.id===p.id?{...x,available:true}:x));notify()}
+    catch(e){failures.push((groupNames[p.id]??p.id)+': '+String(e instanceof Error?e.message:e));setErrors([...failures])}
+   }
+   setPages(await rpc<Page[]>('source.chart.status'));notify();
+  }catch(e){setError(String(e))}finally{setCurrent('');setBusy(false)}
+ }
+ return <section className="source-library" data-testid="source-library"><h3>Библиотека оригинальных диаграмм</h3><p data-testid="source-library-count">Доступно без сети: <b>{ready} / {downloadable.length}</b> страниц каталогов.</p>
+ {downloadable.length>0&&<div className="source-library-pages">{downloadable.map(p=><span key={p.id} data-ready={String(p.available)}>{p.available?'✓':'○'} {groupNames[p.id]??p.id}</span>)}</div>}
+ <p>Одна подготовка для всех методик. Уже сохранённые и встроенные страницы не скачиваются повторно. Используйте материалы в пределах разрешений правообладателей.</p>
+ <button type="button" className="primary" data-testid="source-library-prepare" disabled={busy||!missing.length} onClick={()=>void prepare()}>{busy?'Получение: '+current:missing.length?'Подготовить все доступные диаграммы':'Все доступные страницы сохранены'}</button>
+ {busy&&<p role="status">Каждый оригинал сохраняется локально сразу после получения.</p>}
+ {errors.length>0&&<div role="alert" className="notice"><b>Не удалось получить {errors.length} страниц:</b>{errors.map(x=><p key={x}>{x}</p>)}<p>Для этих методик добавьте точный оригинал отдельно; замены вымышленными графиками нет.</p></div>}
+ {error&&<p role="alert" className="notice">{error}</p>}
+ </section>
 }

@@ -150,14 +150,20 @@ def jpeg_image(raw):
     except Exception as exc:raise ValueError('Не удалось прочитать изображение страницы.') from exc
 
 class SourceChartStore:
-    def __init__(self,root):self.root=Path(root)
+    def __init__(self,root,seed=None):
+        self.root=Path(root)
+        self.seed=Path(seed) if seed is not None else None
     def path(self,id):
         if not isinstance(id,str) or id not in KNOWN:raise ValueError('Неизвестная диаграмма.')
         return self.root/(id+'.json')
     def get(self,id):
         path=self.path(id);src=SOURCES.get(id)
         base={'id':id,'can_fetch':src is not None,'source_url':src[0] if src else None,'page':src[1] if src else None}
-        if not path.is_file():return {**base,'available':False}
+        bundled=False
+        if not path.is_file():
+            if self.seed is None or not (self.seed/path.name).is_file():
+                return {**base,'available':False,'bundled':False}
+            path=self.seed/path.name;bundled=True
         try:
             if path.stat().st_size>MAX_JPEG*2:raise ValueError('Cache too large')
             row=json.loads(path.read_text(encoding='utf-8'))
@@ -166,9 +172,15 @@ class SourceChartStore:
                 raise ValueError('Cache mismatch')
             if row.get('origin')=='catalog_download' and (not src or row.get('pdf_url')!=src[0] or row.get('pdf_page')!=src[1]):
                 raise ValueError('Source catalogue changed')
-            return {**base,**row,'available':True}
+            if bundled and row.get('origin')!='local_catalog':
+                raise ValueError('Unapproved seed record')
+            return {**base,**row,'available':True,'bundled':bundled}
         except (OSError,ValueError,TypeError,KeyError):
-            return {**base,'available':False,'warning':'Локальная страница повреждена или источник изменён; загрузите её повторно.'}
+            return {**base,'available':False,'bundled':False,'warning':'Локальная страница повреждена или источник изменён; загрузите её повторно.'}
+    def status(self):
+        # No image bytes in aggregate RPC; never touches the network.
+        order=list(SOURCES)+sorted(KNOWN-set(SOURCES))
+        return [{k:v for k,v in self.get(id).items() if k!='image'} for id in order]
     def store(self,id,raw,origin,name,**extra):
         path=self.path(id);jpeg,size=jpeg_image(raw)
         row={'id':id,'image':base64.b64encode(jpeg).decode('ascii'),'image_sha256':hashlib.sha256(jpeg).hexdigest(),
@@ -194,6 +206,9 @@ class SourceChartStore:
                               pdf_url=url,pdf_page=page,pdf_pages=actual_count,pdf_sha256=sha)
     def dispatch(self,method,params):
         if not isinstance(params,dict):raise ValueError('Неверные параметры.')
+        if method=='source.chart.status':
+            if params:raise ValueError('Операция не принимает параметры.')
+            return self.status()
         id=params.get('id');path=self.path(id)
         if method=='source.chart.save':
             if set(params)!={'id','image','name'} or not isinstance(params['name'],str) or not isinstance(params['image'],str) or len(params['image'])>MAX_JPEG*4//3+8:

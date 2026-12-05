@@ -55,3 +55,24 @@ def test_real_windows_pdf_page(tmp_path):
     assert len(raw)>1000 and max(size)>1000
     with Image.open(io.BytesIO(raw)) as im:
         assert im.convert('L').getextrema()[0]<128
+
+
+def test_offline_seed_and_status(tmp_path,monkeypatch):
+    seed=sc.SourceChartStore(tmp_path/'seed')
+    seed.store('ntn-11-2',image_bytes(),'local_catalog','fixture NOT OEM')
+    user=tmp_path/'user'
+    app=sc.SourceChartStore(user,seed=seed.root)
+    monkeypatch.setattr(sc,'download_pdf',lambda *a:pytest.fail('Unexpected network request'))
+    page=app.get('ntn-11-2')
+    assert page['available'] and page['bundled'] and page['origin']=='local_catalog'
+    assert not user.exists()
+    status=app.dispatch('source.chart.status',{})
+    assert {r['id'] for r in status}==sc.KNOWN
+    assert all('image' not in r for r in status)
+    assert sum(r['available'] for r in status)==1
+    assert sum(r['can_fetch'] for r in status)==len(sc.SOURCES)
+    app.store('ntn-11-2',image_bytes(),'user_page','replacement')
+    assert not app.get('ntn-11-2')['bundled']
+    assert app.dispatch('source.chart.remove',{'id':'ntn-11-2'})['bundled']
+    assert seed.get('ntn-11-2')['available']
+    with pytest.raises(ValueError):app.dispatch('source.chart.status',{'id':'ntn-11-2'})

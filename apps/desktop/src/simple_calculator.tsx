@@ -16,6 +16,7 @@ import type {OEMKit} from './types';
 import {previewFamilies} from './quick_geometry';
 import {MethodGuide} from './method_guide';
 import {needsSourceChart} from './source_chart_catalog';
+import {SourceLibrary} from './source_chart_guide';
 import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {MethodPicker} from './method_picker';
@@ -323,7 +324,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  {flat&&<>
  <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
  <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>
- <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel">{methodSearch}</section><section className="panel">{methodGuide||<p>Выберите методику.</p>}</section></div>
+ <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel"><SourceLibrary/>{methodSearch}</section><section className="panel">{methodGuide||<p>Выберите методику.</p>}</section></div>
  <div className="quick-pane" data-quick-pane="analysis" hidden={pane!=='analysis'}><section className="panel">{result&&spec&&result.status==='arithmetic'?<><h3>Результат: {fmt(result.value)} {unit(result.unit)}</h3><ActualInputs result={result} spec={spec}/>{analysisTools}</>:<p>Выполните расчёт, чтобы открыть численные шаги, графики и таблицы.</p>}</section></div>
  </>}
  {flat?<div className="quick-pane" data-quick-pane="compare" hidden={pane!=='compare'}>{comparison||<section className="panel"><h3>Сравнение методик</h3><p>Рассчитайте нужные методики и отметьте результаты кнопкой «В сравнение».</p></section>}</div>:comparison}
