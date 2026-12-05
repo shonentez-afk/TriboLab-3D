@@ -1,0 +1,57 @@
+import base64
+import io
+import sys
+from pathlib import Path
+import pytest
+from PIL import Image
+from reportlab.pdfgen import canvas
+from tribolab import source_charts as sc
+
+def image_bytes():
+    buf=io.BytesIO()
+    Image.new('RGB',(700,400),'white').save(buf,format='PNG')
+    return buf.getvalue()
+
+def test_cache_persistent_and_private(tmp_path):
+    store=sc.SourceChartStore(tmp_path/'charts')
+    assert not store.get('ntn-11-2')['available']
+    assert store.get('ntn-11-2')['can_fetch']
+    assert not store.get('kluber-f10')['can_fetch']
+    result=store.dispatch('source.chart.save',{'id':'ntn-11-2','name':'local fixture NOT OEM','image':base64.b64encode(image_bytes()).decode()})
+    assert result['available'] and result['origin']=='user_page'
+    assert sc.SourceChartStore(tmp_path/'charts').get('ntn-11-2')==result
+    assert not store.dispatch('source.chart.remove',{'id':'ntn-11-2'})['available']
+    with pytest.raises(ValueError):store.get('../bad')
+    with pytest.raises(ValueError):store.dispatch('source.chart.fetch',{'id':'ntn-11-2','url':'https://example.com'})
+    with pytest.raises(ValueError):store.fetch('kluber-f10')
+
+def test_source_fetch_fixed_page_and_provenance(tmp_path,monkeypatch):
+    def download(url,target):
+        assert url==sc.SOURCES['ntn-11-2'][0]
+        target.write_bytes(b'%PDF-fixture')
+    def render(pdf,page,expected,target):
+        assert page==5 and expected==7
+        target.write_bytes(image_bytes())
+        return 7
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',render)
+    store=sc.SourceChartStore(tmp_path)
+    result=store.fetch('ntn-11-2')
+    assert result['available'] and result['origin']=='catalog_download'
+    assert result['pdf_page']==5 and result['pdf_pages']==7 and len(result['pdf_sha256'])==64
+    assert 'production_approved' not in result
+    assert store.get('ntn-11-2')==result
+    path=store.path('ntn-11-2');path.write_text('{}')
+    assert not store.get('ntn-11-2')['available']
+
+@pytest.mark.skipif(sys.platform!='win32',reason='Actual Windows WinRT PDF rasterizer')
+def test_real_windows_pdf_page(tmp_path):
+    pdf=tmp_path/'source.pdf';out=tmp_path/'page.png'
+    c=canvas.Canvas(str(pdf),pagesize=(400,280))
+    c.drawString(40,200,'PAGE ONE - QA ONLY');c.showPage()
+    c.drawString(40,180,'PAGE TWO - QA ONLY');c.save()
+    assert sc.render_pdf(pdf,2,2,out)==2
+    raw,size=sc.jpeg_image(out.read_bytes())
+    assert len(raw)>1000 and max(size)>1000
+    with Image.open(io.BytesIO(raw)) as im:
+        assert im.convert('L').getextrema()[0]<128

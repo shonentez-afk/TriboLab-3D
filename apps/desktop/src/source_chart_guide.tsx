@@ -1,26 +1,48 @@
 import {useEffect,useState} from 'react';
+import {rpc} from './api';
 import {sourceChartsFor} from './source_chart_catalog';
 import type {SourceChart} from './source_chart_catalog';
-
+type Page={id:string;available:boolean;can_fetch:boolean;source_url:string|null;page:number|null;image?:string;name?:string;origin?:'catalog_download'|'user_page';pdf_url?:string;pdf_page?:number;pdf_pages?:number;pdf_sha256?:string;warning?:string};
 const reviewLabels={page_reviewed:'Оригинальная страница проверена визуально',text_only:'Текст и обозначения источника сверены; изображение страницы не подтверждено',pending:'Оригинальная страница требует сверки'};
+async function toJpeg(f:File):Promise<string>{
+ if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024)throw Error('Выберите PNG, JPEG или WebP до 20 МБ.');
+ const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('Не удалось прочитать файл.'));reader.readAsDataURL(f)});
+ const img=await new Promise<HTMLImageElement>((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Не удалось открыть изображение.'));i.src=url});
+ if(img.naturalWidth*img.naturalHeight>16000000)throw Error('Изображение слишком большое (до 16 Мп).');
+ const scale=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
+ canvas.width=Math.max(2,Math.round(img.naturalWidth*scale));canvas.height=Math.max(2,Math.round(img.naturalHeight*scale));
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Не удалось подготовить изображение.');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ for(const q of [.94,.87,.79,.69,.55]){const data=canvas.toDataURL('image/jpeg',q).split(',')[1];if(data&&data.length<=819200)return data}
+ throw Error('Изображение слишком большое. Уменьшите его размер.');
+}
 function OriginalPage({chart}:{chart:SourceChart}){
- const [preview,setPreview]=useState<{url:string;name:string}|null>(null),[error,setError]=useState('');
- useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url)},[preview]);
- return <article className="source-chart-card" data-testid="source-chart-card" data-chart-id={chart.id} data-source-review={chart.review}>
+ const [page,setPage]=useState<Page|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[zoom,setZoom]=useState(0);
+ useEffect(()=>{let live=true;void rpc<Page>('source.chart.get',{id:chart.id}).then(p=>{if(live)setPage(p)}).catch(e=>{if(live)setError(String(e))});return()=>{live=false}},[chart.id]);
+ async function action(method:string,extra:object={}){
+  if(busy)return;setBusy(true);setError('');
+  try{const p=await rpc<Page>(method,{id:chart.id,...extra});setPage(p);setZoom(0)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
+ }
+ async function upload(f:File){
+  if(busy)return;setBusy(true);setError('');
+  try{setPage(await rpc<Page>('source.chart.save',{id:chart.id,name:f.name,image:await toJpeg(f)}));setZoom(0)}catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
+ }
+ const src=page?.available&&page.image?'data:image/jpeg;base64,'+page.image:'';
+ return <article className="source-chart-card" data-testid="source-chart-card" data-chart-id={chart.id} data-source-review={chart.review} data-page-available={String(!!src)}>
   <h4>{chart.title}</h4><p><b>{chart.edition}</b> · {chart.locator}</p>
   <p className="source-chart-status">{reviewLabels[chart.review]}</p><p>{chart.reading}</p>
-  {chart.url&&<p><a data-testid="source-chart-link" href={chart.url} target="_blank" rel="noopener noreferrer">Открыть страницу источника ↗</a></p>}
-  {!chart.url&&<p className="muted">Запросить оригинал указанной редакции у производителя. Не использовать непроверенную копию в качестве подтверждения.</p>}
-  <label className="field source-chart-upload"><span>Просмотр оригинальной страницы с компьютера (PNG/JPEG/WebP, до 20 МБ)</span><input type="file" accept="image/png,image/jpeg,image/webp" aria-label={'Страница источника: '+chart.title} onChange={e=>{
-   const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(!f)return;
-   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20*1024*1024){setError('Выберите PNG, JPEG или WebP до 20 МБ.');return}
-   setError('');setPreview({url:URL.createObjectURL(f),name:f.name});
-  }}/></label>
+  {src&&<figure data-testid="local-source-chart"><figcaption>{page?.origin==='catalog_download'?'Страница, полученная из каталога · PDF № '+page.pdf_page+' из '+page.pdf_pages:'Локальный файл пользователя: '+page?.name}. Хранится на этом компьютере, доступна без интернета. Сверьте номер рисунка, редакцию и применимость; автоматического считывания нет.</figcaption><button type="button" className="source-chart-image-button" aria-label="Увеличить диаграмму" onClick={()=>setZoom(1)}><img src={src} alt={'Страница источника: '+chart.title} onError={()=>setError('Не удалось отобразить сохранённую страницу.')}/></button><div className="actions"><button type="button" onClick={()=>setZoom(1)}>Увеличить</button><button type="button" disabled={busy} onClick={()=>void action('source.chart.remove')}>Удалить локальную страницу</button></div>{page?.pdf_sha256&&<small className="reference-source">SHA-256 PDF: {page.pdf_sha256}</small>}</figure>}
+  {zoom>0&&src&&<div className="source-chart-modal" role="dialog" aria-modal="true" aria-label="Оригинальная диаграмма"><div className="source-chart-modal-toolbar"><b>{chart.title}</b><button type="button" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button type="button" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button type="button" onClick={()=>setZoom(0)}>Закрыть</button></div><div className="source-chart-modal-scroll"><img src={src} alt={chart.title} style={{width:zoom*100+'%'}}/></div></div>}
+  {!src&&<p className="source-chart-missing" data-testid="source-chart-missing">Оригинальная страница ещё не загружена на этот компьютер.</p>}
+  {page?.warning&&<p className="notice">{page.warning}</p>}
+  <div className="actions">{page?.can_fetch&&<button type="button" className="primary" data-testid="source-chart-download" disabled={busy} onClick={()=>void action('source.chart.fetch')}>{busy?'Получение страницы…':src?'Обновить из каталога':'Загрузить оригинальную диаграмму'}</button>}{chart.url&&<a data-testid="source-chart-link" href={chart.url} target="_blank" rel="noopener noreferrer">Открыть каталог ↗</a>}</div>
+  {page?.can_fetch&&<small className="reference-source">Загрузка только по вашему нажатию: {page.source_url} · PDF стр. {page.page}. После загрузки страница будет встроена в эту карточку и сохранена локально.</small>}
+  {page&&!page.can_fetch&&<p className="muted">Нужен оригинал точного изделия или материала. Можно добавить страницу из имеющегося у вас каталога.</p>}
+  <label className="field source-chart-upload"><span>Добавить свою оригинальную страницу (PNG/JPEG/WebP, до 20 МБ)</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} aria-label={'Страница источника: '+chart.title} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void upload(f)}}/></label>
   {error&&<p role="alert" className="notice">{error}</p>}
-  {preview&&<figure data-testid="local-source-chart"><figcaption>Локальный файл: {preview.name}. Редакцию, страницу и подлинность подтвердите самостоятельно; автоматического считывания нет.</figcaption><img src={preview.url} alt={'Страница источника: '+chart.title} onError={()=>{setPreview(null);setError('Не удалось открыть изображение.')}}/><button type="button" onClick={()=>setPreview(null)}>Убрать изображение</button></figure>}
  </article>
 }
 export function SourceChartGuide({methodId}:{methodId:string}){
  const charts=sourceChartsFor(methodId);if(!charts.length)return null;
- return <section className="source-chart-guide" data-testid="source-chart-guide"><h3>Оригинальные графики и номограммы</h3><p>Значения считываются вручную из указанного источника. Программа не рисует замену оригинальной кривой, не подбирает коэффициенты по вымышленным точкам и не загружает сеть автоматически. Для автономного просмотра можно открыть локальное изображение страницы; оно не сохраняется в расчёт или каталог.</p>{charts.map(c=><OriginalPage key={methodId+':'+c.id} chart={c}/>)}</section>
+ return <section className="source-chart-guide" data-testid="source-chart-guide"><h3>Оригинальные графики и номограммы</h3><p>Оригинальные страницы отображаются здесь и сохраняются для автономной работы. При первом открытии загрузите доступный каталог или добавьте страницу точного исполнения. Загрузка из сети только по явной команде. Никаких искусственных OEM-кривых и автоматической подстановки непроверенных коэффициентов.</p>{charts.map(c=><OriginalPage key={c.id} chart={c}/>)}</section>
 }
