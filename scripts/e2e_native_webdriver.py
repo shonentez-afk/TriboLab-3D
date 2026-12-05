@@ -24,7 +24,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from playwright.sync_api import sync_playwright,expect
 from native_process_inventory import installed_processes
-from e2e_workspace import scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,verify_quick_restart
+from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
+                           verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -185,13 +186,22 @@ def attach(exe,driver,output,profile,full):
                 # Same full UI test as source; actual installed WebView2 is the target.
                 page.set_viewport_size({'width':1440,'height':1000})
                 try:
+                    # Both genuine process launches must start in the normal
+                    # calculator. Legacy transfer is exercised only via QA hash.
+                    assert_calculator_entry(page)
+                    page.screenshot(path=str(output/'normal-entry.png'))
                     if full:
+                        enter_legacy_qa(page)
                         scenario(page,output)
                         prepare_quick_restart(page,output)
                     else:
                         # New WebView2 profile must not lose Python/SQLite draft recovery.
-                        expect(page.get_by_role('heading',name='Калькулятор смазки',exact=True)).to_be_visible(timeout=45000)
                         verify_quick_restart(page,output)
+                        calculator_only_acceptance(page,output)
+                        expect(page.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+                        # Reopen the legacy workspace explicitly for its independent
+                        # full draft, archive and stand persistence assertions.
+                        enter_legacy_qa(page)
                         page.get_by_role('button',name='Проекты',exact=True).click()
                         expect(page.get_by_label('Название рабочего черновика',exact=True)).to_have_value('QA неполный черновик',timeout=45000)
                         expect(page.get_by_test_id('draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
@@ -247,7 +257,7 @@ def main(exe,driver,output):
         tmp=Path(tmp)
         attach(exe,driver,output/'first-launch',tmp/'profile',True)
         attach(exe,driver,output/'restart',tmp/'profile-restart',False)
-    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--driver',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()

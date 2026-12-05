@@ -769,6 +769,7 @@ def simple_calculator_acceptance(page,output):
     page.get_by_role('button',name='Проекты',exact=True).click()
 
 def scenario(page,output):
+    assert page.evaluate('location.hash')=='#qa-legacy', 'Legacy scenario requires explicit QA entry'
     page.set_default_timeout(20000)
     failed_requests=[]
     def on_failed(req):
@@ -2891,15 +2892,30 @@ def verify_quick_restart(page,output):
     page.screenshot(path=str(output/'quick-restarted.png'))
     (output/'quick-restart.json').write_text(json.dumps({'status':'success','method':'Q-FILL','density':0.92,'volume':10,'fraction_after_restart':30,'value_g':2.76,'prior_result_restored':False},ensure_ascii=False),encoding='utf-8')
 
-def calculator_only_acceptance(page,output):
-    # Actual default user screen (not the retained legacy QA workspace).
+def assert_calculator_entry(page):
+    # The shipped entry point must not expose legacy navigation or transfer.
     expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
+    assert page.evaluate('location.hash')==''
     q=page.get_by_test_id('simple-calculator')
-    select=q.get_by_label('Методика калькулятора',exact=True)
-    expect(select).to_be_enabled(timeout=45000)
+    expect(q.get_by_label('Методика калькулятора',exact=True)).to_be_enabled(timeout=45000)
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
     expect(page.locator('aside')).to_have_count(0)
     expect(page.get_by_test_id('work-tabs')).to_have_count(0)
     expect(q.locator('.simple-advanced')).to_have_count(0)
+    expect(page.get_by_role('button',name='Перенести введённые данные',exact=True)).to_have_count(0)
+
+def enter_legacy_qa(page):
+    # Explicit, test-only entry; never a user-facing navigation action.
+    page.evaluate("location.hash='#qa-legacy'")
+    expect(page.locator('aside')).to_be_visible(timeout=45000)
+    expect(page.get_by_test_id('calculator-only')).to_have_count(0)
+    assert page.evaluate('location.hash')=='#qa-legacy'
+
+def calculator_only_acceptance(page,output):
+    # Actual default user screen (not the retained legacy QA workspace).
+    assert_calculator_entry(page)
+    q=page.get_by_test_id('simple-calculator')
+    select=q.get_by_label('Методика калькулятора',exact=True)
     g=q.get_by_test_id('quick-material')
     if g.get_attribute('open') is None:g.locator('summary').first.click()
     clear=g.get_by_role('button',name='Снять выбор смазки',exact=True)
@@ -2951,6 +2967,36 @@ def calculator_only_acceptance(page,output):
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_be_visible()
     mouse_check(host,'calculator-snl-mouse')
     page.screenshot(path=str(output/'calculator-only-snl.png'))
+    # Formula, source, numerical input table and marked comparison must be
+    # accessible in the shipped calculator itself, not just in legacy QA.
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
+    actual=q.get_by_test_id('simple-actual-inputs')
+    if actual.get_attribute('open') is None:actual.locator('summary').first.click()
+    expect(actual.get_by_role('table')).to_contain_text('180 мм')
+    expect(actual.get_by_role('table')).to_contain_text('46 мм')
+    expect(actual).to_contain_text('Численные шаги ядра')
+    actual.locator('summary').first.click()
+    source=q.get_by_test_id('simple-source')
+    if source.get_attribute('open') is None:source.locator('summary').first.click()
+    expect(source).to_contain_text('Формула:')
+    expect(source.get_by_test_id('guide-fields')).to_contain_text('Наружный диаметр')
+    source.locator('summary').first.click()
+    q.get_by_role('button',name='Сравнить результат',exact=True).click()
+    select.select_option('Q-SKF-RING')
+    calculate('16,56 г')
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,002 × 180 × 46 = 16,56 г')
+    q.get_by_role('button',name='Сравнить результат',exact=True).click()
+    comparison=q.get_by_test_id('simple-comparison')
+    expect(comparison.get_by_test_id('simple-compare-row')).to_have_count(2)
+    for mid,value in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
+        row=comparison.locator('[data-method-id="'+mid+'"]')
+        expect(row).to_have_attribute('data-state','current')
+        expect(row.get_by_test_id('simple-compare-value')).to_have_text(value)
+    expect(comparison).to_contain_text('коэффициент 0,005')
+    expect(comparison).to_contain_text('коэффициент 0,002')
+    q.get_by_role('button',name='К сравнению (2)',exact=True).click()
+    page.screenshot(path=str(output/'calculator-only-comparison.png'))
+    select.select_option('Q-SKF-SIDE')
     # Same interaction for an open DGBB, with physically distinct fill semantics.
     pick('6205','open-dgbb:DGBB-6205')
     expect(v.get_by_test_id('open-dgbb-view')).to_have_attribute('data-state','ready',timeout=30000)
@@ -2965,7 +3011,7 @@ def calculator_only_acceptance(page,output):
     expect(v).to_have_attribute('data-bearing-fill','30')
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_have_count(0)
     page.screenshot(path=str(output/'calculator-only-fill.png'))
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
@@ -3019,12 +3065,8 @@ def run(exe,output):
                         # Verify shipped default before entering the preserved
                         # legacy regression harness. No legacy navigation is
                         # visible in the calculator-only user entry point.
-                        expect(page.get_by_test_id('calculator-only')).to_be_visible()
-                        expect(page.locator('aside')).to_have_count(0)
-                        expect(page.get_by_test_id('simple-calculator').get_by_label('Методика калькулятора',exact=True)).to_be_enabled(timeout=45000)
-                        expect(page.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
-                        page.evaluate("location.hash='#qa-legacy'")
-                        expect(page.locator('aside')).to_be_visible(timeout=45000)
+                        assert_calculator_entry(page)
+                        enter_legacy_qa(page)
                         scenario(page,output)
                         prepare_quick_restart(page,output)
                         page.evaluate("location.hash=''")
