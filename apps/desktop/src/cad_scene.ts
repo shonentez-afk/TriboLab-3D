@@ -4,9 +4,11 @@ import type {CadReference} from './cad_reference';
 import type {RenderFrame} from './cad_library_audit';
 import {quarterPlaneParameters} from './quarter_cut';
 import type {QuarterSection} from './quarter_cut';
+import {buildSectionMask,paintCount} from './fill_section.js';
+import type {SectionFillRequest,SectionMask} from './fill_section.js';
 const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
 export const CAD_BACKGROUND=0xe9eef4;
-export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number;quarter?:QuarterSection|null};
+export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number;quarter?:QuarterSection|null;fill?:SectionFillRequest|null};
 export function createCadScene(model:Pick<CadReference,'geometry'>){
  const scene=new THREE.Scene(),group=new THREE.Group(),g=model.geometry;
  const min=new THREE.Vector3().fromArray(g.min),max=new THREE.Vector3().fromArray(g.max),center=min.clone().add(max).multiplyScalar(.5);
@@ -14,6 +16,40 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
  group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale);scene.add(group);
  const geometries:THREE.BufferGeometry[]=[],materials:THREE.Material[]=[];
  const plane=new THREE.Plane(),quarterPlanes=[new THREE.Plane(),new THREE.Plane()];
+ let mask:SectionMask|null=null,maskKey='',paintKey='';
+ let fillMesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>|null=null;
+ let fillStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0};
+ function clearFill(){if(fillMesh)fillMesh.visible=false;return {bearing:0,housing:0,bearingPainted:0,housingPainted:0}}
+ function updateFill(a:CadCamera){
+  if(!a.quarter||!a.fill||a.fill.fractions.bearing===null&&a.fill.fractions.housing===null)return clearFill();
+  const key=JSON.stringify([a.quarter,a.fill.d,a.fill.D,a.fill.B,a.fill.shaft]);
+  if(!mask||maskKey!==key){mask=buildSectionMask(g.parts,a.quarter,a.fill);maskKey=key;paintKey='';}
+  const colorsKey=JSON.stringify(a.fill.fractions);
+  if(paintKey!==colorsKey){
+   if(fillMesh){group.remove(fillMesh);fillMesh.geometry.dispose();fillMesh.material.dispose();fillMesh=null;}
+   const verts:number[]=[],cols:number[]=[];
+   fillStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0};
+   const add=(cells:SectionMask['bearing'],zone:'bearing'|'housing')=>{
+    const count=paintCount(cells,a.fill!.fractions[zone]);if(count===null)return;
+    fillStats[zone]=cells.length;fillStats[zone==='bearing'?'bearingPainted':'housingPainted']=count;
+    cells.forEach((c,i)=>{
+     const x=mask!.x,y=c.y,z=c.z,h=c.half;
+     verts.push(x,y-h,z-h,x,y+h,z-h,x,y+h,z+h,x,y-h,z-h,x,y+h,z+h,x,y-h,z+h);
+     const color=new THREE.Color(i<count?0xe9a323:0x83aebc);
+     for(let k=0;k<6;k++)cols.push(color.r,color.g,color.b);
+    });
+   };
+   add(mask.bearing,'bearing');add(mask.housing,'housing');
+   if(verts.length){
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+    const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+    fillMesh=new THREE.Mesh(geo,mat);fillMesh.name='__fill_section';fillMesh.userData.fillSection=true;group.add(fillMesh);
+   }
+   paintKey=colorsKey;
+  }
+  if(fillMesh)fillMesh.visible=true;
+  return fillStats;
+ }
  for(const [i,p] of g.parts.entries()){
    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p.positions,3));
    if(p.indices)geo.setIndex(new THREE.BufferAttribute(p.indices,1));
@@ -39,8 +75,9 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
      if(m.clippingPlanes?.length!==clipping.length||m.clipIntersection!==quarter){m.clippingPlanes=clipping;m.clipIntersection=quarter;m.needsUpdate=true;}
    }
    camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+   return updateFill(a);
  }
- return {scene,camera,frame,dispose(){for(const g of geometries)g.dispose();for(const m of materials)m.dispose();scene.clear();}};
+ return {scene,camera,frame,dispose(){fillMesh?.geometry.dispose();fillMesh?.material.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();scene.clear();}};
 }
 // Actual WebGL render and pixel readback, not human visual review or OEM proof.
 // Use one context/target sequentially across the entire library.

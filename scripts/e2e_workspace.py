@@ -3034,6 +3034,43 @@ def calculator_only_acceptance(page,output):
         delta=ImageChops.difference(before,restored)
         print('Quarter frame '+name+': size='+str(before.size)+' changed='+str(changed.getbbox())+' restored_delta='+str(delta.getbbox()),flush=True)
         assert delta.getbbox() is None,'Quarter clipping did not restore the full CAD drawing buffer'
+    def section_fill_check(host,name,bearing,housing=None):
+        import base64,io
+        from PIL import Image,ImageChops
+        toggle=v.get_by_test_id('fill-section-toggle')
+        expect(toggle).to_be_visible()
+        expect(toggle).to_have_attribute('aria-pressed','false')
+        v.get_by_test_id('quarter-cut-toggle').click()
+        expect(host).to_have_attribute('data-quarter-rendered','true')
+        canvas=host.locator('canvas')
+        def read_frame():
+            raw=canvas.evaluate("""async el=>{
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                return el.toDataURL('image/png').split(',')[1];
+            }""")
+            return Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGB')
+        before=read_frame()
+        toggle.click()
+        expect(toggle).to_have_attribute('aria-pressed','true')
+        expect(v.get_by_test_id('fill-section-legend')).to_be_visible()
+        expect(host).not_to_have_attribute('data-fill-bearing-cells','0')
+        n=int(host.get_attribute('data-fill-bearing-cells'));painted=int(host.get_attribute('data-fill-bearing-painted'))
+        assert n>=20 and abs(painted-n*bearing/100)<=.51,(name,n,painted)
+        if housing is not None:
+            expect(host).not_to_have_attribute('data-fill-housing-cells','0')
+            nh=int(host.get_attribute('data-fill-housing-cells'));ph=int(host.get_attribute('data-fill-housing-painted'))
+            assert nh>=20 and abs(ph-nh*housing/100)<=.51,(name,nh,ph)
+        else:expect(host).to_have_attribute('data-fill-housing-cells','0')
+        after=read_frame()
+        assert before.size==after.size and ImageChops.difference(before,after).getbbox() is not None,'No actual fill overlay pixels'
+        after.save(output/(name+'-fill-section-buffer.png'))
+        canvas.screenshot(path=str(output/(name+'-fill-section.png')),timeout=45000)
+        toggle.click()
+        expect(host).to_have_attribute('data-fill-bearing-cells','0')
+        expect(host).to_have_attribute('data-fill-housing-cells','0')
+        assert ImageChops.difference(before,read_frame()).getbbox() is None,'Fill overlay did not restore original quarter'
+        v.get_by_test_id('quarter-cut-toggle').click()
+        expect(host).to_have_attribute('data-quarter-rendered','false')
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     host=v.get_by_test_id('cad-mesh')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
@@ -3076,6 +3113,7 @@ def calculator_only_acceptance(page,output):
     expect(hzone).to_have_attribute('data-capacity-cm3','1263')
     assert abs(float(hzone.get_attribute('data-filled-cm3'))-252.6)<1e-8
     assert abs(float(hzone.get_attribute('data-unfilled-cm3'))-1010.4)<1e-8
+    section_fill_check(host,'calculator-snl',30,20)
     page.screenshot(path=str(output/'calculator-snl-assembly-fill.png'))
     # Confirm changing construction invalidates the source-bound estimate.
     calculator_pane(page,'method')
@@ -3107,6 +3145,7 @@ def calculator_only_acceptance(page,output):
     assert abs(float(quantity.get_attribute('data-volume-cm3'))-46)<1e-9
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_be_visible()
     expect(v.get_by_test_id('quick-fill-zone')).to_have_count(0)
+    expect(v.get_by_test_id('fill-section-toggle')).to_have_count(0)
     quarter_check(host,'calculator-snl')
     mouse_check(host,'calculator-snl-mouse')
     page.screenshot(path=str(output/'calculator-only-snl.png'))
@@ -3264,12 +3303,13 @@ def calculator_only_acceptance(page,output):
     expect(fill_zone).to_have_attribute('data-unfilled-cm3','7')
     expect(v).to_have_attribute('data-bearing-fill','30')
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_have_count(0)
+    section_fill_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb',30)
     page.screenshot(path=str(output/'calculator-only-fill.png'))
     # All panels accessible with a single click, no accordion even when filled.
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

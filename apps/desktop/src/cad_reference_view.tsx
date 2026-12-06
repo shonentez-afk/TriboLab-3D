@@ -12,19 +12,24 @@ import type {LocalCadEntry,LocalCadLibrary} from './cad_library';
 import {nominalRelation} from './cad_library_match';
 import type {CadContext} from './cad_library_match';
 import type {QuarterSection} from './quarter_cut';
+import type {SectionFillRequest} from './fill_section.js';
+import {FillSectionLegend} from './fill_section_legend';
 const initial:CadProvenance={source:'',author:'',license:'',accuracy:'unknown',expectedSha:'',localRights:false};
 const accuracyLabels:Record<string,string>={unknown:'Не установлена',envelope:'Упрощённая оболочка',reference:'Справочная модель / сборка'};
 const msg=(e:unknown)=>e instanceof Error?e.message:String(e);
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:4,useGrouping:false});
 
-export function ReferenceMesh({model,slot,compact=false,quarterSpec=null}:{model:Pick<CadReference,'geometry'>;slot:'A'|'B';compact?:boolean;quarterSpec?:QuarterSection|null}){
+export function ReferenceMesh({model,slot,compact=false,quarterSpec=null,fill=null}:{model:Pick<CadReference,'geometry'>;slot:'A'|'B';compact?:boolean;quarterSpec?:QuarterSection|null;fill?:SectionFillRequest|null}){
  const host=useRef<HTMLDivElement>(null),draw=useRef<null|(()=>void)>(null);
  const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
  const [yaw,setYaw]=useState(.85),[pitch,setPitch]=useState(.45),[zoom,setZoom]=useState(1);
  const [cut,setCut]=useState(false),[cutAxis,setCutAxis]=useState('x'),[cutOffset,setCutOffset]=useState(0);
  const [quarter,setQuarter]=useState(false);
+ const [showFill,setShowFill]=useState(false);
  const section=compact&&quarter?quarterSpec:null;
- const latest=useRef({yaw,pitch,zoom,cut,cutAxis,cutOffset,quarter:section});latest.current={yaw,pitch,zoom,cut,cutAxis,cutOffset,quarter:section};
+ const fillActive=compact&&showFill&&section&&fill&&(fill.fractions.bearing!==null||fill.fractions.housing!==null)?fill:null;
+ const latest=useRef({yaw,pitch,zoom,cut,cutAxis,cutOffset,quarter:section,fill:fillActive});latest.current={yaw,pitch,zoom,cut,cutAxis,cutOffset,quarter:section,fill:fillActive};
+ const [fillStats,setFillStats]=useState({bearing:0,housing:0,bearingPainted:0,housingPainted:0});
  const [state,setState]=useState<'loading'|'ready'|'error'>('loading');
  useEffect(()=>{
    const el=host.current!;let renderer:THREE.WebGLRenderer;
@@ -40,7 +45,10 @@ export function ReferenceMesh({model,slot,compact=false,quarterSpec=null}:{model
    const render=()=>{
      if(stopped||renderer.getContext().isContextLost())return;
      const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h,false);
-     scene.frame(latest.current,w/h);renderer.render(scene.scene,scene.camera);
+     const stats=scene.frame(latest.current,w/h);renderer.render(scene.scene,scene.camera);
+     setFillStats(old=>old.bearing===stats.bearing&&old.housing===stats.housing&&old.bearingPainted===stats.bearingPainted&&old.housingPainted===stats.housingPainted?old:stats);
+     el.dataset.fillBearingCells=String(stats.bearing);el.dataset.fillHousingCells=String(stats.housing);
+     el.dataset.fillBearingPainted=String(stats.bearingPainted);el.dataset.fillHousingPainted=String(stats.housingPainted);
      if(renderer.getContext().isContextLost())throw Error('WebGL context lost');
      el.dataset.quarterRendered=String(!!latest.current.quarter);
    };
@@ -52,13 +60,13 @@ export function ReferenceMesh({model,slot,compact=false,quarterSpec=null}:{model
    try{render();setState('ready');}catch{setState('error');}
    return ()=>{stopped=true;delete el.dataset.quarterRendered;draw.current=null;resize.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.domElement.removeEventListener('webglcontextrestored',restored);scene.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
  },[model,slot,compact]);
- useEffect(()=>{draw.current?.();},[yaw,pitch,zoom,cut,cutAxis,cutOffset,section]);
+ useEffect(()=>{draw.current?.();},[yaw,pitch,zoom,cut,cutAxis,cutOffset,section,showFill,fill?.d,fill?.D,fill?.B,fill?.shaft,fill?.fractions.bearing,fill?.fractions.housing]);
  useEffect(()=>{const el=host.current!;const wheel=(e:WheelEvent)=>{e.preventDefault();setZoom(v=>Math.max(.5,Math.min(2,v*Math.exp(-e.deltaY*.0015))))};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[]);
  return <><div className="cad-mesh interactive-cad" ref={host} data-testid="cad-mesh" data-state={state} data-camera-yaw={yaw} data-camera-pitch={pitch} data-camera-zoom={zoom} data-quarter-active={String(!!section)} data-quarter-axis={quarterSpec?.axis??''}
  onPointerDown={e=>{if(e.button!==0||state!=='ready')return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,yaw,pitch}}}
  onPointerMove={e=>{const d=drag.current;if(d){setYaw(d.yaw-(e.clientX-d.x)*.008);setPitch(Math.max(-1.35,Math.min(1.35,d.pitch+(e.clientY-d.y)*.008)))}}}
  onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}/>{state==='error'&&<p className="notice">WebGL недоступен или потерян контекст; модель не считается визуально проверенной.</p>}
- {compact?<><div className="actions quick-cad-toolbar">{quarterSpec&&<button type="button" data-testid="quarter-cut-toggle" aria-pressed={!!section} disabled={state!=='ready'} onClick={()=>setQuarter(v=>!v)}>Разрез 1/4</button>}<button type="button" onClick={()=>{setYaw(.85);setPitch(.45);setZoom(1)}}>Сброс ракурса</button></div>{quarterSpec?<p className="muted quick-quarter-note" data-testid="cad-quarter-label">Разрез 1/4 — визуальная отсечка вокруг оси подшипника. Поверхности среза условны; объём полости не вычисляется.</p>:<p className="muted quick-quarter-note">Разрез недоступен: ось модели не подтверждена по габаритам подшипника.</p>}</>:<>
+ {compact?<><div className="actions quick-cad-toolbar">{quarterSpec&&<button type="button" data-testid="quarter-cut-toggle" aria-pressed={!!section} disabled={state!=='ready'} onClick={()=>{setQuarter(v=>!v);setShowFill(false)}}>Разрез 1/4</button>}{quarterSpec?.axis==='z'&&fill&&(fill.fractions.bearing!==null||fill.fractions.housing!==null)&&<button type="button" data-testid="fill-section-toggle" aria-pressed={!!fillActive} disabled={state!=='ready'} onClick={()=>{setQuarter(true);setShowFill(v=>!v)}}>Заполнение на разрезе</button>}<button type="button" onClick={()=>{setYaw(.85);setPitch(.45);setZoom(1)}}>Сброс ракурса</button></div>{quarterSpec?<p className="muted quick-quarter-note" data-testid="cad-quarter-label">Разрез 1/4 — визуальная отсечка вокруг оси подшипника. Поверхности среза условны; объём полости не вычисляется.</p>:<p className="muted quick-quarter-note">Разрез недоступен: ось модели не подтверждена по габаритам подшипника.</p>}{fillActive&&<FillSectionLegend stats={fillStats} request={fillActive}/>}</>:<>
  <div className="actions"><label className="confirm"><input type="checkbox" aria-label={'Разрез CAD '+slot} checked={cut} onChange={e=>setCut(e.target.checked)}/>Визуальный разрез</label><label>Ось <select aria-label={'Ось разреза CAD '+slot} value={cutAxis} disabled={!cut} onChange={e=>setCutAxis(e.target.value)}><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label><label>Положение <input aria-label={'Положение разреза CAD '+slot} type="range" min={-100} max={100} value={cutOffset} disabled={!cut} onChange={e=>setCutOffset(Number(e.target.value))}/></label></div>{cut&&<p className="muted" data-testid="cad-cut-active">Визуальная отсечка по плоскости; не расчёт сечения или полости.</p>}
  <div className="actions"><button type="button" onClick={()=>setYaw(a=>a+.45)}>Повернуть влево</button><button type="button" onClick={()=>setYaw(a=>a-.45)}>Повернуть вправо</button><button type="button" onClick={()=>setPitch(a=>Math.min(1.35,a+.25))}>Выше</button><button type="button" onClick={()=>setPitch(a=>Math.max(-1.35,a-.25))}>Ниже</button><button type="button" onClick={()=>setZoom(a=>Math.min(2,a*1.15))}>Приблизить</button><button type="button" onClick={()=>setZoom(a=>Math.max(.5,a/1.15))}>Отдалить</button><button type="button" onClick={()=>{setYaw(.85);setPitch(.45);setZoom(1)}}>Сброс ракурса</button></div></>}</>;
 }

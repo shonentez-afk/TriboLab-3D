@@ -326,3 +326,27 @@ assert.equal(cadAttempts,3);
 const abortedCad=new AbortController();abortedCad.abort();
 await assert.rejects(fetchLocalCad('/local.glb',abortedCad.signal,async()=>{throw Error('must not fetch')}),{name:'AbortError'});
 console.log('Bounded local CAD transport retry PASS');
+
+
+// Actual GLBs parsed by the existing bounded parser, not fabricated CAD
+// volumes. Check that real contour masks exist and share no cells.
+const sliceBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/fill_section.js')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {buildSectionMask,paintCount}=await import('data:text/javascript;base64,'+Buffer.from(sliceBundle.outputFiles[0].text).toString('base64'));
+const parserBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/cad_reference.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {parseReferenceGlb}=await import('data:text/javascript;base64,'+Buffer.from(parserBundle.outputFiles[0].text).toString('base64'));
+const readCadParts=p=>{const b=readFileSync(resolve(root,'apps/desktop/public',p));return parseReferenceGlb(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)).parts};
+const fillDgbbParts=readCadParts('open-dgbb/glb/62/DGBB-6205.glb');
+const fillSnlParts=['SNL520_617','B22220_EK','SNL520_617__B22220_EK','TSN520L_SNL520_617_90'].flatMap(n=>readCadParts('snl-range/'+n+'.glb'));
+const sliceSpec={axis:'z',center:[0,0,0]},fillSpec={d:100,D:180,B:46,shaft:90,fractions:{bearing:30,housing:20}};
+const fillDgbb=buildSectionMask(fillDgbbParts,sliceSpec,{d:25,D:52,B:15,shaft:null,fractions:{bearing:30,housing:null}});
+const fillSnl=buildSectionMask(fillSnlParts,sliceSpec,fillSpec);
+assert.ok(fillDgbb.bearing.length>=20);assert.equal(fillDgbb.housing.length,0);
+assert.ok(fillSnl.bearing.length>=20&&fillSnl.housing.length>=20,JSON.stringify([fillSnl.bearing.length,fillSnl.housing.length]));
+const bearingCoords=new Set(fillSnl.bearing.map(c=>c.y+','+c.z));
+assert.ok(fillSnl.housing.every(c=>!bearingCoords.has(c.y+','+c.z)));
+assert.equal(buildSectionMask(fillSnlParts.filter(p=>p.name!=='SealLeft'),sliceSpec,fillSpec).housing.length,0);
+assert.equal(buildSectionMask(fillDgbbParts,{axis:'x',center:[0,0,0]},{d:25,D:52,B:15,shaft:null}).bearing.length,0);
+for(const cells of [fillDgbb.bearing,fillSnl.bearing,fillSnl.housing]){
+ assert.equal(paintCount(cells,null),null);assert.equal(paintCount(cells,101),null);assert.equal(paintCount(cells,0),0);assert.equal(paintCount(cells,100),cells.length);assert.ok(Math.abs(paintCount(cells,30)-cells.length*.3)<=.5);
+}
+console.log('Reference mesh section masks (not volume): DGBB='+fillDgbb.bearing.length+', SNL bearing='+fillSnl.bearing.length+', housing='+fillSnl.housing.length);
