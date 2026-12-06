@@ -34,6 +34,14 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r tools/cad_preview/requirements-cp312-x64.txt
       - name: Create genuine converted B-rep fixtures
         run: python tools/cad_preview/test_step_preview.py artifacts/step-preview
+      - name: Real closed STEP cavity Boolean QA
+        run: python tools/cad_preview/test_step_cavity.py artifacts/step-cavity
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p2-step-cavity-fixtures
+          path: artifacts/step-cavity/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: p2-step-fixtures
