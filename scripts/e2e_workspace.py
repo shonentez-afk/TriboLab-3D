@@ -3091,7 +3091,17 @@ def calculator_only_acceptance(page,output):
         assert ImageChops.difference(before,read_frame()).getbbox() is None,'Fill overlay did not restore original quarter'
         v.get_by_test_id('quarter-cut-toggle').click()
         expect(host).to_have_attribute('data-quarter-rendered','false')
+    # Both shaft fits must work in the default calculator, with real mouse input.
+    pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
+    direct=v.get_by_test_id('quick-exact-cad')
+    expect(direct).to_have_attribute('data-shaft','100')
+    expect(direct).to_have_attribute('data-adapter','')
+    expect(direct.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready',timeout=30000)
+    calculate('41,4 г')
+    mouse_check(direct.get_by_test_id('cad-mesh'),'calculator-snl-direct-mouse')
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
+    expect(v.get_by_test_id('quick-exact-cad')).to_have_attribute('data-shaft','90')
+    expect(v.get_by_test_id('quick-exact-cad')).to_have_attribute('data-adapter','H 320')
     host=v.get_by_test_id('cad-mesh')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
     house=q.get_by_test_id('housing-capacity-card')
@@ -3135,6 +3145,32 @@ def calculator_only_acceptance(page,output):
     assert abs(float(hzone.get_attribute('data-unfilled-cm3'))-1010.4)<1e-8
     section_fill_check(host,'calculator-snl',30,20)
     page.screenshot(path=str(output/'calculator-snl-assembly-fill.png'))
+    # From a whole model, one click must enable the section and its fill.
+    fill_toggle=v.get_by_test_id('fill-section-toggle')
+    expect(host).to_have_attribute('data-quarter-rendered','false')
+    fill_toggle.click()
+    expect(host).to_have_attribute('data-quarter-rendered','true')
+    expect(fill_toggle).to_have_attribute('aria-pressed','true')
+    expect(v.get_by_test_id('fill-section-legend')).to_be_visible()
+    fill_toggle.click()
+    v.get_by_test_id('quarter-cut-toggle').click()
+    expect(host).to_have_attribute('data-quarter-rendered','false')
+    # Change only the housing fraction, not the bearing or free capacities.
+    housing_fraction=q.locator('[data-simple-local="housing_fraction"] input')
+    housing_fraction.fill('40')
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    calculate('481,68 г')
+    expect(v).to_have_attribute('data-bearing-fill','30')
+    expect(v).to_have_attribute('data-housing-fill','40')
+    expect(bzone).to_have_attribute('data-capacity-cm3','100')
+    expect(bzone).to_have_attribute('data-filled-cm3','30')
+    expect(hzone).to_have_attribute('data-capacity-cm3','1263')
+    assert abs(float(hzone.get_attribute('data-filled-cm3'))-505.2)<1e-8
+    assert abs(float(hzone.get_attribute('data-unfilled-cm3'))-757.8)<1e-8
+    expect(q.locator('[data-simple-local="bearing_fraction"] input')).to_have_value('30')
+    page.screenshot(path=str(output/'calculator-snl-housing-only-change.png'))
+    housing_fraction.fill('20')
+    calculate('254,34 г')
     # Now verify the independently source-bound 22220 EK estimate, not the
     # earlier manual fixture volume. The SKF India mass is for CN, not /C3.
     bearing_card=q.get_by_test_id('bearing-capacity-card')
@@ -3377,6 +3413,21 @@ def calculator_only_acceptance(page,output):
     source_input.set_input_files(sources[:1])
     expect(cavity.get_by_test_id('cavity-import-error')).to_contain_text('все исходные STEP-файлы')
     expect(apply).to_be_disabled()
+    # Same basename, same size and valid STEP exchange framing, wrong SHA.
+    original=Path(sources[0])
+    tamper_dir=output/'step-sha-mismatch'
+    tamper_dir.mkdir(exist_ok=True)
+    raw=original.read_bytes()
+    pos=raw.index(b'\n')
+    changed=raw[:pos]+b' '+raw[pos+1:]
+    assert len(changed)==len(raw) and changed!=raw
+    tampered=tamper_dir/original.name
+    tampered.write_bytes(changed)
+    wrong_sources=[str(tampered),*sources[1:]]
+    source_input.set_input_files(wrong_sources)
+    expect(cavity.get_by_test_id('cavity-import-error')).to_contain_text('SHA-256 STEP не совпадает')
+    expect(confirm).to_be_disabled()
+    expect(apply).to_be_disabled()
     source_input.set_input_files(sources)
     expect(cavity).to_have_attribute('data-sources-verified','true')
     expect(apply).to_be_disabled()
@@ -3394,6 +3445,18 @@ def calculator_only_acceptance(page,output):
     rect=confirm.bounding_box()
     assert rect and rect['width']>=16 and rect['height']>=16,('confirmation checkbox collapsed',rect)
     confirm.check()
+    expect(confirm).to_be_checked()
+    expect(apply).to_be_enabled()
+    # Confirmed geometry still cannot be injected into a mass-only DB method.
+    calculator_pane(page,'calc')
+    select.select_option('Q-SKF-SIDE')
+    calculator_pane(page,'node')
+    expect(cavity).to_have_attribute('data-sources-verified','true')
+    expect(apply).to_be_disabled()
+    expect(cavity).to_contain_text('не имеет подходящего поля объёма')
+    calculator_pane(page,'calc')
+    select.select_option('Q-FILL')
+    calculator_pane(page,'node')
     expect(confirm).to_be_checked()
     expect(apply).to_be_enabled()
     apply.click()
@@ -3415,6 +3478,53 @@ def calculator_only_acceptance(page,output):
     assert abs(float(zone.get_attribute('data-filled-cm3'))-expected*.3)<1e-8
     expect(v.get_by_test_id('fill-section-toggle')).to_have_count(0)
     page.screenshot(path=str(output/'calculator-step-cavity-report.png'))
+    def step_cleared():
+        calculator_pane(page,'calc')
+        expect(cap).to_have_value('')
+        expect(q.get_by_test_id('simple-result')).to_have_count(0)
+        expect(v.get_by_test_id('quick-step-cavity-note')).to_have_count(0)
+    def reapply_step():
+        calculator_pane(page,'node')
+        expect(confirm).to_be_enabled()
+        expect(apply).to_be_disabled()
+        confirm.check()
+        expect(confirm).to_be_checked()
+        expect(apply).to_be_enabled()
+        apply.click()
+        calculator_pane(page,'calc')
+        assert abs(float(cap.input_value().replace(',','.'))-expected)<1e-8
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    # Explicit removal revokes the approval and the actual result.
+    calculator_pane(page,'node')
+    cavity.get_by_role('button',name='Убрать объёмы STEP').click()
+    expect(confirm).not_to_be_checked()
+    expect(apply).to_be_disabled()
+    step_cleared()
+    reapply_step()
+    # A bad replacement after a successful calculation must not leave the
+    # previously verified volume/result active while the card shows failure.
+    calculator_pane(page,'node')
+    source_input.set_input_files(wrong_sources)
+    expect(cavity.get_by_test_id('cavity-import-error')).to_contain_text('SHA-256 STEP не совпадает')
+    expect(confirm).to_be_disabled()
+    expect(apply).to_be_disabled()
+    step_cleared()
+    calculator_pane(page,'node')
+    source_input.set_input_files(sources)
+    expect(cavity).to_have_attribute('data-sources-verified','true')
+    reapply_step()
+    # Loading a different report (even the same bytes) starts a new approval.
+    calculator_pane(page,'node')
+    cavity.get_by_label('Отчёт полостей STEP JSON',exact=True).set_input_files(str(report_path))
+    expect(cavity).to_have_attribute('data-context-match','true')
+    expect(cavity).to_have_attribute('data-sources-verified','false')
+    expect(confirm).to_be_disabled()
+    step_cleared()
+    calculator_pane(page,'node')
+    source_input.set_input_files(sources)
+    expect(cavity).to_have_attribute('data-sources-verified','true')
+    reapply_step()
     # Geometry change invalidates the STEP origin, value, and result.
     calculator_pane(page,'node')
     manual.get_by_label('3D: D, мм',exact=True).fill('26')
@@ -3422,7 +3532,7 @@ def calculator_only_acceptance(page,output):
     expect(cap).to_have_value('')
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(v.get_by_test_id('quick-step-cavity-note')).to_have_count(0)
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'step_cavity_report_import_and_context_invalidation':True,'step_cavity_confirmation_visible_and_single_column':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'step_cavity_report_import_and_context_invalidation':True,'step_cavity_confirmation_visible_and_single_column':True,'step_same_size_sha_rejected_before_and_after_apply':True,'step_incompatible_method_rejected':True,'step_explicit_remove_clears_result':True,'step_new_report_revokes_approval':True,'snl_both_shaft_fits_mouse':True,'snl_one_click_section_fill':True,'snl_housing_fraction_only_cm3':505.2,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
