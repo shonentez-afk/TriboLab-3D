@@ -310,3 +310,19 @@ assert.equal(housingCapacityEvidence({...hChoice,housing:'SONL 234-534'},{...hCo
 assert.equal(housingCapacityEvidence({...hChoice,housing:'SNL 534'},{...hContext,housingName:'SNL 534'}),null);
 assert.notDeepEqual(housingFillPairs['SE 508-607'],[35,60],'Do not mix legacy SNL numbers with SE');
 console.log('18 catalogue-based housing estimates, paired mass reconstruction and exact context rejection PASS');
+
+const fetchBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/local_cad_fetch.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {fetchLocalCad}=await import('data:text/javascript;base64,'+Buffer.from(fetchBundle.outputFiles[0].text).toString('base64'));
+let cadAttempts=0;
+const cadSignal=new AbortController().signal;
+assert.equal((await fetchLocalCad('/local.glb',cadSignal,async()=>{if(++cadAttempts===1)throw new TypeError('transport');return new Response('ok')})).status,200);
+assert.equal(cadAttempts,2);
+cadAttempts=0;
+assert.equal((await fetchLocalCad('/local.glb',cadSignal,async()=>{cadAttempts++;return new Response('',{status:404})})).status,404);
+assert.equal(cadAttempts,1);
+cadAttempts=0;
+await assert.rejects(fetchLocalCad('/local.glb',cadSignal,async()=>{cadAttempts++;throw new TypeError('transport')}),TypeError);
+assert.equal(cadAttempts,3);
+const abortedCad=new AbortController();abortedCad.abort();
+await assert.rejects(fetchLocalCad('/local.glb',abortedCad.signal,async()=>{throw Error('must not fetch')}),{name:'AbortError'});
+console.log('Bounded local CAD transport retry PASS');

@@ -6,6 +6,7 @@ import {CAD_BACKGROUND,createCadScene} from './cad_scene';
 import {localDgbbPath,partVisible,validateDgbbParts} from './open_dgbb_match';
 import type {OpenDgbbModel,OpenDgbbViewMode} from './open_dgbb_match';
 import {bearingQuarterSection} from './quarter_cut';
+import {fetchLocalCad} from './local_cad_fetch';
 const views:Record<OpenDgbbViewMode,string>={all:'В сборе',no_outer:'Без наружного кольца',cage:'Только сепаратор'};
 const cameraDefault={yaw:.75,pitch:.42,zoom:1,cut:false,cutAxis:'x',cutOffset:0};
 type FrameState={status:'loading'|'ready'|'error';parts:number;triangles:number;sha:string};
@@ -30,7 +31,7 @@ function LoadedDgbb({model,compact}:{model:OpenDgbbModel;compact:boolean}){
    try{
     const path=localDgbbPath(model),url=new URL(path,document.baseURI);
     if(url.origin!==location.origin)throw Error('Только локальная модель');
-    const response=await fetch(url,{signal:abort.signal,cache:'no-store',credentials:'same-origin',redirect:'error'});
+    const response=await fetchLocalCad(url.href,abort.signal);
     if(!response.ok)throw Error('Локальный GLB не найден');
     const length=response.headers.get('Content-Length');if(length!==null&&Number(length)>MAX_CAD_BYTES)throw Error('GLB превышает допустимый размер');
     const data=await response.arrayBuffer();

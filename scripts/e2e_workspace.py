@@ -727,7 +727,13 @@ def simple_calculator_acceptance(page,output):
     expect(choose_cad).to_have_value('')
     expect(v.locator('canvas')).to_have_count(0)
     exact_options([sleeve_none_key,sleeve_key])
-    confirm_cad(sleeve_key,90,'H 320','TSN 520 L')
+    # Simulate one transient transport failure on the exact housing resource.
+    page.evaluate("""() => {window.__qaOriginalFetch=window.fetch;window.__qaCadAttempts=0;window.fetch=function(input,init){if(String(input).endsWith('/SNL520_617.glb')&&++window.__qaCadAttempts===1)return Promise.reject(new TypeError('QA transient transport failure'));return window.__qaOriginalFetch.call(this,input,init)}}""")
+    try:
+        confirm_cad(sleeve_key,90,'H 320','TSN 520 L')
+        assert page.evaluate('window.__qaCadAttempts')>=2
+    finally:
+        page.evaluate("() => {window.fetch=window.__qaOriginalFetch;delete window.__qaOriginalFetch;delete window.__qaCadAttempts}")
     expect(cad).to_contain_text('22220 EK · SNL 520-617 · вал Ø90 мм · H 320')
     expect(v).to_have_attribute('data-bore-mm','100')
     calc('41,4 г')

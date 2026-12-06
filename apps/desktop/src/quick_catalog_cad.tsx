@@ -9,6 +9,7 @@ import {loadReference} from './cad_reference';
 import type {CadGeometry} from './cad_reference';
 import {SnlFeed} from './snl_feed';
 import {bearingQuarterSection} from './quarter_cut';
+import {fetchLocalCad} from './local_cad_fetch';
 
 export const quickCadCatalog=buildQuickCadChoices(mounted as MountedRegistry,range as RangeRegistry);
 export function cadChoiceLabel(c:QuickCadChoice){
@@ -19,7 +20,7 @@ type Loaded={asset:CadAsset;geometry:CadGeometry};
 type Mode='assembly'|'open'|'housing'|'bearing'|'seal'|'feed';
 async function loadAsset(a:CadAsset,signal:AbortSignal):Promise<Loaded>{
  if(!/^[A-Z0-9_]+\.glb$/.test(a.file)||!['mounted-cad','snl-range'].includes(a.directory)||a.bytes<=0||a.bytes>16*1024*1024)throw Error('Недопустимый ресурс CAD');
- const r=await fetch(import.meta.env.BASE_URL+a.directory+'/'+a.file,{signal,credentials:'same-origin',redirect:'error'});
+ const r=await fetchLocalCad(import.meta.env.BASE_URL+a.directory+'/'+a.file,signal);
  if(!r.ok)throw Error('Локальный ресурс отсутствует: '+a.file);
  const blob=await r.blob();
  if(blob.size!==a.bytes)throw Error('Размер файла отличается от реестра: '+a.file);
