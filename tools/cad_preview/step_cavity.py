@@ -151,18 +151,24 @@ def read_brep(path):
 
 
 def boolean(kind, a, b):
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
-    from OCP.TopTools import TopTools_ListOfShape
-    args, tools = TopTools_ListOfShape(), TopTools_ListOfShape()
-    args.Append(a)
-    tools.Append(b)
-    op = (BRepAlgoAPI_Common if kind == "common" else BRepAlgoAPI_Cut)()
-    op.SetArguments(args)
-    op.SetTools(tools)
+    # In the pinned OCP 7.8.1.1.post1 Python bindings the high-level
+    # BRepAlgoAPI_* objects do not expose HasErrors/HasWarnings. Use the
+    # public BOPAlgo_BOP interface of the same OCCT kernel, not an unchecked
+    # wrapper. An unsupported binding or any kernel alert still fails closed.
+    from OCP.BOPAlgo import BOPAlgo_BOP, BOPAlgo_COMMON, BOPAlgo_CUT
+    require(kind in ("common", "cut"), "Unsupported Boolean operation")
+    op = BOPAlgo_BOP()
+    required = ("AddArgument", "AddTool", "SetOperation", "SetNonDestructive",
+                "SetRunParallel", "Perform", "HasErrors", "HasWarnings", "Shape")
+    require(all(callable(getattr(op, name, None)) for name in required),
+            "Pinned BOPAlgo_BOP binding lacks required operation or diagnostics")
+    op.SetOperation(BOPAlgo_COMMON if kind == "common" else BOPAlgo_CUT)
+    op.AddArgument(a)
+    op.AddTool(b)
     op.SetNonDestructive(True)
     op.SetRunParallel(False)
-    op.Build()
-    require(op.IsDone() and not op.HasErrors() and not op.HasWarnings(),
+    op.Perform()
+    require(not op.HasErrors() and not op.HasWarnings(),
             "Ambiguous or failed B-rep " + kind)
     shape = op.Shape()
     require(not shape.IsNull(), "Null Boolean result")
@@ -241,7 +247,8 @@ def worker(folder):
                   total_free_cm3=math.fsum(z["free_cm3"] for z in zones.values()),
                   zone_overlap_mm3=overlap, zone_overlap_tolerance_mm3=overlap_tol,
                   algorithm="closed B-rep envelopes minus sequential occupied solid union",
-                  kernel=dict(package="cadquery-ocp-novtk",version=VERSION,transfer_unit="mm",triangulation=False),
+                  kernel=dict(package="cadquery-ocp-novtk",version=VERSION,transfer_unit="mm",triangulation=False,
+                              boolean_api="BOPAlgo_BOP",warnings_rejected=True),
                   geometry_verified_for_oem=False, production_approved=False, auto_apply_allowed=False,
                   physical_confirmation_required=True)
     (folder/"report.json").write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+"\n",encoding="utf-8")
@@ -267,8 +274,15 @@ def calculate(manifest, output):
             (folder/(role+".step")).write_bytes(data)
         (folder/"request.json").write_text(json.dumps(req,ensure_ascii=False,allow_nan=False),encoding="utf-8")
         proc = subprocess.run([sys.executable,str(Path(__file__).resolve()),"--worker",str(folder)],
-                              cwd=folder,timeout=120,check=False)
-        require(proc.returncode == 0, "STEP cavity worker rejected the input")
+                              cwd=folder,timeout=120,check=False,
+                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding="utf-8",errors="replace")
+        if proc.stdout:
+            print(proc.stdout,end="",flush=True)
+        if proc.stderr:
+            print(proc.stderr,end="",file=sys.stderr,flush=True)
+        # Keep the actual failure reason available for diagnostics and
+        # rejection tests; an arbitrary Python exception is not a PASS.
+        require(proc.returncode == 0, "STEP cavity worker rejected the input: " + proc.stderr.strip()[-1500:])
         report = read_json(folder/"report.json", MAX_REPORT)
         require(report.get("schema") == OUTPUT_SCHEMA and report.get("context") == req["context"]
                 and report.get("production_approved") is False and report.get("auto_apply_allowed") is False,

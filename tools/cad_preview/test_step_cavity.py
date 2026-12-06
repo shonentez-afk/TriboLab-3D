@@ -78,6 +78,8 @@ class CavityTests(unittest.TestCase):
         self.assertTrue(report["physical_confirmation_required"])
         self.assertEqual(report["kernel"]["transfer_unit"],"mm")
         self.assertFalse(report["kernel"]["triangulation"])
+        self.assertEqual(report["kernel"]["boolean_api"],"BOPAlgo_BOP")
+        self.assertTrue(report["kernel"]["warnings_rejected"])
         self.assertAlmostEqual(report["zone_overlap_mm3"],0,delta=1e-8)
         self.assertEqual(report["input_files"]["occupants"]["solids"],4)
         for role,gross,occupied,free in (("bearing",1000,800,.2),("housing",2000,600,1.4)):
@@ -122,7 +124,7 @@ class CavityTests(unittest.TestCase):
         req=deepcopy(self.req)
         req["zones"]["housing"]=write_step(OUT/"overlapping-housing.step",box(9,20))
         dst=OUT/"overlap-rejected.json"
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError,"Bearing and housing envelopes overlap"):
             calculate(save(OUT/"overlap-input.json",req),dst)
         self.assertFalse(dst.exists())
 
@@ -136,7 +138,9 @@ class CavityTests(unittest.TestCase):
             else:
                 req[patch]=False
             dst=OUT/("invalid-"+str(i)+"-report.json")
-            with self.assertRaises(ValueError):
+            expected = ("Source SHA-256 mismatch" if patch=="hash" else
+                        "Only a STEP filename" if patch=="path" else "Explicit declaration required: "+patch)
+            with self.assertRaisesRegex(ValueError,expected):
                 calculate(save(OUT/("invalid-"+str(i)+"-input.json"),req),dst)
             self.assertFalse(dst.exists())
 
@@ -144,9 +148,30 @@ class CavityTests(unittest.TestCase):
         req=deepcopy(self.req)
         req["occupants"]=write_step(OUT/"unrelated.step",box(100,5))
         dst=OUT/"unrelated-report.json"
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError,"No confirmed occupied volume in envelope"):
             calculate(save(OUT/"unrelated-input.json",req),dst)
         self.assertFalse(dst.exists())
+
+    def test_06_boolean_kernel_diagnostics_and_independent_volume(self):
+        # Exercise the actual pinned API before relying on worker errors.
+        from OCP.BOPAlgo import BOPAlgo_BOP, BOPAlgo_COMMON, BOPAlgo_CUT
+        from step_cavity import boolean, volume
+        probe=BOPAlgo_BOP()
+        for name in ("AddArgument","AddTool","SetOperation","SetNonDestructive","SetRunParallel",
+                     "Perform","HasErrors","HasWarnings","Shape"):
+            self.assertTrue(callable(getattr(probe,name,None)),name)
+        probe.SetOperation(BOPAlgo_COMMON)
+        probe.Perform()
+        self.assertTrue(probe.HasErrors(),"Empty BOP must report an error")
+        a,b=box(0,10),box(5,10)
+        self.assertAlmostEqual(volume(boolean("common",a,b)),500,delta=1e-5)
+        self.assertAlmostEqual(volume(boolean("cut",a,b)),500,delta=1e-5)
+        self.assertAlmostEqual(volume(a,strict=True),1000,delta=1e-5)
+        self.assertAlmostEqual(volume(b,strict=True),1000,delta=1e-5)
+        self.assertAlmostEqual(volume(boolean("common",box(0,10),box(10,10))),0,delta=1e-8)
+        self.assertAlmostEqual(volume(boolean("common",box(0,10),box(100,10))),0,delta=1e-8)
+        with self.assertRaisesRegex(ValueError,"Unsupported Boolean operation"):
+            boolean("invalid",a,b)
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
