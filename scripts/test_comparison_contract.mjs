@@ -278,3 +278,26 @@ const qClipped=p=>qPlanes.every(v=>v.normal.reduce((a,n,i)=>a+n*p[i],v.constant)
 assert.equal(qClipped([.2,.3,0]),true);
 for(const p of [[-.2,.3,0],[.2,-.1,0],[-.2,-.1,0]])assert.equal(qClipped(p),false);
 console.log('Bearing-centred quarter clipping planes and ambiguity guards PASS');
+
+
+// The two quantities come from the SAME catalogue row and reference density.
+// This derived estimate does not replace the OEM dose or the real cavity.
+const houseBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/housing_capacity_evidence.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {capacityFromPairedFill,housingCapacityEvidence,housingCapacityOrigin,housingFillPairs}=await import('data:text/javascript;base64,'+Buffer.from(houseBundle.outputFiles[0].text).toString('base64'));
+assert.equal(Object.keys(housingFillPairs).length,18);
+const hEstimate=capacityFromPairedFill(390,630,.95);
+assert.ok(Math.abs(hEstimate.cm3-1263.157894736842)<1e-8);
+assert.equal(hEstimate.constantMass,150);
+assert.equal(.95*hEstimate.cm3*.2+150,390);
+assert.equal(.95*hEstimate.cm3*.4+150,630);
+for(const [a,b,rho] of [[0,630,.95],[390,390,.95],[390,630,0],[390,800,.95],[390,630,NaN]])assert.equal(capacityFromPairedFill(a,b,rho),null);
+const hChoice={key:'SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90',kind:'split',manufacturer:'SKF',housing:'SNL 520-617',assembly:'SNL 520-617 + 22220 EK + H 320',housingFamily:'split',bearing:'22220 EK',family:'spherical',construction:'open',width_kind:'B',bore_mm:100,outer_mm:180,width_mm:46,shaft_mm:90,adapter:'H 320',seal:'TSN 520 L',locatingRing:'FRB 12/180',assets:[]};
+const hContext={node:'split',housingFamily:'split',bearingName:'22220 EK',bearingManufacturer:'SKF',housingName:'SNL 520-617',housingManufacturer:'SKF',family:'spherical',construction:'open',widthKind:'B',d:100,D:180,B:46,shaft:90,adapter:'H 320',seal:'contact',sealArticle:'TSN 520 L',endCover:'none'};
+assert.deepEqual(housingCapacityEvidence(hChoice,hContext),hEstimate);
+assert.ok(housingCapacityOrigin(hChoice,hEstimate).includes('m20=390 г, m40=630 г'));
+for(const patch of [{shaft:100},{d:90},{construction:'sealed'},{construction:'unknown'},{adapter:null},{sealArticle:null},{endCover:'unknown'},{housingManufacturer:'FAG'},{housingName:'SNL 520-617 VU'},{node:'bare'}])assert.equal(housingCapacityEvidence(hChoice,{...hContext,...patch}),null,JSON.stringify(patch));
+assert.equal(housingCapacityEvidence({...hChoice,seal:null},{...hContext,sealArticle:null,seal:'none'}),null);
+assert.equal(housingCapacityEvidence({...hChoice,housing:'SONL 234-534'},{...hContext,housingName:'SONL 234-534'}),null);
+assert.equal(housingCapacityEvidence({...hChoice,housing:'SNL 534'},{...hContext,housingName:'SNL 534'}),null);
+assert.notDeepEqual(housingFillPairs['SE 508-607'],[35,60],'Do not mix legacy SNL numbers with SE');
+console.log('18 catalogue-based housing estimates, paired mass reconstruction and exact context rejection PASS');

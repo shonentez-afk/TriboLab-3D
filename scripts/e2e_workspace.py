@@ -3031,6 +3031,36 @@ def calculator_only_acceptance(page,output):
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     host=v.get_by_test_id('cad-mesh')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
+    house=q.get_by_test_id('housing-capacity-card')
+    expect(house).to_contain_text('1 263 см³')
+    assert abs(float(house.get_attribute('data-capacity-cm3'))-1263.157894736842)<1e-8
+    expect(house).to_contain_text('390 г')
+    expect(house).to_contain_text('630 г')
+    # The catalogue estimate is not auto-applied and does not set grease density.
+    select.select_option('Q-ASSEMBLY-FILL')
+    house_value=q.locator('[data-simple-local="housing_volume"] input')
+    expect(house_value).to_have_value('')
+    apply_house=house.get_by_role('button',name='Подставить оценку объёма корпуса',exact=True)
+    expect(apply_house).to_be_disabled()
+    house.get_by_label('Подтверждаю условия оценки SKF корпуса').check()
+    expect(apply_house).to_be_enabled()
+    apply_house.click()
+    assert abs(float(house_value.input_value().replace(',','.'))-1263.157894736842)<1e-6
+    expect(q.locator('[data-simple-input="density"] input')).to_have_value('')
+    # Confirm changing construction invalidates the source-bound estimate.
+    calculator_pane(page,'method')
+    q.get_by_label('Исполнение для подбора').select_option('sealed')
+    calculator_pane(page,'calc')
+    expect(house).to_have_attribute('data-capacity-cm3','')
+    expect(house_value).to_have_value('')
+    calculator_pane(page,'method')
+    q.get_by_label('Исполнение для подбора').select_option('open')
+    calculator_pane(page,'calc')
+    expect(house).not_to_have_attribute('data-capacity-cm3','')
+    house.get_by_label('Подтверждаю условия оценки SKF корпуса').check()
+    apply_house.click()
+    select.select_option('Q-SKF-SIDE')
+    expect(host).to_have_attribute('data-state','ready',timeout=30000)
     calculate('41,4 г')
     quantity=v.get_by_test_id('quick-grease-quantity')
     expect(quantity).to_have_attribute('data-mass-g','41.4')
@@ -3174,6 +3204,10 @@ def calculator_only_acceptance(page,output):
     expect(capacity).to_contain_text('79,3 см³',timeout=30000)
     assert abs(float(capacity.get_attribute('data-capacity-cm3'))-79.2989271554)<1e-6
     expect(capacity).to_contain_text('2,05 кг')
+    expect(q.get_by_test_id('housing-capacity-card')).to_have_count(0)
+    select.select_option('Q-ASSEMBLY-FILL')
+    expect(q.locator('[data-simple-local="housing_volume"] input')).to_have_value('')
+    select.select_option('Q-SKF-SIDE')
     # Same interaction for an open DGBB, with physically distinct fill semantics.
     pick('6205','open-dgbb:DGBB-6205')
     expect(v.get_by_test_id('open-dgbb-view')).to_have_attribute('data-state','ready',timeout=30000)
@@ -3197,7 +3231,7 @@ def calculator_only_acceptance(page,output):
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

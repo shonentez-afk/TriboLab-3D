@@ -260,3 +260,5 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 
 /* Do not resize or reflow the viewport when the section is toggled. */
 .quick-quarter-note{min-height:2.8em;margin:4px 0 8px}
+
+.housing-capacity-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}.housing-capacity-inputs>div{background:white;border:1px solid #d5dfe6;padding:7px;border-radius:5px;min-width:0}.housing-capacity-inputs dt{color:#60727d;font-size:11px}.housing-capacity-inputs dd{font-weight:650;font-size:14px;margin:3px 0 0;overflow-wrap:anywhere}.housing-capacity-card .confirm{align-items:flex-start;font-size:12px;margin:8px 0}.housing-capacity-card .simple-formula{overflow-wrap:anywhere}

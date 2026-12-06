@@ -20,6 +20,8 @@ import {SourceLibrary} from './source_chart_guide';
 import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {BearingCapacityCard} from './bearing_capacity_card';
+import {HousingCapacityCard} from './housing_capacity_card';
+import {SKF_HOUSING_ORIGIN} from './housing_capacity_evidence';
 import {MethodPicker} from './method_picker';
 import type {FitContext} from './quick_recommendation';
 import {Sensitivity} from './sensitivity';
@@ -198,6 +200,14 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(!byId.get(mid)?.enabled||q.unit!=='g')return;
   applyObject(row);setLocal(old=>({...old,[mid]:{...old[mid],value:q.value}}));setOrigins(old=>({...old,[mid]:{...old[mid],value:'Корпус: '+row.manufacturer+' '+row.designation+'; '+(q.housing_fill_percent!=null?q.housing_fill_percent+'% корпуса; ':'')+q.scope+'; '+row.source_locator+'; '+row.source_url}}));setResults(old=>{const n={...old};delete n[mid];return n});setObjectFilter('');setSearch('');choose(mid);
  }
+ function updateFitConditions(next:QuickFit){
+  if(flat&&next.construction!==fitConditions.construction){
+   const stale=(mid:string,k:string)=>!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN);
+   const affected=new Set(Object.keys(origins).filter(mid=>Object.keys(origins[mid]).some(k=>stale(mid,k))));
+   if(affected.size){setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));}
+  }
+  setFitConditions(next);
+ }
  function choose(mid:string){setId(mid);setError('');setTransferAsk(false);if(flat)setPane('calc')}
  async function calculate(){
   if(!method||!spec?.enabled||!connected||busy)return;
@@ -254,7 +264,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const methodSearch=<>
  <QuickSection className="reference-help" title={<>Расширенный поиск методик</>}><label className="field"><span>Найти по названию</span><input aria-label="Поиск в калькуляторе" value={search} disabled={busy} placeholder="SKF, NKE, периодичность…" onChange={e=>setSearch(e.target.value)}/></label>
   <QuickSection className="reference-help" title={<>Фильтр по объекту расчёта</>}><label className="field"><span>Объект методики</span><select aria-label="Объект методики" value={objectFilter} onChange={e=>{setObjectFilter(e.target.value);if(e.target.value&&spec?.scope_info?.object!==e.target.value){const m=cards.find(m=>byId.get(m.id)?.scope_info?.object===e.target.value);if(m)choose(m.id)}}}><option value="">Все объекты</option>{objects.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></QuickSection>
-  {specs.length>0&&<MethodPicker methods={methods} specs={specs} context={{node,housing,family:typeof shared.family==='string'?shared.family:'',housingRow:selectedHousing,shared,...fitConditions}} local={local} disabled={busy} onConditions={setFitConditions} onChoose={mid=>{setSearch('');setObjectFilter('');choose(mid)}}/>}</QuickSection>
+  {specs.length>0&&<MethodPicker methods={methods} specs={specs} context={{node,housing,family:typeof shared.family==='string'?shared.family:'',housingRow:selectedHousing,shared,...fitConditions}} local={local} disabled={busy} onConditions={updateFitConditions} onChoose={mid=>{setSearch('');setObjectFilter('');choose(mid)}}/>}</QuickSection>
 </>;
  const nodeSettings=<>
  <QuickSection className="panel quick-object" data-testid="quick-object" title={<>Ручной ввод и дополнительные настройки <small>необязательно</small></>}><fieldset disabled={busy} className="quick-object-fields">
@@ -267,7 +277,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <label className="field"><span>Тип для 3D</span><select aria-label="Тип для 3D" value={String(shared.family??'')} onChange={e=>changeShared('family',e.target.value||null)}><option value="">Не задан</option>{Object.entries(previewFamilies).filter(([k])=>k!=='insert').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
   {['bore_mm','outer_mm','width_mm'].map((k,i)=><LocaleNumber key={k} label={i===2&&separateWidth?'3D: полная ширина '+(shared.family==='tapered'?'T':'H')+', мм':['3D: d, мм','3D: D, мм','3D: ширина, мм'][i]} value={i===2&&separateWidth?axialWidth:typeof shared[k]==='number'?shared[k] as number:null} min={.000001} onChange={v=>{if(i===2&&separateWidth){clearAssistedBearing();setAxialWidth(v)}else changeShared(k,v)}}/>)}
   {node==='bare'&&shared.family==='ball'&&<div className="reference-help" data-testid="open-dgbb-manual">
-   <label className="confirm"><input type="checkbox" aria-label="Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием" disabled={selectedBearing?.id.startsWith('open-dgbb:')||selectedBearing?.construction==='sealed'||selectedBearing?.construction==='shielded'} checked={fitConditions.construction==='open'&&(!!selectedBearing?.id.startsWith('open-dgbb:')||manualDgbb.confirmed)} onChange={e=>{setManualDgbb(v=>({...v,confirmed:e.target.checked}));setFitConditions(v=>({...v,construction:e.target.checked?'open':'unknown'}))}}/>Открытый однорядный радиальный шариковый с цилиндрическим отверстием (для 3D)</label>
+   <label className="confirm"><input type="checkbox" aria-label="Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием" disabled={selectedBearing?.id.startsWith('open-dgbb:')||selectedBearing?.construction==='sealed'||selectedBearing?.construction==='shielded'} checked={fitConditions.construction==='open'&&(!!selectedBearing?.id.startsWith('open-dgbb:')||manualDgbb.confirmed)} onChange={e=>{setManualDgbb(v=>({...v,confirmed:e.target.checked}));updateFitConditions({...fitConditions,construction:e.target.checked?'open':'unknown'})}}/>Открытый однорядный радиальный шариковый с цилиндрическим отверстием (для 3D)</label>
    {!selectedBearing&&<label className="field"><span>Производитель фирменного исполнения</span><select aria-label="Производитель для 3D" value={manualDgbb.brand} onChange={e=>setManualDgbb(v=>({...v,brand:e.target.value}))}><option value="">Не указан / базовое исполнение</option><option value="Timken">Timken</option><option value="SKF">SKF</option><option value="other">Другой</option></select></label>}
    <small className="muted">Уточнение только для подбора. Не является подтверждением применимости формулы; неизвестное исполнение не отображается.</small>
   </div>}
@@ -321,7 +331,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section>
  {!flat&&nodeSettings}
- <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}</section></div>
+ <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}
+ {flat&&node!=='bare'&&<HousingCapacityCard key={id+':'+objectRevision+':'+(exactCad?.key??'')+':'+fitConditions.construction} choice={exactCad} context={cadContext} disabled={!connected||busy} applied={!!housingVolumeKey&&!!origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN)} onApply={housingVolumeKey?(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}:undefined} onInvalidate={()=>{if(housingVolumeKey&&origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))changeLocal(housingVolumeKey,null)}}/>}
+ </section></div>
  {flat&&<>
  <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
  <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>
