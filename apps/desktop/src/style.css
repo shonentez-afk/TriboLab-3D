@@ -257,3 +257,6 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 
 /* Compact catalogue viewer; mouse/trackpad handles the camera. */
 .quick-cad-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.quick-cad-toolbar button[data-testid=quarter-cut-toggle][aria-pressed=true]{background:#176367;color:#fff;border-color:#176367}.quick-fill-breakdown{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 0}.quick-fill-breakdown div{display:block!important;background:#f2f6f7;padding:7px;border-radius:5px;min-width:0}.quick-fill-breakdown dt{font-size:11px;color:#60727d}.quick-fill-breakdown dd{font-weight:600;font-size:13px;margin:3px 0 0;overflow-wrap:anywhere}
+
+/* Do not resize or reflow the viewport when the section is toggled. */
+.quick-quarter-note{min-height:2.8em;margin:4px 0 8px}

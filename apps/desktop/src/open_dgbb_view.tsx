@@ -25,7 +25,7 @@ function LoadedDgbb({model,compact}:{model:OpenDgbbModel;compact:boolean}){
   const el=host.current!;
   const fail=(e:unknown)=>{if(stopped)return;setFrame({status:'error',parts:0,triangles:0,sha:''});setError(e instanceof Error?e.message:String(e));if(renderer)renderer.domElement.style.visibility='hidden';};
   const lost=(e:Event)=>{e.preventDefault();fail('WebGL недоступен или потерян контекст')};
-  const dispose=()=>{observer?.disconnect();draw.current=null;scene?.dispose();scene=undefined;if(renderer){renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer=undefined;}};
+  const dispose=()=>{observer?.disconnect();delete el.dataset.quarterRendered;draw.current=null;scene?.dispose();scene=undefined;if(renderer){renderer.domElement.removeEventListener('webglcontextlost',lost);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();renderer=undefined;}};
   async function load(){
    try{
     const path=localDgbbPath(model),url=new URL(path,document.baseURI);
@@ -40,7 +40,7 @@ function LoadedDgbb({model,compact}:{model:OpenDgbbModel;compact:boolean}){
     const section=bearingQuarterSection(ref.geometry,model.D_mm,model.B_mm);
     if(!section||section.axis!=='z')throw Error('Не подтверждена ось модели DGBB');
     if(stopped)return;
-    renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(CAD_BACKGROUND);renderer.localClippingEnabled=true;
+    renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:compact});renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setClearColor(CAD_BACKGROUND);renderer.localClippingEnabled=true;
     renderer.domElement.setAttribute('aria-label','3D '+model.reference_designation);renderer.domElement.addEventListener('webglcontextlost',lost);el.appendChild(renderer.domElement);
     scene=createCadScene(ref);
     const render=()=>{
@@ -55,6 +55,7 @@ function LoadedDgbb({model,compact}:{model:OpenDgbbModel;compact:boolean}){
        const triangles=renderer.info.render.triangles;
        if(parts===0||triangles<=0||renderer.getContext().isContextLost())throw Error('Пустой кадр GLB');
        renderer.domElement.style.visibility='visible';
+       el.dataset.quarterRendered=String(compact&&quarter);
        setFrame({status:'ready',parts,triangles,sha:ref.file.sha256});setError('');
       }catch(e){fail(e);}
     };
@@ -72,7 +73,7 @@ function LoadedDgbb({model,compact}:{model:OpenDgbbModel;compact:boolean}){
  {frame.status==='loading'&&<p role="status">Проверка локального GLB…</p>}
  {frame.status==='error'&&<p role="alert" className="notice" data-testid="open-dgbb-error"><b>3D-модель недоступна</b> · {error}. Расчёт доступен без 3D.</p>}
  {frame.status==='ready'&&<><div className="actions" data-testid="open-dgbb-modes">{Object.entries(views).map(([v,label])=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v as OpenDgbbViewMode)}>{label}</button>)}</div>
- {compact?<><div className="actions quick-cad-toolbar"><button type="button" data-testid="quarter-cut-toggle" aria-pressed={quarter} onClick={()=>setQuarter(v=>!v)}>Разрез 1/4</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div>{quarter&&<p className="muted" data-testid="cad-quarter-label">Визуальная отсечка четверти вокруг оси подшипника; не расчёт полости.</p>}</>:<div className="actions"><button type="button" aria-label="Повернуть 3D влево" onClick={()=>setCamera(c=>({...c,yaw:c.yaw+.45}))}>↶</button><button type="button" aria-label="Повернуть 3D вправо" onClick={()=>setCamera(c=>({...c,yaw:c.yaw-.45}))}>↷</button><button type="button" aria-label="Приблизить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.min(2,c.zoom*1.15)}))}>+</button><button type="button" aria-label="Отдалить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.max(.5,c.zoom/1.15)}))}>−</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div>}</>}
+ {compact?<><div className="actions quick-cad-toolbar"><button type="button" data-testid="quarter-cut-toggle" aria-pressed={quarter} onClick={()=>setQuarter(v=>!v)}>Разрез 1/4</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div><p className="muted quick-quarter-note" data-testid="cad-quarter-label">Разрез 1/4 — визуальная отсечка вокруг оси подшипника; не расчёт полости.</p></>:<div className="actions"><button type="button" aria-label="Повернуть 3D влево" onClick={()=>setCamera(c=>({...c,yaw:c.yaw+.45}))}>↶</button><button type="button" aria-label="Повернуть 3D вправо" onClick={()=>setCamera(c=>({...c,yaw:c.yaw-.45}))}>↷</button><button type="button" aria-label="Приблизить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.min(2,c.zoom*1.15)}))}>+</button><button type="button" aria-label="Отдалить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.max(.5,c.zoom/1.15)}))}>−</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div>}</>}
  <p className="muted">Габариты по каталогу; внутренняя геометрия показана схематически. {model.d_mm} × {model.D_mm} × {model.B_mm} мм. Не OEM CAD. Свободный объём смазки и зазоры из модели не рассчитываются; материал базового сепаратора не определён.</p>
  </div>
 }

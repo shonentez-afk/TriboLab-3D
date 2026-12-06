@@ -2993,18 +2993,41 @@ def calculator_only_acceptance(page,output):
         expect(toggle).to_be_enabled()
         expect(toggle).to_have_attribute('aria-pressed','false')
         expect(v.get_by_role('button',name=re.compile(r'^Повернуть|^Приблизить|^Отдалить'))).to_have_count(0)
-        before=canvas.screenshot(path=str(output/(name+'-whole.png')),timeout=45000)
+        # A clipped browser screenshot may differ after scrolling by a
+        # fractional CSS pixel. Read the actual preserved WebGL drawing
+        # buffer, after the renderer (not just React) has committed the frame.
+        # Keep independent visible screenshots as diagnostic evidence.
+        import base64,io
+        from PIL import Image,ImageChops
+        canvas.scroll_into_view_if_needed()
+        def frame(active,suffix):
+            expect(host).to_have_attribute('data-quarter-rendered',str(active).lower(),timeout=30000)
+            raw=canvas.evaluate("""async el=>{
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                return el.toDataURL('image/png').split(',')[1];
+            }""")
+            im=Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGB')
+            assert min(im.size)>80 and any(lo!=hi for lo,hi in im.getextrema()),('Blank CAD drawing buffer',name,suffix,im.size)
+            im.save(output/(name+'-'+suffix+'-buffer.png'))
+            canvas.screenshot(path=str(output/(name+'-'+suffix+'.png')),timeout=45000)
+            return im
+        before=frame(False,'whole')
         toggle.click()
         expect(toggle).to_have_attribute('aria-pressed','true')
         expect(host).to_have_attribute('data-quarter-active','true')
         expect(v.get_by_test_id('cad-quarter-label')).to_be_visible()
-        after=canvas.screenshot(path=str(output/(name+'-quarter.png')),timeout=45000)
-        assert before!=after,'Quarter clipping did not change actual CAD pixels'
+        after=frame(True,'quarter')
+        assert before.size==after.size,('Quarter changed viewport dimensions',before.size,after.size)
+        changed=ImageChops.difference(before,after)
+        assert changed.getbbox() is not None,'Quarter clipping did not change actual CAD pixels'
         toggle.click()
         expect(host).to_have_attribute('data-quarter-active','false')
         expect(toggle).to_have_attribute('aria-pressed','false')
-        restored=canvas.screenshot(path=str(output/(name+'-restored.png')),timeout=45000)
-        assert restored==before,'Quarter clipping did not restore the full CAD view'
+        restored=frame(False,'restored')
+        assert restored.size==before.size,('Restored viewport changed dimensions',before.size,restored.size)
+        delta=ImageChops.difference(before,restored)
+        print('Quarter frame '+name+': size='+str(before.size)+' changed='+str(changed.getbbox())+' restored_delta='+str(delta.getbbox()),flush=True)
+        assert delta.getbbox() is None,'Quarter clipping did not restore the full CAD drawing buffer'
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     host=v.get_by_test_id('cad-mesh')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
