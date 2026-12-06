@@ -380,3 +380,25 @@ assert.equal(allEmpty.views[0].grease,'');
 const allFull=sectionPresentation(fillSnl,sliceSpec,{...fillSpec,fractions:{bearing:100,housing:null}});
 assert.equal(allFull.views[0].empty,'');
 console.log('Section focus and enlarged same-contour drawing, 0/100/unknown guards PASS');
+
+
+// Validate the real kernel-produced JSON on source and native runs.
+const cavityBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/cavity_report_model.js')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {parseCavityReport,makeCavityBinding,sameBinding,cavityTemplate,isStepOrigin,stripStepInputs}=await import('data:text/javascript;base64,'+Buffer.from(cavityBundle.outputFiles[0].text).toString('base64'));
+// Pure test fixture for rejection branches; actual report also used in E2E.
+const sampleZone={envelope_mm3:1000,occupied_mm3:800,free_mm3:200,free_cm3:.2,occupied_increment_mm3:[600,200],balance_tolerance_mm3:.001,max_step_balance_error_mm3:0,final_balance_error_mm3:0,max_residual_intersection_mm3:0};
+const sampleFile={name:'part.step',bytes:100,sha256:'a'.repeat(64),solids:1,roots:1,bounds_mm:[0,0,0,10,10,10]};
+const bareBinding=makeCavityBinding({node:'bare',housingFamily:'bare',bearingName:'QA STEP RING',bearingManufacturer:null,housingName:'',housingManufacturer:null,family:'ball',construction:'open',widthKind:'B',d:10,D:25.4,B:25.4},null,null,null,'unknown','');
+assert.ok(bareBinding);
+const sample={schema:'tribolab-cavity-report/1',algorithm:'closed B-rep envelopes minus sequential occupied solid union',context:'Synthetic QA',source:'QA',author:'QA',license:'CC0-1.0',local_rights_declared:true,common_coordinates_declared:true,boundaries_declared:true,components_declared:true,physical_confirmation_required:true,geometry_verified_for_oem:false,production_approved:false,auto_apply_allowed:false,kernel:{package:'cadquery-ocp-novtk',version:'7.8.1.1.post1',transfer_unit:'mm',triangulation:false,boolean_api:'BOPAlgo_BOP',warnings_rejected:true},calculator_binding:bareBinding,input_files:{occupants:{...sampleFile,name:'metal.step',solids:2},bearing:sampleFile},zones:{bearing:sampleZone},total_free_cm3:.2,zone_overlap_mm3:0,zone_overlap_tolerance_mm3:0};
+assert.equal(parseCavityReport(sample).zones.bearing.free_cm3,.2);
+assert.ok(sameBinding(parseCavityReport(sample).calculator_binding,bareBinding));
+assert.equal(sameBinding(bareBinding,{...bareBinding,D:26}),false);
+assert.equal(sameBinding(bareBinding,null),false);
+assert.equal(parseCavityReport({...sample,calculator_binding:undefined}).calculator_binding,null);
+assert.equal(cavityTemplate(bareBinding).local_rights,false);
+for(const patch of [{production_approved:true},{total_free_cm3:200},{zone_overlap_mm3:1},{zones:{bearing:{...sampleZone,free_cm3:200}}},{zones:{bearing:{...sampleZone,max_residual_intersection_mm3:10}}},{input_files:{...sample.input_files,bearing:{...sampleFile,sha256:'bad'}}},{calculator_binding:{...bareBinding,construction:'sealed'}}])assert.throws(()=>parseCavityReport({...sample,...patch}));
+const origin='Подшипник: STEP отчёт (локальный, не утверждён); test';
+assert.equal(isStepOrigin(origin),true);
+assert.deepEqual(stripStepInputs({m:{capacity:4,density:.9}},{m:{capacity:origin,density:'manual'}}),{local:{m:{density:.9}},origins:{m:{density:'manual'}}});
+console.log('STEP report integrity, identity, tampering and stale input guards PASS');

@@ -113,7 +113,17 @@ class CavityTests(unittest.TestCase):
         envelope=write_step(OUT/"inch-envelope.step",outer,"INCH")
         self.assertIn(b"CONVERSION_BASED_UNIT('INCH'",(OUT/"inch-envelope.step").read_bytes().upper())
         metal=write_step(OUT/"ring-shaft.step",compound([ring,cylinder(5)]))
-        report=calculate(save(OUT/"ring-input.json",request(metal,{"bearing":envelope})),OUT/"ring-report.json")
+        req=request(metal,{"bearing":envelope})
+        req["calculator_binding"]=dict(schema="tribolab-cavity-binding/1",node="bare",
+            bearing_id=None,bearing="QA STEP RING",bearing_maker=None,housing_id=None,
+            housing=None,housing_maker=None,housing_family="bare",family="ball",construction="open",
+            metal_cage="unknown",width_kind="B",d=10,D=25.4,B=25.4,shaft=None,adapter=None,
+            seal=None,seal_article=None,end_cover=None,cad_key=None,manual_brand="")
+        report=calculate(save(OUT/"ring-input.json",req),OUT/"ring-report.json")
+        self.assertEqual(report["calculator_binding"],req["calculator_binding"])
+        invalid=deepcopy(req);invalid["calculator_binding"]["construction"]="sealed"
+        with self.assertRaisesRegex(ValueError,"Only explicit named open bearing bindings"):
+            calculate(save(OUT/"ring-invalid-binding.json",invalid),OUT/"ring-invalid-binding-report.json")
         expected=math.pi*(100-25)*25.4/1000
         self.assertAlmostEqual(report["zones"]["bearing"]["free_cm3"],expected,delta=1e-6)
         self.assertAlmostEqual(report["total_free_cm3"],expected,delta=1e-6)

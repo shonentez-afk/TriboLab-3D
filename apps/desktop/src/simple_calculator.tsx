@@ -22,6 +22,9 @@ import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {BearingCapacityCard} from './bearing_capacity_card';
 import {HousingCapacityCard} from './housing_capacity_card';
 import {SKF_HOUSING_ORIGIN} from './housing_capacity_evidence';
+import {CavityReportCard} from './cavity_report_card';
+import type {CavityAssignment,CavityTargets} from './cavity_report_card';
+import {makeCavityBinding,bindingKey,isStepOrigin,stripStepInputs} from './cavity_report_model.js';
 import {MethodPicker} from './method_picker';
 import type {FitContext} from './quick_recommendation';
 import {Sensitivity} from './sensitivity';
@@ -121,7 +124,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
-  setId(d.id);setShared(d.shared);setLocal(d.local);setOrigins(d.origins);
+  setId(d.id);setShared(d.shared);
+  const restored=flat?stripStepInputs(d.local,d.origins):{local:d.local,origins:d.origins};
+  setLocal(restored.local);setOrigins(restored.origins);
   // Old quick-draft snapshots remain readable; unverified references are no
   // longer linked to an external project or treated as a confirmed maker.
   const clean=(row:ReferenceRow|null):ReferenceRow|null=>row?.source_level==='prior_reference'?{...row,manufacturer:'',source_url:'',note:'Неподтверждённая справочная запись. Требует сверки.'}:row;
@@ -184,7 +189,16 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  function applyVolume(key:string,value:number,source:string){changeLocal(key,value);setOrigins(old=>({...old,[id]:{...old[id],[key]:'Подшипник: '+source}}))}
  function invalidateVolume(key:string){if(origins[id]?.[key]?.startsWith('Подшипник: Оценка SKF'))changeLocal(key,null)}
+ function clearStepValues(){
+  const affected=new Set(Object.keys(origins).filter(mid=>Object.values(origins[mid]).some(isStepOrigin)));
+  if(!affected.size)return;
+  setLocal(old=>stripStepInputs(old,origins).local);
+  setOrigins(old=>stripStepInputs(local,old).origins);
+  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));
+  setError('');setTransferAsk(false);
+ }
  function clearHousing(){
+  clearStepValues();
   setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));setResults({});setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
  }
  function chooseNode(value:QuickNodeKind){if(value===node)return;clearHousing();setNode(value);setHousing(value==='insert'?'pillow':value==='split'?'split':'unknown');setError('');setTransferAsk(false)}
@@ -204,7 +218,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(flat&&(next.construction!==fitConditions.construction||next.metalCage!==fitConditions.metalCage)){
    const constructionChanged=next.construction!==fitConditions.construction;
    const bearingConflict=next.construction!=='open'||next.metalCage==='no';
-   const stale=(mid:string,k:string)=>(constructionChanged&&!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))||(bearingConflict&&!!origins[mid]?.[k]?.startsWith('Подшипник: Оценка SKF'));
+   const stale=(mid:string,k:string)=>isStepOrigin(origins[mid]?.[k])||(constructionChanged&&!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))||(bearingConflict&&!!origins[mid]?.[k]?.startsWith('Подшипник: Оценка SKF'));
    const affected=new Set(Object.keys(origins).filter(mid=>Object.keys(origins[mid]).some(k=>stale(mid,k))));
    if(affected.size){setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));}
   }
@@ -248,6 +262,21 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const cadShaft=typeof housingShaftA==='number'&&typeof housingShaftB==='number'&&housingShaftA!==housingShaftB?Number.NaN:housingShaftA??housingShaftB??null;
  const exactCad=selectedCadNode(quickCadCatalog,selectedBearing,selectedHousing);
  const cadContext:QuickCadContext={node,housingFamily:housing,bearingName:ownBearing.designation,bearingManufacturer:selectedBearing?.manufacturer??null,housingName:ownAssembly?.designation??'',housingManufacturer:node==='bare'?null:selectedHousing?.manufacturer??null,family:ownBearing.family,construction:fitConditions.construction,widthKind:ownBearing.width_kind,d:ownBearing.bore_mm,D:ownBearing.outer_mm,B:ownBearing.width_mm,shaft:node==='bare'?null:cadShaft,adapter:node==='bare'?undefined:exactCad?exactCad.adapter:selectedHousing?.adapter,seal:exactCad?(exactCad.seal?'contact':'none'):selectedHousing?.user_assembly?.seal,sealArticle:exactCad?exactCad.seal:undefined,endCover:exactCad?'none':selectedHousing?.user_assembly?.end_cover};
+ const cavityBinding=flat?makeCavityBinding(cadContext,selectedBearing?.id??null,selectedHousing?.id??null,exactCad?.key??null,fitConditions.metalCage,manualDgbb.brand):null;
+ const cavityTargets:CavityTargets={};
+ for(const [zone,key] of [['bearing',bearingVolumeKey],['housing',housingVolumeKey]] as const){
+  const f=key&&spec?.local.find(x=>x.key===key&&x.type==='number'&&x.min!==x.max&&x.unit==='cm3');
+  if(f&&typeof f==='object')cavityTargets[zone]={key:f.key,min:f.min,max:f.max};
+ }
+ const stepApplied=Object.values(origins[id]??{}).some(isStepOrigin);
+ function applyCavityValues(values:CavityAssignment[]){
+  if(!flat||busy||!cavityBinding||!values.length)return;
+  const valid=values.every(v=>Object.values(cavityTargets).some(f=>f.key===v.key&&Number.isFinite(v.value)&&v.value>0&&v.value>=(f.min??0)&&v.value<=(f.max??Infinity))&&isStepOrigin(v.origin));
+  if(!valid)return;
+  setLocal(old=>({...old,[id]:{...old[id],...Object.fromEntries(values.map(v=>[v.key,v.value]))}}));
+  setOrigins(old=>({...old,[id]:{...old[id],...Object.fromEntries(values.map(v=>[v.key,v.origin]))}}));
+  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>mid!==id)));setError('');setTransferAsk(false);choosePane('calc');
+ }
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
@@ -280,7 +309,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   {['bore_mm','outer_mm','width_mm'].map((k,i)=><LocaleNumber key={k} label={i===2&&separateWidth?'3D: полная ширина '+(shared.family==='tapered'?'T':'H')+', мм':['3D: d, мм','3D: D, мм','3D: ширина, мм'][i]} value={i===2&&separateWidth?axialWidth:typeof shared[k]==='number'?shared[k] as number:null} min={.000001} onChange={v=>{if(i===2&&separateWidth){clearAssistedBearing();setAxialWidth(v)}else changeShared(k,v)}}/>)}
   {node==='bare'&&shared.family==='ball'&&<div className="reference-help" data-testid="open-dgbb-manual">
    <label className="confirm"><input type="checkbox" aria-label="Подтверждаю открытый однорядный радиальный с цилиндрическим отверстием" disabled={selectedBearing?.id.startsWith('open-dgbb:')||selectedBearing?.construction==='sealed'||selectedBearing?.construction==='shielded'} checked={fitConditions.construction==='open'&&(!!selectedBearing?.id.startsWith('open-dgbb:')||manualDgbb.confirmed)} onChange={e=>{setManualDgbb(v=>({...v,confirmed:e.target.checked}));updateFitConditions({...fitConditions,construction:e.target.checked?'open':'unknown'})}}/>Открытый однорядный радиальный шариковый с цилиндрическим отверстием (для 3D)</label>
-   {!selectedBearing&&<label className="field"><span>Производитель фирменного исполнения</span><select aria-label="Производитель для 3D" value={manualDgbb.brand} onChange={e=>setManualDgbb(v=>({...v,brand:e.target.value}))}><option value="">Не указан / базовое исполнение</option><option value="Timken">Timken</option><option value="SKF">SKF</option><option value="other">Другой</option></select></label>}
+   {!selectedBearing&&<label className="field"><span>Производитель фирменного исполнения</span><select aria-label="Производитель для 3D" value={manualDgbb.brand} onChange={e=>{clearStepValues();setManualDgbb(v=>({...v,brand:e.target.value}))}}><option value="">Не указан / базовое исполнение</option><option value="Timken">Timken</option><option value="SKF">SKF</option><option value="other">Другой</option></select></label>}
    <small className="muted">Уточнение только для подбора. Не является подтверждением применимости формулы; неизвестное исполнение не отображается.</small>
   </div>}
   <LocaleNumber label="3D: обороты, об/мин" value={typeof shared.rpm==='number'?shared.rpm:null} min={0} onChange={v=>changeShared('rpm',v)}/>
@@ -333,11 +362,11 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section>
  {!flat&&nodeSettings}
- <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} fit={fitConditions} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}
+ <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} stepCavity={flat&&stepApplied} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} fit={fitConditions} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}
  {flat&&node!=='bare'&&<HousingCapacityCard key={id+':'+objectRevision+':'+(exactCad?.key??'')+':'+fitConditions.construction} choice={exactCad} context={cadContext} disabled={!connected||busy} applied={!!housingVolumeKey&&!!origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN)} onApply={housingVolumeKey?(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}:undefined} onInvalidate={()=>{if(housingVolumeKey&&origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))changeLocal(housingVolumeKey,null)}}/>}
  </section></div>
  {flat&&<>
- <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
+ <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}<CavityReportCard key={objectRevision+':'+bindingKey(cavityBinding)} binding={cavityBinding} targets={cavityTargets} disabled={!connected||busy} applied={stepApplied} onApply={applyCavityValues} onRemove={clearStepValues}/>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
  <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>
  <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel"><SourceLibrary/>{methodSearch}</section><section className="panel">{methodGuide||<p>Выберите методику.</p>}</section></div>
  <div className="quick-pane" data-quick-pane="analysis" hidden={pane!=='analysis'}><section className="panel">{result&&spec&&result.status==='arithmetic'?<><h3>Результат: {fmt(result.value)} {unit(result.unit)}</h3><ActualInputs result={result} spec={spec}/>{analysisTools}</>:<p>Выполните расчёт, чтобы открыть численные шаги, графики и таблицы.</p>}</section></div>

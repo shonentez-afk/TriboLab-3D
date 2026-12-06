@@ -28,7 +28,7 @@ export function explicitFill(r:ResultLike|undefined){
  return {bearing:null,housing:null};
 }
 
-export function QuickScene({active,values,node,method,result,dgbbModel,cadContext,density=null,densityEditable=false,onDensity,compact=false}:{active:boolean;values:Record<string,Param>;node:QuickNodeKind;method?:Method;result?:ResultLike;dgbbModel?:OpenDgbbModel|null;cadContext:QuickCadContext;density?:number|null;densityEditable?:boolean;onDensity?:(v:number|null)=>void;compact?:boolean}){
+export function QuickScene({active,values,node,method,result,dgbbModel,cadContext,density=null,densityEditable=false,onDensity,compact=false,stepCavity=false}:{active:boolean;values:Record<string,Param>;node:QuickNodeKind;method?:Method;result?:ResultLike;dgbbModel?:OpenDgbbModel|null;cadContext:QuickCadContext;density?:number|null;densityEditable?:boolean;onDensity?:(v:number|null)=>void;compact?:boolean;stepCavity?:boolean}){
  const [manual,setManual]=useState<{context:string;key:string}|null>(null);
  const contextKey=JSON.stringify(cadContext);
  useEffect(()=>{setManual(null)},[contextKey]);
@@ -44,7 +44,7 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  const quantity=greaseQuantity(result,density);
  const bearingGrease=greaseZone(bearingVolume,f.bearing);
  const housingGrease=greaseZone(result?.input.params.housing_volume,f.housing);
- const fractions=compact&&cadContext.construction==='open'&&quantity?.kind==='grease'&&!quantity.retainedUnknown?{bearing:bearingGrease!=null&&Number(bearingVolume)>0?f.bearing:null,housing:housingGrease!=null&&Number(result?.input.params.housing_volume)>0&&node==='split'?f.housing:null}:undefined;
+ const fractions=compact&&!stepCavity&&cadContext.construction==='open'&&quantity?.kind==='grease'&&!quantity.retainedUnknown?{bearing:bearingGrease!=null&&Number(bearingVolume)>0?f.bearing:null,housing:housingGrease!=null&&Number(result?.input.params.housing_volume)>0&&node==='split'?f.housing:null}:undefined;
  const zone=(label:string,percent:number,volume:number|null,capacity:unknown)=>{
   const cap=typeof capacity==='number'&&Number.isFinite(capacity)&&capacity>=0&&volume!=null?capacity:null;
   return <div className="quick-grease-zone" data-testid="quick-fill-zone" data-zone={label} data-capacity-cm3={cap??''} data-filled-cm3={volume??''} data-unfilled-cm3={cap!=null&&volume!=null?Math.max(0,cap-volume):''}>
@@ -54,6 +54,7 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  };
  return <section className="quick-scene" data-testid="quick-scene" data-geometry={dgbb?'DGBB-CATALOG':chosen?'CATALOG-GLB':'NONE'} data-ready={String(dgbb?!!dgbbModel:!!chosen)} data-family={family} data-bore-mm={d??''} data-outer-mm={D??''} data-width={B??''} data-bearing-fill={f.bearing??''} data-housing-fill={f.housing??''} data-fill-inconsistent={String(impossible!=null)}>
  <h3>3D-модель</h3>
+ {stepCavity&&<p className="muted" data-testid="quick-step-cavity-note">Объёмы из локального STEP-отчёта. Справочный GLB не связан с этими STEP; цветное заполнение на нём отключено, численные зоны сохранены.</p>}
  {quantity&&<section className="quick-grease-quantity" data-testid="quick-grease-quantity" data-kind={quantity.kind} data-mass-g={quantity.mass??''} data-volume-cm3={quantity.volume??''}>
  <div className="quick-grease-title"><b>{quantity.label}</b><small>по выбранной методике</small></div>
  <div className="quick-grease-metrics">{quantity.kind==='grease'&&<div><small>Масса смазки</small><strong>{quantity.mass==null?'—':fmt(quantity.mass)+' г'}</strong></div>}<div><small>{quantity.kind==='capacity'?'Ёмкость полости':'Объём смазки'}</small><strong>{quantity.volume==null?'—':fmt(quantity.volume)+' см³'}</strong></div></div>

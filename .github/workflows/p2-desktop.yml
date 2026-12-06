@@ -172,6 +172,10 @@ jobs:
         with:
           name: p2-step-fixtures
           path: artifacts/step-preview
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-step-cavity-fixtures
+          path: artifacts/step-cavity
       - name: P2 browser end to end
         run: python scripts/e2e_workspace.py --output artifacts/p2-browser
       - name: Preserve BL1 browser regression
@@ -301,6 +305,10 @@ jobs:
         with:
           name: p2-step-fixtures
           path: artifacts/step-preview
+      - uses: actions/download-artifact@v4
+        with:
+          name: p2-step-cavity-fixtures
+          path: artifacts/step-cavity
       - name: Actual WebView2 desktop E2E (official WebDriver attach; hosted policy)
         shell: pwsh
         run: python scripts/e2e_native_webdriver.py --exe "$env:TRIBOLAB_TEST_EXE" --driver "$env:TRIBOLAB_EDGE_DRIVER" --output artifacts/native-webview2

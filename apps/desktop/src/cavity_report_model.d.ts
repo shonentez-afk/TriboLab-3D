@@ -1,0 +1,16 @@
+import type {QuickCadContext} from './cad_exact_identity';
+import type {Param} from './types';
+export type Zone='bearing'|'housing';
+export type CavityBinding={schema:string;node:string;bearing_id:string|null;bearing:string;bearing_maker:string|null;housing_id:string|null;housing:string|null;housing_maker:string|null;housing_family:string;family:string;construction:string;metal_cage:string;width_kind:string;d:number;D:number;B:number;shaft:number|null;adapter:string|null;seal:string|null;seal_article:string|null;end_cover:string|null;cad_key:string|null;manual_brand:string};
+export type Evidence={name:string;bytes:number;sha256:string;solids:number;roots:number;bounds_mm:number[]};
+export type CavityZone={envelope_mm3:number;occupied_mm3:number;free_mm3:number;free_cm3:number;occupied_increment_mm3:number[];balance_tolerance_mm3:number;max_step_balance_error_mm3:number;final_balance_error_mm3:number;max_residual_intersection_mm3:number};
+export type CavityReport={schema:string;context:string;source:string;author:string;license:string;calculator_binding:CavityBinding|null;input_files:Record<string,Evidence>;zones:Partial<Record<Zone,CavityZone>>;total_free_cm3:number;zone_overlap_mm3:number;zone_overlap_tolerance_mm3:number};
+export const BINDING_SCHEMA:string,REPORT_SCHEMA:string,STEP_ORIGIN:string,MAX_CAVITY_REPORT:number;
+export function makeCavityBinding(c:QuickCadContext,bearingId:string|null,housingId:string|null,cadKey:string|null,metalCage:string,manualBrand:string):CavityBinding|null;
+export function bindingKey(b:CavityBinding|null):string;
+export function sameBinding(a:CavityBinding|null,b:CavityBinding|null):boolean;
+export function cavityTemplate(b:CavityBinding):object;
+export function isStepOrigin(v:string|undefined):boolean;
+export function stripStepInputs(local:Record<string,Record<string,Param>>,origins:Record<string,Record<string,string>>):{local:Record<string,Record<string,Param>>;origins:Record<string,Record<string,string>>};
+export function parseCavityReport(raw:unknown):CavityReport;
+export function cavityOrigin(report:CavityReport,reportSha:string,zone:Zone):string;

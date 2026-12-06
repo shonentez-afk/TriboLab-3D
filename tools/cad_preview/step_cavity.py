@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 from step_to_glb import VERSION, MAX_BYTES, MAX_SOLIDS, MAX_FACES, LICENSES, read_step, file_info, require
+from cavity_binding import check_binding
 
 SCHEMA = "tribolab-cavity-input/1"
 OUTPUT_SCHEMA = "tribolab-cavity-report/1"
@@ -52,6 +53,7 @@ def check_request(req):
     zones = req.get("zones")
     require(isinstance(zones, dict) and zones and set(zones) <= set(ROLES),
             "Choose bearing and/or housing envelope")
+    check_binding(req.get("calculator_binding"), zones)
     entries = {"occupants": req.get("occupants"), **zones}
     names = set()
     for role, entry in entries.items():
@@ -251,6 +253,8 @@ def worker(folder):
                               boolean_api="BOPAlgo_BOP",warnings_rejected=True),
                   geometry_verified_for_oem=False, production_approved=False, auto_apply_allowed=False,
                   physical_confirmation_required=True)
+    if req.get("calculator_binding") is not None:
+        report["calculator_binding"] = req["calculator_binding"]
     (folder/"report.json").write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2)+"\n",encoding="utf-8")
 
 
@@ -290,6 +294,7 @@ def calculate(manifest, output):
         for role, entry in entries.items():
             require(report["input_files"][role]["sha256"] == entry["sha256"].lower(), "Report source SHA mismatch")
         require(set(report["zones"]) == set(req["zones"]), "Report zone mismatch")
+        require(report.get("calculator_binding") == req.get("calculator_binding"), "Report calculator binding mismatch")
         created = False
         try:
             with output.open("x", encoding="utf-8", newline="\n") as f:
