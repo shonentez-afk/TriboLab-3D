@@ -8,6 +8,7 @@ import {ReferenceMesh} from './cad_reference_view';
 import {loadReference} from './cad_reference';
 import type {CadGeometry} from './cad_reference';
 import {SnlFeed} from './snl_feed';
+import {bearingQuarterSection} from './quarter_cut';
 
 export const quickCadCatalog=buildQuickCadChoices(mounted as MountedRegistry,range as RangeRegistry);
 export function cadChoiceLabel(c:QuickCadChoice){
@@ -36,7 +37,7 @@ function geometryFor(parts:CadGeometry['parts']):CadGeometry|null{
  if(box.isEmpty())return null;
  return {parts,min:box.min.toArray(),max:box.max.toArray(),sizeMm:box.getSize(point).multiplyScalar(1000).toArray(),vertices:parts.reduce((n,p)=>n+p.positions.length/3,0),triangles:parts.reduce((n,p)=>n+(p.indices?.length??p.positions.length/3)/3,0)};
 }
-function LoadedCad({choice}:{choice:QuickCadChoice}){
+function LoadedCad({choice,compact}:{choice:QuickCadChoice;compact:boolean}){
  const [models,setModels]=useState<Loaded[]|null>(null),[error,setError]=useState(''),[mode,setMode]=useState<Mode>(choice.kind==='bearing'?'bearing':'assembly');
  useEffect(()=>{
   const controller=new AbortController();
@@ -48,6 +49,7 @@ function LoadedCad({choice}:{choice:QuickCadChoice}){
   const parts=models.filter(m=>mode==='assembly'||mode==='open'||m.asset.role===mode).flatMap(m=>m.geometry.parts.filter(p=>!(mode==='open'&&m.asset.role==='housing'&&capNames.has(p.name))));
   const geometry=geometryFor(parts);return geometry?{geometry}:null;
  },[models,mode]);
+ const quarterSpec=useMemo(()=>{const b=models?.find(m=>m.asset.role==='bearing');return b?bearingQuarterSection(b.geometry,choice.outer_mm,choice.width_mm):null},[models,choice.outer_mm,choice.width_mm]);
  const mounted=choice.kind!=='bearing',canOpen=models?.some(m=>m.asset.role==='housing'&&m.geometry.parts.some(p=>p.name==='Cap'));
  const modes:[Mode,string][]=[...(mounted?([['assembly','Узел в сборе'],['housing','Только корпус']] as [Mode,string][]):[]),...(canOpen?([['open','Без крышки']] as [Mode,string][]):[]),['bearing',choice.kind==='insert'?'Вставка отдельно':'Подшипник отдельно'],...(choice.seal?([['seal','Только уплотнения']] as [Mode,string][]):[]),...(choice.kind==='split'?([['feed','Подача смазки SNL']] as [Mode,string][]):[])];
  return <section data-testid="quick-exact-cad" data-state={error?'error':models?'ready':'loading'} data-cad-key={choice.key} data-shaft={choice.shaft_mm??''} data-adapter={choice.adapter??''} data-seal={choice.seal??''} data-mode={mode}>
@@ -55,10 +57,10 @@ function LoadedCad({choice}:{choice:QuickCadChoice}){
  <p className="muted">d / D / B: {choice.bore_mm} / {choice.outer_mm} / {choice.width_mm} мм.{choice.locatingRing?' · Два кольца '+choice.locatingRing+'.':''} {choice.kind==='insert'?'Уплотнения вставки показаны как в исходном GLB. ':''}Источник геометрии: каталог {choice.manufacturer}. Производитель установленного узла не задан. Справочная реконструкция, не измеренная OEM-геометрия. Свободный объём и распределение смазки по GLB не рассчитываются.</p>
  {error?<p role="alert" className="notice" data-testid="quick-exact-cad-error">3D-модель недоступна: {error}. Расчёт доступен без 3D.</p>:!models?<p role="status">Загружается исходная CAD-модель…</p>:<>
  <div className="actions">{modes.map(([k,label])=><button type="button" key={k} aria-pressed={mode===k} onClick={()=>setMode(k)}>{label}</button>)}</div>
- {mode==='feed'?<SnlFeed assembly={undefined} adapter={choice.adapter}/>:shown?<ReferenceMesh model={shown} slot="A"/>:<p role="status">3D-модель недоступна для выбранного вида. Расчёт доступен без 3D.</p>}
+ {mode==='feed'?<SnlFeed assembly={undefined} adapter={choice.adapter}/>:shown?<ReferenceMesh model={shown} slot="A" compact={compact} quarterSpec={quarterSpec}/>:<p role="status">3D-модель недоступна для выбранного вида. Расчёт доступен без 3D.</p>}
  <small>Проверяются размер и SHA-256 каждого локального файла. Права на внешнее распространение и геометрическая точность требуют отдельной проверки.</small></>}
  </section>;
 }
-export function ExactCadView({active,choice}:{active:boolean;choice:QuickCadChoice}){
- return active?<LoadedCad key={choice.key} choice={choice}/>:<p className="muted">3D открывается в активном калькуляторе.</p>;
+export function ExactCadView({active,choice,compact=false}:{active:boolean;choice:QuickCadChoice;compact?:boolean}){
+ return active?<LoadedCad key={choice.key} choice={choice} compact={compact}/>:<p className="muted">3D открывается в активном калькуляторе.</p>;
 }

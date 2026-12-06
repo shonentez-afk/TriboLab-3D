@@ -260,3 +260,21 @@ assert.ok(rendererMethods.size>=40,'Renderer RPC inventory unexpectedly incomple
 for(const op of ['status','get','save','fetch','remove'])assert.ok(rendererMethods.has('source.chart.'+op),'Missing source library RPC: '+op);
 assert.deepEqual([...bridgeMethods].sort(),[...rendererMethods].sort(),'Native RPC allowlist differs from renderer routes');
 console.log('Native RPC allowlist matches renderer routes: '+bridgeMethods.size+' exact operations PASS');
+
+
+// The clipping planes intersect in the radial quadrant, through the bearing
+// centre even when the displayed housing envelope is asymmetric.
+const quarterBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/quarter_cut.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {bearingQuarterSection,quarterPlaneParameters}=await import('data:text/javascript;base64,'+Buffer.from(quarterBundle.outputFiles[0].text).toString('base64'));
+const qGeometry={min:[-.09,-.09,-.023],max:[.09,.09,.023],sizeMm:[180,180,46]};
+const qSection=bearingQuarterSection(qGeometry,180,46);
+assert.deepEqual(qSection,{axis:'z',center:[0,0,0]});
+assert.equal(bearingQuarterSection(qGeometry,180,44),null);
+assert.equal(bearingQuarterSection({min:[0,0,0],max:[.1,.1,.1],sizeMm:[100,100,100]},100,100),null);
+assert.deepEqual(bearingQuarterSection({min:[-.023,-.09,-.09],max:[.023,.09,.09],sizeMm:[46,180,180]},180,46),{axis:'x',center:[0,0,0]});
+const qPlanes=quarterPlaneParameters(qSection,[0,-.05,0],2);
+assert.deepEqual(qPlanes,[{normal:[-1,0,0],constant:0},{normal:[0,-1,0],constant:.1}]);
+const qClipped=p=>qPlanes.every(v=>v.normal.reduce((a,n,i)=>a+n*p[i],v.constant)<0);
+assert.equal(qClipped([.2,.3,0]),true);
+for(const p of [[-.2,.3,0],[.2,-.1,0],[-.2,-.1,0]])assert.equal(qClipped(p),false);
+console.log('Bearing-centred quarter clipping planes and ambiguity guards PASS');

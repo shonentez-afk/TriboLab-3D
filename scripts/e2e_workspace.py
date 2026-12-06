@@ -2984,6 +2984,27 @@ def calculator_only_acceptance(page,output):
         assert float(host.get_attribute('data-camera-zoom'))>zoom
         close=canvas.screenshot(path=str(output/(name+'-zoom.png')),timeout=45000)
         assert close!=after,'Mouse wheel did not change actual CAD pixels'
+    def quarter_check(host,name):
+        canvas=host.locator('canvas')
+        expect(canvas).to_be_visible(timeout=30000)
+        expect(host).to_have_attribute('data-quarter-axis','z')
+        expect(host).to_have_attribute('data-quarter-active','false')
+        toggle=v.get_by_test_id('quarter-cut-toggle')
+        expect(toggle).to_be_enabled()
+        expect(toggle).to_have_attribute('aria-pressed','false')
+        expect(v.get_by_role('button',name=re.compile(r'^Повернуть|^Приблизить|^Отдалить'))).to_have_count(0)
+        before=canvas.screenshot(path=str(output/(name+'-whole.png')),timeout=45000)
+        toggle.click()
+        expect(toggle).to_have_attribute('aria-pressed','true')
+        expect(host).to_have_attribute('data-quarter-active','true')
+        expect(v.get_by_test_id('cad-quarter-label')).to_be_visible()
+        after=canvas.screenshot(path=str(output/(name+'-quarter.png')),timeout=45000)
+        assert before!=after,'Quarter clipping did not change actual CAD pixels'
+        toggle.click()
+        expect(host).to_have_attribute('data-quarter-active','false')
+        expect(toggle).to_have_attribute('aria-pressed','false')
+        restored=canvas.screenshot(path=str(output/(name+'-restored.png')),timeout=45000)
+        assert restored==before,'Quarter clipping did not restore the full CAD view'
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     host=v.get_by_test_id('cad-mesh')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
@@ -2994,6 +3015,8 @@ def calculator_only_acceptance(page,output):
     quantity.get_by_label('Плотность для объёма, г/см³').fill('0,9')
     assert abs(float(quantity.get_attribute('data-volume-cm3'))-46)<1e-9
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_be_visible()
+    expect(v.get_by_test_id('quick-fill-zone')).to_have_count(0)
+    quarter_check(host,'calculator-snl')
     mouse_check(host,'calculator-snl-mouse')
     page.screenshot(path=str(output/'calculator-only-snl.png'))
     # The legacy scenario intentionally persists its comparison selections.
@@ -3121,9 +3144,17 @@ def calculator_only_acceptance(page,output):
     expect(ntn).to_have_attribute('data-page-available','false')
     calculator_pane(page,'calc')
     select.select_option('Q-SKF-SIDE')
+    # The source-bound automatic estimate also works after selecting the
+    # matching CAD entry, without taking the mass from a different bearing.
+    pick('22216 EK','SKF:B22216_EK')
+    capacity=q.get_by_test_id('bearing-capacity-card')
+    expect(capacity).to_contain_text('79,3 см³',timeout=30000)
+    assert abs(float(capacity.get_attribute('data-capacity-cm3'))-79.2989271554)<1e-6
+    expect(capacity).to_contain_text('2,05 кг')
     # Same interaction for an open DGBB, with physically distinct fill semantics.
     pick('6205','open-dgbb:DGBB-6205')
     expect(v.get_by_test_id('open-dgbb-view')).to_have_attribute('data-state','ready',timeout=30000)
+    quarter_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb')
     mouse_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb-mouse')
     select.select_option('Q-FILL')
     q.locator('[data-simple-input="density"] input').fill('0,9')
@@ -3132,6 +3163,10 @@ def calculator_only_acceptance(page,output):
     calculate('2,7 г')
     expect(quantity).to_have_attribute('data-volume-cm3','3')
     expect(quantity.get_by_role('progressbar')).to_have_count(1)
+    fill_zone=quantity.get_by_test_id('quick-fill-zone')
+    expect(fill_zone).to_have_attribute('data-capacity-cm3','10')
+    expect(fill_zone).to_have_attribute('data-filled-cm3','3')
+    expect(fill_zone).to_have_attribute('data-unfilled-cm3','7')
     expect(v).to_have_attribute('data-bearing-fill','30')
     expect(quantity.get_by_test_id('quick-retained-unknown')).to_have_count(0)
     page.screenshot(path=str(output/'calculator-only-fill.png'))
@@ -3139,7 +3174,7 @@ def calculator_only_acceptance(page,output):
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

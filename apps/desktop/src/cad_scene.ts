@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import type {CadReference} from './cad_reference';
 import type {RenderFrame} from './cad_library_audit';
+import {quarterPlaneParameters} from './quarter_cut';
+import type {QuarterSection} from './quarter_cut';
 const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
 export const CAD_BACKGROUND=0xe9eef4;
-export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number};
+export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number;quarter?:QuarterSection|null};
 export function createCadScene(model:Pick<CadReference,'geometry'>){
  const scene=new THREE.Scene(),group=new THREE.Group(),g=model.geometry;
  const min=new THREE.Vector3().fromArray(g.min),max=new THREE.Vector3().fromArray(g.max),center=min.clone().add(max).multiplyScalar(.5);
  const scale=1.6/Math.max(...max.clone().sub(min).toArray());
  group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale);scene.add(group);
  const geometries:THREE.BufferGeometry[]=[],materials:THREE.Material[]=[];
- const plane=new THREE.Plane();
+ const plane=new THREE.Plane(),quarterPlanes=[new THREE.Plane(),new THREE.Plane()];
  for(const [i,p] of g.parts.entries()){
    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p.positions,3));
    if(p.indices)geo.setIndex(new THREE.BufferAttribute(p.indices,1));
@@ -30,7 +32,12 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
    camera.position.set(distance*Math.sin(a.yaw)*Math.cos(a.pitch),distance*Math.sin(a.pitch),distance*Math.cos(a.yaw)*Math.cos(a.pitch));
    plane.normal.set(a.cutAxis==='x'?1:0,a.cutAxis==='y'?1:0,a.cutAxis==='z'?1:0);
    plane.constant=a.cutOffset*scale*max.clone().sub(min).getComponent(a.cutAxis==='x'?0:a.cutAxis==='y'?1:2)/200;
-   for(const m of materials){if(m.clippingPlanes?.length!==Number(a.cut)){m.clippingPlanes=a.cut?[plane]:[];m.needsUpdate=true;}}
+   const quarter=!!a.quarter;
+   if(a.quarter)quarterPlaneParameters(a.quarter,center.toArray(),scale).forEach((p,i)=>{quarterPlanes[i].normal.fromArray(p.normal);quarterPlanes[i].constant=p.constant});
+   const clipping=quarter?quarterPlanes:a.cut?[plane]:[];
+   for(const m of materials){
+     if(m.clippingPlanes?.length!==clipping.length||m.clipIntersection!==quarter){m.clippingPlanes=clipping;m.clipIntersection=quarter;m.needsUpdate=true;}
+   }
    camera.lookAt(0,0,0);camera.updateProjectionMatrix();
  }
  return {scene,camera,frame,dispose(){for(const g of geometries)g.dispose();for(const m of materials)m.dispose();scene.clear();}};
