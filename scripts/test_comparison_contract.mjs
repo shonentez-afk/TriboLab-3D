@@ -335,7 +335,7 @@ console.log('Bounded local CAD transport retry PASS');
 // Actual GLBs parsed by the existing bounded parser, not fabricated CAD
 // volumes. Check that real contour masks exist and share no cells.
 const sliceBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/fill_section.js')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
-const {buildSectionMask,paintCount}=await import('data:text/javascript;base64,'+Buffer.from(sliceBundle.outputFiles[0].text).toString('base64'));
+const {buildSectionMask,paintCount,sectionPresentation}=await import('data:text/javascript;base64,'+Buffer.from(sliceBundle.outputFiles[0].text).toString('base64'));
 const parserBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/cad_reference.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
 const {parseReferenceGlb}=await import('data:text/javascript;base64,'+Buffer.from(parserBundle.outputFiles[0].text).toString('base64'));
 const readCadParts=p=>{const b=readFileSync(resolve(root,'apps/desktop/public',p));return parseReferenceGlb(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)).parts};
@@ -354,3 +354,29 @@ for(const cells of [fillDgbb.bearing,fillSnl.bearing,fillSnl.housing]){
  assert.equal(paintCount(cells,null),null);assert.equal(paintCount(cells,101),null);assert.equal(paintCount(cells,0),0);assert.equal(paintCount(cells,100),cells.length);assert.ok(Math.abs(paintCount(cells,30)-cells.length*.3)<=.5);
 }
 console.log('Reference mesh section masks (not volume): DGBB='+fillDgbb.bearing.length+', SNL bearing='+fillSnl.bearing.length+', housing='+fillSnl.housing.length);
+
+
+// A detail drawing uses exactly the same known-zone cells and GLB contours.
+// It must neither fill unknown zones nor change the estimated volumes.
+const fillDetail=sectionPresentation(fillSnl,sliceSpec,fillSpec);
+assert.equal(fillDetail.views.length,2);
+assert.equal(fillDetail.views[0].cells,fillSnl.bearing.length+fillSnl.housing.length);
+assert.equal(fillDetail.views[0].painted,paintCount(fillSnl.bearing,30)+paintCount(fillSnl.housing,20));
+assert.equal(fillDetail.views[1].cells,fillSnl.bearing.length);
+for(const view of fillDetail.views){
+ const b=view.viewBox.split(' ').map(Number);
+ assert.ok(b.length===4&&b.every(Number.isFinite)&&b[2]>0&&b[3]>0);
+ assert.ok(view.contours.length>0&&view.grease.length>0&&view.empty.length>0);
+ assert.equal((view.grease.match(/M/g)??[]).length,view.painted);
+ assert.equal((view.empty.match(/M/g)??[]).length,view.cells-view.painted);
+}
+assert.ok(fillDetail.focus.radius>0&&fillDetail.focus.center.every(Number.isFinite));
+assert.equal(sectionPresentation(fillSnl,sliceSpec,{...fillSpec,fractions:{bearing:null,housing:null}}),null);
+const justBearing=sectionPresentation(fillSnl,sliceSpec,{...fillSpec,fractions:{bearing:30,housing:null}});
+assert.equal(justBearing.views.length,1);
+assert.equal(justBearing.views[0].cells,fillSnl.bearing.length);
+const allEmpty=sectionPresentation(fillSnl,sliceSpec,{...fillSpec,fractions:{bearing:0,housing:null}});
+assert.equal(allEmpty.views[0].grease,'');
+const allFull=sectionPresentation(fillSnl,sliceSpec,{...fillSpec,fractions:{bearing:100,housing:null}});
+assert.equal(allFull.views[0].empty,'');
+console.log('Section focus and enlarged same-contour drawing, 0/100/unknown guards PASS');

@@ -4,8 +4,8 @@ import type {CadReference} from './cad_reference';
 import type {RenderFrame} from './cad_library_audit';
 import {quarterPlaneParameters} from './quarter_cut';
 import type {QuarterSection} from './quarter_cut';
-import {buildSectionMask,paintCount} from './fill_section.js';
-import type {SectionFillRequest,SectionMask} from './fill_section.js';
+import {buildSectionMask,paintCount,sectionPresentation,FILL_COLOR,EMPTY_COLOR} from './fill_section.js';
+import type {SectionFillRequest,SectionMask,FillSectionStats} from './fill_section.js';
 const colors=[0x8198af,0x596f85,0xb7c4ce,0x718c9b,0x9ca8af,0x52667c];
 export const CAD_BACKGROUND=0xe9eef4;
 export type CadCamera={yaw:number;pitch:number;zoom:number;cut:boolean;cutAxis:string;cutOffset:number;quarter?:QuarterSection|null;fill?:SectionFillRequest|null};
@@ -18,8 +18,8 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
  const plane=new THREE.Plane(),quarterPlanes=[new THREE.Plane(),new THREE.Plane()];
  let mask:SectionMask|null=null,maskKey='',paintKey='';
  let fillMesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>|null=null;
- let fillStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0};
- function clearFill(){if(fillMesh)fillMesh.visible=false;return {bearing:0,housing:0,bearingPainted:0,housingPainted:0}}
+ let fillStats:FillSectionStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0,detail:null};
+ function clearFill():FillSectionStats{if(fillMesh)fillMesh.visible=false;return {bearing:0,housing:0,bearingPainted:0,housingPainted:0,detail:null}}
  function updateFill(a:CadCamera){
   if(!a.quarter||!a.fill||a.fill.fractions.bearing===null&&a.fill.fractions.housing===null)return clearFill();
   const key=JSON.stringify([a.quarter,a.fill.d,a.fill.D,a.fill.B,a.fill.shaft]);
@@ -28,21 +28,21 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
   if(paintKey!==colorsKey){
    if(fillMesh){group.remove(fillMesh);fillMesh.geometry.dispose();fillMesh.material.dispose();fillMesh=null;}
    const verts:number[]=[],cols:number[]=[];
-   fillStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0};
+   fillStats={bearing:0,housing:0,bearingPainted:0,housingPainted:0,detail:sectionPresentation(mask,a.quarter,a.fill)};
    const add=(cells:SectionMask['bearing'],zone:'bearing'|'housing')=>{
     const count=paintCount(cells,a.fill!.fractions[zone]);if(count===null)return;
     fillStats[zone]=cells.length;fillStats[zone==='bearing'?'bearingPainted':'housingPainted']=count;
     cells.forEach((c,i)=>{
      const x=mask!.x,y=c.y,z=c.z,h=c.half;
      verts.push(x,y-h,z-h,x,y+h,z-h,x,y+h,z+h,x,y-h,z-h,x,y+h,z+h,x,y-h,z+h);
-     const color=new THREE.Color(i<count?0xe9a323:0x83aebc);
+     const color=new THREE.Color(i<count?FILL_COLOR:EMPTY_COLOR);
      for(let k=0;k<6;k++)cols.push(color.r,color.g,color.b);
     });
    };
    add(mask.bearing,'bearing');add(mask.housing,'housing');
    if(verts.length){
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
-    const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
     fillMesh=new THREE.Mesh(geo,mat);fillMesh.name='__fill_section';fillMesh.userData.fillSection=true;group.add(fillMesh);
    }
    paintKey=colorsKey;
@@ -63,9 +63,14 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
  const camera=new THREE.PerspectiveCamera(36,1,.01,1000),radius=max.clone().sub(min).length()*scale/2;
  function frame(a:CadCamera,aspect:number){
    camera.aspect=aspect;
+   const stats=updateFill(a),focus=stats.detail?.focus;
+   // Fit the visible section, not the much larger housing foot/shaft.
+   // Preserve the full-envelope fit whenever no fill inspection is active.
+   const target=focus?new THREE.Vector3().fromArray(focus.center).sub(center).multiplyScalar(scale):new THREE.Vector3();
+   const fitRadius=focus?Math.max(radius*.30,focus.radius*scale*1.35):radius;
    const v=THREE.MathUtils.degToRad(camera.fov/2),hf=Math.atan(Math.tan(v)*camera.aspect);
-   const distance=Math.max(radius*1.12/Math.sin(Math.min(v,hf))/a.zoom,radius*1.5);
-   camera.position.set(distance*Math.sin(a.yaw)*Math.cos(a.pitch),distance*Math.sin(a.pitch),distance*Math.cos(a.yaw)*Math.cos(a.pitch));
+   const distance=Math.max(fitRadius*1.12/Math.sin(Math.min(v,hf))/a.zoom,fitRadius*1.5);
+   camera.position.set(distance*Math.sin(a.yaw)*Math.cos(a.pitch),distance*Math.sin(a.pitch),distance*Math.cos(a.yaw)*Math.cos(a.pitch)).add(target);
    plane.normal.set(a.cutAxis==='x'?1:0,a.cutAxis==='y'?1:0,a.cutAxis==='z'?1:0);
    plane.constant=a.cutOffset*scale*max.clone().sub(min).getComponent(a.cutAxis==='x'?0:a.cutAxis==='y'?1:2)/200;
    const quarter=!!a.quarter;
@@ -74,8 +79,8 @@ export function createCadScene(model:Pick<CadReference,'geometry'>){
    for(const m of materials){
      if(m.clippingPlanes?.length!==clipping.length||m.clipIntersection!==quarter){m.clippingPlanes=clipping;m.clipIntersection=quarter;m.needsUpdate=true;}
    }
-   camera.lookAt(0,0,0);camera.updateProjectionMatrix();
-   return updateFill(a);
+   camera.lookAt(target);camera.updateProjectionMatrix();
+   return stats;
  }
  return {scene,camera,frame,dispose(){fillMesh?.geometry.dispose();fillMesh?.material.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();scene.clear();}};
 }

@@ -7,7 +7,7 @@ import {localDgbbPath,partVisible,validateDgbbParts} from './open_dgbb_match';
 import type {OpenDgbbModel,OpenDgbbViewMode} from './open_dgbb_match';
 import {bearingQuarterSection} from './quarter_cut';
 import {fetchLocalCad} from './local_cad_fetch';
-import type {FillFractions,SectionFillRequest} from './fill_section.js';
+import type {FillFractions,SectionFillRequest,FillSectionStats} from './fill_section.js';
 import {FillSectionLegend} from './fill_section_legend';
 const views:Record<OpenDgbbViewMode,string>={all:'В сборе',no_outer:'Без наружного кольца',cage:'Только сепаратор'};
 const cameraDefault={yaw:.75,pitch:.42,zoom:1,cut:false,cutAxis:'x',cutOffset:0};
@@ -21,8 +21,14 @@ function LoadedDgbb({model,compact,fractions}:{model:OpenDgbbModel;compact:boole
  const host=useRef<HTMLDivElement>(null),draw=useRef<null|(()=>void)>(null);
  const [mode,setMode]=useState<OpenDgbbViewMode>('all'),[camera,setCamera]=useState(cameraDefault),[frame,setFrame]=useState<FrameState>(initial),[error,setError]=useState('');
  const [quarter,setQuarter]=useState(false),[showFill,setShowFill]=useState(false);
- const fill:SectionFillRequest|null=compact&&quarter&&showFill&&mode==='all'&&fractions&&fractions.bearing!==null?{d:model.d_mm,D:model.D_mm,B:model.B_mm,shaft:null,fractions:{bearing:fractions.bearing,housing:null}}:null;
- const [fillStats,setFillStats]=useState({bearing:0,housing:0,bearingPainted:0,housingPainted:0});
+ const savedCamera=useRef<typeof cameraDefault|null>(null);
+ const fillCamera={...cameraDefault,yaw:Math.PI/2,pitch:.12};
+ const canFill=compact&&mode==='all'&&!!fractions&&fractions.bearing!==null;
+ const fill:SectionFillRequest|null=canFill&&quarter&&showFill&&fractions?{d:model.d_mm,D:model.D_mm,B:model.B_mm,shaft:null,fractions:{bearing:fractions.bearing,housing:null}}:null;
+ function restoreFillPose(){const p=savedCamera.current;savedCamera.current=null;if(p)setCamera(p)}
+ function toggleFill(){if(showFill){setShowFill(false);restoreFillPose()}else{savedCamera.current=camera;setCamera(fillCamera);setQuarter(true);setShowFill(true)}}
+ useEffect(()=>{if(!canFill&&showFill){setShowFill(false);restoreFillPose()}},[canFill,showFill]);
+ const [fillStats,setFillStats]=useState<FillSectionStats>({bearing:0,housing:0,bearingPainted:0,housingPainted:0,detail:null});
  const state=useRef({mode,camera,quarter,fill});state.current={mode,camera,quarter,fill};
  const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
  useEffect(()=>{
@@ -57,7 +63,7 @@ function LoadedDgbb({model,compact,fractions}:{model:OpenDgbbModel;compact:boole
        const {mode,camera,quarter,fill}=state.current;let parts=0;
        scene.scene.traverse(obj=>{if(obj instanceof THREE.Mesh&&!obj.userData.fillSection){obj.visible=partVisible(obj.name,mode);if(obj.visible)parts++;}});
        renderer.setSize(w,h,false);const stats=scene.frame({...camera,quarter:compact&&quarter?section:null,fill},w/h);renderer.render(scene.scene,scene.camera);
-       setFillStats(old=>old.bearing===stats.bearing&&old.housing===stats.housing&&old.bearingPainted===stats.bearingPainted&&old.housingPainted===stats.housingPainted?old:stats);
+       setFillStats(old=>old.bearing===stats.bearing&&old.housing===stats.housing&&old.bearingPainted===stats.bearingPainted&&old.housingPainted===stats.housingPainted&&old.detail===stats.detail?old:stats);
        el.dataset.fillBearingCells=String(stats.bearing);el.dataset.fillHousingCells=String(stats.housing);el.dataset.fillBearingPainted=String(stats.bearingPainted);el.dataset.fillHousingPainted=String(stats.housingPainted);
        const triangles=renderer.info.render.triangles;
        if(parts===0||triangles<=0||renderer.getContext().isContextLost())throw Error('Пустой кадр GLB');
@@ -80,7 +86,7 @@ function LoadedDgbb({model,compact,fractions}:{model:OpenDgbbModel;compact:boole
  {frame.status==='loading'&&<p role="status">Проверка локального GLB…</p>}
  {frame.status==='error'&&<p role="alert" className="notice" data-testid="open-dgbb-error"><b>3D-модель недоступна</b> · {error}. Расчёт доступен без 3D.</p>}
  {frame.status==='ready'&&<><div className="actions" data-testid="open-dgbb-modes">{Object.entries(views).map(([v,label])=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v as OpenDgbbViewMode)}>{label}</button>)}</div>
- {compact?<><div className="actions quick-cad-toolbar"><button type="button" data-testid="quarter-cut-toggle" aria-pressed={quarter} onClick={()=>{setQuarter(v=>!v);setShowFill(false)}}>Разрез 1/4</button>{mode==='all'&&fractions&&fractions.bearing!==null&&<button type="button" data-testid="fill-section-toggle" aria-pressed={!!fill} onClick={()=>{setQuarter(true);setShowFill(v=>!v)}}>Заполнение на разрезе</button>}<button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div><p className="muted quick-quarter-note" data-testid="cad-quarter-label">Разрез 1/4 — визуальная отсечка вокруг оси подшипника; не расчёт полости.</p>{fill&&<FillSectionLegend stats={fillStats} request={fill}/>}</>:<div className="actions"><button type="button" aria-label="Повернуть 3D влево" onClick={()=>setCamera(c=>({...c,yaw:c.yaw+.45}))}>↶</button><button type="button" aria-label="Повернуть 3D вправо" onClick={()=>setCamera(c=>({...c,yaw:c.yaw-.45}))}>↷</button><button type="button" aria-label="Приблизить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.min(2,c.zoom*1.15)}))}>+</button><button type="button" aria-label="Отдалить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.max(.5,c.zoom/1.15)}))}>−</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div>}</>}
+ {compact?<><div className="actions quick-cad-toolbar"><button type="button" data-testid="quarter-cut-toggle" aria-pressed={quarter} onClick={()=>{setQuarter(v=>!v);setShowFill(false);restoreFillPose()}}>Разрез 1/4</button>{canFill&&<button type="button" data-testid="fill-section-toggle" aria-pressed={!!fill} onClick={toggleFill}>Заполнение на разрезе</button>}<button type="button" onClick={()=>setCamera(fill?fillCamera:cameraDefault)}>Сброс ракурса</button></div><p className="muted quick-quarter-note" data-testid="cad-quarter-label">Разрез 1/4 — визуальная отсечка вокруг оси подшипника; не расчёт полости.</p>{fill&&<FillSectionLegend stats={fillStats} request={fill}/>}</>:<div className="actions"><button type="button" aria-label="Повернуть 3D влево" onClick={()=>setCamera(c=>({...c,yaw:c.yaw+.45}))}>↶</button><button type="button" aria-label="Повернуть 3D вправо" onClick={()=>setCamera(c=>({...c,yaw:c.yaw-.45}))}>↷</button><button type="button" aria-label="Приблизить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.min(2,c.zoom*1.15)}))}>+</button><button type="button" aria-label="Отдалить 3D" onClick={()=>setCamera(c=>({...c,zoom:Math.max(.5,c.zoom/1.15)}))}>−</button><button type="button" onClick={()=>setCamera(cameraDefault)}>Сброс ракурса</button></div>}</>}
  <p className="muted">Габариты по каталогу; внутренняя геометрия показана схематически. {model.d_mm} × {model.D_mm} × {model.B_mm} мм. Не OEM CAD. Свободный объём смазки и зазоры из модели не рассчитываются; материал базового сепаратора не определён.</p>
  </div>
 }

@@ -3050,6 +3050,7 @@ def calculator_only_acceptance(page,output):
             }""")
             return Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGB')
         before=read_frame()
+        old_pose=[host.get_attribute('data-camera-'+key) for key in ('yaw','pitch','zoom')]
         toggle.click()
         expect(toggle).to_have_attribute('aria-pressed','true')
         expect(v.get_by_test_id('fill-section-legend')).to_be_visible()
@@ -3063,11 +3064,30 @@ def calculator_only_acceptance(page,output):
         else:expect(host).to_have_attribute('data-fill-housing-cells','0')
         after=read_frame()
         assert before.size==after.size and ImageChops.difference(before,after).getbbox() is not None,'No actual fill overlay pixels'
+        # Previous frames had just 4–5 identifiable gold pixels. A camera
+        # change alone is not sufficient: check both overlay colors.
+        gold=sum(r>175 and r>g+25 and g>b+25 for r,g,b in after.getdata())
+        teal=sum(g>r+35 and b>r+40 and abs(b-g)<35 for r,g,b in after.getdata())
+        old_gold=sum(r>175 and r>g+25 and g>b+25 for r,g,b in before.getdata())
+        assert gold>=30 and gold>old_gold+20 and teal>=30,(name,gold,teal,old_gold)
+        print('Readable fill '+name+': gold='+str(gold)+' teal='+str(teal),flush=True)
+        diagrams=v.get_by_test_id('fill-section-detail')
+        expect(diagrams).to_have_count(2 if housing is not None else 1)
+        overview=diagrams.nth(0)
+        expect(overview).to_be_visible()
+        assert int(overview.get_attribute('data-cells'))==n+(nh if housing is not None else 0)
+        assert int(overview.get_attribute('data-painted'))==painted+(ph if housing is not None else 0)
+        assert overview.locator('svg path').count()==3
+        assert all(overview.locator('svg path').nth(i).get_attribute('d') for i in range(3))
+        overview.screenshot(path=str(output/(name+'-section-detail.png')),timeout=45000)
         after.save(output/(name+'-fill-section-buffer.png'))
         canvas.screenshot(path=str(output/(name+'-fill-section.png')),timeout=45000)
         toggle.click()
         expect(host).to_have_attribute('data-fill-bearing-cells','0')
         expect(host).to_have_attribute('data-fill-housing-cells','0')
+        for key,value in zip(('yaw','pitch','zoom'),old_pose):
+            expect(host).to_have_attribute('data-camera-'+key,value)
+        expect(v.get_by_test_id('fill-section-detail')).to_have_count(0)
         assert ImageChops.difference(before,read_frame()).getbbox() is None,'Fill overlay did not restore original quarter'
         v.get_by_test_id('quarter-cut-toggle').click()
         expect(host).to_have_attribute('data-quarter-rendered','false')
@@ -3329,7 +3349,7 @@ def calculator_only_acceptance(page,output):
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
