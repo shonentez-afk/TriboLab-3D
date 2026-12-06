@@ -3380,7 +3380,21 @@ def calculator_only_acceptance(page,output):
     source_input.set_input_files(sources)
     expect(cavity).to_have_attribute('data-sources-verified','true')
     expect(apply).to_be_disabled()
+    # The previous run verified identity and hashes, but the normal
+    # confirmation was not visible. Check layout and real actionability;
+    # neither force clicks nor DOM state manipulation are allowed.
+    pane=q.locator('[data-quick-pane="node"]')
+    panels=pane.locator(':scope > .panel').evaluate_all("els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,w:r.width,y:r.y,h:r.height}})")
+    assert len(panels)>=3 and all(p['w']>0 and p['h']>0 for p in panels),panels
+    assert all(abs(p['x']-panels[0]['x'])<=1 and abs(p['w']-panels[0]['w'])<=1 for p in panels),('node pane has implicit columns',panels)
+    assert all(b['y']>=a['y']+a['h']-1 for a,b in zip(panels,panels[1:])),('node pane order',panels)
+    expect(confirm).to_be_visible()
+    expect(confirm).to_be_enabled()
+    confirm.scroll_into_view_if_needed()
+    rect=confirm.bounding_box()
+    assert rect and rect['width']>=16 and rect['height']>=16,('confirmation checkbox collapsed',rect)
     confirm.check()
+    expect(confirm).to_be_checked()
     expect(apply).to_be_enabled()
     apply.click()
     calculator_pane(page,'calc')
@@ -3408,7 +3422,7 @@ def calculator_only_acceptance(page,output):
     expect(cap).to_have_value('')
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(v.get_by_test_id('quick-step-cavity-note')).to_have_count(0)
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'step_cavity_report_import_and_context_invalidation':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'step_cavity_report_import_and_context_invalidation':True,'step_cavity_confirmation_visible_and_single_column':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

@@ -137,7 +137,7 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .simple-calculator .draft-status{padding:5px 10px;margin-bottom:8px}
 .simple-calculator .quick-workbench{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"method" "object" "visual";gap:8px;align-items:start}
 .simple-calculator .simple-method{grid-area:method}
-.simple-calculator .quick-object{grid-area:object}
+.simple-calculator .quick-workbench>.quick-object{grid-area:object}
 .simple-calculator .quick-object>summary{cursor:pointer;font-weight:650;color:#234957}
 .simple-calculator .quick-object>summary small{font-weight:400;color:#536a7b;margin-left:8px}
 .simple-calculator .quick-object[open]>summary{margin-bottom:10px}
@@ -269,3 +269,11 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .fill-swatch.filled{background:#f2a100}.fill-swatch.empty{background:#167c86}.quick-cad-toolbar [data-testid=fill-section-toggle][aria-pressed=true]{background:#176367;color:white;border-color:#176367}.fill-section-legend .fill-section-drawings{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:9px 0}.fill-section-drawings figure{margin:0;min-width:0;background:#fff;border:1px solid #d5e0e5;border-radius:6px;padding:8px}.fill-section-drawings figcaption{font-size:12px;font-weight:650;margin-bottom:5px}.fill-section-drawings svg{display:block;width:100%;height:220px;overflow:hidden;background:#fff}.fill-section-drawings figure+figure svg{height:170px}.fill-section-drawings figure small{font-size:11px}
 
 .cavity-report-card{min-width:0;overflow-wrap:anywhere}.cavity-report-card ul{font-size:12px;padding-left:20px}.cavity-report-card .confirm{margin:10px 0;align-items:flex-start}.cavity-zone-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:9px 0}.cavity-zone-metrics>div{display:grid;gap:4px;padding:10px;background:#f3f7f8;border:1px solid #d5dfe6;border-radius:6px}.cavity-zone-metrics strong{font-size:20px}.cavity-report-card input[type=file]{max-width:100%}.cavity-report-card .cad-hash{font-size:11px}
+
+/* P2 node report controls: never let long confirmation text shrink a checkbox
+   or let the old workbench's named grid area create implicit columns. */
+.calculator-flat .quick-node-pane>.panel{grid-area:auto;min-width:0;max-width:100%}
+.calculator-flat .quick-node-pane .cavity-report-card .confirm{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;min-width:0;cursor:pointer}
+.calculator-flat .quick-node-pane .cavity-report-card .confirm>input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:1px 0 0;flex:none;cursor:pointer}
+.calculator-flat .quick-node-pane .cavity-report-card .confirm>span{min-width:0;overflow-wrap:anywhere}
+.calculator-flat .quick-node-pane .cavity-report-card .confirm:has(input:disabled){cursor:default}
