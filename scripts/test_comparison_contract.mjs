@@ -230,11 +230,15 @@ console.log('OEM source chart coverage and separate review levels PASS');
 
 // Exact source evidence for capacity; no substitute mass from another maker, suffix, or size.
 const capacityBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/bearing_capacity_evidence.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
-const {bearingCapacityEvidence}=await import('data:text/javascript;base64,'+Buffer.from(capacityBundle.outputFiles[0].text).toString('base64'));
+const {bearingCapacityEvidence,bearingCapacityForInput}=await import('data:text/javascript;base64,'+Buffer.from(capacityBundle.outputFiles[0].text).toString('base64'));
 const dimCap={bore_mm:80,outer_mm:140,width_mm:33};
 const exactCap={id:'oem:SKF:22216 EK',kind:'bearing',manufacturer:'SKF',designation:'22216 EK',family:'spherical',width_kind:'B',construction:'open',metal_cage:true,dimensions_mm:dimCap,mass_kg:2.05,source_level:'manufacturer_web_text',source_url:'https://www.skf.com/ng/products/rolling-bearings/roller-bearings/spherical-roller-bearings/productid-22216%20EK'};
 const cadCap={...exactCap,id:'quick-cad-bearing:example',source_level:'manufacturer_pdf_text',mass_kg:undefined,metal_cage:undefined};
 assert.equal(bearingCapacityEvidence(cadCap,[exactCap],dimCap),exactCap);
+assert.equal(bearingCapacityEvidence(cadCap,[exactCap],dimCap,{construction:'open',metalCage:'unknown'}),exactCap);
+for(const fit of [{construction:'sealed',metalCage:'yes'},{construction:'unknown',metalCage:'yes'},{construction:'open',metalCage:'no'}])assert.equal(bearingCapacityEvidence(cadCap,[exactCap],dimCap,fit),null);
+assert.equal(bearingCapacityForInput(202.09478038524355),202.09);
+assert.equal(bearingCapacityForInput(.001),.001);
 assert.equal(bearingCapacityEvidence({...cadCap,designation:'22216 E'},[exactCap],dimCap),null);
 assert.equal(bearingCapacityEvidence({...cadCap,manufacturer:'NSK'},[exactCap],dimCap),null);
 assert.equal(bearingCapacityEvidence(cadCap,[exactCap],{...dimCap,bore_mm:70}),null);

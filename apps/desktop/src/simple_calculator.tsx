@@ -201,8 +201,10 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   applyObject(row);setLocal(old=>({...old,[mid]:{...old[mid],value:q.value}}));setOrigins(old=>({...old,[mid]:{...old[mid],value:'Корпус: '+row.manufacturer+' '+row.designation+'; '+(q.housing_fill_percent!=null?q.housing_fill_percent+'% корпуса; ':'')+q.scope+'; '+row.source_locator+'; '+row.source_url}}));setResults(old=>{const n={...old};delete n[mid];return n});setObjectFilter('');setSearch('');choose(mid);
  }
  function updateFitConditions(next:QuickFit){
-  if(flat&&next.construction!==fitConditions.construction){
-   const stale=(mid:string,k:string)=>!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN);
+  if(flat&&(next.construction!==fitConditions.construction||next.metalCage!==fitConditions.metalCage)){
+   const constructionChanged=next.construction!==fitConditions.construction;
+   const bearingConflict=next.construction!=='open'||next.metalCage==='no';
+   const stale=(mid:string,k:string)=>(constructionChanged&&!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))||(bearingConflict&&!!origins[mid]?.[k]?.startsWith('Подшипник: Оценка SKF'));
    const affected=new Set(Object.keys(origins).filter(mid=>Object.keys(origins[mid]).some(k=>stale(mid,k))));
    if(affected.size){setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));}
   }
@@ -331,7 +333,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
  </section>
  {!flat&&nodeSettings}
- <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}
+ <section className="panel quick-visual"><QuickScene active={active&&(!flat||pane==='calc')} compact={flat} values={previewValues} node={node} method={method} result={result} dgbbModel={dgbbModel} cadContext={cadContext} density={dimension('density')} densityEditable={!fields.some(f=>f.key==='density')&&!busy} onDensity={v=>changeShared('density',v)}/>{flat&&<BearingCapacityCard selected={selectedBearing} references={catalog?.reference_library?.records??[]} fit={fitConditions} geometry={{bore_mm:dimension('bore_mm'),outer_mm:dimension('outer_mm'),width_mm:separateWidth?null:dimension('width_mm')}} disabled={!connected||busy} onApply={bearingVolumeKey&&!separateWidth?(v,source)=>applyVolume(bearingVolumeKey,v,source):undefined}/>}
  {flat&&node!=='bare'&&<HousingCapacityCard key={id+':'+objectRevision+':'+(exactCad?.key??'')+':'+fitConditions.construction} choice={exactCad} context={cadContext} disabled={!connected||busy} applied={!!housingVolumeKey&&!!origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN)} onApply={housingVolumeKey?(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}:undefined} onInvalidate={()=>{if(housingVolumeKey&&origins[id]?.[housingVolumeKey]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))changeLocal(housingVolumeKey,null)}}/>}
  </section></div>
  {flat&&<>

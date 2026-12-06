@@ -3115,13 +3115,33 @@ def calculator_only_acceptance(page,output):
     assert abs(float(hzone.get_attribute('data-unfilled-cm3'))-1010.4)<1e-8
     section_fill_check(host,'calculator-snl',30,20)
     page.screenshot(path=str(output/'calculator-snl-assembly-fill.png'))
-    # Confirm changing construction invalidates the source-bound estimate.
+    # Now verify the independently source-bound 22220 EK estimate, not the
+    # earlier manual fixture volume. The SKF India mass is for CN, not /C3.
+    bearing_card=q.get_by_test_id('bearing-capacity-card')
+    expect(bearing_card).to_contain_text('202,09 см³',timeout=30000)
+    expect(bearing_card).to_contain_text('4,736 кг')
+    expect(bearing_card.get_by_role('link',name='Спецификация сепаратора ↗')).to_be_visible()
+    assert abs(float(bearing_card.get_attribute('data-capacity-cm3'))-202.09478038524355)<1e-6
+    apply_bearing=bearing_card.get_by_role('button',name='Подставить оценку в методику',exact=True)
+    apply_bearing.click()
+    bearing_value=q.locator('[data-simple-local="bearing_volume"] input')
+    expect(bearing_value).to_have_value('202.09')
+    expect(q.get_by_test_id('reference-applied')).to_contain_text('4.736 кг')
+    calculate('281,9043 г')
+    expect(bzone).to_have_attribute('data-capacity-cm3','202.09')
+    assert abs(float(bzone.get_attribute('data-filled-cm3'))-60.627)<1e-8
+    expect(hzone).to_have_attribute('data-capacity-cm3','1263')
+    page.screenshot(path=str(output/'calculator-snl-source-bound-both-capacities.png'))
+    # Confirm changing construction invalidates both source-bound estimates.
     calculator_pane(page,'method')
     q.get_by_label('Исполнение для подбора').select_option('sealed')
     calculator_pane(page,'calc')
     expect(house).to_have_attribute('data-capacity-cm3','')
     expect(house).to_have_attribute('data-applied','false')
     expect(house_value).to_have_value('')
+    expect(bearing_value).to_have_value('')
+    expect(bearing_card).to_have_attribute('data-capacity-cm3','')
+    expect(bearing_card.get_by_role('button',name='Подставить оценку в методику',exact=True)).to_have_count(0)
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(v.get_by_test_id('quick-fill-zone')).to_have_count(0)
     calculator_pane(page,'method')
@@ -3309,7 +3329,7 @@ def calculator_only_acceptance(page,output):
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

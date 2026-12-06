@@ -46,3 +46,32 @@ def test_reference_inventory_and_semantics():
     assert all(q['value']>0 and q['unit'] in ('g','cm3') for r in rows for q in r.get('quantities',[]))
     assert not any(r['source_level']=='prior_reference' and r.get('width_kind')=='B' for r in rows)
     assert len(canonical(lib))<MAX_LINE//2
+
+def test_supplemental_capacity_oem_sources():
+    from tribolab.reference_capacity_oem import capacity_oem_rows
+    from tribolab.reference_library_data import DATA
+    from tribolab.quick_methods import calculate_quick
+    from math import pi,isclose
+    rows=capacity_oem_rows()
+    assert len(rows)==14
+    assert len({r['id'] for r in rows})==14
+    assert not {r['id'] for r in rows}&{r['id'] for r in DATA['records']}
+    assert {r['id'] for r in rows}<={r['id'] for r in reference_library()['records']}
+    assert sum(r['family']=='spherical' for r in rows)==9
+    assert sum(r['family']=='ball' for r in rows)==5
+    assert all(r['construction']=='open' and r['metal_cage'] is True and r['width_kind']=='B' for r in rows)
+    assert all(r['source_level']=='manufacturer_web_text' and 'skf.com/' in r['source_url'] for r in rows)
+    assert {r['designation'] for r in rows if r.get('capacity_evidence_url')}=={'22208 EK','22218 EK','22220 EK'}
+    assert all('motion-industries/' in r['capacity_evidence_url'] for r in rows if 'capacity_evidence_url' in r)
+    for r in rows:
+        d,D,B=(r['dimensions_mm'][k] for k in ('bore_mm','outer_mm','width_mm'))
+        expected=pi*B*(D*D-d*d)/4000-r['mass_kg']/.0078
+        actual=calculate_quick(dict(id='Q-SKF-VOL',shared=r['dimensions_mm'],params=dict(mass_kg=r['mass_kg'])))
+        assert actual['status']=='arithmetic' and actual['unit']=='cm3' and actual['production_approved'] is False,r['id']
+        assert expected>0 and isclose(actual['value'],expected,abs_tol=1e-8),r['id']
+    by_id={r['id']:r for r in rows}
+    assert by_id['oem:SKF:22220 EK']['mass_kg']==4.736
+    assert by_id['oem:SKF:6205']['mass_kg']==.125
+    assert by_id['oem:SKF:22220 EK']['dimensions_mm']==dict(bore_mm=100,outer_mm=180,width_mm=46)
+    assert by_id['oem:SKF:22208 EK']['mass_kg']==.509
+    assert by_id['oem:SKF:22208 E']['mass_kg']==.521
