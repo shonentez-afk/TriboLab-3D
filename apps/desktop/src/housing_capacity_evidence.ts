@@ -48,6 +48,11 @@ export function housingCapacityEvidence(choice:QuickCadChoice|null,context:Quick
  const pair=housingFillPairs[choice.housing];
  return pair?capacityFromPairedFill(pair[0],pair[1],SKF_TABLE_DENSITY):null;
 }
+// Table masses and reference density are approximate; do not put a long
+// floating-point expansion in an engineering input for a derived estimate.
+export function housingCapacityForInput(estimate:HousingCapacityEstimate):number{
+ return Math.max(1,Math.round(estimate.cm3));
+}
 export function housingCapacityOrigin(choice:QuickCadChoice,estimate:HousingCapacityEstimate){
- return SKF_HOUSING_ORIGIN+' (2015), стр. 78, табл. 11; '+choice.housing+' / '+choice.bearing+' / вал '+choice.shaft_mm+' мм / '+(choice.adapter??'без втулки')+' / '+choice.seal+'; m20='+estimate.mass20+' г, m40='+estimate.mass40+' г, справочная плотность '+estimate.referenceDensity+' г/см³; Vh=(m40-m20)/(0.2*rho). Приближённая оценка, условия сборки подтверждены пользователем; '+estimate.source;
+ return SKF_HOUSING_ORIGIN+' (2015), стр. 78, табл. 11; '+choice.housing+' / '+choice.bearing+' / вал '+choice.shaft_mm+' мм / '+(choice.adapter??'без втулки')+' / '+choice.seal+'; m20='+estimate.mass20+' г, m40='+estimate.mass40+' г, справочная плотность '+estimate.referenceDensity+' г/см³; Vh=(m40-m20)/(0.2*rho); подставлено '+housingCapacityForInput(estimate)+' см³ (округление до 1 см³). Приближённая оценка, условия сборки подтверждены пользователем; '+estimate.source;
 }

@@ -3045,20 +3045,52 @@ def calculator_only_acceptance(page,output):
     house.get_by_label('Подтверждаю условия оценки SKF корпуса').check()
     expect(apply_house).to_be_enabled()
     apply_house.click()
-    assert abs(float(house_value.input_value().replace(',','.'))-1263.157894736842)<1e-6
-    expect(q.locator('[data-simple-input="density"] input')).to_have_value('')
+    # LocaleNumber synchronizes its external value after the React commit.
+    # Require both the source attribution AND the actual editable field.
+    expect(house).to_have_attribute('data-applied','true')
+    expect(house_value).to_have_value('1263')
+    expect(q.get_by_test_id('reference-applied')).to_contain_text('подставлено 1263 см³')
+    rho=q.locator('[data-simple-input="density"] input')
+    expect(rho).to_have_value('')
+    # Complete a controlled assembly fill with a deliberately manual test
+    # bearing volume; not catalogue mass/volume data for 22220 EK.
+    rho.fill('0,9')
+    for key,value in [('bearing_volume','100'),('bearing_fraction','30'),('housing_fraction','20'),('additional_mass','0')]:
+        q.locator('[data-simple-local="'+key+'"] input').fill(value)
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('254,34 г')
+    fill=v.get_by_test_id('quick-fill-zone')
+    expect(fill).to_have_count(2)
+    bzone=v.locator('[data-testid="quick-fill-zone"][data-zone="Подшипник"]')
+    hzone=v.locator('[data-testid="quick-fill-zone"][data-zone="Корпус"]')
+    expect(bzone).to_have_attribute('data-capacity-cm3','100')
+    expect(bzone).to_have_attribute('data-filled-cm3','30')
+    expect(bzone).to_have_attribute('data-unfilled-cm3','70')
+    expect(hzone).to_have_attribute('data-capacity-cm3','1263')
+    assert abs(float(hzone.get_attribute('data-filled-cm3'))-252.6)<1e-8
+    assert abs(float(hzone.get_attribute('data-unfilled-cm3'))-1010.4)<1e-8
+    page.screenshot(path=str(output/'calculator-snl-assembly-fill.png'))
     # Confirm changing construction invalidates the source-bound estimate.
     calculator_pane(page,'method')
     q.get_by_label('Исполнение для подбора').select_option('sealed')
     calculator_pane(page,'calc')
     expect(house).to_have_attribute('data-capacity-cm3','')
+    expect(house).to_have_attribute('data-applied','false')
     expect(house_value).to_have_value('')
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    expect(v.get_by_test_id('quick-fill-zone')).to_have_count(0)
     calculator_pane(page,'method')
     q.get_by_label('Исполнение для подбора').select_option('open')
     calculator_pane(page,'calc')
     expect(house).not_to_have_attribute('data-capacity-cm3','')
     house.get_by_label('Подтверждаю условия оценки SKF корпуса').check()
     apply_house.click()
+    expect(house).to_have_attribute('data-applied','true')
+    expect(house_value).to_have_value('1263')
+    # Restore the original no-density replenishment scenario.
+    rho.fill('')
+    expect(rho).to_have_value('')
     select.select_option('Q-SKF-SIDE')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
     calculate('41,4 г')
@@ -3231,7 +3263,7 @@ def calculator_only_acceptance(page,output):
     for key in ('node','grease','method','analysis','compare','calc'):
         calculator_pane(page,key)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('2,7 г')
-    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+    (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'housing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
