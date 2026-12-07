@@ -3764,6 +3764,8 @@ def run(exe,output):
                         if not exe:page.reload()
                         verify_quick_restart(page,output)
                         calculator_only_acceptance(page,output)
+                        p2_normal_inventory(page,output)
+                        prepare_p2_comparison(page,output)
                     except Exception:
                         capture_failure(page,output)
                         raise
@@ -3774,6 +3776,31 @@ def run(exe,output):
                     else:child.terminate()
                 try:child.wait(timeout=10)
                 except subprocess.TimeoutExpired:child.kill();child.wait()
+
+        # Separate Python process and fresh Chromium profile over the same
+        # disposable SQLite database, after the first process exited.
+        if not exe:
+            with (output/'comparison-restart-process.log').open('wb') as log:
+                restarted=subprocess.Popen(args,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+                try:
+                    deadline=time.monotonic()+20
+                    while time.monotonic()<deadline:
+                        if restarted.poll() is not None:raise RuntimeError('Restarted service exited')
+                        try:
+                            with socket.create_connection(('127.0.0.1',port),timeout=.5):break
+                        except OSError:time.sleep(.2)
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+                        page=browser.new_page(viewport={'width':1440,'height':1000})
+                        page.goto(f'http://127.0.0.1:{port}/workspace/')
+                        try:verify_p2_comparison(page,output)
+                        except Exception:
+                            capture_failure(page,output);raise
+                        finally:browser.close()
+                finally:
+                    if restarted.poll() is None:restarted.terminate()
+                    try:restarted.wait(timeout=10)
+                    except subprocess.TimeoutExpired:restarted.kill();restarted.wait()
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)
