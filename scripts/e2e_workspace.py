@@ -2924,13 +2924,14 @@ def verify_quick_restart(page,output):
     (output/'quick-restart.json').write_text(json.dumps({'status':'success','method':'Q-FILL','density':0.92,'volume':10,'fraction_after_restart':30,'value_g':2.76,'prior_result_restored':False},ensure_ascii=False),encoding='utf-8')
 
 def assert_calculator_entry(page):
-    # The shipped entry point must not expose legacy navigation or transfer.
+    # Default calculator remains uncluttered; explicit engineering entry is visible.
     expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
     assert page.evaluate('location.hash')==''
     q=page.get_by_test_id('simple-calculator')
     expect(q.get_by_label('Методика калькулятора',exact=True)).to_be_enabled(timeout=45000)
     expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
     expect(page.locator('aside')).to_have_count(0)
+    expect(page.get_by_test_id('engineering-workspace-toggle')).to_be_enabled()
     expect(page.get_by_test_id('work-tabs')).to_have_count(0)
     expect(q.locator('.simple-advanced')).to_have_count(0)
     expect(q.get_by_test_id('quick-tabs').get_by_role('button')).to_have_count(6)
@@ -3533,6 +3534,272 @@ def calculator_only_acceptance(page,output):
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(v.get_by_test_id('quick-step-cavity-note')).to_have_count(0)
     (output/'calculator-only.json').write_text(json.dumps({'status':'success','only_calculator':True,'mouse_drag_pixels_changed':True,'mouse_wheel_pixels_changed':True,'quarter_cut_and_restoration_pixels':True,'section_fill_overlay_pixels_and_restoration':True,'section_fill_readability_and_detail':True,'step_cavity_report_import_and_context_invalidation':True,'step_cavity_confirmation_visible_and_single_column':True,'step_same_size_sha_rejected_before_and_after_apply':True,'step_incompatible_method_rejected':True,'step_explicit_remove_clears_result':True,'step_new_report_revokes_approval':True,'snl_both_shaft_fits_mouse':True,'snl_one_click_section_fill':True,'snl_housing_fraction_only_cm3':505.2,'source_bound_22216_ek_capacity_cm3':79.2989271554,'source_bound_snl520_capacity_cm3':1263.157894736842,'housing_applied_cm3':1263,'assembly_fill_qa_g':254.34,'source_bound_22220_ek_capacity_cm3':202.09478038524355,'source_bound_assembly_fill_qa_g':281.9043,'housing_capacity_invalidation':True,'bearing_capacity_invalidation':True,'snl_dose_g':41.4,'dose_cm3_at_density_0_9':46,'retained_unknown':True,'initial_fill_cm3':3,'capacity_cm3':10,'fill_percent':30,'formula_substitution':True,'actual_inputs_table':True,'source_guide':True,'marked_comparison_g':[41.4,16.56],'restored_marks_cleared_via_ui':previous_marks,'flat_tabs':6,'accordion_count':0,'physical_offline_amd_test':False},indent=2),encoding='utf-8')
+
+
+def p2_normal_inventory(page,output):
+    # Reuse the independently reviewed 89/11 fixture inventory, through
+    # actual user-visible controls, not injected application state.
+    sys.path.insert(0,str(ROOT/'engine'))
+    sys.path.insert(0,str(ROOT/'tests'))
+    from test_quick_methods import ACTIVE,BLOCKED,payload
+    from test_thermal_material_dependencies import report,scenario
+    from tribolab.quick_methods import quick_spec
+    from tribolab.multicalc import METHODS
+    units={'g':'г','h':'ч','kg':'кг','cm3':'см³','g/cm3':'г/см³','g/mm2':'г/мм²','cm3/kg':'см³/кг','cm3/h':'см³/ч','g/h':'г/ч','g/day':'г/сут','1/h':'ч⁻¹','rpm':'об/мин','mm':'мм','mm/s':'мм/с','kN':'кН','N':'Н','day':'сут','degC':'°C','1':'','%':'%'}
+    q=page.get_by_test_id('simple-calculator')
+    calculator_pane(page,'calc')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    assert set(select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))==set(ACTIVE)
+    rows=[]
+    for mid in ACTIVE:
+        select.select_option(mid)
+        spec=quick_spec(METHODS[mid]);req=payload(mid)
+        for attr,fields,values in [('data-simple-input',spec['shared'],req['shared']),('data-simple-local',spec['local'],req['params'])]:
+            for f in fields:
+                key=f['key']
+                if key not in values:continue
+                wrap=q.locator(f'[{attr}="{key}"]')
+                if f['type']=='number' and f.get('min') is not None and f.get('min')==f.get('max'):
+                    expect(wrap).to_be_visible();continue
+                if f['type']=='choice':wrap.get_by_role('combobox').select_option(str(values[key]))
+                else:wrap.get_by_role('textbox').fill(str(values[key]))
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+        shown=' '.join(q.get_by_test_id('simple-result-value').inner_text().split())
+        expected=report(scenario(mid))['results'][0];u=units.get(expected['unit'],expected['unit'])
+        if u:
+            assert shown.endswith(' '+u),(mid,shown,u)
+            number=shown[:-len(u)].strip()
+        else:number=shown
+        number=number.replace(' ','').replace(',','.').replace('−','-')
+        digits=len(number.partition('.')[2])
+        assert abs(float(number)-expected['value'])<=.51*10**(-digits)+1e-10,(mid,number,expected['value'])
+        rows.append({'method':mid,'expected':expected['value'],'unit':expected['unit'],'display':shown,'status':'PASS'})
+    calculator_pane(page,'method')
+    q.get_by_label('Группа подбора',exact=True).select_option('blocked')
+    more=q.get_by_role('button',name=re.compile(r'^Показать ещё'))
+    if more.count():more.first.click()
+    blocked=q.get_by_test_id('method-picker').get_by_test_id('method-fit-row')
+    assert set(blocked.evaluate_all('(xs)=>xs.map(x=>x.dataset.methodId)'))==set(BLOCKED)
+    for mid in BLOCKED:
+        item=blocked.and_(q.locator(f'[data-method-id="{mid}"]'))
+        expect(item).to_have_attribute('data-fit','blocked')
+        expect(item.get_by_role('button',name='Открыть',exact=True)).to_have_count(0)
+    page.screenshot(path=str(output/'p2-11-blocked.png'))
+    (output/'p2-inventory.json').write_text(json.dumps({'status':'success','arithmetic':len(rows),'blocked':len(BLOCKED),'rows':rows},ensure_ascii=False,indent=2),encoding='utf-8')
+    # Reset the filter using visible controls before the next test.
+    calculator_pane(page,'calc')
+
+
+def prepare_p2_comparison(page,output):
+    q=page.get_by_test_id('simple-calculator')
+    calculator_pane(page,'compare')
+    marks=q.get_by_test_id('simple-compare-row')
+    while marks.count():marks.first.get_by_role('button',name=re.compile(r'^Убрать из сравнения ')).click()
+    calculator_pane(page,'calc')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    select.select_option('Q-SKF-SIDE')
+    front=q.get_by_test_id('quick-node-picker')
+    front.get_by_label('Найти узел или подшипник').fill('6205')
+    front.locator('[data-node-choice="open-dgbb:DGBB-6205"]').click()
+    select.select_option('T-NKE-LIFE')
+    q.locator('[data-simple-input="rpm"] input').fill('1500')
+    q.locator('[data-simple-input="temperature_c"] input').fill('70')
+    row=q.locator('[data-testid="quick-nke-row"][data-row="ball:160/60/62"]')
+    row.get_by_role('button',name='Выбрать строку',exact=True).click()
+    expect(row).to_have_attribute('data-selected','true')
+    expect(q.get_by_test_id('simple-nke-coefficients')).to_contain_text('a = 75')
+    expect(q.get_by_test_id('simple-nke-coefficients')).to_contain_text('b = 18')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text(re.compile(r'^9[\s\u00a0\u202f]?550 ч
+    # Preserve the actual exception before any diagnostics (a hung renderer
+    # must not replace the first failure with a screenshot timeout).
+    (output/'failure-traceback.txt').write_text(traceback.format_exc(),encoding='utf-8')
+    print(traceback.format_exc(),flush=True)
+    for name,fn in [('html',lambda:(output/'failure.html').write_text(page.content(),encoding='utf-8')),
+                    ('screenshot',lambda:page.screenshot(path=str(output/'failure.png'),timeout=8000))]:
+        try:fn()
+        except Exception as e:print('Diagnostic '+name+' failed: '+str(e),flush=True)
+
+def run(exe,output):
+    output=output.resolve();output.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='tribolab-qa-',ignore_cleanup_errors=bool(exe)) as temp:
+        env=os.environ.copy();env['PYTHONPATH']=str(ROOT/'engine');env['PYTHONUTF8']='1'
+        port=free_port();flags=''
+        if exe:
+            flags=f'--remote-debugging-port={port} --remote-debugging-address=127.0.0.1 --use-angle=swiftshader --enable-unsafe-swiftshader'
+            env['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS']=flags;env['WEBVIEW2_USER_DATA_FOLDER']=str(Path(temp)/'webview')
+            args=[str(exe.resolve())]
+        else:
+            args=[sys.executable,'-m','tribolab.local_app','--no-browser','--db',str(Path(temp)/'кириллица'/'projects.sqlite3'),'--port',str(port)]
+        with webview_policy(exe,flags), (output/'process.log').open('wb') as log:
+            child=subprocess.Popen(args,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+            try:
+                with sync_playwright() as pw:
+                    if exe:
+                        deadline=time.monotonic()+120;browser=None;last_error='No attempt';endpoint=None
+                        while time.monotonic()<deadline:
+                            if child.poll() is not None:raise RuntimeError('Native app exited early: '+str(child.returncode))
+                            try:
+                                endpoint=diagnostic_endpoint(port)
+                                browser=pw.chromium.connect_over_cdp(f'http://127.0.0.1:{port}',timeout=5000);break
+                            except Exception as e:last_error=str(e);time.sleep(1)
+                        (output/'cdp-status.json').write_text(json.dumps({'port':port,'endpoint':endpoint,'last_error':last_error,'connected':browser is not None},ensure_ascii=False,indent=2),encoding='utf-8')
+                        if browser is None:
+                            # Inspect only the WebView2 processes from this disposable profile.
+                            diag=subprocess.run(['powershell','-NoProfile','-Command',"Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -like '*tribolab-qa-*' } | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=20,check=False)
+                            (output/'webview-processes.txt').write_bytes(diag.stdout)
+                            raise RuntimeError('WebView2 CDP unavailable: '+last_error[:1000])
+                        ctx=browser.contexts[0];page=ctx.pages[0] if ctx.pages else ctx.wait_for_event('page',timeout=20000)
+                        expect(page.get_by_role('status')).to_contain_text('stdio',timeout=45000)
+                    else:
+                        deadline=time.monotonic()+15
+                        while time.monotonic()<deadline:
+                            try:
+                                with socket.create_connection(('127.0.0.1',port),timeout=.5):break
+                            except OSError:time.sleep(.2)
+                        browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']);page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);page.goto(f'http://127.0.0.1:{port}/workspace/');expect(page.get_by_role('status')).to_contain_text('HTTP',timeout=30000)
+                    try:
+                        # Verify shipped default before entering the preserved
+                        # legacy regression harness. No legacy navigation is
+                        # visible in the calculator-only user entry point.
+                        assert_calculator_entry(page)
+                        enter_legacy_qa(page)
+                        scenario(page,output)
+                        prepare_quick_restart(page,output)
+                        page.evaluate("location.hash=''")
+                        expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
+                        if not exe:page.reload()
+                        verify_quick_restart(page,output)
+                        calculator_only_acceptance(page,output)
+                        p2_normal_inventory(page,output)
+                        prepare_p2_comparison(page,output)
+                    except Exception:
+                        capture_failure(page,output)
+                        raise
+                    finally:browser.close()
+            finally:
+                if child.poll() is None:
+                    if exe:subprocess.run(['taskkill','/PID',str(child.pid),'/T','/F'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20,check=False)
+                    else:child.terminate()
+                try:child.wait(timeout=10)
+                except subprocess.TimeoutExpired:child.kill();child.wait()
+
+        # Separate Python process and fresh Chromium profile over the same
+        # disposable SQLite database, after the first process exited.
+        if not exe:
+            with (output/'comparison-restart-process.log').open('wb') as log:
+                restarted=subprocess.Popen(args,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+                try:
+                    deadline=time.monotonic()+20
+                    while time.monotonic()<deadline:
+                        if restarted.poll() is not None:raise RuntimeError('Restarted service exited')
+                        try:
+                            with socket.create_connection(('127.0.0.1',port),timeout=.5):break
+                        except OSError:time.sleep(.2)
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+                        page=browser.new_page(viewport={'width':1440,'height':1000})
+                        page.goto(f'http://127.0.0.1:{port}/workspace/')
+                        try:verify_p2_comparison(page,output)
+                        except Exception:
+                            capture_failure(page,output);raise
+                        finally:browser.close()
+                finally:
+                    if restarted.poll() is None:restarted.terminate()
+                    try:restarted.wait(timeout=10)
+                    except subprocess.TimeoutExpired:restarted.kill();restarted.wait()
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)
+))
+    q.locator('[data-simple-input="rpm"] input').fill('1800')
+    expect(q.get_by_test_id('quick-stale-result')).to_contain_text('1800')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text(re.compile(r'^7[\s\u00a0\u202f]?883,333'))
+    expect(q.get_by_test_id('quick-result-change')).to_contain_text('1500')
+    expect(q.get_by_test_id('quick-result-change')).to_contain_text('1800')
+    expect(q.get_by_test_id('simple-actual-inputs')).to_be_visible()
+    expect(q.get_by_test_id('simple-source')).to_be_visible()
+    page.screenshot(path=str(output/'p2-nke-6205-recalculated.png'))
+    calculator_pane(page,'grease')
+    g=q.get_by_test_id('quick-material')
+    search=g.get_by_label('Поиск смазки в калькуляторе')
+    search.fill('Shell Gadus S2 V220 2')
+    g.get_by_label('Карточка смазки в калькуляторе').select_option(label='Shell Gadus S2 V220 2 · Встроенная карточка')
+    search.fill('NO-MATCH-TRIBOLAB-QA')
+    expect(g.get_by_test_id('quick-grease-no-match')).to_contain_text('Совпадений нет')
+    expect(g.get_by_test_id('quick-grease-selected')).to_contain_text('Shell Gadus S2 V220 2')
+    page.screenshot(path=str(output/'p2-grease-no-match.png'))
+    calculator_pane(page,'calc')
+    select.select_option('Q-SKF-SIDE')
+    front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
+    expect(front.get_by_test_id('quick-node-compatibility')).to_be_visible()
+    front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click()
+    for mid,expected in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
+        select.select_option(mid)
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result-value')).to_have_text(expected)
+        q.get_by_test_id('simple-compare-toggle').click()
+    q.get_by_test_id('quick-open-stand').click()
+    stand=page.get_by_test_id('quick-result-stand')
+    expect(stand).to_be_visible()
+    expect(stand).to_contain_text('22220 EK')
+    expect(stand).to_contain_text('SNL 520-617')
+    expect(stand).to_contain_text('H 320')
+    expect(stand).to_contain_text('Shell Gadus S2 V220 2')
+    expect(stand.get_by_test_id('quick-stand-value')).to_contain_text('16,56 г')
+    page.screenshot(path=str(output/'p2-result-stand.png'))
+    expect(page.get_by_test_id('stand-modes').get_by_role('button',name='Учебный стенд подачи')).to_be_enabled()
+    stand.get_by_role('button',name='Вернуться к текущему черновику').click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    page.get_by_test_id('engineering-workspace-toggle').click()
+    expect(page.locator('aside')).to_be_visible()
+    page.get_by_role('button',name='Реестр методов',exact=True).click()
+    expect(page.get_by_test_id('method-library').get_by_test_id('library-total')).to_have_text('100')
+    page.screenshot(path=str(output/'p2-normal-registry.png'))
+    page.get_by_role('button',name='Архив расчётов',exact=True).click()
+    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
+    page.get_by_role('button',name='Резервная копия',exact=True).click()
+    expect(page.get_by_role('button',name='Экспорт резервной копии JSON',exact=True)).to_be_enabled()
+    page.get_by_role('button',name='Пакет проекта',exact=True).click()
+    expect(page.get_by_test_id('transfer-hub')).to_be_visible()
+    page.get_by_test_id('engineering-workspace-toggle').click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    calculator_pane(page,'compare')
+    expect(marks).to_have_count(2)
+    q.get_by_role('button',name='Убрать из сравнения Q-SKF-SIDE',exact=True).click()
+    expect(marks).to_have_count(1)
+    expect(marks).to_have_attribute('data-method-id','Q-SKF-RING')
+    expect(marks.get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    page.screenshot(path=str(output/'p2-compare-before-restart.png'))
+
+
+def verify_p2_comparison(page,output):
+    assert_calculator_entry(page)
+    q=page.get_by_test_id('simple-calculator')
+    expect(q.get_by_label('Методика калькулятора',exact=True)).to_have_value('Q-SKF-RING')
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('22220 EK')
+    calculator_pane(page,'compare')
+    row=q.get_by_test_id('simple-compare-row')
+    expect(row).to_have_count(1)
+    expect(row).to_have_attribute('data-method-id','Q-SKF-RING')
+    expect(row).to_have_attribute('data-state','current')
+    expect(row.get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
+    page.screenshot(path=str(output/'p2-compare-after-restart.png'))
+    calculator_pane(page,'calc')
+    q.locator('[data-simple-input="width_mm"] input').fill('50')
+    calculator_pane(page,'compare')
+    expect(row).to_have_attribute('data-state','stale')
+    expect(row).to_contain_text('46')
+    expect(row).to_contain_text('50')
+    expect(row).to_contain_text('16,56 г')
+    page.screenshot(path=str(output/'p2-compare-stale.png'))
+    row.get_by_role('button',name='Пересчитать Q-SKF-RING',exact=True).click()
+    expect(row).to_have_attribute('data-state','current')
+    expect(row.get_by_test_id('simple-compare-value')).to_have_text('18 г')
+    (output/'p2-comparison-restart.json').write_text(json.dumps({'status':'success','marked':['Q-SKF-RING'],'restored_g':16.56,'stale_after_width_mm':50,'recalculated_g':18},indent=2),encoding='utf-8')
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

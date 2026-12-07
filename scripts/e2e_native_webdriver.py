@@ -25,7 +25,8 @@ from selenium.webdriver.common.by import By
 from playwright.sync_api import sync_playwright,expect
 from native_process_inventory import installed_processes
 from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
-                           verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance)
+                           verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance,
+                           prepare_p2_comparison,verify_p2_comparison)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -190,7 +191,9 @@ def attach(exe,driver,output,profile,full):
                     # calculator. Legacy transfer is exercised only via QA hash.
                     assert_calculator_entry(page)
                     page.screenshot(path=str(output/'normal-entry.png'))
-                    if full:
+                    if full=='comparison':
+                        verify_p2_comparison(page,output)
+                    elif full:
                         enter_legacy_qa(page)
                         scenario(page,output)
                         prepare_quick_restart(page,output)
@@ -221,6 +224,9 @@ def attach(exe,driver,output,profile,full):
                         page.get_by_role('button',name='Открыть паспорт').first.click()
                         expect(page.locator('[data-method="Q-SKF-SIDE"] h3')).to_contain_text('41,4')
                         page.screenshot(path=str(output/'restart-persisted-passport.png'))
+                        page.evaluate("location.hash=''")
+                        expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=45000)
+                        prepare_p2_comparison(page,output)
                 except Exception:
                     capture_failure(page,output)
                     raise
@@ -257,6 +263,7 @@ def main(exe,driver,output):
         tmp=Path(tmp)
         attach(exe,driver,output/'first-launch',tmp/'profile',True)
         attach(exe,driver,output/'restart',tmp/'profile-restart',False)
+        attach(exe,driver,output/'comparison-restart',tmp/'profile-comparison', 'comparison')
     (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':

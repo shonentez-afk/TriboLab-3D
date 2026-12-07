@@ -177,7 +177,7 @@ class SourceChartStore:
             raw=base64.b64decode(row['image'],validate=True)
             if row['id']!=id or len(raw)>MAX_JPEG or hashlib.sha256(raw).hexdigest()!=row['image_sha256']:
                 raise ValueError('Cache mismatch')
-            if row.get('origin')=='catalog_download' and (not src or row.get('pdf_url') not in (src[0], PREVIOUS_URLS.get(id)) or row.get('pdf_page')!=src[1]):
+            if row.get('origin')=='catalog_download' and (not src or (row.get('pdf_url') != src[0] and (id not in PREVIOUS_URLS or row.get('pdf_url') != PREVIOUS_URLS[id])) or row.get('pdf_page')!=src[1]):
                 raise ValueError('Source catalogue changed')
             if bundled and row.get('origin')!='local_catalog':
                 raise ValueError('Unapproved seed record')
