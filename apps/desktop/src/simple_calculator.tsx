@@ -39,6 +39,7 @@ import {OpenDgbbPicker} from './open_dgbb_picker';
 import {blankManualDgbb,resolveQuickDgbb} from './open_dgbb_catalog';
 import type {ManualDgbb} from './open_dgbb_catalog';
 
+export type QuickStandSnapshot={scene:Omit<Parameters<typeof QuickScene>[0],'active'|'onDensity'>;bearing:string;housing:string;shaft:number|null;adapter:string|null;seal:string|null;grease:Grease|null;rpm:number|null;temperature:number|null;method:Method;result:QuickResult};
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
 export type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
@@ -104,9 +105,18 @@ function ActualInputs({result:r,spec:s}:{result:QuickResult;spec:QuickSpec}){
  <p className="muted">Использованы значения именно этого результата, не текущие поля другой методики. Численные шаги переданы расчётным ядром; если отдельный шаг не возвращён, он не реконструируется предположением.</p>
  </QuickSection>
 }
+export function QuickResultStand({snapshot:s,onBack}:{snapshot:QuickStandSnapshot;onBack:()=>void}){
+ const r=s.result;
+ return <section className="panel" data-testid="quick-result-stand"><div className="sectionhead"><h2>Открыт расчёт калькулятора · {s.method.id}</h2><button type="button" onClick={onBack}>Вернуться к текущему черновику</button></div>
+ <p className="notice">Неизменяемый снимок арифметики калькулятора. Не является полным паспортом, утверждённой нормой или подтверждением применимости. Учебный стенд открывается отдельно.</p>
+ <div className="node-summary-grid"><div><small>Подшипник</small><b>{s.bearing||'Не выбран'}</b></div><div><small>Корпус</small><b>{s.housing||'Без корпуса'}</b><span>Вал Ø{s.shaft??'—'} мм · {s.adapter||'Без втулки / не задана'} · {s.seal||'Уплотнение не задано'}</span></div><div><small>Смазка</small><b>{s.grease?.name||'Не выбрана'}</b><span>ρ {s.scene.density??'—'} г/см³</span></div><div><small>Режим</small><b>{s.rpm??'—'} об/мин</b><span>{s.temperature??'—'} °C</span></div></div>
+ <div className="scenario-result" data-testid="quick-stand-value"><b>{s.method.name} · {s.method.revision}</b><h3>{fmt(r.value)} {unit(r.unit)}</h3><p>{r.formula}</p>{substitution(r)&&<p>{substitution(r)}</p>}<p>{r.source_location}</p></div>
+ <QuickScene {...s.scene} active densityEditable={false}/><p className="muted">Цветное заполнение условно. Изменения на стенде не записываются в исходный черновик.</p>
+ </section>
+}
 const quickTabs=[['calc','Расчёт'],['node','Узел'],['grease','Смазка'],['method','Методики'],['analysis','Графики и таблицы'],['compare','Сравнение']] as const;
 type QuickPane=typeof quickTabs[number][0];
-export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onSaveReference,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;flat?:boolean}){
+export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onOpenStand,onSaveReference,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;onOpenStand?:(snapshot:QuickStandSnapshot)=>void;flat?:boolean}){
  const [pane,setPane]=useState<QuickPane>('calc');
  const focusComparison=useRef(false);
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
@@ -332,6 +342,11 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(f&&typeof f==='object')cavityTargets[zone]={key:f.key,min:f.min,max:f.max};
  }
  const stepApplied=Object.values(origins[id]??{}).some(isStepOrigin);
+ function openResultStand(){
+  if(!method||!result||result.status!=='arithmetic'||!onOpenStand)return;
+  onOpenStand(structuredClone({scene:{values:previewValues,node,method,result,dgbbModel,cadContext,density:dimension('density'),compact:true,stepCavity:stepApplied},
+    bearing:ownBearing.designation,housing:ownAssembly?.designation??'',shaft:cadContext.shaft??null,adapter:cadContext.adapter??null,seal:cadContext.sealArticle??null,grease:material,rpm:dimension('rpm'),temperature:dimension('temperature_c'),method,result}));
+ }
  function applyCavityValues(values:CavityAssignment[]){
   if(!flat||busy||!cavityBinding||!values.length)return;
   const valid=values.every(v=>Object.values(cavityTargets).some(f=>f.key===v.key&&Number.isFinite(v.value)&&v.value>0&&v.value>=(f.min??0)&&v.value<=(f.max??Infinity))&&isStepOrigin(v.origin));
@@ -414,11 +429,12 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<button type="button" className="quick-text-link" onClick={()=>choosePane('analysis')}>Подстановка, график и таблицы →</button>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<button type="button" className="quick-text-link" onClick={()=>choosePane('analysis')}>Подстановка, график и таблицы →</button>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     
     {!flat&&analysisTools}
     </>:<p>{result.notes.at(-1)}</p>}
    </section>}
+   {flat&&transferAsk&&<div className="notice"><p>Заменить текущий инженерный черновик? Сохранённые паспорта, A/B и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button><button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}
    {!flat&&methodGuide}
   </>}
 

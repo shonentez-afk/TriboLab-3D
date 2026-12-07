@@ -277,3 +277,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .calculator-flat .quick-node-pane .cavity-report-card .confirm>input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:1px 0 0;flex:none;cursor:pointer}
 .calculator-flat .quick-node-pane .cavity-report-card .confirm>span{min-width:0;overflow-wrap:anywhere}
 .calculator-flat .quick-node-pane .cavity-report-card .confirm:has(input:disabled){cursor:default}
+
+/* P2 ordinary engineering entry. */
+.calculator-only>main>header .actions{justify-content:flex-end;flex-wrap:wrap}
+[data-testid="quick-result-stand"] .quick-scene{max-width:980px;margin:12px auto}
+.calculator-flat .simple-compare-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.calculator-flat .simple-compare-row button[aria-label^="Пересчитать"]{align-self:flex-start;margin-top:5px}
