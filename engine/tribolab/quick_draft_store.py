@@ -1,4 +1,4 @@
-"""Separate quick calculator recovery, with exact CAS. No reports or approvals."""
+"""Separate quick calculator recovery, with exact CAS. Optional arithmetic snapshots; no reports or approvals."""
 from datetime import datetime, timezone
 from hashlib import sha256
 from typing import Annotated, Literal
@@ -65,6 +65,16 @@ class ManualDgbb(StrictModel):
     confirmed:bool
     brand:Literal['','Timken','SKF','other']
 
+class QuickSavedResult(StrictModel):
+    revision:Text
+    shared:Values
+    params:Values
+    value:float=Field(ge=0,allow_inf_nan=False)
+    unit:Text
+    context:Annotated[str,Field(max_length=8192)]
+    step:bool
+    reason:Text|None=None
+
 class QuickDraft(StrictModel):
     version:Literal[1]
     id:MethodId
@@ -83,13 +93,16 @@ class QuickDraft(StrictModel):
     # Optional for backwards-compatible recovery of existing quick draft digests.
     fitConditions:QuickFitConditions|None=None
     manualDgbb:ManualDgbb|None=None
+    savedResults:dict[MethodId,QuickSavedResult]|None=Field(default=None,max_length=100)
 
     @model_validator(mode='after')
     def known_keys(self):
         if set(self.shared)-set(SHARED_FIELDS):raise ValueError('Unknown quick shared field')
-        ids={self.id,*self.local,*self.origins,*self.marked}
+        ids={self.id,*self.local,*self.origins,*self.marked,*(self.savedResults or {})}
         if ids-set(METHODS):raise ValueError('Unknown quick method')
         if len(set(self.marked))!=len(self.marked):raise ValueError('Duplicate comparison method')
+        if set(self.savedResults or {})-set([self.id,*self.marked]):raise ValueError('Quick result outside saved selection')
+        if any(set(r.shared)-set(SHARED_FIELDS) for r in (self.savedResults or {}).values()):raise ValueError('Unknown quick result shared field')
         return self
 
 class RecoveryWrite(StrictModel):

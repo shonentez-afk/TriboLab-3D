@@ -41,12 +41,15 @@ import type {ManualDgbb} from './open_dgbb_catalog';
 
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
-type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
+export type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
 type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
 const unknownFit:QuickFit={construction:'unknown',serviceable:'unknown',route:'unknown',metalCage:'unknown'};
 function fitFromBearing(row:ReferenceRow|null):QuickFit{return {...unknownFit,construction:row?.construction==='open'||row?.construction==='sealed'||row?.construction==='shielded'?row.construction:'unknown',metalCage:row?.metal_cage===true?'yes':row?.metal_cage===false?'no':'unknown'}}
-type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null};
+// Formula-only recovery is not a full report or an applicability approval.
+type QuickSavedResult={revision:string;shared:Values;params:Values;value:number;unit:string;context:string;step:boolean;reason?:string|null};
+const stableKey=(value:unknown)=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null;savedResults?:Record<string,QuickSavedResult>};
 const fmt=(n:number|null|undefined)=>n==null?'—':decimal(n);
 const unit=engineeringUnit;
 const choices:Record<string,string>={
@@ -110,6 +113,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
  const [greaseProfile,setGreaseProfile]=useState<Grease|null>(null);
  const [results,setResults]=useState<Record<string,QuickResult>>({}),[marked,setMarked]=useState<string[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transferAsk,setTransferAsk]=useState(false);
+ const [savedResults,setSavedResults]=useState<Record<string,QuickSavedResult>>({});
+ const [restoringResults,setRestoringResults]=useState(false);
  const [objectFilter,setObjectFilter]=useState(''),[selectedBearing,setSelectedBearing]=useState<ReferenceRow|null>(null),[origins,setOrigins]=useState<Record<string,Record<string,string>>>({});
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
@@ -121,7 +126,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  function goComparison(){if(flat&&pane!=='compare'){focusComparison.current=true;setPane('compare')}else focusCompare()}
  useEffect(()=>{if(pane==='compare'&&focusComparison.current){focusComparison.current=false;focusCompare()}},[pane]);
  function choosePane(next:QuickPane){setPane(next);}
- const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb]);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults:Object.fromEntries(Object.entries(savedResults).filter(([mid])=>mid===id||marked.includes(mid)))}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);
@@ -132,7 +137,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   const clean=(row:ReferenceRow|null):ReferenceRow|null=>row?.source_level==='prior_reference'?{...row,manufacturer:'',source_url:'',note:'Неподтверждённая справочная запись. Требует сверки.'}:row;
   setGreaseProfile(d.greaseProfile);setSelectedBearing(clean(d.selectedBearing));setSelectedHousing(clean(d.selectedHousing));
   setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
-  setResults({});setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
+  setResults({});setSavedResults(Object.fromEntries(Object.entries(d.savedResults??{}).map(([mid,r])=>[mid,r.step?{...r,reason:'После запуска исходные STEP необходимо проверить заново.'}:r])));setRestoringResults(Object.keys(d.savedResults??{}).length>0);setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
   setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));setManualDgbb(d.manualDgbb??blankManualDgbb);
  }
  useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
@@ -143,19 +148,72 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const candidates=cards.filter(m=>m.id===id||((!objectFilter||byId.get(m.id)?.scope_info?.object===objectFilter)&&(m.name+' '+m.id+' '+(kind[m.kind]??m.kind)).toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru').trim())));
  const objects=[...new Map(specs.filter(s=>s.enabled&&s.scope_info).map(s=>[s.scope_info!.object,s.scope_info!.label])).entries()];
  const groups=[...new Set(candidates.map(m=>m.kind))];
- const result=results[id],params=spec?localValues(spec,local[id]??{}):{};
+ const params=spec?localValues(spec,local[id]??{}):{};
+ function projected(mid:string){
+  const sp=byId.get(mid);
+  return sp?{shared:Object.fromEntries(visibleShared(sp,shared).map(f=>[f.key,shared[f.key]??null])),params:localValues(sp,local[mid]??{})}:null;
+ }
+ function contextFor(mid:string){
+  return stableKey([node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
+   shared.bore_mm??null,shared.outer_mm??null,shared.width_mm??null,shared.family??null,
+   greaseProfile?.name??null,greaseProfile?.reference??null,manualDgbb.brand,origins[mid]??{}]);
+ }
+ function mismatch(mid:string,saved:QuickSavedResult){
+  if(saved.reason)return saved.reason;
+  const m=cards.find(x=>x.id===mid),sp=byId.get(mid),now=projected(mid);
+  if(!m||!sp?.enabled||m.revision!==saved.revision||m.unit!==saved.unit)return 'Изменилась редакция или доступность методики.';
+  if(!now)return 'Методика недоступна.';
+  for(const [old,cur,fields] of [[saved.shared,now.shared,sp.shared],[saved.params,now.params,sp.local]] as const){
+   for(const k of new Set([...Object.keys(old),...Object.keys(cur)])){
+    if(!Object.is(old[k]??null,cur[k]??null))return (fields.find(f=>f.key===k)?.label??k)+': '+String(old[k]??'не задано')+' → '+String(cur[k]??'не задано')+'.';
+   }
+  }
+  return saved.context!==contextFor(mid)?'Изменился узел, материал или источник входных данных.':'';
+ }
+ function resultFor(mid:string){const r=results[mid],saved=savedResults[mid];return r?.status==='arithmetic'&&saved&&mismatch(mid,saved)?undefined:r}
+ const result=resultFor(id);
+ function invalidateQuick(test:(mid:string)=>boolean,reason:string){
+  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!test(mid))));
+  setSavedResults(old=>Object.fromEntries(Object.entries(old).map(([mid,r])=>[mid,test(mid)?{...r,reason}:r])));
+ }
+ function validQuick(r:QuickResult,mid:string){
+  return r.scope==='formula_only'&&r.method_id===mid&&r.production_approved===false&&r.applicability_verified===false&&r.report_compatible===false;
+ }
+ // Reproduce the stored arithmetic from the exact current inputs and method
+ // revision before displaying a recovered number. Do not recover STEP
+ // inputs or manufacture a full passport. Never trust a persisted trace.
+ useEffect(()=>{
+  if(!restoringResults||!connected||!specs.length||!methods.length)return;
+  let live=true;
+  void(async()=>{
+   const restored:Record<string,QuickResult>={},updated={...savedResults};
+   for(const [mid,saved] of Object.entries(savedResults)){
+    const reason=mismatch(mid,saved);
+    if(reason){updated[mid]={...saved,reason};continue}
+    try{
+     const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,shared:saved.shared,params:saved.params});
+     if(!validQuick(r,mid)||r.status!=='arithmetic'||r.value!==saved.value||r.unit!==saved.unit||stableKey(r.input)!==stableKey({shared:saved.shared,params:saved.params}))throw Error('Контрольный результат не совпадает с сохранённым.');
+     restored[mid]=r;
+    }catch(e){updated[mid]={...saved,reason:'Восстановление не подтверждено: '+String(e instanceof Error?e.message:e)}}
+   }
+   if(live){setResults(restored);setSavedResults(updated);setRestoringResults(false)}
+  })();
+  return()=>{live=false};
+ },[restoringResults,connected,specs,methods]);
+
  const fields=spec?visibleShared(spec,shared):[];
  const input=Object.fromEntries(fields.map(f=>[f.key,shared[f.key]??null]));
  const mainFields=fields.filter(f=>!f.optional),optionalFields=fields.filter(f=>f.optional);
  const material=effectiveGrease(greaseProfile,shared);
  function applyGrease(g:Grease|null){
-  if(busy)return;setGreaseProfile(g);setShared(old=>({...old,...greaseInputs(g)}));setResults({});setError('');setTransferAsk(false);
+  if(busy)return;setGreaseProfile(g);setShared(old=>({...old,...greaseInputs(g)}));invalidateQuick(()=>true,'Изменилась смазка.');setError('');setTransferAsk(false);
   const stale=new Set(['f10','gpf','l10','life','base_interval','fb','f_temp','f_load']);
   setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale.has(k)))])));
   setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale.has(k)))])));
  }
- function invalidate(key:string){
-  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!byId.get(mid)?.shared.some(f=>f.key===key))));
+ function invalidate(key:string,value:Param){
+  const label=specs.flatMap(s=>s.shared).find(f=>f.key===key)?.label??key;
+  invalidateQuick(mid=>!!byId.get(mid)?.shared.some(f=>f.key===key),label+': '+String(shared[key]??'не задано')+' → '+String(value??'не задано')+'.');
  }
  function clearAssistedBearing(){
   setSelectedBearing(null);setObjectRevision(n=>n+1);setFitConditions(unknownFit);setManualDgbb(blankManualDgbb);
@@ -164,14 +222,14 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   // choices, but not old specimen-specific volumes, catalogue facts or readings.
   const obsolete=(mid:string,k:string)=>!!byId.get(mid)?.scope_info?.volume_inputs?.[k]||['mass_kg','nmax','n_limit','series','row','k_space','base_interval','fb','f10','life','l10','gpf','c','c_p','c0_p','inner_width','value','additional_mass'].includes(k)||!!origins[mid]?.[k];
   setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!obsolete(mid,k)))])));
-  setOrigins({});setResults({});
+  setOrigins({});invalidateQuick(()=>true,'Изменились подшипник или его геометрия.');
  }
  function changeShared(key:string,value:Param){if(Object.is(shared[key]??null,value))return;
   if(['bore_mm','outer_mm','width_mm','family'].includes(key))clearAssistedBearing();
   if(key==='family'){setAxialWidth(null);setShared(old=>({...old,width_mm:null,[key]:value}))}else setShared(old=>({...old,[key]:value}));
-  invalidate(key);setError('');setTransferAsk(false)
+  invalidate(key,value);setError('');setTransferAsk(false)
  }
- function changeLocal(key:string,value:Param){if(Object.is(local[id]?.[key]??null,value))return;setLocal(old=>({...old,[id]:{...old[id],[key]:value}}));setOrigins(old=>{const v={...old[id]};delete v[key];return {...old,[id]:v}});setResults(old=>{const next={...old};delete next[id];return next});setError('');setTransferAsk(false)}
+ function changeLocal(key:string,value:Param){if(Object.is(local[id]?.[key]??null,value))return;setLocal(old=>({...old,[id]:{...old[id],[key]:value}}));setOrigins(old=>{const v={...old[id]};delete v[key];return {...old,[id]:v}});invalidateQuick(mid=>mid===id,(spec?.local.find(f=>f.key===key)?.label??key)+': '+String(local[id]?.[key]??'не задано')+' → '+String(value??'не задано')+'.');setError('');setTransferAsk(false)}
  function applyBearing(row:ReferenceRow){
   if(!spec||busy)return;clearAssistedBearing();setSelectedBearing(row);setManualName('');setAxialWidth(row.width_kind==='T'||row.width_kind==='H'?row.dimensions_mm.width_mm??null:null);setFitConditions(fitFromBearing(row));
   const keys=['bore_mm','outer_mm','width_mm','family'];
@@ -185,7 +243,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   }
   setLocal(old=>{const next={...old};for(const [mid,v] of Object.entries(additions))next[mid]={...next[mid],...v};return next});
   setOrigins(Object.fromEntries(Object.entries(additions).map(([mid,v])=>[mid,Object.fromEntries(Object.keys(v).map(k=>[k,'Подшипник: '+row.manufacturer+' '+row.designation+'; '+row.source_url]))])));
-  setResults({});setError('');setTransferAsk(false);
+  invalidateQuick(()=>true,'Изменился выбранный подшипник.');setError('');setTransferAsk(false);
  }
  function applyVolume(key:string,value:number,source:string){changeLocal(key,value);setOrigins(old=>({...old,[id]:{...old[id],[key]:'Подшипник: '+source}}))}
  function invalidateVolume(key:string){if(origins[id]?.[key]?.startsWith('Подшипник: Оценка SKF'))changeLocal(key,null)}
@@ -194,12 +252,12 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(!affected.size)return;
   setLocal(old=>stripStepInputs(old,origins).local);
   setOrigins(old=>stripStepInputs(local,old).origins);
-  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));
+  invalidateQuick(mid=>affected.has(mid),'Отозвана проверка исходных STEP.');
   setError('');setTransferAsk(false);
  }
  function clearHousing(){
   clearStepValues();
-  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));setResults({});setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
+  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));invalidateQuick(()=>true,'Изменилась комплектация корпуса.');setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
  }
  function chooseNode(value:QuickNodeKind){if(value===node)return;clearHousing();setNode(value);setHousing(value==='insert'?'pillow':value==='split'?'split':'unknown');setError('');setTransferAsk(false)}
  function applyStandalone(row:ReferenceRow){if(!spec||busy)return;clearHousing();setNode('bare');setHousing('bare');applyBearing(row)}
@@ -212,7 +270,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  function applyQuantity(row:ReferenceRow,q:ReferenceQuantity){
   if(busy)return;const mid=q.operation==='initial'?'Q-OEM-INITIAL':'Q-OEM-RELUBE';
   if(!byId.get(mid)?.enabled||q.unit!=='g')return;
-  applyObject(row);setLocal(old=>({...old,[mid]:{...old[mid],value:q.value}}));setOrigins(old=>({...old,[mid]:{...old[mid],value:'Корпус: '+row.manufacturer+' '+row.designation+'; '+(q.housing_fill_percent!=null?q.housing_fill_percent+'% корпуса; ':'')+q.scope+'; '+row.source_locator+'; '+row.source_url}}));setResults(old=>{const n={...old};delete n[mid];return n});setObjectFilter('');setSearch('');choose(mid);
+  applyObject(row);setLocal(old=>({...old,[mid]:{...old[mid],value:q.value}}));setOrigins(old=>({...old,[mid]:{...old[mid],value:'Корпус: '+row.manufacturer+' '+row.designation+'; '+(q.housing_fill_percent!=null?q.housing_fill_percent+'% корпуса; ':'')+q.scope+'; '+row.source_locator+'; '+row.source_url}}));invalidateQuick(x=>x===mid,'Изменено каталожное значение.');setObjectFilter('');setSearch('');choose(mid);
  }
  function updateFitConditions(next:QuickFit){
   if(flat&&(next.construction!==fitConditions.construction||next.metalCage!==fitConditions.metalCage)){
@@ -220,24 +278,29 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    const bearingConflict=next.construction!=='open'||next.metalCage==='no';
    const stale=(mid:string,k:string)=>isStepOrigin(origins[mid]?.[k])||(constructionChanged&&!!origins[mid]?.[k]?.startsWith('Корпус: '+SKF_HOUSING_ORIGIN))||(bearingConflict&&!!origins[mid]?.[k]?.startsWith('Подшипник: Оценка SKF'));
    const affected=new Set(Object.keys(origins).filter(mid=>Object.keys(origins[mid]).some(k=>stale(mid,k))));
-   if(affected.size){setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected.has(mid))));}
+   if(affected.size){setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!stale(mid,k)))])));invalidateQuick(mid=>affected.has(mid),'Изменилось исполнение или подтверждение полости.');}
   }
   setFitConditions(next);
  }
  function choose(mid:string){setId(mid);setError('');setTransferAsk(false);if(flat)setPane('calc')}
- async function calculate(){
-  if(!method||!spec?.enabled||!connected||busy)return;
-  const sourceIssue=[...spec.shared.map(f=>sourceInputIssue(id,f,input[f.key])),...spec.local.map(f=>sourceInputIssue(id,f,params[f.key]))].find(Boolean);
-  if(sourceIssue){setResults(old=>{const next={...old};delete next[id];return next});setError(sourceIssue);return}
-  setBusy(true);setError('');setTransferAsk(false);
-  setResults(old=>{const next={...old};delete next[id];return next});
-  try{
-   const r=await rpc<QuickResult>('method.quick.calculate',{id,shared:input,params});
-   if(r.scope!=='formula_only'||r.method_id!==id||r.production_approved!==false||r.applicability_verified!==false||r.report_compatible!==false)throw Error('Неверный формат ответа');
-   setResults(old=>({...old,[id]:r}));
-   requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:'nearest'}));
-  }catch(e){setError(String(e instanceof Error?e.message:e))}finally{setBusy(false)}
+ async function calculate(mid=id){
+   const m=cards.find(x=>x.id===mid),sp=byId.get(mid),request=projected(mid);
+   if(!m||!sp?.enabled||!request||!connected||busy)return;
+   const sourceIssue=[...sp.shared.map(f=>sourceInputIssue(mid,f,request.shared[f.key])),...sp.local.map(f=>sourceInputIssue(mid,f,request.params[f.key]))].find(Boolean);
+   if(sourceIssue){invalidateQuick(x=>x===mid,sourceIssue);setError(sourceIssue);return}
+   setBusy(true);setError('');setTransferAsk(false);
+   invalidateQuick(x=>x===mid,'Требуется пересчёт.');
+   try{
+    const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,...request});
+    if(!validQuick(r,mid))throw Error('Неверный формат ответа');
+    setResults(old=>({...old,[mid]:r}));
+    if(r.status==='arithmetic'&&r.value!=null){
+     setSavedResults(old=>({...old,[mid]:{revision:m.revision,shared:r.input.shared,params:r.input.params,value:r.value!,unit:r.unit,context:contextFor(mid),step:Object.values(origins[mid]??{}).some(isStepOrigin)}}));
+    }else setSavedResults(old=>old[mid]?{...old,[mid]:{...old[mid],reason:r.notes.at(-1)??r.status}}:old);
+    if(mid===id&&pane!=='compare')requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:'nearest'}));
+   }catch(e){const message=String(e instanceof Error?e.message:e);setError(message);setSavedResults(old=>old[mid]?{...old,[mid]:{...old[mid],reason:message}}:old)}finally{setBusy(false)}
  }
+
  function transfer(){if(!method||!spec)return;setTransferAsk(false);const source=origins[id]?.value;
   const context:QuickTransferContext={};if(material)context.grease=material;
   // Keep the explicit chosen/identified node, not fabricated defaults.
@@ -275,13 +338,13 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(!valid)return;
   setLocal(old=>({...old,[id]:{...old[id],...Object.fromEntries(values.map(v=>[v.key,v.value]))}}));
   setOrigins(old=>({...old,[id]:{...old[id],...Object.fromEntries(values.map(v=>[v.key,v.origin]))}}));
-  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>mid!==id)));setError('');setTransferAsk(false);choosePane('calc');
+  invalidateQuick(mid=>mid===id,'Подставлены новые объёмы STEP.');setError('');setTransferAsk(false);choosePane('calc');
  }
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/></div>;
- if(!connected||recovery.state==='loading')return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
+ if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/>;
  const volumeTools=<>
    {bearingVolumeKey&&!separateWidth&&<BearingVolumeAssistant key={id+':'+objectRevision} bearing={selectedBearing} geometry={{bore_mm:typeof shared.bore_mm==='number'?shared.bore_mm:null,outer_mm:typeof shared.outer_mm==='number'?shared.outer_mm:null,width_mm:typeof shared.width_mm==='number'?shared.width_mm:null}} onApply={(v,source)=>applyVolume(bearingVolumeKey,v,source)} onInvalidate={()=>invalidateVolume(bearingVolumeKey)}/>}
@@ -323,7 +386,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
     {result.planning&&<QuickSection title={<>Дополнительные результаты</>}><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></QuickSection>}
 </>:null;
- const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=results[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<small>Требуется пересчёт</small>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
+ const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=resultFor(mid),saved=savedResults[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<><small>Требуется пересчёт{saved?': '+(mismatch(mid,saved)||'результат не подтверждён.'):' — сохранён только выбор методики.'}</small>{saved&&!saved.step&&<small>Устаревший результат: {fmt(saved.value)} {unit(saved.unit)} (не использовать)</small>}<button type="button" disabled={busy||!byId.get(mid)?.enabled} aria-label={'Пересчитать '+mid} onClick={()=>void calculate(mid)}>Пересчитать</button>{error&&<small className="field-error">{error}</small>}</>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
  return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat':'')} data-testid="simple-calculator">
  <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
  <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>

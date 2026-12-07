@@ -54,3 +54,18 @@ def test_fit_context_roundtrip_old_digest_and_invalid(tmp_path):
     assert edited['draft']['fitConditions']==new['fitConditions']
     new['fitConditions']['construction']='assumed_open'
     with pytest.raises(ValueError):pack_quick(QuickDraft.model_validate(new))
+
+def test_formula_snapshot_optional_and_exact_recovery(tmp_path):
+    d=sample()
+    d['id']='Q-SKF-RING'
+    d['shared']={'outer_mm':180,'width_mm':46}
+    d['savedResults']={'Q-SKF-RING':dict(revision='test',shared=d['shared'],params={},value=16.56,unit='g',context='qa',step=False)}
+    store=QuickDraftStore(tmp_path/'quick.sqlite')
+    row=store.put(__import__('tribolab.quick_draft_store',fromlist=['RecoveryWrite']).RecoveryWrite(expected_sha256=None,draft=QuickDraft.model_validate(d)))
+    assert QuickDraftStore(store.path).recovery()['entry']==row
+    assert row['draft']['savedResults']['Q-SKF-RING']['value']==16.56
+    assert 'savedResults' not in pack_quick(QuickDraft.model_validate(sample()))['draft']
+    bad=deepcopy(d);bad['savedResults']['Q-SKF-RING']['value']=float('nan')
+    with pytest.raises(ValueError):QuickDraft.model_validate(bad)
+    bad=deepcopy(d);bad['savedResults']['Q-SKF-SIDE']=bad['savedResults'].pop('Q-SKF-RING')
+    with pytest.raises(ValueError):QuickDraft.model_validate(bad)
