@@ -1,3 +1,9 @@
+## 07.12.2026 — актуальный P2: CI 6/6 PASS, пользовательская физическая приёмка 11/11 PASS
+
+Бинарный код `9dc0aa3577d656102d4d8de28a4848a35aca42cf`; [CI 47648544675](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47648544675) SUCCESS; [Windows ZIP 15988260146](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47648544675/artifacts/15988260146) SHA-256 по GitHub `4a04af2ee10153b557889838413115a658978dcec5eefc3f02b3cf7e6ad9bd26`; [WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47648544675/job/146079180681) SUCCESS. Пользователь подтвердил все 11 пунктов физической функциональной приёмки: запуск, обе SNL, 3D, расчёты, заполнение, формулы, сравнение, STEP, offline и перезапуск. Точное установленное SHA/GPU отдельно не измерены. Реальная аппаратная Radeon 780M — NOT_VERIFIED; clean offline Windows без WebView2/Python — NOT_RUN. Функциональная приёмка PASS; P2 overall OPEN; P3 NOT STARTED. Не начинать этап заново, не выдавать предыдущие ZIP за текущий. Полный протокол: [P2_PHYSICAL_20261207_RU.md](P2_PHYSICAL_20261207_RU.md). Старые записи ниже — история.
+
+---
+
 # Журнал функциональных проходов
 
 ## 02.12.2026 — H1-R1 source PASS / H2 candidate
