@@ -55,4 +55,36 @@ def main(output):
             output.write_text(json.dumps({'platform':platform.platform(),'release_commit':'58ecc71daf33f78ab6998672e463bdfee5220c55','available':sum(r['available'] for r in results),'total':len(sc.SOURCES),'results':results,'note':'No OEM image or PDF is included; network availability is not approval.'},ensure_ascii=False,indent=2),encoding='utf-8')
     print('Available:',sum(r['available'] for r in results),'/',len(sc.SOURCES))
 
-if __name__=='__main__':main(Path(sys.argv[1]))
+
+def probe_public_regional_publications(output):
+    """Check separately published official country sites, not proxy/bypass.
+    The release still uses the original pinned URL; no automatic fallback.
+    """
+    base,page,count=sc.SOURCES['schaeffler-tpi176']
+    urls=[
+        base.replace('www.schaeffler.de','www.schaeffler.be'),
+        base.replace('www.schaeffler.de','www.schaeffler.es'),
+        base.replace('www.schaeffler.de','www.schaeffler.fi'),
+    ]
+    rows=[]
+    for url in urls:
+        # Same fixed URL reader and edition/page checks. Stop on success.
+        with tempfile.TemporaryDirectory(prefix='p2-sch-regional-') as tmp:
+            pdf=Path(tmp)/'source.pdf';png=Path(tmp)/'page.png'
+            row={'url':url,'page':page,'expected_pages':count,'status':'failure'}
+            try:
+                sc.download_pdf(url,pdf)
+                n=sc.render_pdf(pdf,page,count,png)
+                raw,size=sc.jpeg_image(png.read_bytes())
+                import hashlib
+                with pdf.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+                row.update(status='success',pdf_pages=n,pdf_sha256=digest,image_size=list(size))
+            except Exception as exc:row['causes']=causes(exc)
+            rows.append(row)
+            print(json.dumps(row,ensure_ascii=False),flush=True)
+            output.parent.mkdir(parents=True,exist_ok=True)
+            output.write_text(json.dumps({'platform':platform.platform(),'regional_publications':rows,'note':'No OEM PDF or image exported. Production URL unchanged.'},ensure_ascii=False,indent=2),encoding='utf-8')
+            if row['status']=='success':break
+
+if __name__=='__main__':probe_public_regional_publications(Path(sys.argv[1]))
+
