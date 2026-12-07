@@ -76,3 +76,12 @@ def test_offline_seed_and_status(tmp_path,monkeypatch):
     assert app.dispatch('source.chart.remove',{'id':'ntn-11-2'})['bundled']
     assert seed.get('ntn-11-2')['available']
     with pytest.raises(ValueError):app.dispatch('source.chart.status',{'id':'ntn-11-2'})
+
+def test_moved_catalogue_urls_keep_prior_local_pages(tmp_path):
+    from tribolab.source_charts import SOURCES, PREVIOUS_URLS
+    assert SOURCES['jtekt-12-2'][0].startswith('https://www.jtekt.co.jp/products/bearing/')
+    assert SOURCES['jtekt-12-2'][1:] == (65, 84)
+    assert SOURCES['schaeffler-tpi176'][0].startswith('https://www.schaeffler.de/')
+    assert SOURCES['schaeffler-tpi176'][1:] == (99, 228)
+    assert PREVIOUS_URLS['jtekt-12-2'].startswith('https://koyo.jtekt.co.jp/')
+    assert PREVIOUS_URLS['schaeffler-tpi176'].startswith('https://www.schaeffler.com/')

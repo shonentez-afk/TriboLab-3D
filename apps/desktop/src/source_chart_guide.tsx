@@ -41,7 +41,7 @@ function OriginalPage({chart}:{chart:SourceChart}){
   {page?.can_fetch&&<small className="reference-source">Загрузка только по вашему нажатию: {page.source_url} · PDF стр. {page.page}. После загрузки страница будет встроена в эту карточку и сохранена локально.</small>}
   {page&&!page.can_fetch&&<p className="muted">Нужен оригинал точного изделия или материала. Можно добавить страницу из имеющегося у вас каталога.</p>}
   <label className="field source-chart-upload"><span>Добавить свою оригинальную страницу (PNG/JPEG/WebP, до 20 МБ)</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} aria-label={'Страница источника: '+chart.title} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void upload(f)}}/></label>
-  {error&&<p role="alert" className="notice">{error}</p>}
+  {error&&<p role="alert" className="notice">{error} Если загрузка недоступна, откройте каталог и добавьте изображение нужной оригинальной страницы через поле ниже.</p>}
  </article>
 }
 export function SourceChartGuide({methodId}:{methodId:string}){

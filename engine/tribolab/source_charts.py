@@ -26,13 +26,20 @@ SNR = 'https://diago.sk/katalogy/SNR/new/Industrial%20catalouge/Industry%20Gener
 SOURCES = {
     'ntn-11-2': ('https://www.ntnglobal.com/en/products/catalog/pdf/2203E_a11.pdf', 5, 7),
     'ntn-9-factors': ('https://www.ntnglobal.com/en/products/catalog/pdf/2203E_a09.pdf', 1, 2),
-    'jtekt-12-2': ('https://koyo.jtekt.co.jp/en/support/bearing-knowledge/pdf/catb2001-8_a.pdf', 65, 84),
+    'jtekt-12-2': ('https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/pdf/catb2001-8_a.pdf', 65, 84),
     'nachi-8-37': ('https://www.nachi.de/media/2001-07-02_brg_bearings-technical-information_bro_en_web.pdf', 260, 326),
     'snr-fb': (SNR, 96, None),
     'snr-c': (SNR, 97, None),
     'skf-b4-2': ('https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf', 114, None),
     'nsk-11-2': ('https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e1103c_parta.pdf', 116, None),
-    'schaeffler-tpi176': ('https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf', 99, None),
+    'schaeffler-tpi176': ('https://www.schaeffler.de/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf', 99, 228),
+}
+# Historical exact URLs remain valid for previously downloaded local pages.
+# Network requests always start at the current fixed URL. No arbitrary
+# cross-host redirects or caller-supplied URLs are accepted.
+PREVIOUS_URLS = {
+    'jtekt-12-2': 'https://koyo.jtekt.co.jp/en/support/bearing-knowledge/pdf/catb2001-8_a.pdf',
+    'schaeffler-tpi176': 'https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
 }
 KNOWN = frozenset(SOURCES) | {'kluber-f10','skf-gpf','skf-precision','skf-precision-interval','stle-7-8'}
 MAX_PDF = 64 * 1024 * 1024
@@ -63,7 +70,7 @@ def download_pdf(url, target):
         with target.open('rb') as src:
             if not src.read(5)==b'%PDF-':raise ValueError('Источник не вернул PDF.')
     except ValueError:raise
-    except Exception as exc:raise ValueError('Не удалось получить PDF каталога. Проверьте сеть или добавьте локальную страницу.') from exc
+    except Exception as exc:raise ValueError('Не удалось получить PDF каталога ('+type(exc).__name__+'). Проверьте сеть, откройте каталог или добавьте точную локальную страницу вручную.') from exc
 
 # Windows 10/11 built-in WinRT PDF rasterizer. The child receives only
 # temporary paths created here and an allowlisted numeric page index.
@@ -170,7 +177,7 @@ class SourceChartStore:
             raw=base64.b64decode(row['image'],validate=True)
             if row['id']!=id or len(raw)>MAX_JPEG or hashlib.sha256(raw).hexdigest()!=row['image_sha256']:
                 raise ValueError('Cache mismatch')
-            if row.get('origin')=='catalog_download' and (not src or row.get('pdf_url')!=src[0] or row.get('pdf_page')!=src[1]):
+            if row.get('origin')=='catalog_download' and (not src or row.get('pdf_url') not in (src[0], PREVIOUS_URLS.get(id)) or row.get('pdf_page')!=src[1]):
                 raise ValueError('Source catalogue changed')
             if bundled and row.get('origin')!='local_catalog':
                 raise ValueError('Unapproved seed record')

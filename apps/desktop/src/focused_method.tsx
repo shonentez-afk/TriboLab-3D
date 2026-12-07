@@ -42,7 +42,7 @@ export function LocaleNumber({label,value,min,max,onChange,hint}:{label:string;v
  const parsed=parseDecimal(text);
  useEffect(()=>{if(parseDecimal(text)!==value)setText(value==null?'':String(value))},[value]);
  const invalid=(!!text.trim()&&parsed==null)||(parsed!=null&&((min!=null&&parsed<min)||(max!=null&&parsed>max)));
- return <label className="field"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>{hint&&<small className="muted">{hint}</small>}{invalid&&<small className="field-error">{hint?'Число вне допустимой области поля.':'Проверьте число и условия применимости поля.'}</small>}</label>
+ return <label className="field"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>{hint&&<small className="muted">{hint}</small>}{invalid&&<small className="field-error">{parsed==null?'Введите число (допустимы точка или запятая).':`${label}: ${min!=null?'не менее '+min:''}${min!=null&&max!=null?' и ':''}${max!=null?'не более '+max:''}.`}</small>}</label>
 }
 type SymbolRow={symbol:string;value:number|null;unit:string;meaning:string;origin:string};
 export function FormulaExplanation({method:m,input,selection,result,guide,snapshot}:{method:Method;input:CalcInput;selection:Selection;result?:Result;guide:MethodGuide|null;snapshot:boolean}){
