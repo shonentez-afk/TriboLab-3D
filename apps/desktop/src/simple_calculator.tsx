@@ -167,7 +167,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  function contextFor(mid:string){
   return stableKey([node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
    shared.bore_mm??null,shared.outer_mm??null,shared.width_mm??null,shared.family??null,
-   greaseProfile?.name??null,greaseProfile?.reference??null,manualDgbb.brand,origins[mid]??{}]);
+   greaseProfile?.name??null,greaseProfile?.reference??null,origins[mid]??{}]);
  }
  function mismatch(mid:string,saved:QuickSavedResult){
   if(saved.reason)return saved.reason;
@@ -393,7 +393,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const nodeSettings=<>
  <QuickSection className="panel quick-object" data-testid="quick-object" title={<>Ручной ввод и дополнительные настройки <small>необязательно</small></>}><fieldset disabled={busy} className="quick-object-fields">
   <div className="quick-object-head"><label className="field"><span>Объект смазывания (необязательно)</span><select aria-label="Объект смазывания" value={node} disabled={busy} onChange={e=>chooseNode(e.target.value as QuickNodeKind)}>{Object.entries(nodeLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><div><small>Подшипник</small><b data-testid="quick-bearing-name">{selectedBearing?selectedBearing.designation:manualName||'Ручной ввод'}</b></div>{node!=='bare'&&<div><small>Корпус / узел</small><b>{selectedHousing?selectedHousing.designation:housingName||'Не выбран'}</b></div>}</div>
-  {selectedHousing&&selectedBearing&&node!=='bare'&&/^SNL\s*520[-–]617$/i.test(selectedHousing.designation)&&!exactCad&&<p className="notice" data-testid="quick-housing-conflict">Подшипник {selectedBearing.designation} не подтверждён для корпуса {selectedHousing.designation}: каталожная комплектация должна совпадать по обозначению, размерам d/D/B, посадке, валу, втулке и уплотнению. Выберите точную комплектацию из списка; геометрия такого сочетания не подтверждена.</p>}
+  {selectedHousing&&node!=='bare'&&/^SNL\s*520[-–]617$/i.test(selectedHousing.designation)&&!exactCad&&<p className="notice" data-testid="quick-housing-conflict">Подшипник {selectedBearing?.designation||manualName||'с ручными размерами'} не подтверждён для корпуса {selectedHousing.designation}: каталожная комплектация должна совпадать по обозначению, размерам d/D/B, посадке, валу, втулке и уплотнению. Выберите точную комплектацию из списка; геометрия такого сочетания не подтверждена.</p>}
   {needsBearing&&<QuickSection className="reference-help" data-testid="simple-bearing-reference" title={<>Найти подшипник в справочнике{selectedBearing?' · '+selectedBearing.designation:''}</>}><ReferenceLookup catalog={catalog} mode="bearing" onBearing={applyBearing}/></QuickSection>}
   {node==='bare'&&<OpenDgbbPicker disabled={busy||!spec} onApply={applyBearing}/>}
   {needsHousing&&<QuickSection className="reference-help" data-testid="simple-housing-reference" title={<>Найти корпус, узел и каталожное количество</>}><ReferenceLookup catalog={catalog} mode="housing" onQuantity={applyQuantity} onObject={applyObject} onCadChoice={applyCadNode}/><p className="muted">Свободная полость требует подтверждённого внутреннего объёма. Каталожную порцию нельзя вводить вместо объёма.</p></QuickSection>}
