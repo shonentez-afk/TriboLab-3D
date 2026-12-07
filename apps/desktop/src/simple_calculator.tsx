@@ -17,7 +17,7 @@ import {previewFamilies} from './quick_geometry';
 import {MethodGuide} from './method_guide';
 import {needsSourceChart} from './source_chart_catalog';
 import {SourceLibrary} from './source_chart_guide';
-import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue} from './engineering_fields';
+import {engineeringUnit,decimal,sourceBounds,sourceHint,sourceInputIssue,engineeringRange} from './engineering_fields';
 import {HousingVolumeAssistant} from './housing_volume_assistant';
 import {BearingCapacityCard} from './bearing_capacity_card';
 import {HousingCapacityCard} from './housing_capacity_card';
@@ -96,11 +96,11 @@ function Trace({result}:{result:QuickResult}){
  if(!result.trace.length)return <p>Дополнительных численных шагов нет.</p>;
  return <div className="simple-trace">{result.trace.map((step,i)=><dl key={i}>{Object.entries(step).map(([k,v])=><div key={k}><dt>{traceLabels[k]??k}</dt><dd>{typeof v==='number'?fmt(v):typeof v==='string'?v:Array.isArray(v)?v.map(q=>typeof q==='number'?fmt(q):String(q)).join(' · '):JSON.stringify(v)}</dd></div>)}</dl>)}</div>
 }
-function ActualInputs({result:r,spec:s}:{result:QuickResult;spec:QuickSpec}){
- const rows=[...s.shared.map(f=>({f,value:r.input.shared[f.key]})),...s.local.map(f=>({f,value:r.input.params[f.key]}))].filter(({value})=>value!=null);
+function ActualInputs({result:r,spec:s,originFor}:{result:QuickResult;spec:QuickSpec;originFor?:(f:QuickField,local:boolean)=>string}){
+ const rows=[...s.shared.map(f=>({f,value:r.input.shared[f.key],local:false})),...s.local.map(f=>({f,value:r.input.params[f.key],local:true}))].filter(({value})=>value!=null);
  return <QuickSection className="simple-source" data-testid="simple-actual-inputs" title={<>Подстановка исходных данных и ход расчёта</>}>
  <p><b>Формула:</b> {r.formula}</p>
- {rows.length>0&&<div className="tablewrap"><table><thead><tr><th>Величина</th><th>Подставлено</th></tr></thead><tbody>{rows.map(({f,value},i)=><tr key={f.key+':'+i}><td>{f.label}</td><td>{typeof value==='number'?fmt(value)+(unit(f.unit)?' '+unit(f.unit):''):typeof value==='string'?f.option_labels?.[value]??(s.nke_rows[value]?nkeLabel(value):choices[value]??value):String(value)}</td></tr>)}</tbody></table></div>}
+ {rows.length>0&&<div className="tablewrap"><table><thead><tr><th>Величина</th><th>Подставлено</th>{originFor&&<th>Происхождение</th>}</tr></thead><tbody>{rows.map(({f,value,local},i)=><tr key={f.key+':'+i}><td>{f.label}</td><td>{typeof value==='number'?fmt(value)+(unit(f.unit)?' '+unit(f.unit):''):typeof value==='string'?f.option_labels?.[value]??(s.nke_rows[value]?nkeLabel(value):choices[value]??value):String(value)}</td>{originFor&&<td>{originFor(f,local)}</td>}</tr>)}</tbody></table></div>}
  {r.trace.length>0&&<><h4>Численные шаги ядра</h4><Trace result={r}/></>}
  <p className="muted">Использованы значения именно этого результата, не текущие поля другой методики. Численные шаги переданы расчётным ядром; если отдельный шаг не возвращён, он не реконструируется предположением.</p>
  </QuickSection>
@@ -125,6 +125,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [results,setResults]=useState<Record<string,QuickResult>>({}),[marked,setMarked]=useState<string[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transferAsk,setTransferAsk]=useState(false);
  const [savedResults,setSavedResults]=useState<Record<string,QuickSavedResult>>({});
  const [restoringResults,setRestoringResults]=useState(false);
+ const [changeHistory,setChangeHistory]=useState<Record<string,{before:number;after:number;reason:string;unit:string}>>({});
  const [objectFilter,setObjectFilter]=useState(''),[selectedBearing,setSelectedBearing]=useState<ReferenceRow|null>(null),[origins,setOrigins]=useState<Record<string,Record<string,string>>>({});
  const [node,setNode]=useState<QuickNodeKind>('bare'),[housing,setHousing]=useState<AssemblyFamily>('split'),[selectedHousing,setSelectedHousing]=useState<ReferenceRow|null>(null),[manualName,setManualName]=useState(''),[housingName,setHousingName]=useState('');
  const [axialWidth,setAxialWidth]=useState<number|null>(null),[objectRevision,setObjectRevision]=useState(0);
@@ -147,7 +148,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   const clean=(row:ReferenceRow|null):ReferenceRow|null=>row?.source_level==='prior_reference'?{...row,manufacturer:'',source_url:'',note:'Неподтверждённая справочная запись. Требует сверки.'}:row;
   setGreaseProfile(d.greaseProfile);setSelectedBearing(clean(d.selectedBearing));setSelectedHousing(clean(d.selectedHousing));
   setNode(d.node);setHousing(d.housing);setManualName(d.manualName);setHousingName(d.housingName);setAxialWidth(d.axialWidth);setMarked(d.marked);
-  setResults({});setSavedResults(Object.fromEntries(Object.entries(d.savedResults??{}).map(([mid,r])=>[mid,r.step?{...r,reason:'После запуска исходные STEP необходимо проверить заново.'}:r])));setRestoringResults(Object.keys(d.savedResults??{}).length>0);setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
+  setResults({});setChangeHistory({});setSavedResults(Object.fromEntries(Object.entries(d.savedResults??{}).map(([mid,r])=>[mid,r.step?{...r,reason:'После запуска исходные STEP необходимо проверить заново.'}:r])));setRestoringResults(Object.keys(d.savedResults??{}).length>0);setError('');setTransferAsk(false);setObjectRevision(n=>n+1);
   setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));setManualDgbb(d.manualDgbb??blankManualDgbb);
  }
  useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
@@ -305,6 +306,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     if(!validQuick(r,mid))throw Error('Неверный формат ответа');
     setResults(old=>({...old,[mid]:r}));
     if(r.status==='arithmetic'&&r.value!=null){
+     const previous=savedResults[mid],why=previous?mismatch(mid,previous):'';
+     if(previous&&!previous.step&&why)setChangeHistory(old=>({...old,[mid]:{before:previous.value,after:r.value!,reason:why,unit:r.unit}}));
+     else setChangeHistory(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!==mid)));
      setSavedResults(old=>({...old,[mid]:{revision:m.revision,shared:r.input.shared,params:r.input.params,value:r.value!,unit:r.unit,context:contextFor(mid),step:Object.values(origins[mid]??{}).some(isStepOrigin)}}));
     }else setSavedResults(old=>old[mid]?{...old,[mid]:{...old[mid],reason:r.notes.at(-1)??r.status}}:old);
     if(mid===id&&pane!=='compare')requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:'nearest'}));
@@ -355,10 +359,21 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   setOrigins(old=>({...old,[id]:{...old[id],...Object.fromEntries(values.map(v=>[v.key,v.origin]))}}));
   invalidateQuick(mid=>mid===id,'Подставлены новые объёмы STEP.');setError('');setTransferAsk(false);choosePane('calc');
  }
+ function originFor(f:QuickField,isLocal:boolean){
+  if(isLocal){
+   if(origins[id]?.[f.key])return 'Из указанного источника: '+origins[id][f.key];
+   if(f.key==='series'&&typeof params.series==='string'&&spec?.nke_rows[params.series])return 'Из строки таблицы NKE 9.5 · '+nkeLabel(params.series);
+   if(f.type==='number'&&f.min!=null&&f.min===f.max)return 'Из формулы / таблицы источника';
+   return 'Ввод пользователя · сверить с источником';
+  }
+  if(selectedBearing&&['bore_mm','outer_mm','width_mm','family'].includes(f.key))return 'Из узла · '+selectedBearing.designation;
+  if(greaseProfile&&f.key==='density'&&shared.density===greaseProfile.density)return 'Из карточки смазки · '+greaseProfile.name;
+  return 'Ввод пользователя';
+ }
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
- const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/></div>;
+ const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
  if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference}/>;
  const volumeTools=<>
@@ -366,8 +381,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {housingVolumeKey&&<HousingVolumeAssistant key={id+':'+objectRevision} onApply={(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}} onInvalidate={()=>{if(origins[id]?.[housingVolumeKey]?.startsWith('Корпус: Оценка цилиндрических'))changeLocal(housingVolumeKey,null)}}/>}
 </>;
  const methodGuide=method&&spec?<>
-   <QuickSection className="simple-source" data-testid="simple-source" title={<>Как считать, источник и условия применения</>}><p><b>Формула:</b> {method.formula}</p><MethodGuide method={method} spec={spec}/>{method.source_url&&<p className="url">{method.source_url}</p>}
-    {result&&<QuickSection title={<>Ход расчёта</>}><Trace result={result}/></QuickSection>}
+   <QuickSection className="simple-source" data-testid="simple-source" title={<>Как считать, источник и условия применения</>}><p><b>Формула:</b> {method.formula}</p><MethodGuide method={method} spec={spec} selectedNke={typeof params.series==='string'?params.series:undefined} onSelectNke={flat?v=>changeLocal('series',v):undefined} disabled={busy}/>{method.source_url&&<p className="url"><a href={method.source_url} target="_blank" rel="noreferrer">Первоисточник · {method.source_location}</a></p>}
+    {!flat&&result&&<QuickSection title={<>Ход расчёта</>}><Trace result={result}/></QuickSection>}
    </QuickSection>
 </>:null;
  const methodSearch=<>
@@ -419,7 +434,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
-    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/></div>)}
+    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/>{flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}</div>)}
    </fieldset>
    {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
    {optionalFields.length>0&&<QuickSection className="simple-optional" title={<>Дополнительно: пересчёт объёма в массу</>}><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></QuickSection>}
@@ -429,13 +444,15 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {result&&<section ref={resultRef} className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small>{result.status==='arithmetic'?'Расчёт по формуле':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<button type="button" className="quick-text-link" onClick={()=>choosePane('analysis')}>Подстановка, график и таблицы →</button>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<>{pane==='calc'&&<ActualInputs result={result} spec={spec} originFor={originFor}/>}<button type="button" className="quick-text-link" onClick={()=>choosePane('analysis')}>Графики и таблицы →</button></>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     
     {!flat&&analysisTools}
     </>:<p>{result.notes.at(-1)}</p>}
    </section>}
    {flat&&transferAsk&&<div className="notice"><p>Заменить текущий инженерный черновик? Сохранённые паспорта, A/B и каталог не изменятся.</p><button type="button" onClick={transfer}>Перенести и заменить черновик</button><button type="button" onClick={()=>setTransferAsk(false)}>Отмена</button></div>}
-   {!flat&&methodGuide}
+   {flat&&changeHistory[id]&&result?.status==='arithmetic'&&<div className="notice" data-testid="quick-result-change"><b>Что изменилось</b><p>{changeHistory[id].reason}</p><p>{fmt(changeHistory[id].before)} → {fmt(changeHistory[id].after)} {unit(changeHistory[id].unit)}</p></div>}
+   {flat&&!result&&savedResults[id]&&!savedResults[id].step&&<p className="muted" data-testid="quick-stale-result">Устаревший результат: {fmt(savedResults[id].value)} {unit(savedResults[id].unit)}. {mismatch(id,savedResults[id])||'Требуется пересчёт.'}</p>}
+   {(!flat||pane==='calc')&&methodGuide}
   </>}
 
   <p className="simple-caution">Калькулятор вычисляет арифметику методики. Для производственной нормы нужны проверка условий и полный паспорт.</p>
@@ -447,8 +464,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  {flat&&<>
  <div className="quick-pane quick-node-pane" data-quick-pane="node" hidden={pane!=='node'}>{nodeSettings}<CavityReportCard key={objectRevision+':'+bindingKey(cavityBinding)} binding={cavityBinding} targets={cavityTargets} disabled={!connected||busy} applied={stepApplied} onApply={applyCavityValues} onRemove={clearStepValues}/>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<section className="panel"><h3>Свободные полости для выбранной методики</h3>{volumeTools}</section>}</div>
  <div className="quick-pane" data-quick-pane="grease" hidden={pane!=='grease'}><section className="panel">{materialCard}</section></div>
- <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel"><SourceLibrary/>{methodSearch}</section><section className="panel">{methodGuide||<p>Выберите методику.</p>}</section></div>
- <div className="quick-pane" data-quick-pane="analysis" hidden={pane!=='analysis'}><section className="panel">{result&&spec&&result.status==='arithmetic'?<><h3>Результат: {fmt(result.value)} {unit(result.unit)}</h3><ActualInputs result={result} spec={spec}/>{analysisTools}</>:<p>Выполните расчёт, чтобы открыть численные шаги, графики и таблицы.</p>}</section></div>
+ <div className="quick-pane quick-method-pane" data-quick-pane="method" hidden={pane!=='method'}><section className="panel"><SourceLibrary/>{methodSearch}</section><section className="panel">{pane==='method'&&(methodGuide||<p>Выберите методику.</p>)}</section></div>
+ <div className="quick-pane" data-quick-pane="analysis" hidden={pane!=='analysis'}><section className="panel">{pane==='analysis'&&result&&spec&&result.status==='arithmetic'?<><h3>Результат: {fmt(result.value)} {unit(result.unit)}</h3><ActualInputs result={result} spec={spec} originFor={originFor}/>{analysisTools}</>:<p>Выполните расчёт, чтобы открыть численные шаги, графики и таблицы.</p>}</section></div>
  </>}
  {flat?<div className="quick-pane" data-quick-pane="compare" hidden={pane!=='compare'}>{comparison||<section className="panel"><h3>Сравнение методик</h3><p>Рассчитайте нужные методики и отметьте результаты кнопкой «В сравнение».</p></section>}</div>:comparison}
  {onTransfer&&onLab&&<section className="panel simple-advanced"><div><b>Подробный расчёт и 3D</b><p className="muted">Перенесите введённые значения в паспорт или откройте отдельную 3D-лабораторию. Существующие черновики — в разделе «Проекты».</p></div><div className="actions"><button type="button" disabled={busy||!method} onClick={()=>hasDraft?setTransferAsk(true):transfer()}>Перенести введённые данные</button><button type="button" disabled={busy} onClick={onLab}>3D-лаборатория</button></div>

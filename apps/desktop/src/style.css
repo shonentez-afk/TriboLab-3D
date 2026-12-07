@@ -283,3 +283,7 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 [data-testid="quick-result-stand"] .quick-scene{max-width:980px;margin:12px auto}
 .calculator-flat .simple-compare-row>div:first-child{min-width:0;overflow-wrap:anywhere}
 .calculator-flat .simple-compare-row button[aria-label^="Пересчитать"]{align-self:flex-start;margin-top:5px}
+
+/* P2 method card: input provenance, selected source row. */
+.input-origin{display:block;color:#506572;font-size:11px;line-height:1.35;overflow-wrap:anywhere;margin-top:3px}
+.calculator-flat [data-testid="quick-nke-row"][data-selected=true]{background:#e2f2ef}
