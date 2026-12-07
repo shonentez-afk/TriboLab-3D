@@ -1,0 +1,38 @@
+name: P2 original chart live probe
+on:
+  push:
+    branches: ['qa/p2-chart-live-20261207']
+    paths:
+      - '.github/workflows/p2-chart-live-probe.yml'
+      - 'scripts/probe_p2_source_charts.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-chart-live:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install source renderer dependency
+        run: python -m pip install --only-binary=:all: Pillow==11.3.0
+      - name: Linux PDF renderer
+        if: runner.os == 'Linux'
+        run: command -v pdfinfo && command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Probe actual fixed manufacturer sources using unchanged release code
+        env:
+          PYTHONUTF8: '1'
+        run: python scripts/probe_p2_source_charts.py artifacts/source-chart-live.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p2-chart-live-${{ matrix.os }}
+          path: artifacts/source-chart-live.json
+          if-no-files-found: error
