@@ -85,3 +85,16 @@ def test_moved_catalogue_urls_keep_prior_local_pages(tmp_path):
     assert SOURCES['schaeffler-tpi176'][1:] == (99, 228)
     assert PREVIOUS_URLS['jtekt-12-2'].startswith('https://koyo.jtekt.co.jp/')
     assert PREVIOUS_URLS['schaeffler-tpi176'].startswith('https://www.schaeffler.com/')
+
+
+@pytest.mark.parametrize('mid',['jtekt-12-2','schaeffler-tpi176'])
+def test_exact_old_source_cache_preserved_without_network(tmp_path,monkeypatch,mid):
+    store=sc.SourceChartStore(tmp_path)
+    _,page,count=sc.SOURCES[mid]
+    monkeypatch.setattr(sc,'download_pdf',lambda *a:pytest.fail('Unexpected network request'))
+    r=store.store(mid,image_bytes(),'catalog_download','Historical local fixture NOT OEM',pdf_url=sc.PREVIOUS_URLS[mid],pdf_page=page,pdf_pages=count,pdf_sha256='0'*64)
+    assert r['available'] and r['pdf_url']==sc.PREVIOUS_URLS[mid]
+    assert sc.SourceChartStore(tmp_path).get(mid)==r
+    wrong=store.store(mid,image_bytes(),'catalog_download','Wrong source',pdf_url='https://example.invalid/',pdf_page=page,pdf_pages=count,pdf_sha256='0'*64)
+    assert not wrong['available']
+
