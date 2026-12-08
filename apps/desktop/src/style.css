@@ -287,3 +287,25 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 /* P2 method card: input provenance, selected source row. */
 .input-origin{display:block;color:#506572;font-size:11px;line-height:1.35;overflow-wrap:anywhere;margin-top:3px}
 .calculator-flat [data-testid="quick-nke-row"][data-selected=true]{background:#e2f2ef}
+
+/* Grease Engineering: native TriboLab research workspace */
+.grease-lab{display:grid;gap:14px;min-width:0}
+.grease-lab [hidden]{display:none!important}
+.gl-hero h2{margin:4px 0}
+.gl-context,.gl-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}
+.gl-context>div,.gl-kpis>div{background:#edf3f6;border:1px solid #d6e0e7;border-radius:8px;padding:10px;display:grid;gap:4px;overflow-wrap:anywhere;min-width:0}
+.gl-context small,.gl-kpis small,.gl-context span{color:#4d6474;font-size:12px}.gl-kpis b{font-size:18px;color:#0c5961}
+.gl-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.gl-modes button{display:grid;text-align:left;gap:5px;padding:12px;height:auto;white-space:normal}.gl-modes button small{color:#087e87;font-weight:bold}
+.gl-modes button[aria-pressed=true],.grease-lab button[aria-pressed=true]{background:#e2f2ef;border-color:#087e87;color:#075b62}
+.gl-pair,.gl-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.gl-sample{min-width:0;border:1px solid #d4dfe5;border-radius:10px;padding:12px;background:#fff;overflow-wrap:anywhere}
+.gl-source{border-left:3px solid #087e87;background:#eef5f5;padding:10px;margin-top:12px;overflow-wrap:anywhere}
+.gl-source p{margin:6px 0}.gl-search{display:grid;gap:5px}.gl-search button{text-align:left;white-space:normal}
+.gl-visual{border:1px solid #d7e1e8;border-radius:8px;padding:10px}.gl-canvas{height:320px;width:100%;touch-action:none;cursor:grab;background:#e9eff4}.gl-canvas canvas{display:block;width:100%;height:100%}
+.gl-scene-labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:8px}.gl-map{display:block;width:100%;height:130px;border-radius:6px;background:#e9eff4}
+.gl-scale{height:12px;background:linear-gradient(90deg,#306779,#78b476,#f6d14e);border-radius:8px}
+.gl-chart svg{display:block;width:100%;max-height:200px}.gl-a{color:#087e87;font-weight:bold}.gl-b{color:#b76422;font-weight:bold}
+.gl-archive{max-height:360px;overflow:auto}.grease-lab .field input,.grease-lab textarea{min-width:0;max-width:100%}.grease-lab .field{min-width:0}
+.gl-quick-entry{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;flex-wrap:wrap}
+@media(max-width:950px){.gl-pair,.gl-tool-grid{grid-template-columns:1fr}.gl-modes{grid-template-columns:1fr}.gl-canvas{height:260px}}
