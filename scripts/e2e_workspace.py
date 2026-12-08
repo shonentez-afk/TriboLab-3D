@@ -3720,7 +3720,12 @@ def grease_lab_acceptance(page,output):
     cycle.get_by_label('Этап 2 · Длительность, с',exact=True).fill('350')
     expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
     lab.get_by_role('button',name='Реометр',exact=True).click()
-    rheo=lab.get_by_test_id('gl-material-tools')
+    # Hidden tabs stay mounted to preserve draft state. Scope all rheometer
+    # controls to its own article, not to the shared material-tools container.
+    rheo=lab.get_by_test_id('gl-material-tools').locator('article.panel').filter(
+        has=page.get_by_role('heading',name='Виртуальный реометр · расчётные кривые',exact=True))
+    expect(rheo).to_have_count(1)
+    expect(rheo).to_be_visible()
     # Synthetic QA data explicitly labelled; no claim of actual TDS measurement.
     for T,slot,tau,K in [(25,'a',200,30),(80,'b',80,12)]:
         rheo.get_by_label('T, °C',exact=True).fill(str(T))
@@ -3802,7 +3807,12 @@ def grease_lab_acceptance(page,output):
     expect(cycle.get_by_test_id('gl-cycle-archive-error')).to_be_visible(timeout=20000)
     expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
     lab.get_by_role('button',name='Реометр',exact=True).click()
-    rheo=lab.get_by_test_id('gl-material-tools')
+    # Hidden tabs stay mounted to preserve draft state. Scope all rheometer
+    # controls to its own article, not to the shared material-tools container.
+    rheo=lab.get_by_test_id('gl-material-tools').locator('article.panel').filter(
+        has=page.get_by_role('heading',name='Виртуальный реометр · расчётные кривые',exact=True))
+    expect(rheo).to_have_count(1)
+    expect(rheo).to_be_visible()
     expect(rheo.get_by_test_id('gl-fit-bank-A')).to_contain_text('не задано / не задано')
     archive=rheo.get_by_test_id('gl-fit-archive')
     archive.get_by_test_id('gl-fit-find-A').click()
