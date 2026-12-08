@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: L1 automated acceptance PASS; measured penetrometer candidate
+
+Accepted L1 binary `69f11fb174f726a6525a82c518d57b8e90f32ed2`, [CI 47994631553](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47994631553) 6/6, [Windows ZIP 16139851823](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47994631553/artifacts/16139851823) independently SHA/CRC verified. New measured penetrometer candidate (separate JSON, not predicted from HB/NLGI), report table readability fix; actual measurements unavailable, predictive model blocked. Current details: [GREASE_INTEGRATION_L1_CLOSEOUT_PEN_REPLAY_RU.md](docs/GREASE_INTEGRATION_L1_CLOSEOUT_PEN_REPLAY_RU.md). New candidate must pass CI. Physical Radeon/clean offline/scientific validation remain OPEN, no CFD, main untouched.
+
+---
+
 ## 08.12.2026 — Grease Engineering: единый инженерный отчёт L1 (проход 1 OPEN)
 
 Последний полностью зелёный бинарный кандидат `f90d240767212e6d643d3d250e3ee77593f77df5`, [CI 47988110700](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700) 6/6, Linux 1389+3 skip, Windows/native 1392 PASS, [Windows ZIP 16137135060](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700/artifacts/16137135060) independently SHA/CRC checked. Новый код `2af6dceaa085de9d235f374fc28ffc7e521d7a47`, [CI 47990887053](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47990887053): общий отчёт L1, независимая проверка карточек, архивные вложения HB/цикла, JSON/HTML, backup v5. На момент записи 3/6, Python Linux/Windows и production build Linux PASS; остальные статусы сверить. Отчёт и точка продолжения: [GREASE_INTEGRATION_PASS1_INCREMENT5_RU.md](docs/GREASE_INTEGRATION_PASS1_INCREMENT5_RU.md). Ниже — история.

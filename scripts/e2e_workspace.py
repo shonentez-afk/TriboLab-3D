@@ -3894,6 +3894,10 @@ def grease_lab_acceptance(page,output):
     e.value.save_as(str(output/'grease-l1-report.html'))
     assert 'QA cycle 1500 s' in (output/'grease-l1-report.html').read_text(encoding='utf-8')
     l1.get_by_test_id('gl-l1-snapshot').scroll_into_view_if_needed()
+    # Long URLs must not squeeze the first column into unreadable fragments.
+    table=l1.locator('table.gl-l1-table').first
+    widths=table.evaluate('(t)=>[t.getBoundingClientRect().width,t.querySelector("th").getBoundingClientRect().width]')
+    assert .30 <= widths[1]/widths[0] <= .44,widths
     page.screenshot(path=str(output/'grease-l1-report.png'))
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
     density.get_by_label('Рабочая T, °C',exact=True).fill('70')
@@ -3925,13 +3929,58 @@ def grease_lab_acceptance(page,output):
     l1.get_by_label('Импорт отчёта L1',exact=True).set_input_files({'name':'bad-l1.json','mimeType':'application/json','buffer':json.dumps(tampered).encode()})
     expect(l1.get_by_test_id('gl-l1-error')).to_be_visible(timeout=20000)
     expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1digest)
+    # The penetrometer must stay blocked even for catalogue NLGI/TDS
+    # materials until explicit measured series and protocol are entered.
+    lab.get_by_role('button',name='Пенетрометр',exact=True).click()
+    pen=lab.get_by_test_id('gl-penetrometer')
+    expect(pen.get_by_test_id('gl-pen-blocked')).to_be_visible()
+    pen.get_by_test_id('gl-pen-prepare').click()
+    expect(pen.get_by_test_id('gl-pen-error')).to_be_visible()
+    expect(pen.get_by_test_id('gl-pen-result')).to_have_count(0)
+    pen.get_by_role('button',name='60 двойных ходов',exact=True).click()
+    fields=[
+        ('Метод / редакция протокола','Синтетический QA'),
+        ('Конус: масштаб, тип и чертёж','QA cone drawing'),
+        ('Масса подвижной сборки, г','150'),
+        ('Внутренний диаметр чашки, мм','70'),
+        ('Высота образца, мм','65'),
+        ('Температура образца, °C','25'),
+        ('Двойные ходы обработки','60'),
+        ('Прибор / запись калибровки','QA calibration'),
+        ('Партия / образец A','QA lot A'),
+        ('Партия / образец B','QA lot B'),
+        ('Источник измерений A','Synthetic QA only'),
+        ('Источник измерений B','Synthetic QA only'),
+        ('Измеренные ряды A · CSV','0;0;0;0\n2;10;12;14\n5;25;27;29'),
+        ('Измеренные ряды B · CSV','0;0;0;0\n2;8;10;12\n5;18;20;22'),
+    ]
+    for label,value in fields:
+        pen.get_by_label(label,exact=True).fill(value)
+    pen.get_by_test_id('gl-pen-prepare').click()
+    expect(pen.get_by_test_id('gl-pen-result')).to_be_visible(timeout=10000)
+    pen.get_by_role('button',name='Отсчёт 5 с',exact=True).click()
+    expect(pen.get_by_test_id('gl-pen-time')).to_have_text('5 с')
+    expect(pen.get_by_role('img',name='Три измеренные кривые глубины',exact=True)).to_have_count(2)
+    with page.expect_download() as e:pen.get_by_role('button',name='Экспорт исходных рядов JSON',exact=True).click()
+    e.value.save_as(str(output/'grease-penetrometer.json'))
+    replay=json.loads((output/'grease-penetrometer.json').read_text(encoding='utf-8'))
+    assert replay['study']['approved'] is False
+    assert replay['study']['model']=='measured-linear-replay/1'
+    assert replay['time_s']==5
+    assert [r['penetration_01mm'] for r in replay['readings']]==[270,200]
+    assert all(r['exact'] and r['sd_mm']==2 for r in replay['readings'])
+    pen.get_by_test_id('gl-pen-result').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-penetrometer.png'))
+    pen.get_by_label('Температура образца, °C',exact=True).fill('26')
+    expect(pen.get_by_test_id('gl-pen-result')).to_have_count(0)
+    expect(pen.get_by_test_id('gl-pen-blocked')).to_contain_text('изменены')
     lab.get_by_test_id('gl-mode-L2').click()
     exp=lab.get_by_test_id('gl-experiment')
     exp.get_by_test_id('gl-apply-fits-A').click()
     expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value(re.compile(r'^HB CSV:.*SHA256=[0-9a-f]{64}.*SHA256=[0-9a-f]{64}'))
     lab.get_by_test_id('gl-back').click()
     expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
-    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True,'l1_report_all_manual_cards':True,'l1_report_two_materials':True,'l1_report_catalogue_node':True,'l1_report_flow_curve':True,'l1_report_import':True,'l1_report_reexport_identical':True,'l1_report_tamper_rejected':True},indent=2),encoding='utf-8')
+    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True,'l1_report_all_manual_cards':True,'l1_report_two_materials':True,'l1_report_catalogue_node':True,'l1_report_flow_curve':True,'l1_report_import':True,'l1_report_reexport_identical':True,'l1_report_tamper_rejected':True,'l1_report_label_width':True,'pen_replay_blocked_without_data':True,'pen_replay_A_B':True,'pen_replay_export':True,'pen_replay_stale_guard':True},indent=2),encoding='utf-8')
 
 def verify_p2_comparison(page,output):
     assert_calculator_entry(page)

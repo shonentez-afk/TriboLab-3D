@@ -320,3 +320,6 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-cycle-chart{border:1px solid #d6e0e7;border-radius:8px;padding:12px;margin:12px 0}
 .gl-canvas{height:360px}.gl-visual{margin:8px 0}
 @media(max-width:950px){.gl-canvas{height:280px}}
+
+/* L1 tables: long source URLs must not collapse label columns. */
+.gl-l1-table{width:100%;table-layout:fixed}.gl-l1-table th,.gl-l1-table td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.gl-l1-table th{text-align:left}
