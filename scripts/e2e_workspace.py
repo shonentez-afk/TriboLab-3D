@@ -3862,6 +3862,58 @@ def pen_keyboard_navigation(page,pen,output,linked=None,sizes=((1280,720),(390,8
         page.set_viewport_size(original)
     (output/('ux-pen-keyboard-linked.json' if linked else 'ux-pen-keyboard-paused.json')).write_text(json.dumps({'status':'success','rows':results},ensure_ascii=False,indent=2),encoding='utf-8')
 
+
+def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,expand=False,offline=False):
+    """The actual packaged PNGs must decode with the network disabled.
+    No source mock or placeholder can satisfy this check."""
+    width=page.evaluate('innerWidth')
+    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1}[topic]
+    trigger.scroll_into_view_if_needed();trigger.focus()
+    before=page.evaluate('({x:scrollX,y:scrollY})')
+    if offline:page.context.set_offline(True)
+    try:
+        page.keyboard.press('Enter')
+        dialog=lab.get_by_test_id('gl-help')
+        expect(dialog).to_be_visible(timeout=10000)
+        expect(dialog).to_have_attribute('data-topic',topic)
+        expect(dialog.get_by_role('heading',name=heading,exact=True)).to_be_focused()
+        expect(dialog).to_contain_text('Типичная ошибка')
+        expect(dialog).to_contain_text('Если данных нет')
+        expect(dialog.get_by_test_id('gl-help-image-pending')).to_have_count(0)
+        expect(dialog.get_by_test_id('gl-help-figure')).to_have_count(expected)
+        dims=dialog.bounding_box()
+        assert dims and dims['x']>=-1 and dims['x']+dims['width']<=width+1,dims
+        image_width=390 if width<=620 else 1118
+        image_height=844 if width<=620 else 768
+        page.wait_for_function("""([w,h])=>{
+          const imgs=Array.from(document.querySelectorAll('[data-testid=gl-help] img')).filter(i=>i.getClientRects().length);
+          return imgs.length>0&&imgs.every(i=>i.complete&&i.naturalWidth===w&&i.naturalHeight===h&&i.currentSrc.startsWith('data:image/png;base64,'));
+        }""",arg=[image_width,image_height],timeout=15000)
+        figures=dialog.get_by_test_id('gl-help-figure').evaluate_all("""fs=>fs.map(f=>({
+          step:Number(f.dataset.step),name:f.dataset.image,marker:f.querySelector('.gl-help-step').textContent,
+          alt:f.querySelector('img').alt,caption:f.querySelector('figcaption').textContent,
+          steps:f.closest('dialog').querySelectorAll('ol>li').length,
+          visible:!!f.getClientRects().length
+        }))""")
+        assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] for f in figures),figures
+        if expand and width>620:
+            zoom=dialog.get_by_role('button',name='Увеличить изображения',exact=True)
+            zoom.click()
+            expect(zoom).to_have_attribute('aria-pressed','true')
+            page.wait_for_function("document.querySelector('[data-testid=gl-help]').getBoundingClientRect().width>900")
+        first=dialog.get_by_test_id('gl-help-figure').first
+        first.scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'ab-help-{topic}-{suffix}.png'))
+        if escape:page.keyboard.press('Escape')
+        else:dialog.get_by_test_id('gl-help-close').click()
+        expect(dialog).to_have_count(0)
+        expect(trigger).to_be_focused()
+        page.wait_for_function("p=>Math.abs(scrollX-p.x)<=2&&Math.abs(scrollY-p.y)<=2",arg=before)
+        after=page.evaluate('({x:scrollX,y:scrollY})')
+        return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':[image_width,image_height],'inline_png':True,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
+    finally:
+        if offline:page.context.set_offline(False)
+
 def grease_lab_acceptance(page,output):
     q=page.get_by_test_id('simple-calculator')
     q.get_by_test_id('quick-grease-lab').click()
@@ -3876,6 +3928,19 @@ def grease_lab_acceptance(page,output):
     expect(lab.get_by_test_id('gl-rpm-origin')).to_have_text('Из калькулятора')
     expect(lab.get_by_test_id('gl-temperature-origin')).to_have_text('Из калькулятора')
     expect(lab.get_by_test_id('gl-apply-mode')).to_be_disabled()
+    # Also exercise help in the installed WebView2 gate, using actual decoded
+    # local PNGs at both CSS viewport sizes and network emulation offline.
+    saved_viewport=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    installed_help=[]
+    try:
+        for hw,hh in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':hw,'height':hh})
+            installed_help.append(verify_ab_help(page,lab,lab.get_by_role('button',name='Справка A/B ↗',exact=True),'route','Рабочий маршрут A/B',output,f'installed-or-source-{hw}',escape=hw==390,expand=hw==1366,offline=True))
+            expect(lab.get_by_label('Обороты вала, об/мин',exact=True)).to_have_value('1800')
+            expect(lab.get_by_label('Рабочая температура узла, °C',exact=True)).to_have_value('70')
+    finally:
+        page.set_viewport_size(saved_viewport)
+    (output/'ab-help-installed-or-source.json').write_text(json.dumps({'status':'success','viewport_tests':installed_help},ensure_ascii=False,indent=2),encoding='utf-8')
     def select_second_material():
         lab.get_by_label('Поиск смазки B',exact=True).fill('LGHP 2')
         lab.get_by_role('button',name='SKF LGHP 2 — web 2026-12-01 · Встроенная карточка',exact=True).click()
@@ -4799,31 +4864,16 @@ def lab_ab_pass1(page,output,width,height):
     help_results=[]
     outside=[]
     page.on('request',lambda r:outside.append(r.url) if r.url.startswith(('http://','https://')) and not r.url.startswith(('http://127.0.0.1:','http://localhost:')) else None)
-    for topic,label,heading in [('rpm','Как заполнить обороты ↗','Где взять обороты вала'),('temperature','Как заполнить температуру ↗','Где взять рабочую температуру')]:
+    for topic,label,heading in [
+        ('route','Справка A/B ↗','Рабочий маршрут A/B'),
+        ('node','Как сверить узел ↗','Ваш узел из калькулятора'),
+        ('rpm','Как заполнить обороты ↗','Где взять обороты вала'),
+        ('temperature','Как заполнить температуру ↗','Где взять рабочую температуру'),
+        ('B','Как выбрать B ↗','Как выбрать смазку B'),
+    ]:
         trigger=lab.get_by_role('button',name=label,exact=True)
-        trigger.scroll_into_view_if_needed();trigger.focus()
-        before=page.evaluate('({x:scrollX,y:scrollY})')
-        page.keyboard.press('Enter')
-        dialog=lab.get_by_test_id('gl-help')
-        expect(dialog).to_be_visible()
-        expect(dialog).to_have_attribute('data-topic',topic)
-        expect(dialog.get_by_role('heading',name=heading,exact=True)).to_be_focused()
-        expect(dialog).to_contain_text('Типичная ошибка')
-        expect(dialog).to_contain_text('Если данных нет')
-        dims=dialog.bounding_box()
-        assert dims and dims['x']>=-1 and dims['x']+dims['width']<=width+1,dims
-        images=dialog.locator('img')
-        count=images.count()
-        if count:
-            page.wait_for_function("Array.from(document.querySelectorAll('[data-testid=gl-help] img')).every(i=>i.complete&&i.naturalWidth>0)")
-        page.screenshot(path=str(output/f'ab-help-{topic}-{width}.png'))
-        dialog.get_by_test_id('gl-help-close').click()
-        expect(dialog).to_have_count(0)
-        expect(trigger).to_be_focused()
-        after=page.evaluate('({x:scrollX,y:scrollY})')
-        assert abs(after['x']-before['x'])<=2 and abs(after['y']-before['y'])<=2,(topic,before,after)
+        help_results.append(verify_ab_help(page,lab,trigger,topic,heading,output,str(width),escape=topic in ('temperature','B'),expand=topic=='route',offline=True))
         expect(rpm).to_have_value('900');expect(temp).to_have_value('')
-        help_results.append({'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':count})
     assert not outside,outside
     act('Ввести температуру 70',lambda:temp.fill('70'))
     act('Указать источник учебного режима',lambda:src.fill('Synthetic QA: n — тахометр; T — условный датчик в узле'))
@@ -4877,9 +4927,10 @@ def lab_ab_pass1(page,output,width,height):
     expect(b.get_by_test_id('gl-passport-B')).to_be_focused()
     b.get_by_test_id('gl-assessment-blocked-B').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'ab-missing-{width}.png'))
-    b.get_by_role('button',name='Где искать в паспорте ↗',exact=True).click()
-    expect(lab.get_by_test_id('gl-help')).to_have_attribute('data-topic','tds')
-    lab.get_by_test_id('gl-help-close').click()
+    help_results.append(verify_ab_help(page,lab,b.get_by_role('button',name='Где искать в паспорте ↗',exact=True),'tds','Где искать вязкости в паспорте',output,str(width),offline=True))
+    help_results.append(verify_ab_help(page,lab,lab.get_by_role('button',name='Как проверить совместимость ↗',exact=True),'compat','Что означает совместимость',output,str(width),escape=True,offline=True))
+    assert not outside,outside
+    assert {h['topic'] for h in help_results}=={'route','node','rpm','temperature','B','tds','compat'}
     lab.get_by_role('button',name='Совместимость по документу',exact=True).click()
     lab.get_by_label('Номер документа / протокол испытаний',exact=True).fill('Synthetic QA protocol only')
     expect(lab.get_by_test_id('gl-compatibility')).to_contain_text('Записано заявление')

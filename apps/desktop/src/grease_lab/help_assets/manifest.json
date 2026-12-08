@@ -1,0 +1,286 @@
+{
+  "schema": "tribolab.help-capture-provenance",
+  "version": 1,
+  "source_code_sha": "59b4e84070dd89c863277b4428481234135e6e37",
+  "source_ci_run": 48054065335,
+  "source_linux_artifact": 16165392811,
+  "source_linux_artifact_sha256": "7ca5d7baf8a5bdc54a4ab9692ae9c624b39693c647eecd8fa0b03052b04ac393",
+  "capture_run": 48059483197,
+  "capture_workflow_commit": "1c17a56f73ee236b018c13701231f4892f8e17f4",
+  "evidence": "Synthetic QA operating conditions; exact catalog choices; never a plant measurement",
+  "capture_artifacts": [
+    {
+      "width": 1366,
+      "id": 16167680507,
+      "sha256": "5341a1a5bb8feb987437547f59cca0f53698b29136b2302ff93d54254d0f0008"
+    },
+    {
+      "width": 390,
+      "id": 16165869294,
+      "sha256": "b90dd57546b4fed41e54bcf48f80e03b6d0c936f16364aa543c620f3201b8122"
+    }
+  ],
+  "processing": "Real Chromium viewport screenshots. Desktop cropped x=248 to 1366, removes navigation rail; mobile full viewport. PNG palette quantized to 128 colors without changing geometry or text. Step numbers rendered in dedicated figure margin, not over controls.",
+  "files": [
+    {
+      "path": "ab-node-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 43360,
+      "sha256": "92e941daf7c2cd1413d048c2137c85106377ee01c9beb906bd5c1771ff39b0d0"
+    },
+    {
+      "path": "ab-node-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19017,
+      "sha256": "75787fd0e5498c634715685ebfc15162b12e76d62b48153e271b747ba45275fc"
+    },
+    {
+      "path": "ab-input-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 42403,
+      "sha256": "913e578288d277f589e260aec4e78ec2bf5353c8a4e25ce3752feb8682581dba"
+    },
+    {
+      "path": "ab-input-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 24569,
+      "sha256": "91ecdf2eabfd2b8d9869c00a47e6940adbf5634418a38473f8676e3b82bf189c"
+    },
+    {
+      "path": "ab-mode-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 44114,
+      "sha256": "e1cc5b4dcb56a490703bfb39ad77fa99a70891a0165a22ada7531ec5154f3954"
+    },
+    {
+      "path": "ab-mode-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 28368,
+      "sha256": "c1a2cca956ee97105e86fdd13d8db6077cccc337e344860e5798e9c00c7a3ce0"
+    },
+    {
+      "path": "ab-A-only-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 43390,
+      "sha256": "25ec485de31d8024b6b803e8bdeda7b06138f94c426edb0741ccb995b4b2a1cd"
+    },
+    {
+      "path": "ab-A-only-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23493,
+      "sha256": "eafe907856269a9a68db7c7a3abb6b8ac68e084ab1dbc99f3599f7c276c633d9"
+    },
+    {
+      "path": "ab-B-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 47952,
+      "sha256": "77ee07397a8e5c2eb1f31c81e25a66d4f790d4033601f2d0794231d5564a87c9"
+    },
+    {
+      "path": "ab-B-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 24977,
+      "sha256": "e34f66dd6801db5cfdb3a3e5790a04935918944e37bbdc3cf4f06dd5d19b2c62"
+    },
+    {
+      "path": "ab-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 42923,
+      "sha256": "074f6b607289b4d0f9dc04041d9d7ee93fbcd5d6100a78687af74e13e512abab"
+    },
+    {
+      "path": "ab-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23355,
+      "sha256": "429eca7174245d8a7d221d1aba4f1865b3353086153bdc296cea84b45213a2d9"
+    },
+    {
+      "path": "ab-result-B-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 42819,
+      "sha256": "a3138b11f954547cd34c5979b3ade5f715e8675f7c9969a2d4b2b0f9d46faa26"
+    },
+    {
+      "path": "ab-result-B-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21717,
+      "sha256": "1f868d135fe5f6b8c7b1fed0af4c8abfa8f5c0a145ecc5ba2b5cf61e4dc4ea39"
+    },
+    {
+      "path": "ab-missing-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 50999,
+      "sha256": "f6cc81d1f3cbe0a1f7ce8a08ab1e08c34624fa889139a303b65906e2b972f772"
+    },
+    {
+      "path": "ab-missing-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19275,
+      "sha256": "2b1f5b4efdf7f22813dd96d282d84ab614c040509492b654f038b91cb3d64196"
+    },
+    {
+      "path": "ab-tds-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 30846,
+      "sha256": "87291b42e7aec3d4e2fba1d3f8f769463c4424c8cbbdd63a28a1882a1c650f97"
+    },
+    {
+      "path": "ab-tds-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 16534,
+      "sha256": "18585881ba8e30cdf604be9d7c75e71ca28c1fb5a04fc7d4f02c7d380e6db0de"
+    },
+    {
+      "path": "ab-compat-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 30280,
+      "sha256": "c729e704282377ba79341fe8374dc4819f46dca1f55dc885d21627d8aa25816d"
+    },
+    {
+      "path": "ab-compat-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19955,
+      "sha256": "5c70d97711d295d62ebfa70a8212157c6119e651cf9697a1e2f40bb8a553a3a7"
+    }
+  ]
+}
