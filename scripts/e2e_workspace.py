@@ -3697,6 +3697,18 @@ def grease_lab_acceptance(page,output):
     assert abs(float(cycle.get_by_test_id('gl-cycle-oil').inner_text().split()[0]))<1e-10
     cycle.get_by_test_id('gl-cycle-result').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'grease-cycle.png'))
+    # Store the actual JS calculation through the independent Python gate.
+    cycle.get_by_label('Название цикла',exact=True).fill('QA cycle 1500 s')
+    cycle.get_by_test_id('gl-cycle-save').click()
+    expect(cycle.get_by_test_id('gl-cycle-digest')).to_contain_text(re.compile(r'SHA-256: [0-9a-f]{64}'),timeout=20000)
+    saved_digest=cycle.get_by_test_id('gl-cycle-digest').inner_text()
+    with page.expect_download() as di:cycle.get_by_test_id('gl-cycle-export').click()
+    di.value.save_as(str(output/'grease-cycle-report.json'))
+    original=json.loads((output/'grease-cycle-report.json').read_text(encoding='utf-8'))
+    assert original['result']['final']['time_s']==1500
+    with page.expect_download() as ci:cycle.get_by_test_id('gl-cycle-csv').click()
+    ci.value.save_as(str(output/'grease-cycle-series.csv'))
+    assert len((output/'grease-cycle-series.csv').read_text(encoding='utf-8-sig').splitlines())==50
     cycle.get_by_label('Этап 2 · Длительность, с',exact=True).fill('350')
     expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
     lab.get_by_role('button',name='Реометр',exact=True).click()
@@ -3754,6 +3766,32 @@ def grease_lab_acceptance(page,output):
     # and its ephemeral fit bank were unmounted.
     q.get_by_test_id('quick-grease-lab').click()
     expect(lab).to_be_visible(timeout=15000)
+    lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
+    cycle=lab.get_by_test_id('gl-cycle')
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
+    cycle.get_by_test_id('gl-cycle-refresh').click()
+    archived=cycle.get_by_test_id('gl-cycle-row').filter(has_text='QA cycle 1500 s')
+    expect(archived).to_have_count(1,timeout=20000)
+    archived.get_by_test_id('gl-cycle-load').click()
+    expect(cycle.get_by_test_id('gl-cycle-historical')).to_be_visible(timeout=20000)
+    expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_contain_text(re.compile(r'1\s500\sс'))
+    expect(cycle.get_by_label('Этап 2 · Длительность, с',exact=True)).to_have_value('300')
+    expect(cycle.get_by_label('Этап 2 · Длительность, с',exact=True)).to_be_disabled()
+    cycle.get_by_test_id('gl-cycle-historical').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-cycle-archive.png'))
+    # Legacy JSON export remains accepted, while tampered figures do not.
+    cycle.get_by_test_id('gl-cycle-copy').click()
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
+    expect(cycle.get_by_label('Этап 2 · Длительность, с',exact=True)).to_be_enabled()
+    legacy={'context':original['context'],'result':original['result']}
+    cycle.get_by_label('Импорт JSON цикла',exact=True).set_input_files({'name':'legacy-cycle.json','mimeType':'application/json','buffer':json.dumps(legacy).encode()})
+    expect(cycle.get_by_test_id('gl-cycle-historical')).to_be_visible(timeout=20000)
+    expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
+    legacy['result']['points'][1]['T_C']+=1
+    cycle.get_by_label('Импорт JSON цикла',exact=True).set_input_files({'name':'bad-cycle.json','mimeType':'application/json','buffer':json.dumps(legacy).encode()})
+    expect(cycle.get_by_test_id('gl-cycle-archive-error')).to_be_visible(timeout=20000)
+    expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
     lab.get_by_role('button',name='Реометр',exact=True).click()
     rheo=lab.get_by_test_id('gl-material-tools')
     expect(rheo.get_by_test_id('gl-fit-bank-A')).to_contain_text('не задано / не задано')
@@ -3775,7 +3813,7 @@ def grease_lab_acceptance(page,output):
     expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value(re.compile(r'^HB CSV:.*SHA256=[0-9a-f]{64}.*SHA256=[0-9a-f]{64}'))
     lab.get_by_test_id('gl-back').click()
     expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('18 г')
-    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True},indent=2),encoding='utf-8')
+    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True},indent=2),encoding='utf-8')
 
 def verify_p2_comparison(page,output):
     assert_calculator_entry(page)

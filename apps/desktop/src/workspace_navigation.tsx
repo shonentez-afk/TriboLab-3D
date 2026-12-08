@@ -37,7 +37,7 @@ const transferItems=[
  {page:'calc',name:'Экспорт открытого паспорта',detail:'JSON, HTML, CSV, XLSX и PDF. Экспортируется именно открытый проверенный результат.',action:'К расчёту и экспорту'},
  {page:'scenarios',name:'Независимые A/B',detail:'Два неизменяемых снимка и проверяемый обмен парой. Не учебный стенд подачи.',action:'К сценариям A/B'},
  {page:'catalog',name:'Пользовательские каталоги',detail:'До 500 ревизий / 256 КиБ. Проверка строк, добавление без перезаписи прежних записей.',action:'К каталогам'},
- {page:'backup',name:'Резервная копия архива',detail:'Логическая копия архивов и сохранённых наблюдений L2, предварительная проверка и объединение. Черновики экспортируются отдельно.',action:'К резервной копии'},
+ {page:'backup',name:'Резервная копия архива',detail:'Логическая копия архивов, сохранённых наблюдений L2 и рабочих циклов L1, предварительная проверка и объединение. Черновики экспортируются отдельно.',action:'К резервной копии'},
 ];
 export function TransferHub({onNavigate}:{onNavigate:(id:string)=>void}){
  return <section className="panel" data-testid="transfer-hub"><h2>Выберите, какие данные перенести</h2><p className="muted">У каждого формата своё назначение. Импорт и экспорт выполняются существующими проверенными операциями; предварительная проверка и подтверждение замены сохраняются.</p><div className="transfer-grid">{transferItems.map(item=><div key={item.page} className="transfer-item"><b>{item.name}</b><p>{item.detail}</p><button type="button" onClick={()=>onNavigate(item.page)}>{item.action}</button></div>)}</div></section>

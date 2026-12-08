@@ -27,6 +27,7 @@ from .quick_methods import quick_specs, calculate_quick
 from .source_charts import SourceChartStore
 from .grease_observations import GreaseObservationStore
 from .grease_fits import GreaseFitStore
+from .grease_cycles import GreaseCycleStore
 
 class Envelope(StrictModel):
     protocol: int
@@ -58,6 +59,7 @@ class DesktopService:
     def dispatch(self, method, p):
         if method in DRAFT_METHODS:return DraftStore(self.draft_path).dispatch(method,p)
         if method in QUICK_DRAFT_METHODS:return QuickDraftStore(self.quick_draft_path).dispatch(method,p)
+        if method.startswith('grease.cycle.'):return GreaseCycleStore(self.engineering).dispatch(method,p)
         if method.startswith('grease.fit.'):return GreaseFitStore(self.engineering).dispatch(method,p)
         if method.startswith('grease.study.'):return GreaseObservationStore(self.engineering).dispatch(method,p)
         if method.startswith('source.chart.'):return self.source_charts.dispatch(method,p)

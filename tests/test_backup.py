@@ -154,3 +154,44 @@ def test_backup_v3_hb_preserves_v1_v2_and_snapshot(tmp_path):
     bad=dict(schema=SCHEMA_V3,codec='gzip+base64',sha256=sha256(body).hexdigest(),counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(gzip.compress(body,mtime=0)).decode())
     with pytest.raises(ValueError):merge(b,bad)
     assert b.dispatch('backup.export',{})==v3
+
+
+def test_backup_v4_cycle_roundtrip_and_v1_v2_v3(tmp_path):
+    from tribolab.backup import SCHEMA_V2,SCHEMA_V3,SCHEMA_V4
+    from test_grease_fits import fit_fixture
+    from test_grease_observations import fixture
+    from test_grease_cycles import cycle_fixture
+    a=filled(tmp_path/'a');v1=a.dispatch('backup.export',{})
+    a.dispatch('grease.study.save',{'name':'AB','observation':fixture()})
+    v2=a.dispatch('backup.export',{});assert v2['schema']==SCHEMA_V2
+    a.dispatch('grease.fit.save',{'evidence':fit_fixture()})
+    v3=a.dispatch('backup.export',{});assert v3['schema']==SCHEMA_V3
+    saved=a.dispatch('grease.cycle.save',{'name':'Cycle','report':cycle_fixture()})
+    v4=a.dispatch('backup.export',{});assert v4['schema']==SCHEMA_V4
+    assert v4['counts']['grease_cycles']==1
+    b=DesktopService(tmp_path/'b')
+    assert merge(b,v4)['plan']['grease_cycles']=={'add':1,'skip':0}
+    assert b.dispatch('backup.export',{})==v4
+    assert b.dispatch('grease.cycle.load',{'id':saved['id']})==a.dispatch('grease.cycle.load',{'id':saved['id']})
+    assert merge(b,v4)['plan']['grease_cycles']=={'add':0,'skip':1}
+    for v in (v1,v2,v3):merge(b,v)
+    assert b.dispatch('backup.export',{})==v4
+    _,rows,_=unpack(raw(v4))
+    payload=json.loads(rows['grease_cycles'][0]['payload'])
+    payload['result']['points'][1]['T_C']+=1
+    rows['grease_cycles'][0]['payload']=raw(payload)
+    rows['grease_cycles'][0]['digest']=sha256(canonical(payload)).hexdigest()
+    body=canonical(dict(schema=SCHEMA_V4,tables=rows))
+    tampered=dict(schema=SCHEMA_V4,codec='gzip+base64',sha256=sha256(body).hexdigest(),counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(gzip.compress(body,mtime=0)).decode())
+    with pytest.raises(ValueError):merge(b,tampered)
+    assert b.dispatch('backup.export',{})==v4
+
+def test_backup_v4_cycle_late_error_is_atomic(tmp_path):
+    from test_grease_cycles import cycle_fixture
+    a=filled(tmp_path/'a');b=DesktopService(tmp_path/'b')
+    a.dispatch('grease.cycle.save',{'name':'Cycle','report':cycle_fixture()})
+    before=b.dispatch('backup.export',{});out=a.dispatch('backup.export',{})
+    import sqlite3
+    with b.engineering.connect() as c:c.execute("CREATE TRIGGER reject_cycle BEFORE INSERT ON grease_cycles BEGIN SELECT RAISE(ABORT,'test rollback'); END")
+    with pytest.raises(sqlite3.IntegrityError):merge(b,out)
+    assert b.dispatch('backup.export',{})==before

@@ -1,7 +1,11 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {rpc} from '../api';
 import {runCycle,MODEL_SOURCES} from './cycle.mjs';
 import type {CycleResult,CycleSpec,CyclePoint} from './cycle.mjs';
 import type {StudyContext} from './bridge';
+type CycleReport={schema:'tribolab.grease-cycle-report';version:1;approved:false;context:StudyContext;result:CycleResult};
+type CycleEntry={id:string;name:string;created:string;digest:string};
+type CycleReply={report:CycleReport;digest:string};
 type PhaseDraft={name:string;seconds:string;rpm:string;Ta:string;M:string;other:string;H:string;bleed:string;supply:string;loss:string;rateSource:string};
 type Draft={source:string;evidence:'demonstration'|'user_data';T0:string;C:string;oil:boolean;mass:string;fraction:string;reservoir:string;contact:string;oilSource:string;phases:PhaseDraft[]};
 const fmt=(n:number|null,digits=3)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:digits});
@@ -14,6 +18,15 @@ const demo=():Draft=>({source:'Учебный сценарий — параме�
  {name:'Запуск / работа',seconds:'600',rpm:'900',Ta:'25',M:'0.3',other:'0',H:'1',bleed:'1.0',supply:'2.0',loss:'0.8',rateSource:'Учебные скорости, не измерения'},
  {name:'Остановка',seconds:'300',rpm:'0',Ta:'25',M:'0',other:'0',H:'1',bleed:'0.2',supply:'0.5',loss:'0',rateSource:'Учебные скорости, не измерения'},
  {name:'Повторный запуск',seconds:'600',rpm:'-1200',Ta:'30',M:'0.3',other:'0',H:'1',bleed:'1.2',supply:'2.5',loss:'1.0',rateSource:'Учебные скорости, не измерения'}]});
+function draftFromSpec(s:CycleSpec):Draft{
+ const o=s.oil;
+ return {source:s.source,evidence:s.evidence,T0:String(s.T0),C:String(s.C_J_K),oil:!!o,mass:o?String(o.grease_kg*1000):'',fraction:o?String(o.oil_fraction*100):'',reservoir:o?String(o.reservoir_kg*1000):'',contact:o?String(o.contact_kg*1000):'',oilSource:o?.source??'',
+ phases:s.phases.map(p=>({name:p.name,seconds:String(p.seconds),rpm:String(p.rpm),Ta:String(p.Ta),M:String(p.torque_Nm),other:String(p.other_W),H:String(p.H_W_K),bleed:p.oilRates?String(p.oilRates[0]*3600):'',supply:p.oilRates?String(p.oilRates[1]*3600):'',loss:p.oilRates?String(p.oilRates[2]*3600):'',rateSource:p.rateSource??''}))};
+}
+function numericCSV(r:CycleResult){
+ const cols=['time_s','phase_index','rpm','temperature_C','power_W','nu_mm2_s','kappa','bound_oil_kg','reservoir_oil_kg','contact_oil_kg','lost_oil_kg','oil_balance_kg','input_J','loss_J','energy_balance_J'];
+ return [cols.join(';'),...r.points.map(p=>[p.time_s,p.phase+1,p.rpm,p.T_C,p.power_W,p.nu_mm2_s,p.kappa,...(p.oil_kg??[null,null,null,null]),p.oil_balance_kg,p.input_J,p.loss_J,p.energy_balance_J].map(v=>v==null?'':String(v)).join(';'))].join('\r\n')+'\r\n';
+}
 function compile(d:Draft,c:StudyContext):CycleSpec{
  const m=c.material,b=c.node;
  // A catalogue TDS is never replaced with an assumed viscosity. If the
@@ -37,27 +50,45 @@ function CycleChart({r,oil=false}:{r:CycleResult;oil?:boolean}){
 }
 export function CyclePanel({context:c,download}:{context:StudyContext;download:(name:string,data:string,mime:string)=>void}){
  const [draft,setDraft]=useState<Draft>(()=>empty(c)),[result,setResult]=useState<CycleResult|null>(null),[error,setError]=useState('');
- const update=(d:Draft)=>{setDraft(d);setResult(null);setError('')};
+ const [historical,setHistorical]=useState<CycleReport|null>(null),[digest,setDigest]=useState(''),[name,setName]=useState(''),[rows,setRows]=useState<CycleEntry[]>([]),[busy,setBusy]=useState(false),[archiveError,setArchiveError]=useState('');
+ const mounted=useRef(true),operation=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ const update=(d:Draft)=>{if(operation.current)return;setDraft(d);setResult(null);setError('');setHistorical(null);setDigest('');setArchiveError('')};
+ const report=():CycleReport|null=>historical??(result?{schema:'tribolab.grease-cycle-report',version:1,approved:false,context:c,result}:null);
+ function accept(reply:CycleReply){setHistorical(reply.report);setResult(reply.report.result);setDraft(draftFromSpec(reply.report.result.spec));setDigest(reply.digest);setError('')}
+ async function action(fn:()=>Promise<void>){if(operation.current)return;operation.current=true;setBusy(true);setArchiveError('');try{await fn()}catch(e){if(mounted.current)setArchiveError(e instanceof Error?e.message:String(e))}finally{operation.current=false;if(mounted.current)setBusy(false)}}
+ async function refresh(){const list=await rpc<CycleEntry[]>('grease.cycle.list');if(mounted.current)setRows(list)}
+ async function save(){const value=report();if(!value)return;await action(async()=>{const row=await rpc<CycleEntry>('grease.cycle.save',{name:name.trim()||'Рабочий цикл L1',report:value});if(mounted.current){setDigest(row.digest);setName(row.name);await refresh()}})}
+ async function load(row:CycleEntry){await action(async()=>{const reply=await rpc<CycleReply>('grease.cycle.load',{id:row.id});if(!mounted.current)return;if(reply.digest!==row.digest)throw Error('Запись изменилась после открытия списка');accept(reply);setName(row.name)})}
+ async function importReport(f:File){await action(async()=>{if(f.size>800*1024)throw Error('Файл цикла превышает 800 КиБ');const raw=JSON.parse(await f.text());const reply=await rpc<CycleReply>('grease.cycle.inspect',{report:raw});if(mounted.current){accept(reply);setName(f.name.slice(0,100))}})}
+ const resultContext=historical?.context??c;
  const set=(key:keyof Draft,value:string|boolean)=>update({...draft,[key]:value});
  const setPhase=(i:number,key:keyof PhaseDraft,value:string)=>update({...draft,phases:draft.phases.map((p,j)=>j===i?{...p,[key]:value}:p)});
- const calculate=()=>{setResult(null);setError('');try{setResult(runCycle(compile(draft,c)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
+ const calculate=()=>{if(historical||operation.current)return;setResult(null);setError('');setDigest('');try{setResult(runCycle(compile(draft,c)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
  const input=(key:'source'|'T0'|'C'|'mass'|'fraction'|'reservoir'|'contact'|'oilSource',label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={draft[key]} onChange={e=>set(key,e.target.value)}/></label>;
  const phaseInput=(i:number,p:PhaseDraft,key:keyof PhaseDraft,label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={'Этап '+(i+1)+' · '+label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={p[key]} onChange={e=>setPhase(i,key,e.target.value)}/></label>;
  return <section className="panel gl-cycle" data-testid="gl-cycle">
  <div className="sectionhead"><div><h2>Рабочий цикл · тепловой баланс и подпитка</h2><p className="muted">Последовательные режимы запуска, работы, останова и реверса. Это отдельная модель L1; с течением цилиндрического слоя L2 пока не связана.</p></div><span className="tag">{draft.evidence==='demonstration'?'Учебные параметры':'Ввод исследователя'}</span></div>
- <div className="actions"><button type="button" data-testid="gl-cycle-demo" onClick={()=>update(demo())}>Учебный цикл</button><button type="button" onClick={()=>update(empty(c))}>Ввод своих данных</button></div>
+ <div className="actions"><button type="button" data-testid="gl-cycle-demo" disabled={busy} onClick={()=>{update(demo());setName('')}}>Учебный цикл</button><button type="button" disabled={busy} onClick={()=>{update(empty(c));setName('')}}>Ввод своих данных</button></div>
+ {historical&&<div className="notice" data-testid="gl-cycle-historical"><b>Архивный отчёт · только чтение</b><p>Сохранённый узел: {resultContext.node.designation||'Не выбран'} / {resultContext.node.housing||'Без корпуса'} · {resultContext.material.name||'Смазка не задана'}. Режим и источники относятся к архивному снимку, а не к текущему узлу.</p><button type="button" data-testid="gl-cycle-copy" disabled={busy} onClick={()=>{update(draftFromSpec(historical.result.spec));setName('')}}>Редактировать копию для текущего узла</button><p className="muted">Копирование сбрасывает результат и требует нового расчёта по текущему паспорту; исходный архив не меняется.</p></div>}
+ <fieldset disabled={busy||!!historical} style={{border:0,padding:0,margin:0,minWidth:0}}>
  <div className="fields">{input('T0','Начальная T, °C')}{input('C','Теплоёмкость, Дж/К')}</div>{input('source','Источник момента, теплоотдачи и режимов',true)}
  <label className="confirm"><input type="checkbox" checked={draft.oil} onChange={e=>set('oil',e.target.checked)}/>Включить баланс масла по измеренным скоростям переноса</label>
  {draft.oil&&<div className="gl-source"><p><b>Исходный запас:</b> вся масса смазки вместе с исходным свободным маслом. Непереносимая часть остаётся постоянной; масло распределяется по четырём отсекам.</p><div className="fields">{input('mass','Начальная масса всего образца, г')}{input('fraction','Массовая доля масла, %')}{input('reservoir','Свободное масло в резервуаре, г')}{input('contact','Исходное масло в контакте, г')}</div>{input('oilSource','Источник состава и исходных масс',true)}<p className="notice">Коэффициенты переноса задаются для каждого режима, 1/ч. Из NLGI и статического маслоотделения они не рассчитываются. Масса масла в контакте — запас модели, не толщина EHL и не доказательство достаточной подпитки.</p></div>}
  <h3>Этапы цикла</h3><div className="gl-cycle-phases">{draft.phases.map((p,i)=><article className="gl-sample" key={i} data-testid={'gl-cycle-phase-'+i}><div className="sectionhead"><b>Этап {i+1}</b><button type="button" disabled={draft.phases.length===1} onClick={()=>update({...draft,phases:draft.phases.filter((_,j)=>j!==i)})}>Удалить</button></div>{phaseInput(i,p,'name','Название',true)}<div className="fields">{([['seconds','Длительность, с'],['rpm','Обороты со знаком, об/мин'],['Ta','T среды, °C'],['M','Момент трения, Н·м'],['other','Прочие теплопритоки, Вт'],['H','Теплоотдача, Вт/К']] as const).map(([k,l])=>phaseInput(i,p,k,l))}</div>{draft.oil&&<><div className="fields">{([['bleed','Связанное → резервуар, 1/ч'],['supply','Резервуар → контакт, 1/ч'],['loss','Контакт → потери, 1/ч']] as const).map(([k,l])=>phaseInput(i,p,k,l))}</div>{phaseInput(i,p,'rateSource','Протокол измерения переноса',true)}</>}</article>)}</div>
- <div className="actions"><button type="button" disabled={draft.phases.length>=24} onClick={()=>update({...draft,phases:[...draft.phases,emptyPhase('Этап '+(draft.phases.length+1),c.operating.rpm)]})}>+ Добавить этап</button><button className="primary" type="button" data-testid="gl-cycle-run" onClick={calculate}>Рассчитать цикл</button></div>
+ <div className="actions"><button type="button" disabled={draft.phases.length>=24} onClick={()=>update({...draft,phases:[...draft.phases,emptyPhase('Этап '+(draft.phases.length+1),c.operating.rpm)]})}>+ Добавить этап</button><button className="primary" type="button" data-testid="gl-cycle-run" onClick={calculate}>Рассчитать цикл</button></div></fieldset>
  {error&&<p className="notice" role="alert" data-testid="gl-cycle-error">{error}</p>}
  {result&&<div data-testid="gl-cycle-result"><div className="gl-kpis"><div><small>Длительность</small><b>{fmt(result.final.time_s)} с</b></div><div><small>Пиковая T</small><b>{fmt(result.peak_C)} °C</b></div><div><small>Конечная T</small><b>{fmt(result.final.T_C)} °C</b></div><div><small>Невязка энергии</small><b data-testid="gl-cycle-energy">{small(result.final.energy_balance_J)} Дж</b></div></div>
  {result.spec.viscosity?<p>В конце цикла: ν {fmt(result.final.nu_mm2_s)} мм²/с; κ {fmt(result.final.kappa)}. При T вне 40–100 °C вязкость не экстраполируется; при остановке κ не определён.</p>:<p className="muted">Оценка ν и κ не выполнялась: учебный сценарий или нет пригодной пары паспортных вязкостей с источником.</p>}
  <CycleChart r={result}/>{result.final.oil_kg&&<><CycleChart r={result} oil/><div className="gl-kpis">{['Связанное масло','Масло в резервуаре','Масло в контакте','Потери масла'].map((l,i)=><div key={i}><small>{l}</small><b>{fmt(result.final.oil_kg![i]*1000,5)} г</b></div>)}<div><small>Невязка массы масла</small><b data-testid="gl-cycle-oil">{small(result.final.oil_balance_kg)} кг</b></div></div></>}
  <div className="gl-scroll-table"><table><thead><tr><th>Этап</th><th>Начало T, °C</th><th>Конец T, °C</th><th>Мощность, Вт</th><th>Подвод, Дж</th><th>Отвод, Дж</th></tr></thead><tbody>{result.segments.map((s,i)=><tr key={i}><td>{s.name}</td><td>{fmt(s.start_C)}</td><td>{fmt(s.end_C)}</td><td>{fmt(s.power_W)}</td><td>{fmt(s.input_J)}</td><td>{fmt(s.loss_J)}</td></tr>)}</tbody></table></div>
- <button type="button" data-testid="gl-cycle-export" onClick={()=>download('tribolab-grease-cycle.json',JSON.stringify({context:c,result},null,2),'application/json')}>Экспорт исходных данных и результата JSON</button>
+ <div className="actions"><button type="button" data-testid="gl-cycle-export" disabled={busy} onClick={()=>download('tribolab-grease-cycle.json',JSON.stringify(report(),null,2),'application/json')}>Экспорт отчёта JSON</button><button type="button" data-testid="gl-cycle-csv" disabled={busy} onClick={()=>download('tribolab-grease-cycle-series.csv','\ufeff'+numericCSV(result),'text/csv;charset=utf-8')}>Экспорт ряда CSV (СИ)</button></div>
  <p className="muted">Модель {result.model} · не утверждённая норма · {result.spec.evidence==='demonstration'?'учебные':'ввод пользователя'}</p></div>}
+ <section className="gl-source" data-testid="gl-cycle-archive"><h3>Архив рабочих циклов</h3><p>Сохраняются исходные данные, снимок узла и материала, модель и полный численный результат. При сохранении и открытии ядро независимо сверяет тепловой баланс и запасы масла.</p>
+ <div className="actions"><label className="field"><span>Название цикла</span><input aria-label="Название цикла" maxLength={100} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label><button type="button" data-testid="gl-cycle-save" disabled={busy||!result} onClick={()=>void save()}>Сохранить цикл</button><button type="button" data-testid="gl-cycle-refresh" disabled={busy} onClick={()=>void action(refresh)}>Открыть архив</button><label className="filebutton">Импорт JSON цикла<input type="file" accept=".json,application/json" aria-label="Импорт JSON цикла" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void importReport(f)}}/></label></div>
+ {digest&&<p data-testid="gl-cycle-digest">SHA-256: {digest}</p>}{archiveError&&<p role="alert" className="notice" data-testid="gl-cycle-archive-error">{archiveError}</p>}
+ <div className="gl-archive">{rows.map(row=><div className="archive" key={row.id} data-testid="gl-cycle-row"><div><b>{row.name}</b><small>{row.created.slice(0,10)} · {row.digest.slice(0,12)}</small></div><button type="button" data-testid="gl-cycle-load" disabled={busy} onClick={()=>void load(row)}>Открыть</button></div>)}</div>
+ </section>
  <div className="gl-source"><h3>Физические модели и ограничения</h3><p>{MODEL_SOURCES.thermal}</p><p>{MODEL_SOURCES.oil} <a href="https://doi.org/10.1080/10402000802687940" target="_blank" rel="noreferrer">Lugt ↗</a></p><p>{MODEL_SOURCES.limitation} <a href="https://store.astm.org/standards/d6184" target="_blank" rel="noreferrer">D6184</a> · <a href="https://store.astm.org/standards/d1742" target="_blank" rel="noreferrer">D1742</a>.</p><p>Коэффициенты идентифицируются отдельно по измерениям в соответствующем цикле; взаимная зависимость температуры, реологии, износа и маслоотделения не моделируется. Непрерывное время в пределах этапа; поэтапные переходы заданы пользователем. Научная валидация пока не выполнена.</p></div>
  </section>
 }
