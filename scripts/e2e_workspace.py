@@ -3689,7 +3689,7 @@ def grease_lab_acceptance(page,output):
     def select_second_material():
         lab.get_by_label('Поиск смазки B',exact=True).fill('LGHP 2')
         lab.get_by_role('button',name='SKF LGHP 2 — web 2026-12-01 · Встроенная карточка',exact=True).click()
-        expect(lab.get_by_text('B · SKF LGHP 2 — web 2026-12-01',exact=True)).to_be_visible()
+        expect(lab.get_by_role('heading',name='B · SKF LGHP 2 — web 2026-12-01',exact=True)).to_be_visible()
     select_second_material()
     page.screenshot(path=str(output/'grease-l1.png'))
     # Complete cycle using the same actual application, with required sources.
