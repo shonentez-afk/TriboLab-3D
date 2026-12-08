@@ -84,7 +84,7 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  function sampleForm(side:string,m:Material,d:typeof empty,set:(v:typeof empty)=>void){return <article className="gl-sample"><h3>{side} · {m.name||'Смазка не выбрана'}</h3>
  <label className="field"><span>Партия / образец {side}</span><input maxLength={500} value={d.lot} onChange={e=>set({...d,lot:e.target.value})}/></label>
  <label className="field"><span>Источник измерений {side}</span><input maxLength={500} value={d.source} onChange={e=>set({...d,source:e.target.value})}/></label>
- <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value})} placeholder="t; h1; h2; h3"/></label>
+ <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value})} placeholder="t; h1; h2; h3"/></label>
  </article>}
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
