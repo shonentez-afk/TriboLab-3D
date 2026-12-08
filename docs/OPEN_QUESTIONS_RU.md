@@ -1,3 +1,9 @@
+## 08.12.2026 — кандидат постоянного архива HB (отдельная ветка)
+
+Продолжать с `feature/grease-hb-archive-20261208`, код `f3c3c0ad314423abd9819906960711d3ffecb5c7`, [CI 47980228441](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47980228441). Архив HB с исходными измерениями/материальным отпечатком и backup v3; предыдущие v1/v2 сохранены. [Подробный протокол](GREASE_HB_ARCHIVE_RU.md). Основная интеграционная ветка обновлялась параллельно; не перезаписывать её, не выдавать предыдущий ZIP за новый. Последняя проверенная сборка 1e2546ed, CI 47974496765 6/6. Проход 1 OPEN, проход 2 NOT STARTED.
+
+---
+
 ## 08.12.2026 — новая интеграционная ветка Grease Engineering (проход 1 OPEN)
 
 Рабочая ветка `feature/grease-engineering-integration-20261208` от проверенной P2 `58ecc71daf33f78ab6998672e463bdfee5220c55` ([CI 47736313448](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47736313448), 6/6 PASS). Новый код `1e2546ed61b01170633380e61d3dd91be5b00720`, [CI 47974496765](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47974496765). Исходный worker 9/9 локально, новые тесты 11/11 и CAD 15/15 в CI; проверить остальные задания и артефакты по exact SHA. Не считать P2 повторно закрытым по промежуточной интеграции. Не начинать ветку заново. Полного автономного исходника Grease Engineering в полученном ZIP нет. L1/L2 в общем React/Tauri, цилиндрическая модель, L3 пока недоступен, наблюдения в существующей базе с отдельным JSON. Архитектура/матрица и актуальная точка: [GREASE_INTEGRATION_ARCHITECTURE_RU.md](GREASE_INTEGRATION_ARCHITECTURE_RU.md), [GREASE_INTEGRATION_PASS1_RU.md](GREASE_INTEGRATION_PASS1_RU.md). Ниже — сохранённая история P2.
