@@ -25,6 +25,7 @@ from .quick_draft_store import QuickDraftStore,QUICK_DRAFT_METHODS
 from .method_preview import method_preview
 from .quick_methods import quick_specs, calculate_quick
 from .source_charts import SourceChartStore
+from .grease_observations import GreaseObservationStore
 
 class Envelope(StrictModel):
     protocol: int
@@ -56,6 +57,7 @@ class DesktopService:
     def dispatch(self, method, p):
         if method in DRAFT_METHODS:return DraftStore(self.draft_path).dispatch(method,p)
         if method in QUICK_DRAFT_METHODS:return QuickDraftStore(self.quick_draft_path).dispatch(method,p)
+        if method.startswith('grease.study.'):return GreaseObservationStore(self.engineering).dispatch(method,p)
         if method.startswith('source.chart.'):return self.source_charts.dispatch(method,p)
         if method in ('desktop.hello','method.list','catalog.list','report.list','stand.list','catalog.export'):
             if p: raise ValueError('This operation accepts no parameters')
