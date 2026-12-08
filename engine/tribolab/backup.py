@@ -20,8 +20,10 @@ from .protocol import canonical,parse
 from .multicalc import verify_report
 from .stand import check_stand
 from .engineering_store import SaveCatalog,normalized
+from .grease_observations import GreaseObservationStore,validate as validate_observation
 
 SCHEMA='tribolab-backup/1'
+SCHEMA_V2='tribolab-backup/2'
 MAX_RAW=16*1024*1024
 MAX_COMPRESSED=650*1024
 MAX_FILE=900*1024
@@ -31,7 +33,9 @@ TABLES={
     'calculations':('main.calculations',('id','name','created','digest','payload')),
     'catalog':('main.catalog',('id','kind','created','payload')),
     'projects':('legacy.projects',('id','name','created_utc','digest','snapshot')),
+    'grease_observations':('main.grease_observations',('id','name','created','digest','payload')),
 }
+V1_TABLES=tuple(k for k in TABLES if k!='grease_observations')
 class BackupImport(StrictModel):
     raw:str=Field(max_length=MAX_FILE)
 class BackupMerge(BackupImport):
@@ -55,6 +59,9 @@ def validate_row(table,row):
     elif table=='projects':
         s=check_stand(parse(row['snapshot'].encode('utf-8')))
         if s['sha256']!=row['digest']:raise ValueError('Контрольная сумма снимка стенда не совпадает')
+    elif table=='grease_observations':
+        o=validate_observation(parse(row['payload'].encode('utf-8')))
+        if sha256(canonical(o)).hexdigest()!=row['digest']:raise ValueError('Контрольная сумма наблюдения не совпадает')
     else:
         # Validate against supported catalog schema, retain original saved text.
         normalized(SaveCatalog(kind=row['kind'],data=parse(row['payload'].encode('utf-8'))))
@@ -63,7 +70,7 @@ def validate_row(table,row):
 def unpack(raw):
     if len(raw.encode('utf-8'))>MAX_FILE:raise ValueError('Файл резервной копии превышает 900 КиБ')
     outer=parse(raw.encode('utf-8'))
-    if not isinstance(outer,dict) or set(outer)!= {'schema','codec','sha256','content_base64','counts'} or outer['schema']!=SCHEMA or outer['codec']!='gzip+base64':
+    if not isinstance(outer,dict) or set(outer)!= {'schema','codec','sha256','content_base64','counts'} or outer['schema'] not in (SCHEMA,SCHEMA_V2) or outer['codec']!='gzip+base64':
         raise ValueError('Неизвестный формат резервной копии')
     if type(outer['content_base64']) is not str:raise ValueError('Некорректное содержимое копии')
     data=b64decode(outer['content_base64'],validate=True)
@@ -76,13 +83,15 @@ def unpack(raw):
     digest=sha256(body).hexdigest()
     if digest!=outer['sha256']:raise ValueError('Контрольная сумма копии не совпадает')
     obj=parse(body)
-    if not isinstance(obj,dict) or set(obj)!= {'schema','tables'} or obj['schema']!=SCHEMA or not isinstance(obj['tables'],dict) or set(obj['tables'])!=set(TABLES):
+    tables=V1_TABLES if outer['schema']==SCHEMA else tuple(TABLES)
+    if not isinstance(obj,dict) or set(obj)!= {'schema','tables'} or obj['schema']!=outer['schema'] or not isinstance(obj['tables'],dict) or set(obj['tables'])!=set(tables):
         raise ValueError('Неподдерживаемая версия таблиц')
     rows=obj['tables'];counts={}
     total=0
-    for table in TABLES:
+    for table in tables:
         group=rows[table]
         if not isinstance(group,list):raise ValueError('Некорректный список записей')
+        if table=='grease_observations' and len(group)>500:raise ValueError('Копия превышает 500 наблюдений')
         total+=len(group)
         if total>MAX_ROWS:raise ValueError('Копия превышает 20000 записей')
         seen=set()
@@ -99,6 +108,8 @@ class BackupService:
     def __init__(self,engineering,stand):
         self.engineering=Path(engineering.path).resolve()
         self.stand=Path(stand.path).resolve()
+        # Additive table in the existing engineering v1 DB, no migration of passports.
+        GreaseObservationStore(engineering)
 
     @contextmanager
     def transaction(self):
@@ -132,22 +143,28 @@ class BackupService:
                     if n>MAX_ROWS or size>MAX_RAW-1024:raise ValueError('Копия превышает лимит; ничего не выгружено и данные сохранены')
                     group.append(validate_row(table,r))
                 rows[table]=group
-        body=canonical(dict(schema=SCHEMA,tables=rows))
+        # Preserve byte-compatible v1 export when no research data exist.
+        schema=SCHEMA_V2 if rows['grease_observations'] else SCHEMA
+        if schema==SCHEMA:rows.pop('grease_observations')
+        body=canonical(dict(schema=schema,tables=rows))
         if len(body)>MAX_RAW:raise ValueError('Копия превышает 16 МиБ')
         data=gzip.compress(body,mtime=0)
         if len(data)>MAX_COMPRESSED:raise ValueError('Сжатая копия превышает 650 КиБ; данные сохранены, частичная копия не создаётся')
-        return dict(schema=SCHEMA,codec='gzip+base64',sha256=sha256(body).hexdigest(),
+        return dict(schema=schema,codec='gzip+base64',sha256=sha256(body).hexdigest(),
                     counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(data).decode('ascii'))
 
     def _plan(self,c,rows):
         pending={};counts={}
         for table,(sql,cols) in TABLES.items():
+            if table not in rows:continue
             items=[];skipped=0
             for row in rows[table]:
                 old=c.execute(f'SELECT {",".join(cols)} FROM {sql} WHERE id=?',(row['id'],)).fetchone()
                 if old is None:items.append(row)
                 elif dict(old)==row:skipped+=1
                 else:raise ValueError(f'Конфликт UUID в {table}: {row["id"]}; ни одна запись не изменена')
+            if table=='grease_observations' and c.execute('SELECT COUNT(*) FROM main.grease_observations').fetchone()[0]+len(items)>500:
+                raise ValueError('После объединения будет больше 500 наблюдений; импорт отменён')
             pending[table]=items;counts[table]=dict(add=len(items),skip=skipped)
         return pending,counts
 
@@ -163,6 +180,7 @@ class BackupService:
         with self.transaction() as c:
             pending,plan=self._plan(c,rows)
             for table,(sql,cols) in TABLES.items():
+                if table not in pending:continue
                 c.executemany(f'INSERT INTO {sql} ({",".join(cols)}) VALUES ({",".join("?" for _ in cols)})',
                               [tuple(r[k] for k in cols) for r in pending[table]])
         return dict(sha256=digest,counts=counts,plan=plan)

@@ -92,3 +92,42 @@ def test_backup_rejects_extra_gzip_members_bad_counts_and_duplicate_ids(tmp_path
     _,rows,_=unpack(raw(out));rows['catalog'].append(deepcopy(rows['catalog'][0]))
     with pytest.raises(ValueError,match='Повтор UUID'):unpack(raw(repack(rows)))
     with pytest.raises(ValueError):unpack('{"schema":1,"schema":2}')
+
+
+def test_backup_v2_observations_and_v1_backward_compatibility(tmp_path):
+    from tribolab.backup import SCHEMA_V2
+    from test_grease_observations import fixture
+    a=filled(tmp_path/'old');old=a.dispatch('backup.export',{})
+    assert old['schema']==SCHEMA
+    s=a.dispatch('grease.study.save',{'name':'AB','observation':fixture()})
+    out=a.dispatch('backup.export',{})
+    assert out['schema']==SCHEMA_V2 and out['counts']['grease_observations']==1
+    b=DesktopService(tmp_path/'new')
+    preview=b.dispatch('backup.preview',{'raw':raw(out)})
+    assert preview['plan']['grease_observations']=={'add':1,'skip':0}
+    assert b.dispatch('grease.study.list',{})==[]
+    with pytest.raises(ValueError):merge(b,out,False)
+    assert merge(b,out)['plan']==preview['plan']
+    assert b.dispatch('backup.export',{})==out
+    assert b.dispatch('grease.study.load',{'id':s['id']})==a.dispatch('grease.study.load',{'id':s['id']})
+    assert merge(b,out)['plan']['grease_observations']=={'add':0,'skip':1}
+    # A legacy v1 import must not remove v2 research records.
+    assert 'grease_observations' not in merge(b,old)['plan']
+    assert b.dispatch('backup.export',{})==out
+    _,rows,_=unpack(raw(out))
+    rows['grease_observations'][0]['digest']='0'*64
+    body=canonical(dict(schema=SCHEMA_V2,tables=rows))
+    tampered=dict(schema=SCHEMA_V2,codec='gzip+base64',sha256=sha256(body).hexdigest(),counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(gzip.compress(body,mtime=0)).decode())
+    with pytest.raises(ValueError):merge(b,tampered)
+    assert b.dispatch('backup.export',{})==out
+
+def test_backup_v2_late_conflict_rollback(tmp_path):
+    from test_grease_observations import fixture
+    a=filled(tmp_path/'source');b=DesktopService(tmp_path/'target')
+    a.dispatch('grease.study.save',{'name':'AB','observation':fixture()})
+    out=a.dispatch('backup.export',{});before=b.dispatch('backup.export',{})
+    import sqlite3
+    with b.engineering.connect() as c:
+        c.execute("CREATE TRIGGER reject_observation BEFORE INSERT ON grease_observations BEGIN SELECT RAISE(ABORT,'test rollback'); END")
+    with pytest.raises(sqlite3.IntegrityError):merge(b,out)
+    assert b.dispatch('backup.export',{})==before
