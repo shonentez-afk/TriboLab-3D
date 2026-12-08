@@ -45,7 +45,7 @@ function Experiment({context:c,second,active,download}:{context:StudyContext;sec
  function terminate(){running.current=false;if(timer.current!=null)clearTimeout(timer.current);timer.current=null;const w=client.current;client.current=null;w?.close();pending.current=false}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;terminate()}},[]);
  useEffect(()=>{delay.current=speed},[speed]);
- useEffect(()=>{if(!active){terminate();setBusy(false);setStatus(s=>s==='running'||s==='ready'||s==='paused'?'stopped':s)}else void refresh()},[active]);
+ useEffect(()=>{if(!active){terminate();setBusy(false);setStatus(s=>s==='running'||s==='ready'||s==='paused'||s==='preparing'?'stopped':s)}else void refresh()},[active]);
  useEffect(()=>{terminate();setBusy(false);setR(null);setHistory([]);setLoaded(null);setStoredDigest('');setStatus('empty');setDraft(initial(c,second))},[c,second]);
  function invalidate(next:Draft){terminate();setDraft(next);setR(null);setLoaded(null);setHistory([]);setStoredDigest('');setStatus('empty');setBusy(false);setError('')}
  function edit(k:string,v:string){invalidate({...draft,[k]:v})}
@@ -80,7 +80,7 @@ function Experiment({context:c,second,active,download}:{context:StudyContext;sec
  const top=r?Math.max(.000001,.1*r.spec.geometry.R*1000):1;
  return <div data-testid="gl-experiment" data-state={status} data-time={r?.results[0].time_s??''}>
  <section className="panel"><div className="sectionhead"><h2>Физический эксперимент A/B · L2</h2><span className="tag">{draft.evidence==='demonstration'?'Учебные параметры':'Ввод исследователя'}</span></div>
- <p className="notice">Прикреплённый тонкий слой на цилиндре, фиксированная T, заданные тяга, вращение массы, подача и отвод. Это не течение внутри реального подшипника и не CFD. R, B и h не выводятся из габаритов, NLGI не определяет HB.</p>
+ <p className="notice">Прикреплённый тонкий слой на цилиндре; учебные коэффициенты не относятся к выбранным каталожным смазкам. Фиксированная T, заданные тяга, вращение массы, подача и отвод. Это не течение внутри реального подшипника и не CFD. R, B и h не выводятся из габаритов, NLGI не определяет HB.</p>
  <div className="actions"><button type="button" disabled={cannotEdit} data-testid="gl-demo" onClick={()=>invalidate(draftFromSpec(demo,'Учебный цилиндр v0.5, не OEM'))}>Открыть учебный опыт</button><button type="button" disabled={cannotEdit||draft.evidence!=='demonstration'} onClick={()=>{try{const s=compile(draft);s.materials[1]={...structuredClone(s.materials[0]),name:'B · контроль A'};invalidate(draftFromSpec(s,draft.geometrySource))}catch(e){setError(errorText(e))}}}>Контроль: одинаковые A/B</button><button type="button" disabled={cannotEdit} onClick={()=>invalidate(initial(c,second))}>Ввод измеренных параметров</button></div>
  {loaded&&<div className="notice">Открыт архивный снимок, не продолжение вычисления. Контекст сохранённого эксперимента:<ContextFacts context={shownContext}/><p>Источник геометрии: {loaded.geometry_source}</p></div>}
  <fieldset disabled={cannotEdit}><h3>Общие условия и расчётная область</h3><div className="fields">{commonFields.map(([k,l])=>field(k,l))}</div>{field('geometrySource','Источник внутренней геометрии и начального слоя',true)}

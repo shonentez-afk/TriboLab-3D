@@ -3677,6 +3677,43 @@ def prepare_p2_comparison(page,output):
     page.screenshot(path=str(output/'p2-compare-before-restart.png'))
 
 
+def grease_lab_acceptance(page,output):
+    q=page.get_by_test_id('simple-calculator')
+    q.get_by_test_id('quick-grease-lab').click()
+    lab=page.get_by_test_id('grease-lab')
+    expect(lab).to_be_visible(timeout=15000)
+    expect(lab.get_by_test_id('gl-host-context')).to_contain_text('50')
+    page.screenshot(path=str(output/'grease-l1.png'))
+    lab.get_by_test_id('gl-mode-L3').click()
+    expect(lab).to_contain_text('исследовательский CFD ещё недоступен')
+    lab.get_by_test_id('gl-mode-L2').click()
+    exp=lab.get_by_test_id('gl-experiment')
+    exp.get_by_test_id('gl-demo').click()
+    exp.get_by_role('button',name='Контроль: одинаковые A/B',exact=True).click()
+    exp.get_by_test_id('gl-prepare').click()
+    expect(exp).to_have_attribute('data-state','ready',timeout=20000)
+    exp.get_by_test_id('gl-step').click()
+    expect(exp).to_have_attribute('data-state','paused',timeout=20000)
+    expect(exp).to_have_attribute('data-time','0.025')
+    assert exp.get_by_test_id('gl-mass-0').inner_text()==exp.get_by_test_id('gl-mass-1').inner_text()
+    scene=exp.get_by_test_id('gl-pair-scene')
+    expect(scene.locator('canvas')).to_be_visible(timeout=10000)
+    scene.get_by_role('button',name='Разрез',exact=True).click()
+    expect(scene).to_have_attribute('data-cut','true')
+    scene.get_by_role('button',name='Повернуть ↷',exact=True).click()
+    scene.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-l2-pair.png'))
+    exp.get_by_test_id('gl-save').click()
+    expect(exp.get_by_test_id('gl-digest')).to_contain_text('SHA-256',timeout=20000)
+    expect(exp.get_by_test_id('gl-load').first).to_be_enabled(timeout=20000)
+    exp.get_by_test_id('gl-load').first.click()
+    expect(exp).to_have_attribute('data-state','historical',timeout=20000)
+    expect(exp.get_by_test_id('gl-step')).to_be_disabled()
+    lab.get_by_test_id('gl-back').click()
+    expect(page.get_by_test_id('calculator-only')).to_be_visible()
+    expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('18 г')
+    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True},indent=2),encoding='utf-8')
+
 def verify_p2_comparison(page,output):
     assert_calculator_entry(page)
     q=page.get_by_test_id('simple-calculator')
@@ -3702,6 +3739,7 @@ def verify_p2_comparison(page,output):
     expect(row).to_have_attribute('data-state','current')
     expect(row.get_by_test_id('simple-compare-value')).to_have_text('18 г')
     (output/'p2-comparison-restart.json').write_text(json.dumps({'status':'success','marked':['Q-SKF-RING'],'restored_g':16.56,'stale_after_width_mm':50,'recalculated_g':18},indent=2),encoding='utf-8')
+    grease_lab_acceptance(page,output)
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer

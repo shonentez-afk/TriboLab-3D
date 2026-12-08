@@ -36,7 +36,7 @@ export function densityAt({rho,Tref,beta,T,Tmin,Tmax,source}){
  text(source,'Укажите источник β и диапазон T');positive(rho,'ρref > 0 кг/м³');num(beta,'β, 1/K',0,.003);
  num(Tmin,'Tmin',-100,300);num(Tmax,'Tmax',Tmin,300);num(Tref,'Tref в диапазоне',Tmin,Tmax);num(T,'T в диапазоне измерений',Tmin,Tmax);
  const denominator=1+beta*(T-Tref);positive(denominator,'Недопустимый объёмный коэффициент');
- return rho/denominator;
+ return positive(rho/denominator,'Плотность вне численного диапазона');
 }
 export function flowCurve({model,tau,K,n},gamma){
  positive(gamma,'Скорость сдвига > 0 с⁻¹');num(tau,'τy ≥ 0 Па',0,1e7);positive(K,'K/μ > 0');
@@ -45,7 +45,7 @@ export function flowCurve({model,tau,K,n},gamma){
  else if(model==='Casson')stress=(Math.sqrt(tau)+Math.sqrt(K*gamma))**2;
  else if(model==='PowerLaw')stress=K*gamma**num(n,'n от 0.1 до 2',.1,2);
  else throw Error('Неизвестный закон течения');
- return {stress_Pa:positive(stress,'Переполнение'),apparent_Pa_s:stress/gamma};
+ return {stress_Pa:positive(stress,'Переполнение'),apparent_Pa_s:positive(stress/gamma,'Вязкость вне численного диапазона')};
 }
 // Deterministic constrained least squares for HB, stress residual in Pa.
 // For fixed n solve linear regression with tau>=0, K>0; search 0.1..2.
@@ -98,5 +98,5 @@ export function ehlReference({U,G,W,k,Rx_m,rq1_m,rq2_m}){
  positive(rq,'Нужна ненулевая суммарная шероховатость');
  const h=3.63*U**.68*G**.49*W**(-.073)*(-Math.expm1(-.68*k))*Rx_m;
  positive(h,'Толщина вне численного диапазона');
- return {h_min_m:h,lambda:h/rq,approved:false};
+ return {h_min_m:h,lambda:positive(h/rq,'λ вне численного диапазона'),approved:false};
 }
