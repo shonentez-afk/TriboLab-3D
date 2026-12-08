@@ -24,12 +24,14 @@ from .grease_observations import GreaseObservationStore,validate as validate_obs
 from .grease_fits import GreaseFitStore,validate_row as validate_fit_row,MAX_RECORDS as MAX_FITS
 from .grease_cycles import GreaseCycleStore,validate_row as validate_cycle_row,MAX_RECORDS as MAX_CYCLES
 from .grease_l1_report import GreaseL1Store,validate_row as validate_l1_row,MAX_RECORDS as MAX_L1
+from .grease_penetration import GreasePenStore,validate_row as validate_pen_row,MAX_RECORDS as MAX_PEN
 
 SCHEMA='tribolab-backup/1'
 SCHEMA_V2='tribolab-backup/2'
 SCHEMA_V3='tribolab-backup/3'
 SCHEMA_V4='tribolab-backup/4'
 SCHEMA_V5='tribolab-backup/5'
+SCHEMA_V6='tribolab-backup/6'
 MAX_RAW=16*1024*1024
 MAX_COMPRESSED=650*1024
 MAX_FILE=900*1024
@@ -43,12 +45,14 @@ TABLES={
     'grease_fits':('main.grease_fits',('id','created','digest','material_sha256','payload')),
     'grease_cycles':('main.grease_cycles',('id','name','created','digest','payload')),
     'grease_l1_reports':('main.grease_l1_reports',('id','name','created','digest','payload')),
+    'grease_penetrations':('main.grease_penetrations',('id','name','created','digest','payload')),
 }
-V1_TABLES=tuple(k for k in TABLES if k not in ('grease_observations','grease_fits','grease_cycles','grease_l1_reports'))
-V2_TABLES=tuple(k for k in TABLES if k not in ('grease_fits','grease_cycles','grease_l1_reports'))
-V3_TABLES=tuple(k for k in TABLES if k not in ('grease_cycles','grease_l1_reports'))
-V4_TABLES=tuple(k for k in TABLES if k!='grease_l1_reports')
-SCHEMA_TABLES={SCHEMA:V1_TABLES,SCHEMA_V2:V2_TABLES,SCHEMA_V3:V3_TABLES,SCHEMA_V4:V4_TABLES,SCHEMA_V5:tuple(TABLES)}
+V5_TABLES=tuple(k for k in TABLES if k!='grease_penetrations')
+V1_TABLES=tuple(k for k in V5_TABLES if k not in ('grease_observations','grease_fits','grease_cycles','grease_l1_reports'))
+V2_TABLES=tuple(k for k in V5_TABLES if k not in ('grease_fits','grease_cycles','grease_l1_reports'))
+V3_TABLES=tuple(k for k in V5_TABLES if k not in ('grease_cycles','grease_l1_reports'))
+V4_TABLES=tuple(k for k in V5_TABLES if k!='grease_l1_reports')
+SCHEMA_TABLES={SCHEMA:V1_TABLES,SCHEMA_V2:V2_TABLES,SCHEMA_V3:V3_TABLES,SCHEMA_V4:V4_TABLES,SCHEMA_V5:V5_TABLES,SCHEMA_V6:tuple(TABLES)}
 class BackupImport(StrictModel):
     raw:str=Field(max_length=MAX_FILE)
 class BackupMerge(BackupImport):
@@ -78,6 +82,7 @@ def validate_row(table,row):
     elif table=='grease_fits':validate_fit_row(row)
     elif table=='grease_cycles':validate_cycle_row(row)
     elif table=='grease_l1_reports':validate_l1_row(row)
+    elif table=='grease_penetrations':validate_pen_row(row)
     else:
         # Validate against supported catalog schema, retain original saved text.
         normalized(SaveCatalog(kind=row['kind'],data=parse(row['payload'].encode('utf-8'))))
@@ -111,11 +116,14 @@ def unpack(raw):
         if table=='grease_fits' and len(group)>MAX_FITS:raise ValueError('Копия превышает 200 наборов HB')
         if table=='grease_cycles' and len(group)>MAX_CYCLES:raise ValueError('Копия превышает 200 циклов')
         if table=='grease_l1_reports' and len(group)>MAX_L1:raise ValueError('Копия превышает 200 отчётов L1')
+        if table=='grease_penetrations' and len(group)>MAX_PEN:raise ValueError('Копия превышает 200 записей пенетрометра')
         total+=len(group)
         if total>MAX_ROWS:raise ValueError('Копия превышает 20000 записей')
         seen=set()
         for row in group:
             validate_row(table,row)
+            if table=='grease_l1_reports' and outer['schema']!=SCHEMA_V6 and parse(row['payload'].encode('utf-8'))['version']!=1:
+                raise ValueError('Отчёт L1 v2 требует резервной копии v6')
             if row['id'] in seen:raise ValueError('Повтор UUID в копии')
             seen.add(row['id'])
         counts[table]=len(group)
@@ -166,7 +174,8 @@ class BackupService:
                     group.append(validate_row(table,r))
                 rows[table]=group
         # Preserve byte-compatible v1 export when no research data exist.
-        schema=SCHEMA_V5 if rows['grease_l1_reports'] else SCHEMA_V4 if rows['grease_cycles'] else SCHEMA_V3 if rows['grease_fits'] else SCHEMA_V2 if rows['grease_observations'] else SCHEMA
+        has_pen=bool(rows['grease_penetrations']) or any(parse(r['payload'].encode('utf-8'))['version']==2 for r in rows['grease_l1_reports'])
+        schema=SCHEMA_V6 if has_pen else SCHEMA_V5 if rows['grease_l1_reports'] else SCHEMA_V4 if rows['grease_cycles'] else SCHEMA_V3 if rows['grease_fits'] else SCHEMA_V2 if rows['grease_observations'] else SCHEMA
         rows={k:rows[k] for k in SCHEMA_TABLES[schema]}
         body=canonical(dict(schema=schema,tables=rows))
         if len(body)>MAX_RAW:raise ValueError('Копия превышает 16 МиБ')
@@ -193,6 +202,8 @@ class BackupService:
                 raise ValueError('После объединения будет больше 200 циклов; импорт отменён')
             if table=='grease_l1_reports' and c.execute('SELECT COUNT(*) FROM main.grease_l1_reports').fetchone()[0]+len(items)>MAX_L1:
                 raise ValueError('После объединения будет больше 200 отчётов L1; импорт отменён')
+            if table=='grease_penetrations' and c.execute('SELECT COUNT(*) FROM main.grease_penetrations').fetchone()[0]+len(items)>MAX_PEN:
+                raise ValueError('После объединения будет больше 200 записей пенетрометра; импорт отменён')
             pending[table]=items;counts[table]=dict(add=len(items),skip=skipped)
         return pending,counts
 

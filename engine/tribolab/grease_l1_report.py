@@ -13,6 +13,7 @@ from .protocol import canonical,parse
 from .grease_observations import shape,num,strings,tag,material
 from .grease_cycles import context,validate as validate_cycle,_heat,match
 from .grease_fits import validate_row as validate_fit_row,material_key
+from .grease_penetration import GreasePenStore,bind as bind_pen
 
 MODEL='grease-l1/0.1'
 LIMIT=384*1024
@@ -163,7 +164,7 @@ def _cycle_row(row,c):
     if sha256(canonical(report)).hexdigest()!=row['digest']:raise ValueError('SHA-256 цикла не совпадает')
     if report['context']!=c:raise ValueError('Цикл относится к другому снимку узла/смазки/режима')
 
-def build(s,fit_rows,cycle_row):
+def build(s,fit_rows,cycle_row,pen_row=None):
     shape(s,'context material_b guide compatibility manual flow')
     c=s['context'];context(c);mb=s['material_b']
     if mb is not None:material(mb)
@@ -181,14 +182,22 @@ def build(s,fit_rows,cycle_row):
         assessment={'A':assessment(c,c['material']),'B':assessment(c,mb)},
         guide_result=dict(nlgi={'normal':'2','cold':'1','vertical':'3'}[guide],source=GUIDE_URL,scope='Super-precision bearings; advisory only'),
         sources=deepcopy(META),input_units=deepcopy(INPUT_UNITS),output_units=dict(OUTPUT_UNITS),fit_records=fit_rows,cycle_record=cycle_row)
+    if pen_row is not None:
+        bind_pen(pen_row,c['material'],mb)
+        report.update(version=2,pen_record=pen_row)
     if len(canonical(report))>LIMIT:raise ValueError('Отчёт превышает 384 КиБ; исключите крупный набор или цикл, экспортируйте его отдельно')
     return report
 
 def validate(r):
-    shape(r,'schema version approved model spec assessment guide_result sources input_units output_units fit_records cycle_record')
-    tag(r,'tribolab.grease-l1-report')
+    fields='schema version approved model spec assessment guide_result sources input_units output_units fit_records cycle_record'
+    if not isinstance(r,dict) or type(r.get('version')) is not int or r['version'] not in (1,2):
+        raise ValueError('Неизвестная редакция L1')
+    shape(r,fields+(' pen_record' if r['version']==2 else ''))
+    if r['version']==1:tag(r,'tribolab.grease-l1-report')
+    elif r['schema']!='tribolab.grease-l1-report' or r['approved'] is not False or r['pen_record'] is None:
+        raise ValueError('Неверная версия или утверждение L1')
     if r['model']!=MODEL:raise ValueError('Неизвестная редакция L1')
-    expected=build(r['spec'],r['fit_records'],r['cycle_record'])
+    expected=build(r['spec'],r['fit_records'],r['cycle_record'],r.get('pen_record'))
     match(r,expected,'L1 report')
     return r
 
@@ -204,6 +213,7 @@ def reply(r):return {'raw':canonical(r).decode('utf-8'),'digest':digest(r)}
 class GreaseL1Store:
     def __init__(self,engineering):
         self.engineering=engineering
+        GreasePenStore(engineering)
         with engineering.connect() as c:
             c.execute('CREATE TABLE IF NOT EXISTS grease_l1_reports(id TEXT PRIMARY KEY,name TEXT NOT NULL,created TEXT NOT NULL,digest TEXT NOT NULL,payload TEXT NOT NULL)')
     def dispatch(self,method,p):
@@ -211,9 +221,9 @@ class GreaseL1Store:
             if p:raise ValueError('Лишние параметры')
             with self.engineering.connect() as c:return [dict(r) for r in c.execute('SELECT id,name,created,digest FROM grease_l1_reports ORDER BY created DESC,id DESC LIMIT 200')]
         if method=='grease.l1.prepare':
-            shape(p,'spec fit_links cycle_link');links=p['fit_links']
+            shape(p,'spec fit_links cycle_link'+(' pen_link' if 'pen_link' in p else ''));links=p['fit_links']
             if not isinstance(links,dict) or not set(links)<= {'Aa','Ab','Ba','Bb'}:raise ValueError('Неизвестный слот HB')
-            fit_rows={};cycle=None
+            fit_rows={};cycle=None;pen=None
             with self.engineering.connect() as c:
                 for slot,v in links.items():
                     v=_binding(v)
@@ -225,7 +235,12 @@ class GreaseL1Store:
                     row=c.execute('SELECT * FROM grease_cycles WHERE id=?',(v['id'],)).fetchone()
                     if row is None or row['digest']!=v['digest']:raise ValueError('Цикл отсутствует или изменён')
                     cycle=dict(row)
-            return reply(build(p['spec'],fit_rows,cycle))
+                if p.get('pen_link') is not None:
+                    v=_binding(p['pen_link'])
+                    row=c.execute('SELECT * FROM grease_penetrations WHERE id=?',(v['id'],)).fetchone()
+                    if row is None or row['digest']!=v['digest']:raise ValueError('Запись пенетрометра отсутствует или изменена')
+                    pen=dict(row)
+            return reply(build(p['spec'],fit_rows,cycle,pen))
         if method in ('grease.l1.inspect','grease.l1.save'):
             shape(p,'raw name' if method.endswith('save') else 'raw')
             raw=p['raw']

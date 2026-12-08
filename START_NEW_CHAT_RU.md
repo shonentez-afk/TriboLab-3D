@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: пенетрометр replay PASS; архив и вложение L1/v2 — кандидат
+
+Последний зелёный бинарный SHA `73cfe2fc5c7bd571049c03d535b8e36d7bf4906a`, [CI 48002604862](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48002604862) 6/6, native 1404 PASS; [Windows ZIP 16141929226](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48002604862/artifacts/16141929226) независимо SHA/CRC проверен. Следующий кандидат: независимый Python-пересчёт измерений, долговременный архив, точные снимки A/B, вложение L1/v2, backup v6 при сохранении v1–v5. Подробно: [GREASE_INTEGRATION_PEN_ARCHIVE_RU.md](docs/GREASE_INTEGRATION_PEN_ARCHIVE_RU.md). Новый CI должен пройти. Научная прогнозная пенетрация заблокирована отсутствием измерений, Radeon/clean offline/scientific validation OPEN, main untouched.
+
+---
+
 ## 08.12.2026 — Grease Engineering: L1 automated acceptance PASS; measured penetrometer candidate
 
 Accepted L1 binary `69f11fb174f726a6525a82c518d57b8e90f32ed2`, [CI 47994631553](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47994631553) 6/6, [Windows ZIP 16139851823](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47994631553/artifacts/16139851823) independently SHA/CRC verified. New measured penetrometer candidate (separate JSON, not predicted from HB/NLGI), report table readability fix; actual measurements unavailable, predictive model blocked. Current details: [GREASE_INTEGRATION_L1_CLOSEOUT_PEN_REPLAY_RU.md](docs/GREASE_INTEGRATION_L1_CLOSEOUT_PEN_REPLAY_RU.md). New candidate must pass CI. Physical Radeon/clean offline/scientific validation remain OPEN, no CFD, main untouched.
