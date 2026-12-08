@@ -1,3 +1,4 @@
+import type {HostCalcInput} from './grease_lab/study_core.mjs';
 import {QuickSection,QuickFlatContext} from './quick_sections';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
@@ -116,7 +117,7 @@ export function QuickResultStand({snapshot:s,onBack}:{snapshot:QuickStandSnapsho
 }
 const quickTabs=[['calc','Расчёт'],['node','Узел'],['grease','Смазка'],['method','Методики'],['analysis','Графики и таблицы'],['compare','Сравнение']] as const;
 type QuickPane=typeof quickTabs[number][0];
-export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onOpenStand,onSaveReference,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;onOpenStand?:(snapshot:QuickStandSnapshot)=>void;flat?:boolean}){
+export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onOpenStand,onSaveReference,onGreaseLab,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;onOpenStand?:(snapshot:QuickStandSnapshot)=>void;onGreaseLab?:(host:HostCalcInput,revision:string)=>void;flat?:boolean}){
  const [pane,setPane]=useState<QuickPane>('calc');
  const focusComparison=useRef(false);
  const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
@@ -346,6 +347,14 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   if(f&&typeof f==='object')cavityTargets[zone]={key:f.key,min:f.min,max:f.max};
  }
  const stepApplied=Object.values(origins[id]??{}).some(isStepOrigin);
+ function openGreaseLab(){
+  if(!onGreaseLab)return;
+  const volume=bearingVolumeKey&&origins[id]?.[bearingVolumeKey]&&typeof params[bearingVolumeKey]==='number'?Number(params[bearingVolumeKey]):null;
+  const bearing={...ownBearing,reference:selectedBearing?[selectedBearing.source_url,selectedBearing.source_locator].filter(Boolean).join(' · '):'Ручной ввод; точность геометрии не подтверждена.'};
+  const grease:Grease=material??{name:'',nlgi:null,penetration:null,density:dimension('density'),base_oil:'',thickener:'',nu40:null,nu100:null,t_min:null,t_max:null,reference:dimension('density')==null?'':'Плотность введена вручную, температура не задана'};
+  const assembly={designation:ownAssembly?.designation??'',reference:[selectedHousing?.source_url,selectedHousing?.source_locator,bearingVolumeKey&&origins[id]?.[bearingVolumeKey]].filter(Boolean).join(' · '),bearing_volume:volume,housing_left_volume:null,housing_right_volume:null};
+  onGreaseLab({bearing,grease,assembly,rpm:dimension('rpm'),temperature_c:dimension('temperature_c')},'quick-draft · '+id);
+ }
  function openResultStand(){
   if(!method||!result||result.status!=='arithmetic'||!onOpenStand)return;
   onOpenStand(structuredClone({scene:{values:previewValues,node,method,result,dgbbModel,cadContext,density:dimension('density'),compact:true,stepCavity:stepApplied},
@@ -424,6 +433,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  {recovery.error&&<><p>{recovery.error}. Расчёт доступен, но ввод может не восстановиться.</p><div className="actions"><button type="button" disabled={!recovery.ready} onClick={recovery.retry}>Повторить сохранение</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Заменить текущий быстрый ввод сохранённым черновиком? Паспорта не изменятся.'))void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}}>Загрузить сохранённый быстрый черновик</button></div></>}
  </section>
  <section className="panel quick-primary" data-testid="quick-primary"><QuickNodePicker catalog={catalog} bearing={selectedBearing} housing={selectedHousing} disabled={busy||!spec} onCad={applyCadNode} onKit={applyKitNode} onBearing={applyStandalone} onHousing={applyObject}/>{flat?<button type="button" className="quick-material-shortcut" onClick={()=>choosePane('grease')}><span>Смазка</span><b>{material?.name??(dimension('density')!=null?'Плотность '+fmt(dimension('density'))+' г/см³':'Выбрать смазку')}</b><span>→</span></button>:materialCard}</section>
+ {onGreaseLab&&<button type="button" className="gl-quick-entry" data-testid="quick-grease-lab" disabled={!connected||busy} onClick={openGreaseLab}>Физическая лаборатория · свойства, реология и опыт A/B →</button>}
  {flat&&<nav className="quick-tabs" aria-label="Разделы калькулятора" data-testid="quick-tabs">{quickTabs.map(([key,label])=><button type="button" key={key} data-quick-tab={key} aria-pressed={pane===key} onClick={()=>choosePane(key)}>{label}{key==='compare'&&marked.length>0?' ('+marked.length+')':''}</button>)}</nav>}
  <div className="quick-workbench" data-quick-pane="calc" hidden={flat&&pane!=='calc'}><section className="panel simple-method">
   <div className="simple-selector"><label className="field"><span>Методика</span><select aria-label="Методика калькулятора" value={method?.id??''} disabled={!connected||busy||!cards.length} onChange={e=>choose(e.target.value)}>{!cards.length&&<option value="">Загрузка методик…</option>}{groups.map(g=><optgroup key={g} label={kind[g]??g}>{candidates.filter(m=>m.kind===g).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label></div>

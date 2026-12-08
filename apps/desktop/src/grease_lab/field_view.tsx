@@ -6,6 +6,9 @@ function color(v:number,top:number){
  const t=Math.max(0,Math.min(1,v/top));
  return new THREE.Color().setRGB(.12+.84*t,.19+.54*Math.sin(t*Math.PI/2),.28-.17*t);
 }
+export function ScaleLegend({top}:{top:number}){
+ return <svg viewBox="0 0 220 12" role="img" aria-label="Общая шкала толщины" style={{width:'100%',height:12}} preserveAspectRatio="none">{Array.from({length:22},(_,i)=><rect key={i} x={i*10} y={0} width={10} height={12} fill={'#'+color(top*i/21,top).getHexString()}/>)}</svg>
+}
 export function FieldMap({result:r,sample:s,top}:{result:PairResult;sample:SampleMetrics;top:number}){
  const {nt,nz}=r.spec.geometry;
  return <svg viewBox={'0 0 '+nt+' '+nz} role="img" aria-label={'Развёртка слоя '+s.name} className="gl-map" preserveAspectRatio="none">

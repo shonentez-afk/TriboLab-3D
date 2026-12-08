@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import type {StudyContext} from './bridge';
 import * as E from './engineering.mjs';
 type Material=StudyContext['material'];
@@ -52,6 +52,7 @@ function Rheometer(){
 }
 export function MaterialTools({context:c,second}:{context:StudyContext;second:Material|null}){
  const [tab,setTab]=useState<'selection'|'rheo'|'other'>('selection'),[guide,setGuide]=useState('normal'),[compat,setCompat]=useState(''),[reportRef,setReportRef]=useState('');
+ useEffect(()=>{setCompat('');setReportRef('')},[c,second]);
  const cards:CardSpec[]=[
  {id:'density',title:'Плотность при температуре',description:'Нужен измеренный β и температура паспортной плотности. Не экстраполировать.',fields:[{key:'rho',label:'ρref, кг/м³',initial:c.material.density_kg_m3},{key:'Tref',label:'Tref, °C',initial:c.material.density_temperature_C},{key:'beta',label:'β, 1/К'},{key:'T',label:'Рабочая T, °C',initial:c.operating.temperature_C},{key:'Tmin',label:'Tmin измерения, °C'},{key:'Tmax',label:'Tmax измерения, °C'}],calc:(v,source)=>({density_kg_m3:E.densityAt({rho:v.rho,Tref:v.Tref,beta:v.beta,T:v.T,Tmin:v.Tmin,Tmax:v.Tmax,source})})},
  {id:'penetration',title:'Пенетрация и механическая стабильность',description:'Сопоставление двух фактических измерений. Для виртуальной механики конуса нужны независимые данные; здесь её нет.',fields:[{key:'before',label:'До обработки, 0,1 мм',initial:c.material.penetration_01mm},{key:'after',label:'После обработки, 0,1 мм'}],calc:(v,source)=>E.penetrationChange({before:v.before,after:v.after,source})},

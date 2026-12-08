@@ -1,20 +1,20 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-export const pageTitles:Record<string,string>={quick:'Калькулятор смазки',home:'Рабочее место',node:'Карточка подшипникового узла',grease:'Смазка и режим работы',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
+export const pageTitles:Record<string,string>={quick:'Калькулятор смазки','grease-lab':'Физическая лаборатория',home:'Рабочее место',node:'Карточка подшипникового узла',grease:'Смазка и режим работы',calc:'Инженерный мультикалькулятор',compare:'Сравнение результатов',stand:'Инженерный 3D-стенд',scenarios:'Независимые инженерные сценарии A/B',catalog:'Каталоги и свойства',archive:'Воспроизводимые расчёты',project:'Импорт и копии',backup:'Резервное копирование архива',sources:'Реестр расчётных методов',roadmap:'План развития'};
 const groups=[
- {label:'Рабочая среда',items:[['quick','Калькулятор'],['home','Проекты']]},
+ {label:'Рабочая среда',items:[['quick','Калькулятор'],['home','Проекты'],['grease-lab','Физическая лаборатория']]},
  {label:'Справочники',items:[['sources','Реестр методов'],['catalog','Каталоги']]},
  {label:'Данные и история',items:[['archive','Архив расчётов'],['project','Пакет проекта'],['backup','Резервная копия']]},
  {label:'О продукте',items:[['roadmap','План развития']]},
 ];
-export function WorkspaceNavigation({page,busy,native,onNavigate}:{page:string;busy:boolean;native:boolean;onNavigate:(id:string)=>void}){
+export function WorkspaceNavigation({page,busy,native,onNavigate,showGreaseLab=false}:{page:string;busy:boolean;native:boolean;showGreaseLab?:boolean;onNavigate:(id:string)=>void}){
  const [menuOpen,setMenuOpen]=useState(false);
  const mobileToggle=useRef<HTMLButtonElement>(null);
  const current=groups.flatMap(g=>g.items).find(([id])=>id===page)?.[1]??'Рабочее место';
  useEffect(()=>{setMenuOpen(false)},[page]);
  return <aside><div className="brand"><div className="logo" aria-hidden="true">TL</div><div><b>TriboLab 3D</b><small>ENGINEERING LAB</small></div></div>
  <button type="button" className="mobile-nav-toggle" ref={mobileToggle} aria-label="Меню разделов" aria-controls="workspace-navigation" aria-expanded={menuOpen} disabled={busy} onClick={()=>setMenuOpen(v=>!v)}><span>{current}</span><span aria-hidden="true">{menuOpen?'Свернуть':'Разделы'}</span></button>
- <nav id="workspace-navigation" aria-label="Разделы TriboLab" className={'workspace-navigation '+(menuOpen?'expanded':'')}>{groups.map(g=><div className="navgroup" key={g.label}><p className="navlabel">{g.label}</p>{g.items.map(([id,label])=><button type="button" data-page={id} className={'nav '+(page===id?'active':'')} aria-current={page===id?'page':undefined} key={id} disabled={busy} onClick={()=>{setMenuOpen(false);if(window.innerWidth<=520)mobileToggle.current?.focus({preventScroll:true});onNavigate(id)}}>{label}</button>)}</div>)}</nav>
- <div className="sidefoot"><span className="pill">P2 · C preview</span><small>{native?'Tauri · WebView2':'Диагностический браузер'}</small><small>G1 / L1 · без CFD</small></div></aside>
+ <nav id="workspace-navigation" aria-label="Разделы TriboLab" className={'workspace-navigation '+(menuOpen?'expanded':'')}>{groups.map(g=><div className="navgroup" key={g.label}><p className="navlabel">{g.label}</p>{g.items.filter(([id])=>id!=='grease-lab'||showGreaseLab).map(([id,label])=><button type="button" data-page={id} className={'nav '+(page===id?'active':'')} aria-current={page===id?'page':undefined} key={id} disabled={busy} onClick={()=>{setMenuOpen(false);if(window.innerWidth<=520)mobileToggle.current?.focus({preventScroll:true});onNavigate(id)}}>{label}</button>)}</div>)}</nav>
+ <div className="sidefoot"><span className="pill">P2 · C preview</span><small>{native?'Tauri · WebView2':'Диагностический браузер'}</small><small>{showGreaseLab?'L1 / L2 · исследовательский контур':'G1 / L1 · без CFD'}</small></div></aside>
 }
 export const workTabs=[['node','Узел'],['grease','Смазка и режим'],['calc','Методики'],['compare','Сравнение']] as const;
 export function WorkspaceTabs({page,count,busy,onNavigate}:{page:string;count:number;busy:boolean;onNavigate:(id:string)=>void}){
