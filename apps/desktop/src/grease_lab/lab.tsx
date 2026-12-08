@@ -1,8 +1,12 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import type {Catalog,Grease} from '../types';
-import {materialRows} from '../quick_catalog_model';
+import type {Catalog,Grease,SaveQuickReference} from '../types';
+import type {ReactNode} from 'react';
+import {materialRows,blankGrease,greaseIssue} from '../quick_catalog_model';
 import {rpc} from '../api';
-import {contextFromHost} from './bridge';
+import {contextFromHost,validateContext} from './bridge';
+import {ABHelpDialog} from './ab_help';
+import type {HelpTopic} from './ab_help';
+import type {LabTab} from './material_tools';
 import type {StudyContext,PairSpec,PairResult,GreaseProfile} from './bridge';
 import api from './study_core.mjs';
 import {GreaseStudyClient} from './client';
@@ -41,15 +45,33 @@ function HistoryChart({history}:{history:History[]}){
  return <div className="gl-chart"><h3>Средняя толщина во времени</h3><svg viewBox="0 0 640 160" aria-label="История средней толщины A/B" role="img"><path d="M48 14V130H620" fill="none" stroke="#718096"/>{[0,1].map(i=><polyline key={i} points={history.map(h=>(48+(h.time_s-first)/dt*572)+','+(130-h.mean_mm[i]/max*110)).join(' ')} stroke={i?'#b76422':'#087e87'} strokeWidth="2.5" fill="none"/>)}<text x="5" y="16" fontSize="11">{fmt(max,3)} мм</text><text x="48" y="149" fontSize="11">{fmt(first,3)} с</text><text x="566" y="149" fontSize="11">{fmt(last,3)} с</text></svg><p><span className="gl-a">A</span> · <span className="gl-b">B</span> · последние {history.length} физических отсчётов</p></div>
 }
 function ContextFacts({context:c}:{context:StudyContext}){return <div className="gl-context" data-testid="gl-host-context"><div><small>Подшипник</small><b>{c.node.designation||(c.node.bore_mm!=null?'Ручные размеры':'Не выбран')}</b><span>{fmt(c.node.bore_mm)} × {fmt(c.node.outer_mm)} × {fmt(c.node.width_mm)} мм ({c.node.width_kind})</span></div><div><small>Корпус</small><b>{c.node.housing||'Без корпуса / не задан'}</b><span>Свободный Vb: {fmt(c.node.bearing_free_cm3)} см³</span></div><div><small>Смазка A</small><b>{c.material.name||'Не выбрана'}</b><span>NLGI {c.material.nlgi??'—'} · ρ {fmt(c.material.density_kg_m3)} кг/м³</span></div><div><small>Режим</small><b>{fmt(c.operating.rpm)} об/мин</b><span>{fmt(c.operating.temperature_C)} °C</span></div></div>}
-function Experiment({context:c,second,active,download,bank}:{context:StudyContext;second:Material|null;active:boolean;bank:FitBank;download:(name:string,data:string,mime:string)=>void}){
+function Experiment({context:c,second,active,download,bank,onActivity}:{context:StudyContext;second:Material|null;active:boolean;bank:FitBank;download:(name:string,data:string,mime:string)=>void;onActivity:(v:{running:boolean;storageBusy:boolean})=>void}){
  const [draft,setDraft]=useState<Draft>(()=>initial(c,second)),[r,setR]=useState<PairResult|null>(null),[history,setHistory]=useState<History[]>([]),[loaded,setLoaded]=useState<Observation|null>(null),[status,setStatus]=useState('empty'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[speed,setSpeed]=useState(80),[name,setName]=useState(''),[entries,setEntries]=useState<RecordEntry[]>([]),[storedDigest,setStoredDigest]=useState(''),[storageBusy,setStorageBusy]=useState(false),[advanced,setAdvanced]=useState(false);
  const client=useRef<GreaseStudyClient|null>(null),running=useRef(false),pending=useRef(false),alive=useRef(true),timer=useRef<ReturnType<typeof setTimeout>|null>(null),delay=useRef(80);
  function terminate(){running.current=false;if(timer.current!=null)clearTimeout(timer.current);timer.current=null;const w=client.current;client.current=null;w?.close();pending.current=false}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;terminate()}},[]);
  useEffect(()=>{delay.current=speed},[speed]);
  useEffect(()=>{if(!active){terminate();setBusy(false);setStatus(s=>s==='running'||s==='ready'||s==='paused'||s==='preparing'?'stopped':s)}else void refresh()},[active]);
- useEffect(()=>{terminate();setBusy(false);setR(null);setHistory([]);setLoaded(null);setStoredDigest('');setStatus('empty');setDraft(initial(c,second))},[c,second]);
- function invalidate(next:Draft){terminate();setDraft(next);setR(null);setLoaded(null);setHistory([]);setStoredDigest('');setStatus('empty');setBusy(false);setError('')}
+ const lastContext=useRef({c,second});
+ const [contextNotice,setContextNotice]=useState('');
+ useEffect(()=>{onActivity({running:status==='running'||status==='preparing',storageBusy})},[status,storageBusy,onActivity]);
+ useEffect(()=>{
+  const previous=lastContext.current;lastContext.current={c,second};if(previous.c===c&&previous.second===second)return;
+  // Never relabel an already computed field with a new context. Preserve
+  // typed geometry and the unchanged material; clear only affected evidence.
+  terminate();setBusy(false);setError('');
+  if(!loaded){setR(null);setHistory([]);setStoredDigest('');setStatus('empty')}
+  setDraft(old=>{
+   if(old.evidence==='demonstration')return old;
+   const next={...old};
+   if(previous.c.operating.rpm!==c.operating.rpm)next.rpm=c.operating.rpm==null?'':String(c.operating.rpm);
+   if(previous.c.operating.temperature_C!==c.operating.temperature_C)next.T=c.operating.temperature_C==null?'':String(c.operating.temperature_C);
+   if(previous.second!==second){for(const k of Object.keys(next))if(k==='nameB'||k==='sourceB'||/^B(?:a|b|rho20|beta|tRec|kBreak|residual)/.test(k))delete next[k];Object.assign(next,Object.fromEntries(Object.entries(initial(c,second)).filter(([k])=>k==='nameB'||k==='sourceB'||k==='Brho20')))}
+   return next
+  });
+  setContextNotice('Общий режим или B изменились. Прежний текущий опыт остановлен; сохранённые снимки не изменены. Введённая геометрия и независимые данные оставлены. Для рабочего опыта требуется новая подготовка; учебный цилиндр сохраняет собственные параметры.');
+ },[c,second]);
+ function invalidate(next:Draft){terminate();setContextNotice('');setDraft(next);setR(null);setLoaded(null);setHistory([]);setStoredDigest('');setStatus('empty');setBusy(false);setError('')}
  function edit(k:string,v:string){
   const next={...draft,[k]:v};
   const side=/^[AB][ab](T|tau|K|n)$/.test(k)?k[0]:/^name[AB]$/.test(k)?k.at(-1):null;
@@ -102,6 +124,7 @@ function Experiment({context:c,second,active,download,bank}:{context:StudyContex
  <section className="panel"><div className="sectionhead"><h2>Физический эксперимент A/B · L2</h2><span className="tag">{draft.evidence==='demonstration'?'Учебные параметры':'Ввод исследователя'}</span></div>
  <p className="notice">Прикреплённый тонкий слой на цилиндре; учебные коэффициенты не относятся к выбранным каталожным смазкам. Фиксированная T, заданные тяга, вращение массы, подача и отвод. Это не течение внутри реального подшипника и не CFD. R, B и h не выводятся из габаритов, NLGI не определяет HB.</p>
  <div className="actions"><button type="button" disabled={cannotEdit} data-testid="gl-demo" onClick={()=>{invalidate(draftFromSpec(demo,'Учебный цилиндр v0.5, не OEM'));setAdvanced(false)}}>Открыть учебный опыт</button><button type="button" disabled={cannotEdit||draft.evidence!=='demonstration'} onClick={()=>{try{const s=compile(draft);s.materials[1]={...structuredClone(s.materials[0]),name:'B · контроль A'};invalidate(draftFromSpec(s,draft.geometrySource))}catch(e){setError(errorText(e))}}}>Контроль: одинаковые A/B</button><button type="button" disabled={cannotEdit} onClick={()=>{invalidate(initial(c,second));setAdvanced(true)}}>Ввод измеренных параметров</button></div>
+ {contextNotice&&<p className="notice" data-testid="gl-l2-context-change">{contextNotice}</p>}
  {loaded&&<div className="notice">Открыт архивный снимок, не продолжение вычисления. Контекст сохранённого эксперимента:<ContextFacts context={shownContext}/><p>Источник геометрии: {loaded.geometry_source}</p></div>}
  <div className="gl-experiment-summary"><div><small>Расчётная область</small><b>{draft.R||'—'} × {draft.B||'—'} мм</b></div><div><small>Режим</small><b>{draft.rpm||'—'} об/мин · {draft.T||'—'} °C</b></div><div><small>Образцы</small><b>{draft.nameA||'A не задан'} / {draft.nameB||'B не задан'}</b></div><button type="button" data-testid="gl-advanced" aria-pressed={advanced} onClick={()=>setAdvanced(v=>!v)}>{advanced?'Скрыть инженерные параметры':'Инженерные параметры'}</button></div>
  {(['A','B'] as const).some(side=>bank[side].a||bank[side].b)&&<div className="gl-source"><p>Реологические наборы из текущего реометра. Переносится HB при двух температурах; остальные коэффициенты вводятся отдельно.</p><div className="actions">{(['A','B'] as const).map(side=><button key={side} type="button" data-testid={'gl-apply-fits-'+side} disabled={cannotEdit||draft.evidence==='demonstration'||!bank[side].a||!bank[side].b} onClick={()=>applyFits(side)}>Внести наборы {side}</button>)}</div><p className="muted">L2 не проверяет всю локальную область скоростей сдвига относительно измеренного диапазона. Перенос не подтверждает применимость за его пределами.</p></div>}
@@ -119,14 +142,84 @@ function Experiment({context:c,second,active,download,bank}:{context:StudyContex
  <label className="field"><span>Открыть JSON наблюдения (только чтение)</span><input type="file" accept=".json,application/json" aria-label="Импорт наблюдения" disabled={cannotEdit} onChange={e=>{const f=e.target.files?.[0];if(f)void importFile(f);e.target.value=''}}/></label><button type="button" disabled={storageBusy||cannotEdit} onClick={()=>void refresh()}>Обновить архив</button><div className="gl-archive">{entries.map(e=><div key={e.id} className="archive"><div><b>{e.name}</b><small>{e.created} · {e.digest.slice(0,12)}</small></div><button type="button" data-testid="gl-load" disabled={cannotEdit} onClick={()=>void load(e.id)}>Открыть</button></div>)}</div></section>
  </div>
 }
-export function GreaseLab({context:c,catalog,download,onBack}:{context:StudyContext;catalog:Catalog|null;download:(name:string,data:string,mime:string)=>void;onBack:()=>void}){
- const [mode,setMode]=useState<'L1'|'L2'|'L3'>('L1'),[query,setQuery]=useState(''),[second,setSecond]=useState<Material|null>(null),[bank,setBank]=useState<FitBank>({A:{},B:{}}),[showSources,setShowSources]=useState(false);
- const rows=useMemo(()=>materialRows(catalog).filter(x=>query.trim()&&x.profile.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,8),[catalog,query]);
- function selectB(g:Grease){const ctx=contextFromHost({bearing:{designation:c.node.designation,family:c.node.family,bore_mm:c.node.bore_mm,outer_mm:c.node.outer_mm,width_mm:c.node.width_mm,width_kind:c.node.width_kind,reference:c.node.reference},grease:g,rpm:c.operating.rpm,temperature_c:c.operating.temperature_C});setSecond(ctx.material);setBank(old=>({...old,B:{}}));setQuery('')}
- return <div className="grease-lab" data-testid="grease-lab"><section className="panel gl-hero"><div className="sectionhead"><div><small className="eyebrow">TRIBOLAB · ИНЖЕНЕРНАЯ ЛАБОРАТОРИЯ</small><h2>Физика и свойства пластичных смазок</h2></div><button type="button" data-testid="gl-back" onClick={onBack}>К исходному расчёту</button></div><ContextFacts context={c}/><p className="muted">Контекст передан из действующего узла. Редакция/привязка: {c.source_revision||'черновик'} · неизвестные параметры сохранены как неизвестные.</p>
- <button type="button" className="quick-text-link" aria-pressed={showSources} onClick={()=>setShowSources(v=>!v)}>{showSources?'Скрыть источники узла':'Источники и привязка узла →'}</button>{showSources&&<p className="muted">Подшипник: {c.node.reference||'источник не указан'} · корпус: {c.node.housing_reference||'источник не указан'}</p>}<label className="field"><span>Сравнить с другой смазкой из общего каталога</span><input aria-label="Поиск смазки B" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название материала"/></label>{rows.length>0&&<div className="gl-search">{rows.map(x=><button key={x.id} type="button" onClick={()=>selectB(x.profile)}>{x.profile.name} · {x.label}</button>)}</div>}{query.trim()&&!rows.length&&<p>Совпадений нет.</p>}{second&&<p>Смазка B: <b>{second.name}</b> <button type="button" onClick={()=>{setSecond(null);setBank(old=>({...old,B:{}}))}}>Снять выбор B</button></p>}
- <div className="gl-modes">{([['L1','Инженерный расчёт','Подбор, свойства и реометр'],['L2','Интерактивная физика','Синхронный опыт A/B'],['L3','Исследовательский CFD','План и условия запуска']] as const).map(([k,l,d])=><button key={k} type="button" aria-pressed={mode===k} data-testid={'gl-mode-'+k} onClick={()=>setMode(k)}><small>{k}</small><b>{l}</b><span>{d}</span></button>)}</div></section>
- <div hidden={mode!=='L1'}><MaterialTools context={c} second={second} download={download} bank={bank} onFit={(side,slot,e)=>setBank(old=>({...old,[side]:{...old[side],[slot]:e}}))} onGo={()=>setMode('L2')}/></div>
- <div hidden={mode!=='L2'}><Experiment context={c} second={second} active={mode==='L2'} download={download} bank={bank}/></div>
- {mode==='L3'&&<section className="panel"><h2>L3 · исследовательский CFD ещё недоступен</h2><p className="notice">Требуются проверенная расчётная полость BRep, сетка, кинематика колец и сепаратора, измеренная реология, граничные условия и независимые эталонные задачи. Модель L2 не заменяет эти данные.</p><p>Научный ориентир: Khan, Maccioni, Concli, WES 11 (2026), DOI <a href="https://doi.org/10.5194/wes-11-3427-2026" target="_blank" rel="noreferrer">10.5194/wes-11-3427-2026</a>. CFD не запускается из данного режима.</p></section>}</div>
+type Props={context:StudyContext;catalog:Catalog|null;download:(name:string,data:string,mime:string)=>void;onBack:()=>void;onSaveReference:SaveQuickReference;renderGreaseForm:(v:Grease,set:(v:Grease)=>void)=>ReactNode};
+const rawNumber=(n:number|null)=>n==null?'':String(n);
+function modeNumber(raw:string,label:string,min:number,max:number):number|null{
+ if(!raw.trim())return null;
+ if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim()))throw Error(label+': введите число без единиц, с точкой или запятой.');
+ const n=Number(raw.trim().replace(',','.'));if(!Number.isFinite(n)||n<min||n>max)throw Error(label+': допустимый диапазон '+min+' … '+max+'.');return n;
+}
+export function GreaseLab({context:host,catalog,download,onBack,onSaveReference,renderGreaseForm}:Props){
+ const [c,setContext]=useState(host),[tab,setTab]=useState<LabTab>('selection'),[compare,setCompare]=useState(false),[query,setQuery]=useState(''),[limit,setLimit]=useState(8),[second,setSecond]=useState<Material|null>(null),[choice,setChoice]=useState<{id:string;label:string;profile:Grease}|null>(null),[bank,setBank]=useState<FitBank>({A:{},B:{}}),[showSources,setShowSources]=useState(false);
+ const [rpm,setRpm]=useState(rawNumber(host.operating.rpm)),[temperature,setTemperature]=useState(rawNumber(host.operating.temperature_C)),[modeSource,setModeSource]=useState(''),[appliedSource,setAppliedSource]=useState(''),[modeErrors,setModeErrors]=useState<{field:'rpm'|'temperature';message:string}[]>([]),[modeNotice,setModeNotice]=useState(''),[aConfirmed,setAConfirmed]=useState(false);
+ const [activity,setActivity]=useState({running:false,storageBusy:false}),[help,setHelp]=useState<HelpTopic|null>(null),[edit,setEdit]=useState<Grease|null>(null),[saving,setSaving]=useState(false),[bError,setBError]=useState('');
+ const rpmRef=useRef<HTMLInputElement>(null),temperatureRef=useRef<HTMLInputElement>(null),bRef=useRef<HTMLInputElement>(null),resultsRef=useRef<HTMLHeadingElement>(null),toolsRef=useRef<HTMLElement>(null),helpReturn=useRef<{el:HTMLElement|null;x:number;y:number}|null>(null);
+ const norm=(s:string)=>s.toLocaleLowerCase('ru').replace(/\s+/gu,'').replace(/,/g,'.');
+ const all=useMemo(()=>materialRows(catalog),[catalog]),matches=all.filter(x=>query.trim()&&norm(x.profile.name+' '+(x.meta?.aliases??[]).join(' ')).includes(norm(query)));
+ const dirty=rpm!==rawNumber(c.operating.rpm)||temperature!==rawNumber(c.operating.temperature_C)||modeSource!==appliedSource;
+ function focus(el:HTMLElement|null){if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}
+ function openHelp(topic:HelpTopic){helpReturn.current={el:document.activeElement instanceof HTMLElement?document.activeElement:null,x:window.scrollX,y:window.scrollY};setHelp(topic)}
+ function closeHelp(){const prev=helpReturn.current;setHelp(null);helpReturn.current=null;requestAnimationFrame(()=>{prev?.el?.focus({preventScroll:true});if(prev)window.scrollTo({left:prev.x,top:prev.y,behavior:'instant'})})}
+ function stopConfirmed(){return !activity.storageBusy&&(!activity.running||window.confirm('Активный L2 будет остановлен. Введённые параметры останутся, текущий результат потребует новой подготовки. Продолжить?'))}
+ function applyMode(){
+  const errors:typeof modeErrors=[];let n:number|null=null,T:number|null=null;
+  try{n=modeNumber(rpm,'Обороты вала, об/мин',-1e6,1e6)}catch(e){errors.push({field:'rpm',message:errorText(e)})}
+  try{T=modeNumber(temperature,'Рабочая температура, °C',-100,300)}catch(e){errors.push({field:'temperature',message:errorText(e)})}
+  setModeErrors(errors);if(errors.length){focus(errors[0].field==='rpm'?rpmRef.current:temperatureRef.current);return}
+  const source=modeSource.trim();
+  if(n===c.operating.rpm&&T===c.operating.temperature_C&&source===appliedSource){setRpm(rawNumber(n));setTemperature(rawNumber(T));setModeSource(source);return}
+  if(!stopConfirmed())return;
+  const origin=(v:number|null,original:number|null)=>v==null?'не задано':v===original?'из калькулятора':'ручной ввод';
+  const next=validateContext({...host,source:host.source.slice(0,90)+'; режим лаборатории: n — '+origin(n,host.operating.rpm)+'; T — '+origin(T,host.operating.temperature_C)+(source?'; '+source:'; источник ручных значений не уточнён'),operating:{...host.operating,rpm:n,temperature_C:T}});
+  // Keep the exact material snapshots stable; only the explicitly applied
+  // operating context changes. Do not write to the source calculator.
+  setContext(n===host.operating.rpm&&T===host.operating.temperature_C&&!source?host:{...host,source:next.source,operating:next.operating});
+  setRpm(rawNumber(n));setTemperature(rawNumber(T));setModeSource(source);setAppliedSource(source);setModeNotice('Общий режим A/B применён только в лаборатории. Текущие зависимые расчёты и привязка цикла сброшены; введённые параметры и архивные снимки сохранены. Сверьте режим в дополнительных инструментах.');
+ }
+ function convert(g:Grease){return contextFromHost({bearing:{designation:c.node.designation,family:c.node.family,bore_mm:c.node.bore_mm,outer_mm:c.node.outer_mm,width_mm:c.node.width_mm,width_kind:c.node.width_kind,reference:c.node.reference},grease:g,rpm:c.operating.rpm,temperature_c:c.operating.temperature_C}).material}
+ function chooseB(x:{id:string;label:string;profile:Grease},confirmed=false){
+  if(!confirmed&&!stopConfirmed())return;
+  try{const material=convert(x.profile);setSecond(material);setChoice(x);setBank(old=>({...old,B:{}}));setQuery('');setEdit(null);setBError('');setCompare(true);setTab('selection');setModeNotice('B выбрана заново. Прежнее заключение о замене и наборы B не переносятся; архивные записи сохранены.')}catch(e){setBError('Карточка недоступна для оценки: '+errorText(e))}
+ }
+ function clearB(){if(!stopConfirmed())return;setSecond(null);setChoice(null);setBank(old=>({...old,B:{}}));setCompare(false);setQuery('');setEdit(null);setModeNotice('B снята; прежнее заключение и привязки B не используются.')}
+ async function saveB(){
+  if(!edit||saving||greaseIssue(edit)||!stopConfirmed())return;
+  setSaving(true);setBError('');
+  try{convert(edit);const row=await onSaveReference('grease',edit);chooseB({id:row.id,label:'Моя ревизия · '+row.created.slice(0,10),profile:row.data as Grease},true)}catch(e){setBError(errorText(e))}
+  finally{setSaving(false)}
+ }
+ function showAssessment(pair:boolean){setCompare(pair);setTab('selection');requestAnimationFrame(()=>focus(pair&&!second?bRef.current:resultsRef.current))}
+ const originLabel=(v:number|null,original:number|null,raw:string)=>raw!==rawNumber(v)?'Ручной ввод · не применён':v==null?'Не задано':v===original?'Из калькулятора':'Ручной ввод';
+ const canChange=!saving&&!activity.storageBusy;
+ function chooseTool(next:LabTab){setTab(next);requestAnimationFrame(()=>focus(next==='selection'?resultsRef.current:toolsRef.current))}
+ const toolTabs:readonly [LabTab,string][]=[['selection','Подбор и сравнение'],['rheo','Реометр'],['pen','Пенетрометр'],['other','Физические расчёты'],['cycle','Рабочие циклы'],['L2','Интерактивная физика'],['report','Инженерный отчёт']];
+ const navigation=<section ref={toolsRef} tabIndex={-1} className="panel gl-extra" data-testid="gl-extra-tools"><h3>Дополнительные инструменты</h3><div className="actions gl-subtabs">{toolTabs.map(([k,label])=><button type="button" key={k} aria-pressed={tab===k} data-testid={k==='L2'?'gl-mode-L2':k==='selection'?'gl-mode-L1':undefined} onClick={()=>chooseTool(k)}>{label}</button>)}</div><p className="muted">CFD — исследовательский этап, недоступен. <button type="button" className="quick-text-link" data-testid="gl-mode-L3" aria-pressed={tab==='L3'} onClick={()=>chooseTool('L3')}>Условия CFD</button></p></section>;
+ return <div className="grease-lab" data-testid="grease-lab"><section className="panel gl-hero gl-ab-workspace" data-testid="gl-ab-workspace">
+ <div className="sectionhead"><div><small className="eyebrow">TRIBOLAB · ИНЖЕНЕРНАЯ ЛАБОРАТОРИЯ</small><h2>Ваш узел из калькулятора</h2></div><button type="button" data-testid="gl-back" onClick={onBack}>К исходному расчёту</button></div>
+ <div data-testid="gl-host-context"><div className="gl-ab-node"><div><small>Подшипник</small><b>{c.node.designation||(c.node.bore_mm!=null?'Ручные размеры':'Не выбран')}</b><span>{fmt(c.node.bore_mm)} × {fmt(c.node.outer_mm)} × {fmt(c.node.width_mm)} мм ({c.node.width_kind})</span></div><div><small>Корпус</small><b>{c.node.housing||'Без корпуса / не задан'}</b><span>Свободный Vb: {fmt(c.node.bearing_free_cm3)} см³</span></div></div>
+ <div className="actions"><button type="button" className="quick-text-link" aria-pressed={showSources} onClick={()=>setShowSources(v=>!v)}>{showSources?'Скрыть источники узла':'Источники и привязка узла →'}</button><button type="button" className="quick-text-link" onClick={()=>openHelp('node')}>Как сверить узел ↗</button></div>
+ {showSources&&<div className="gl-source"><p>Редакция / привязка: {c.source_revision||'черновик'}</p><p>Подшипник: {c.node.reference||'источник не указан'}</p><p>Корпус: {c.node.housing_reference||'источник не указан'}</p></div>}
+ <h3>Общий рабочий режим A/B</h3><div className="gl-ab-mode" data-testid="gl-common-mode">
+ <div className="gl-ab-field"><label htmlFor="gl-mode-rpm"><b>Обороты вала, об/мин</b></label><span className="tag" data-testid="gl-rpm-origin">{originLabel(c.operating.rpm,host.operating.rpm,rpm)}</span><input id="gl-mode-rpm" ref={rpmRef} aria-label="Обороты вала, об/мин" aria-describedby="gl-rpm-hint" aria-invalid={modeErrors.some(e=>e.field==='rpm')} inputMode="decimal" value={rpm} maxLength={60} onChange={e=>{setRpm(e.target.value);setModeErrors(old=>old.filter(x=>x.field!=='rpm'))}}/><small id="gl-rpm-hint">Где взять: тахометр на этом валу или данные привода с учётом передачи.</small><button type="button" className="quick-text-link" onClick={()=>openHelp('rpm')}>Как заполнить обороты ↗</button></div>
+ <div className="gl-ab-field"><label htmlFor="gl-mode-temp"><b>Рабочая температура узла, °C</b></label><span className="tag" data-testid="gl-temperature-origin">{originLabel(c.operating.temperature_C,host.operating.temperature_C,temperature)}</span><input id="gl-mode-temp" ref={temperatureRef} aria-label="Рабочая температура узла, °C" aria-describedby="gl-temp-hint" aria-invalid={modeErrors.some(e=>e.field==='temperature')} inputMode="decimal" value={temperature} maxLength={60} onChange={e=>{setTemperature(e.target.value);setModeErrors(old=>old.filter(x=>x.field!=='temperature'))}}/><small id="gl-temp-hint">Где взять: рабочий замер и место измерения. Корпус — не внутренняя температура.</small><button type="button" className="quick-text-link" onClick={()=>openHelp('temperature')}>Как заполнить температуру ↗</button></div></div>
+ <label className="field gl-mode-source"><span>Источник режима / место замера (если известно)</span><input aria-label="Источник режима / место замера" maxLength={100} value={modeSource} onChange={e=>setModeSource(e.target.value)} placeholder="n: тахометр; T: корпус, оценка"/><small>Где взять: журнал измерений или данные привода. Без подтверждения — ручной ввод.</small></label>
+ {modeErrors.length>0&&<div role="alert" className="notice" data-testid="gl-mode-errors"><b>Исправьте ввод режима</b>{modeErrors.map(e=><p key={e.field}><button type="button" className="quick-text-link" onClick={()=>focus(e.field==='rpm'?rpmRef.current:temperatureRef.current)}>{e.message}</button></p>)}</div>}
+ <div className="actions"><button type="button" className="primary" data-testid="gl-apply-mode" disabled={!canChange||!dirty} onClick={applyMode}>Применить режим</button><span data-testid="gl-applied-mode" className="muted">Применено: {fmt(c.operating.rpm)} об/мин · {fmt(c.operating.temperature_C)} °C</span></div>
+ {dirty&&<p className="notice" data-testid="gl-mode-pending">Новый ввод ещё не применён. Результаты относятся к указанному применённому режиму.</p>}
+ {appliedSource&&<p className="muted">Источник применённого режима: {appliedSource}</p>}
+ <div className="gl-pair gl-ab-materials"><article className="gl-sample" data-testid="gl-card-A"><h3>A · Смазка из калькулятора</h3><b>{c.material.name||'Не выбрана'}</b><p className="muted">{c.material.reference||'Источник не указан'}</p><label className="confirm"><input type="checkbox" checked={aConfirmed} disabled={!c.material.name.trim()} onChange={e=>setAConfirmed(e.target.checked)}/>Подтверждаю, что эта смазка применяется на узле</label><small>{aConfirmed?'Отметка сверки в сеансе; не подтверждение пригодности и не утверждение в отчёте.':'Фактическая заправка пока не подтверждена.'}</small></article>
+ <article className="gl-sample" data-testid="gl-card-B"><h3>B · Возможная замена</h3>{choice&&second?<div data-testid="gl-selected-B"><b>{second.name}</b><p className="muted">{choice.label} · {choice.id}</p><small>{second.reference||'Источник не указан'}</small><div className="actions"><button type="button" disabled={!canChange} onClick={()=>setEdit(structuredClone(choice.profile))}>Уточнить B по паспорту</button><button type="button" disabled={!canChange} onClick={clearB}>Снять выбор B</button></div></div>:<p className="muted">Не нужна для проверки одной смазки.</p>}
+ <label className="field"><span>Выбрать смазку B из общего каталога</span><input ref={bRef} aria-label="Поиск смазки B" value={query} onChange={e=>{setQuery(e.target.value);setLimit(8)}} placeholder="Точное название материала"/><small>Где взять: TDS марки и редакция, не похожее название.</small></label><button type="button" className="quick-text-link" onClick={()=>openHelp('B')}>Как выбрать B ↗</button>
+ {matches.length>0&&<div className="gl-search gl-ab-search">{matches.slice(0,limit).map(x=>{const duplicate=matches.filter(y=>y.profile.name===x.profile.name&&y.label===x.label).length>1;return <div key={x.id} className="gl-ab-search-row"><button type="button" disabled={!canChange} onClick={()=>chooseB(x)}>{x.profile.name} · {x.label}{duplicate?' · '+x.id:''}</button><small>{x.id} · {x.profile.reference||'Источник не указан'}</small></div>})}{matches.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}>Показать ещё ({matches.length-limit})</button>}</div>}
+ {query.trim()&&!matches.length&&<p className="muted" data-testid="gl-B-empty">Совпадений нет. Точная марка не подменяется.</p>}
+ <button type="button" disabled={!canChange||!!edit} onClick={()=>setEdit({...blankGrease(),name:query.trim()})}>Добавить по паспорту</button>
+ {edit&&<div className="gl-source" data-testid="gl-B-editor"><h4>Новая ревизия в общем каталоге</h4><p>Вводите только данные точного паспорта. Неизвестные свойства оставьте пустыми.</p><fieldset disabled={saving}>{renderGreaseForm(edit,setEdit)}</fieldset>{greaseIssue(edit)&&<p className="muted">{greaseIssue(edit)}</p>}<div className="actions"><button type="button" className="primary" disabled={!canChange||!!greaseIssue(edit)} onClick={()=>void saveB()}>Сохранить ревизию и выбрать B</button><button type="button" disabled={saving} onClick={()=>setEdit(null)}>Отмена</button></div></div>}
+ {bError&&<p role="alert" className="notice">{bError}</p>}</article></div></div>
+ <div className="actions gl-ab-actions"><button type="button" className="primary" onClick={()=>showAssessment(false)}>Проверить текущую смазку</button><button type="button" className="primary" onClick={()=>showAssessment(true)}>Сравнить с заменой</button><button type="button" onClick={()=>openHelp('route')}>Справка A/B ↗</button></div>
+ {modeNotice&&<p role="status" className="muted" data-testid="gl-context-notice">{modeNotice}</p>}
+ </section>
+ <MaterialTools context={c} second={second} compare={compare} tab={tab} navigation={navigation} resultHeadingRef={resultsRef} onHelp={openHelp} onModeFocus={()=>focus(c.operating.rpm==null?rpmRef.current:temperatureRef.current)} onBFocus={()=>focus(bRef.current)} onEditB={()=>{if(choice){setEdit(structuredClone(choice.profile));requestAnimationFrame(()=>focus(bRef.current))}}} download={download} bank={bank} onFit={(side,slot,e)=>setBank(old=>({...old,[side]:{...old[side],[slot]:e}}))} onGo={()=>chooseTool('L2')}/>
+ <div hidden={tab!=='L2'}><Experiment context={c} second={second} active={tab==='L2'} download={download} bank={bank} onActivity={setActivity}/></div>
+ {tab==='L3'&&<section className="panel"><h2>L3 · исследовательский CFD ещё недоступен</h2><p className="notice">Требуются проверенная расчётная полость BRep, сетка, кинематика колец и сепаратора, измеренная реология, граничные условия и независимые эталонные задачи. Модель L2 не заменяет эти данные.</p><p>Научный ориентир: Khan, Maccioni, Concli, WES 11 (2026), DOI <a href="https://doi.org/10.5194/wes-11-3427-2026" target="_blank" rel="noreferrer">10.5194/wes-11-3427-2026</a>. CFD не запускается из данного режима.</p></section>}
+ {help&&<ABHelpDialog topic={help} onClose={closeHelp}/>}</div>
 }

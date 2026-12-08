@@ -338,3 +338,33 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .calculator-flat .quick-grease-direct button{justify-self:start;max-width:100%;white-space:normal}
 .calculator-flat .quick-method-discovery,.calculator-flat .quick-method-reference,.calculator-flat .quick-stale-focus,.calculator-flat .simple-result{scroll-margin-top:12px;min-width:0}
 .calculator-flat .quick-method-discovery:focus,.calculator-flat .quick-method-reference:focus,.calculator-flat .quick-stale-focus:focus,.calculator-flat .simple-result:focus{outline:2px solid #148b83;outline-offset:2px}
+
+/* Laboratory A/B working screen. No engineering or archive schema changes. */
+.gl-ab-workspace .sectionhead{align-items:flex-start;flex-wrap:wrap}
+.gl-ab-node,.gl-ab-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.gl-ab-node>div,.gl-ab-field{display:grid;align-content:start;gap:4px;padding:10px;border:1px solid #d5dfe6;border-radius:7px;min-width:0;overflow-wrap:anywhere}
+.gl-ab-node small,.gl-ab-node span,.gl-ab-field small,.gl-ab-search-row small{color:#536b7b;font-size:12px}
+.gl-ab-field .tag{justify-self:start;white-space:normal}
+.gl-ab-field input[aria-invalid=true]{border-color:#b54838}
+.gl-ab-field .quick-text-link{justify-self:start;text-align:left;white-space:normal}
+.gl-ab-materials .gl-sample{min-width:0;overflow-wrap:anywhere}
+.gl-ab-materials .confirm{align-items:flex-start}
+.gl-ab-actions{flex-wrap:wrap}
+.gl-ab-search{display:grid;gap:6px;max-height:300px;overflow:auto}
+.gl-ab-search-row{display:grid;gap:3px;padding:5px;border-bottom:1px solid #dce5eb;min-width:0;overflow-wrap:anywhere}
+.gl-ab-search-row button{text-align:left;white-space:normal}
+.gl-ab-single{margin:12px 0}
+.gl-passport{min-width:0;overflow-wrap:anywhere}
+.gl-passport dl{margin:8px 0}
+.gl-passport dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px;border-bottom:1px solid #dce5eb}
+.gl-passport dd{margin:0;font-weight:600;min-width:0}
+.gl-passport:focus,.gl-ab-workspace :focus-visible,[data-testid="gl-ab-results"] h2:focus{outline:2px solid #148b83;outline-offset:2px}
+.gl-help-dialog{position:fixed;inset:0 0 0 auto;margin:0;width:min(620px,95vw);max-width:100%;height:100dvh;max-height:100dvh;border:0;border-left:1px solid #cad7e0;padding:20px;overflow:auto;color:#213247;background:white;box-shadow:-12px 0 30px #152a3a22;overscroll-behavior:contain}
+.gl-help-dialog::backdrop{background:#152a3a66}
+.gl-help-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gl-help-dialog h2{margin-top:16px}
+.gl-help-dialog li{margin:7px 0}
+.gl-help-dialog figure{margin:12px 0}
+.gl-help-dialog img{display:block;width:100%;height:auto;border:1px solid #d5dfe6}
+.gl-help-dialog figcaption{font-size:12px;color:#526879}
+@media(max-width:620px){.gl-ab-node,.gl-ab-mode{grid-template-columns:minmax(0,1fr)}.gl-help-dialog{width:100%;height:100dvh;padding:14px}.gl-ab-actions button{width:100%;white-space:normal}.gl-ab-workspace .sectionhead button{max-width:100%}}

@@ -12,6 +12,7 @@ const fmt=(n:number|null,digits=3)=>n==null?'—':n.toLocaleString('ru-RU',{maxi
 const small=(n:number|null)=>n==null?'—':n.toExponential(3);
 const number=(s:string,label:string)=>{if(!s.trim())throw Error('Не задано: '+label);const v=Number(s.replace(',','.'));if(!Number.isFinite(v))throw Error('Некорректное число: '+label);return v};
 const field=(v:number|null)=>v==null?'':String(v);
+const contextKey=(v:StudyContext)=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 const emptyPhase=(name:string,rpm:number|null):PhaseDraft=>({name,seconds:'',rpm:field(rpm),Ta:'',M:'',other:'',H:'',bleed:'',supply:'',loss:'',rateSource:''});
 const empty=(c:StudyContext):Draft=>({source:'',evidence:'user_data',T0:field(c.operating.temperature_C),C:'',oil:false,mass:'',fraction:'',reservoir:'',contact:'',oilSource:'',phases:[emptyPhase('Работа',c.operating.rpm)]});
 const demo=():Draft=>({source:'Учебный сценарий — параметры синтетические, не паспорт',evidence:'demonstration',T0:'40',C:'400',oil:true,mass:'10',fraction:'80',reservoir:'1',contact:'0.1',oilSource:'Учебный баланс массы',phases:[
@@ -51,15 +52,16 @@ function CycleChart({r,oil=false}:{r:CycleResult;oil?:boolean}){
 export function CyclePanel({context:c,download,onLink}:{context:StudyContext;download:(name:string,data:string,mime:string)=>void;onLink?:(r:{id:string;digest:string}|null)=>void}){
  const [draft,setDraft]=useState<Draft>(()=>empty(c)),[result,setResult]=useState<CycleResult|null>(null),[error,setError]=useState('');
  const [historical,setHistorical]=useState<CycleReport|null>(null),[digest,setDigest]=useState(''),[name,setName]=useState(''),[rows,setRows]=useState<CycleEntry[]>([]),[busy,setBusy]=useState(false),[archiveError,setArchiveError]=useState('');
- const mounted=useRef(true),operation=useRef(false);
+ const mounted=useRef(true),operation=useRef(false),contextRef=useRef(c),previousContext=useRef(c);contextRef.current=c;
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ useEffect(()=>{if(previousContext.current===c)return;previousContext.current=c;if(!historical){setResult(null);setDigest('');setError('Общий режим изменён. Ввод этапов сохранён; проверьте условия и пересчитайте цикл.')}onLink?.(null)},[c]);
  const update=(d:Draft)=>{if(operation.current)return;setDraft(d);setResult(null);setError('');setHistorical(null);setDigest('');setArchiveError('');onLink?.(null)};
  const report=():CycleReport|null=>historical??(result?{schema:'tribolab.grease-cycle-report',version:1,approved:false,context:c,result}:null);
  function accept(reply:CycleReply){setHistorical(reply.report);setResult(reply.report.result);setDraft(draftFromSpec(reply.report.result.spec));setDigest(reply.digest);setError('')}
  async function action(fn:()=>Promise<void>){if(operation.current)return;operation.current=true;setBusy(true);setArchiveError('');try{await fn()}catch(e){if(mounted.current)setArchiveError(e instanceof Error?e.message:String(e))}finally{operation.current=false;if(mounted.current)setBusy(false)}}
  async function refresh(){const list=await rpc<CycleEntry[]>('grease.cycle.list');if(mounted.current)setRows(list)}
- async function save(){const value=report();if(!value)return;await action(async()=>{const row=await rpc<CycleEntry>('grease.cycle.save',{name:name.trim()||'Рабочий цикл L1',report:value});if(mounted.current){setDigest(row.digest);setName(row.name);onLink?.({id:row.id,digest:row.digest});await refresh()}})}
- async function load(row:CycleEntry){await action(async()=>{const reply=await rpc<CycleReply>('grease.cycle.load',{id:row.id});if(!mounted.current)return;if(reply.digest!==row.digest)throw Error('Запись изменилась после открытия списка');accept(reply);setName(row.name);onLink?.({id:row.id,digest:row.digest})})}
+ async function save(){const value=report();if(!value)return;await action(async()=>{const row=await rpc<CycleEntry>('grease.cycle.save',{name:name.trim()||'Рабочий цикл L1',report:value});if(mounted.current){setDigest(row.digest);setName(row.name);if(contextRef.current===c&&contextKey(value.context)===contextKey(c))onLink?.({id:row.id,digest:row.digest});await refresh()}})}
+ async function load(row:CycleEntry){await action(async()=>{const reply=await rpc<CycleReply>('grease.cycle.load',{id:row.id});if(!mounted.current)return;if(reply.digest!==row.digest)throw Error('Запись изменилась после открытия списка');accept(reply);setName(row.name);if(contextRef.current===c&&contextKey(reply.report.context)===contextKey(c))onLink?.({id:row.id,digest:row.digest});else setArchiveError('Архивный цикл относится к другому контексту; к текущему L1 не привязан.')})}
  async function importReport(f:File){await action(async()=>{if(f.size>800*1024)throw Error('Файл цикла превышает 800 КиБ');const raw=JSON.parse(await f.text());const reply=await rpc<CycleReply>('grease.cycle.inspect',{report:raw});if(mounted.current){accept(reply);setName(f.name.slice(0,100));onLink?.(null)}})}
  const resultContext=historical?.context??c;
  const set=(key:keyof Draft,value:string|boolean)=>update({...draft,[key]:value});
