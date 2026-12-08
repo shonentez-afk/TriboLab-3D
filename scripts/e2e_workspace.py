@@ -3896,11 +3896,24 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
           visible:!!f.getClientRects().length
         }))""")
         assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] for f in figures),figures
+        zoom_checked=False
         if expand and width>620:
-            zoom=dialog.get_by_role('button',name='Увеличить изображения',exact=True)
+            zoom=dialog.get_by_test_id('gl-help-expand')
+            expect(zoom).to_have_count(1)
+            expect(zoom).to_have_text('Увеличить изображения')
+            expect(zoom).to_have_attribute('aria-pressed','false')
+            collapsed_width=dialog.bounding_box()['width']
             zoom.click()
+            expect(zoom).to_have_text('Свернуть изображения')
             expect(zoom).to_have_attribute('aria-pressed','true')
             page.wait_for_function("document.querySelector('[data-testid=gl-help]').getBoundingClientRect().width>900")
+            assert dialog.bounding_box()['width']>collapsed_width
+            page.screenshot(path=str(output/f'ab-help-{topic}-{suffix}-expanded.png'))
+            zoom.click()
+            expect(zoom).to_have_text('Увеличить изображения')
+            expect(zoom).to_have_attribute('aria-pressed','false')
+            page.wait_for_function("w=>Math.abs(document.querySelector('[data-testid=gl-help]').getBoundingClientRect().width-w)<=2",arg=collapsed_width)
+            zoom_checked=True
         first=dialog.get_by_test_id('gl-help-figure').first
         first.scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'ab-help-{topic}-{suffix}.png'))
@@ -3910,7 +3923,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
         expect(trigger).to_be_focused()
         page.wait_for_function("p=>Math.abs(scrollX-p.x)<=2&&Math.abs(scrollY-p.y)<=2",arg=before)
         after=page.evaluate('({x:scrollX,y:scrollY})')
-        return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':[image_width,image_height],'inline_png':True,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
+        return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':[image_width,image_height],'inline_png':True,'zoom_both_states_checked':zoom_checked,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
     finally:
         if offline:page.context.set_offline(False)
 

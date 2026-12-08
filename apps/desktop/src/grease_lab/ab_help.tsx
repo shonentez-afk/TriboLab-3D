@@ -44,7 +44,7 @@ export function ABHelpDialog({topic,onClose}:{topic:HelpTopic;onClose:()=>void})
  // frames belong to the step they illustrate, not a disconnected gallery.
  const first=article.images[0];
  return <dialog ref={ref} className={'gl-help-dialog'+(expanded?' gl-help-expanded':'')} data-testid="gl-help" data-topic={topic} aria-labelledby="gl-help-title" onCancel={e=>{e.preventDefault();onClose()}}>
- <div className="gl-help-head"><span className="tag">Встроенная справка · A/B</span><div className="actions"><button type="button" className="gl-help-expand" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Свернуть изображения':'Увеличить изображения'}</button><button type="button" onClick={onClose} data-testid="gl-help-close">Закрыть справку</button></div></div>
+ <div className="gl-help-head"><span className="tag">Встроенная справка · A/B</span><div className="actions"><button type="button" className="gl-help-expand" data-testid="gl-help-expand" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Свернуть изображения':'Увеличить изображения'}</button><button type="button" onClick={onClose} data-testid="gl-help-close">Закрыть справку</button></div></div>
  <h2 id="gl-help-title" ref={heading} tabIndex={-1}>{article.title}</h2><p>{article.why}</p>
  <h3>Что подготовить</h3><p>{article.prepare}</p>
  {first&&<HelpFigure item={first}/>}
