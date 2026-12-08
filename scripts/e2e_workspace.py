@@ -3682,7 +3682,15 @@ def grease_lab_acceptance(page,output):
     q.get_by_test_id('quick-grease-lab').click()
     lab=page.get_by_test_id('grease-lab')
     expect(lab).to_be_visible(timeout=15000)
-    expect(lab.get_by_test_id('gl-host-context')).to_contain_text('50')
+    # Keep the actual catalogue node for the complete L1 workflow.
+    expect(lab.get_by_test_id('gl-host-context')).to_contain_text('22220 EK')
+    expect(lab.get_by_test_id('gl-host-context')).to_contain_text('46')
+    expect(lab.get_by_test_id('gl-host-context')).to_contain_text('Shell Gadus S2 V220 2')
+    def select_second_material():
+        lab.get_by_label('Поиск смазки B',exact=True).fill('LGHP 2')
+        lab.get_by_role('button',name='SKF LGHP 2 — web 2026-12-01 · Встроенная карточка',exact=True).click()
+        expect(lab.get_by_text('B · SKF LGHP 2 — web 2026-12-01',exact=True)).to_be_visible()
+    select_second_material()
     page.screenshot(path=str(output/'grease-l1.png'))
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -3761,11 +3769,12 @@ def grease_lab_acceptance(page,output):
     expect(exp.get_by_test_id('gl-step')).to_be_disabled()
     lab.get_by_test_id('gl-back').click()
     expect(page.get_by_test_id('calculator-only')).to_be_visible()
-    expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('18 г')
+    expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
     # Re-enter the actual React application after the previous instance
     # and its ephemeral fit bank were unmounted.
     q.get_by_test_id('quick-grease-lab').click()
     expect(lab).to_be_visible(timeout=15000)
+    select_second_material()
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
     cycle=lab.get_by_test_id('gl-cycle')
     expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
@@ -3807,6 +3816,12 @@ def grease_lab_acceptance(page,output):
     expect(rheo.get_by_test_id('gl-fit-bank-A')).to_contain_text('T 25 °C / T 80 °C',timeout=20000)
     archive.scroll_into_view_if_needed()
     page.screenshot(path=str(output/'grease-hb-archive.png'))
+    # Reproduce a sourced synthetic Bingham curve (not measured commercial grease).
+    rheo.get_by_role('button',name='Бингам',exact=True).click()
+    for label,value in [('T, °C','25'),('τy, Па','100'),('μ, Па·с','10'),('γ min, с⁻¹','1'),('γ max, с⁻¹','100'),('Источник измерений','Синтетический QA')]:
+        rheo.get_by_label(label,exact=True).fill(value)
+    rheo.get_by_role('button',name='Построить кривые',exact=True).click()
+    expect(rheo.get_by_role('img',name='Напряжение τ, Па',exact=True)).to_be_visible()
     # The report bundles the actual saved HB records and the saved cycle.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
     cycle.get_by_test_id('gl-cycle-refresh').click()
@@ -3819,9 +3834,22 @@ def grease_lab_acceptance(page,output):
         density.get_by_label(label,exact=True).fill(value)
     density.get_by_role('button',name='Рассчитать',exact=True).click()
     expect(density.get_by_test_id('gl-result-density')).to_be_visible()
+    # Each UI result must pass the independent Python report gate.
+    cards={
+        'penetration':[('До обработки, 0,1 мм','280'),('После обработки, 0,1 мм','295')],
+        'pipe':[('Внутренний радиус, мм','1'),('Длина, м','1'),('Перепад, бар','1'),('τy, Па','0'),('K, Па·сⁿ','10'),('n','1')],
+        'heat':[('Начальная T, °C','20'),('Окружающая T, °C','20'),('Обороты, об/мин','0'),('Момент трения, Н·м','0'),('Прочие теплопритоки, Вт','10'),('H, Вт/К','0'),('C, Дж/К','100'),('Время, с','50')],
+        'ehl':[('U','1e-10'),('G','1000'),('W','1e-5'),('k эллиптичности','1'),('Rx, мм','10'),('Rq1, мкм','0.1'),('Rq2, мкм','0.2')],
+    }
+    for key,fields in cards.items():
+        card=lab.get_by_test_id('gl-tool-'+key)
+        for label,value in fields+[('Источник входных данных / протокол','Синтетический QA')]:
+            card.get_by_label(label,exact=True).fill(value)
+        card.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(card.get_by_test_id('gl-result-'+key)).to_be_visible()
     lab.get_by_role('button',name='Инженерный отчёт',exact=True).click()
     l1=lab.get_by_test_id('gl-l1-report')
-    expect(l1.get_by_test_id('gl-l1-manual-count')).to_have_text('1')
+    expect(l1.get_by_test_id('gl-l1-manual-count')).to_have_text('5')
     l1.get_by_test_id('gl-l1-prepare').click()
     expect(l1.get_by_test_id('gl-l1-snapshot')).to_be_visible(timeout=30000)
     expect(l1.get_by_test_id('gl-l1-snapshot')).to_contain_text('Плотность при температуре')
@@ -3838,6 +3866,20 @@ def grease_lab_acceptance(page,output):
     report=json.loads((output/'grease-l1-report.json').read_text(encoding='utf-8'))
     assert abs(report['spec']['manual']['density']['result']['density_kg_m3']-900/1.024)<1e-8
     assert len(report['fit_records'])==2 and report['cycle_record'] is not None
+    assert report['spec']['context']['node']['designation']=='22220 EK'
+    assert report['spec']['context']['node']['width_mm']==46
+    assert report['spec']['context']['material']['name']=='Shell Gadus S2 V220 2'
+    assert report['spec']['material_b']['name']=='SKF LGHP 2 — web 2026-12-01'
+    manual=report['spec']['manual']
+    assert set(manual)=={'density','penetration','pipe','heat','ehl'}
+    assert manual['penetration']['result']['delta_01mm']==15
+    assert abs(manual['pipe']['result']['flow_ml_min']-.235619449)<1e-8
+    assert manual['heat']['result']['temperature_C']==25
+    assert abs(manual['heat']['result']['balance_J'])<1e-8
+    assert manual['ehl']['result']['h_min_um']>0 and manual['ehl']['result']['lambda']>0
+    assert report['spec']['flow']['model']=='Bingham' and len(report['spec']['flow']['points'])==41
+    assert report['spec']['flow']['points'][0]['t']==110
+    assert report['spec']['flow']['points'][-1]['t']==1100
     with page.expect_download() as e:l1.get_by_test_id('gl-l1-html').click()
     e.value.save_as(str(output/'grease-l1-report.html'))
     assert 'QA cycle 1500 s' in (output/'grease-l1-report.html').read_text(encoding='utf-8')
@@ -3846,21 +3888,40 @@ def grease_lab_acceptance(page,output):
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
     density.get_by_label('Рабочая T, °C',exact=True).fill('70')
     lab.get_by_role('button',name='Инженерный отчёт',exact=True).click()
-    expect(l1.get_by_test_id('gl-l1-manual-count')).to_have_text('0')
+    expect(l1.get_by_test_id('gl-l1-manual-count')).to_have_text('4')
     expect(l1.get_by_test_id('gl-l1-stale')).to_be_visible()
     expect(l1.get_by_test_id('gl-l1-save')).to_be_disabled()
     expect(l1.get_by_test_id('gl-l1-json')).to_be_disabled()
+    expect(l1.get_by_test_id('gl-l1-html')).to_be_disabled()
+    l1.get_by_test_id('gl-l1-stale').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-l1-stale.png'))
     l1row.get_by_test_id('gl-l1-load').click()
     expect(l1.get_by_test_id('gl-l1-stale')).to_have_count(0)
     expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1digest)
     expect(l1.get_by_test_id('gl-l1-snapshot')).to_contain_text('Архивный снимок')
+    # Import the exact exported bytes through the real file input, not a mock RPC.
+    source=(output/'grease-l1-report.json').read_bytes()
+    l1.get_by_label('Импорт отчёта L1',exact=True).set_input_files({'name':'QA-portable-L1.json','mimeType':'application/json','buffer':source})
+    expect(l1.get_by_label('Название отчёта L1',exact=True)).to_have_value('QA-portable-L1.json',timeout=20000)
+    expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1digest)
+    expect(l1.get_by_test_id('gl-l1-snapshot')).to_contain_text('Архивный снимок')
+    l1.get_by_test_id('gl-l1-save').click()
+    expect(l1.get_by_test_id('gl-l1-row').filter(has_text='QA-portable-L1.json')).to_have_count(1,timeout=20000)
+    with page.expect_download() as e:l1.get_by_test_id('gl-l1-json').click()
+    e.value.save_as(str(output/'grease-l1-reexport.json'))
+    assert (output/'grease-l1-reexport.json').read_bytes()==source
+    page.screenshot(path=str(output/'grease-l1-import.png'))
+    tampered=json.loads(source);tampered['spec']['manual']['density']['result']['density_kg_m3']+=1
+    l1.get_by_label('Импорт отчёта L1',exact=True).set_input_files({'name':'bad-l1.json','mimeType':'application/json','buffer':json.dumps(tampered).encode()})
+    expect(l1.get_by_test_id('gl-l1-error')).to_be_visible(timeout=20000)
+    expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1digest)
     lab.get_by_test_id('gl-mode-L2').click()
     exp=lab.get_by_test_id('gl-experiment')
     exp.get_by_test_id('gl-apply-fits-A').click()
     expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value(re.compile(r'^HB CSV:.*SHA256=[0-9a-f]{64}.*SHA256=[0-9a-f]{64}'))
     lab.get_by_test_id('gl-back').click()
-    expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('18 г')
-    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True},indent=2),encoding='utf-8')
+    expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
+    (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True,'l1_report_all_manual_cards':True,'l1_report_two_materials':True,'l1_report_catalogue_node':True,'l1_report_flow_curve':True,'l1_report_import':True,'l1_report_reexport_identical':True,'l1_report_tamper_rejected':True},indent=2),encoding='utf-8')
 
 def verify_p2_comparison(page,output):
     assert_calculator_entry(page)
@@ -3875,6 +3936,7 @@ def verify_p2_comparison(page,output):
     expect(row.get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
     expect(row.get_by_test_id('simple-compare-substitution')).to_have_text('0,002 × 180 × 46 = 16,56 г')
     page.screenshot(path=str(output/'p2-compare-after-restart.png'))
+    grease_lab_acceptance(page,output)
     calculator_pane(page,'calc')
     q.locator('[data-simple-input="width_mm"] input').fill('50')
     calculator_pane(page,'compare')
@@ -3887,7 +3949,7 @@ def verify_p2_comparison(page,output):
     expect(row).to_have_attribute('data-state','current')
     expect(row.get_by_test_id('simple-compare-value')).to_have_text('18 г')
     (output/'p2-comparison-restart.json').write_text(json.dumps({'status':'success','marked':['Q-SKF-RING'],'restored_g':16.56,'stale_after_width_mm':50,'recalculated_g':18},indent=2),encoding='utf-8')
-    grease_lab_acceptance(page,output)
+ 
 
 def capture_failure(page,output):
     # Preserve the actual exception before any diagnostics (a hung renderer
