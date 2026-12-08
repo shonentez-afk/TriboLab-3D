@@ -55,10 +55,12 @@ export function fitHB(points){
  const gs=data.map(p=>p[0]),lo=Math.min(...gs),hi=Math.max(...gs);
  if(new Set(gs).size<4||hi/lo<2)throw Error('Нужно 4 разные скорости сдвига, диапазон не менее двукратного');
  const fit=n=>{const x=data.map(p=>p[0]**n),N=data.length;
-  const sx=x.reduce((s,v)=>s+v,0),sy=data.reduce((s,p)=>s+p[1],0),sxx=x.reduce((s,v)=>s+v*v,0),sxy=x.reduce((s,v,i)=>s+v*data[i][1],0);
-  let K=(N*sxy-sx*sy)/(N*sxx-sx*sx),tau=(sy-K*sx)/N;
+  // Centred regression avoids catastrophic cancellation in NΣx²-(Σx)².
+  const mx=x.reduce((s,v)=>s+v,0)/N,my=data.reduce((s,p)=>s+p[1],0)/N;
+  const variance=x.reduce((s,v)=>s+(v-mx)**2,0),cov=x.reduce((s,v,i)=>s+(v-mx)*(data[i][1]-my),0);
+  let K=cov/variance,tau=my-K*mx;
   if(!(K>0))return {error:Infinity,n,K:0,tau:0};
-  if(tau<0){tau=0;K=sxy/sxx}
+  if(tau<0){tau=0;K=x.reduce((s,v,i)=>s+v*data[i][1],0)/x.reduce((s,v)=>s+v*v,0)}
   const error=x.reduce((s,v,i)=>s+(tau+K*v-data[i][1])**2,0);return {error,n,K,tau}
  };
  let best=fit(.1);for(let i=1;i<=190;i++){const f=fit(.1+i*.01);if(f.error<best.error)best=f}

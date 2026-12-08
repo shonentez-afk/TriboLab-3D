@@ -26,6 +26,7 @@ from .draft_store import DraftStore
 from .quick_draft_store import QuickDraftStore
 from .source_charts import SourceChartStore
 from .grease_observations import GreaseObservationStore
+from .grease_fits import GreaseFitStore
 
 ASSETS = Path(__file__).with_name('static')
 WORKSPACE = Path(__file__).with_name('workspace')
@@ -133,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/quick-draft-recovery','/api/quick-draft-pack','/api/method-preview','/api/quick-specs','/api/quick-calculate','/api/source-chart-get','/api/source-chart-save','/api/source-chart-fetch','/api/source-chart-remove','/api/source-chart-status','/api/grease-study-save','/api/grease-study-load','/api/grease-study-inspect'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/quick-draft-recovery','/api/quick-draft-pack','/api/method-preview','/api/quick-specs','/api/quick-calculate','/api/source-chart-get','/api/source-chart-save','/api/source-chart-fetch','/api/source-chart-remove','/api/source-chart-status','/api/grease-study-save','/api/grease-study-load','/api/grease-study-inspect','/api/grease-fit-save','/api/grease-fit-find','/api/grease-fit-load'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -145,7 +146,8 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(10)
             data=parse(self.rfile.read(length)); canonical(data)
             draft_routes={'/api/draft-recovery':'draft.recovery.put','/api/draft-checkpoint':'draft.checkpoint','/api/draft-load':'draft.load','/api/draft-pack':'draft.pack','/api/draft-import':'draft.import'}
-            if path.startswith('/api/grease-study-'):result=GreaseObservationStore(self.server.engineering).dispatch('grease.study.'+path.rsplit('-',1)[1],data)
+            if path.startswith('/api/grease-fit-'):result=GreaseFitStore(self.server.engineering).dispatch('grease.fit.'+path.rsplit('-',1)[1],data)
+            elif path.startswith('/api/grease-study-'):result=GreaseObservationStore(self.server.engineering).dispatch('grease.study.'+path.rsplit('-',1)[1],data)
             elif path.startswith('/api/source-chart-'):result=self.server.source_charts.dispatch('source.chart.'+path.rsplit('-',1)[1],data)
             elif path in draft_routes:result=self.server.drafts.dispatch(draft_routes[path],data)
             elif path=='/api/quick-draft-recovery':result=self.server.quick_drafts.dispatch('quick.draft.recovery.put',data)

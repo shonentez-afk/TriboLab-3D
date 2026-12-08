@@ -1,8 +1,10 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {StudyContext} from './bridge';
 import * as E from './engineering.mjs';
 import {CyclePanel} from './cycle_panel';
-import type {FitEvidence,FitSide,FitSlot,FitBank} from './fit_evidence';
+import {rpc} from '../api';
+import {sameMaterial} from './fit_evidence';
+import type {FitEvidence,FitSide,FitSlot,FitBank,FitEntry,FitReply,StoredFit} from './fit_evidence';
 type Material=StudyContext['material'];
 const fmt=(n:number|null,digits=3)=>n==null?'Не задано':n.toLocaleString('ru-RU',{maximumFractionDigits:digits});
 const val=(v:string)=>v.trim()===''?Number.NaN:Number(v.replace(',','.'));
@@ -35,8 +37,12 @@ function CalcCard({spec}:{spec:CardSpec}){
  <label className="field"><span>Источник входных данных / протокол</span><input maxLength={1000} value={source} onChange={e=>{setSource(e.target.value);setResult(null)}}/></label><button type="button" className="primary" onClick={calculate}>Рассчитать</button>{error&&<p className="notice">{error}</p>}
  {result&&<div className="gl-kpis" data-testid={'gl-result-'+spec.id}>{Object.entries(result).filter(([,v])=>typeof v==='number').map(([k,v])=><div key={k}><small>{names[k]??k}</small><b>{typeof v==='number'?(Math.abs(v)>0&&Math.abs(v)<.001?v.toExponential(3):fmt(v,6)):String(v)}</b></div>)}</div>}<SourceNote id={spec.id}/></article>
 }
-function Rheometer({context:c,second,onFit,download,bank,onGo}:{context:StudyContext;second:Material|null;onFit:(side:FitSide,slot:FitSlot,e:FitEvidence)=>void;download:(name:string,data:string,mime:string)=>void;bank:FitBank;onGo:()=>void}){
- const [model,setModel]=useState('HB'),[tau,setTau]=useState(''),[K,setK]=useState(''),[n,setN]=useState(''),[T,setT]=useState(''),[source,setSource]=useState(''),[lo,setLo]=useState(''),[hi,setHi]=useState(''),[csv,setCSV]=useState(''),[result,setResult]=useState<{g:number;t:number;mu:number}[]>([]),[fit,setFit]=useState<ReturnType<typeof E.fitHB>|null>(null),[error,setError]=useState(''),[message,setMessage]=useState('');
+function Rheometer({context:c,second,onFit,download,bank,onGo}:{context:StudyContext;second:Material|null;onFit:(side:FitSide,slot:FitSlot,e:StoredFit)=>void;download:(name:string,data:string,mime:string)=>void;bank:FitBank;onGo:()=>void}){
+ const [model,setModel]=useState('HB'),[tau,setTau]=useState(''),[K,setK]=useState(''),[n,setN]=useState(''),[T,setT]=useState(''),[source,setSource]=useState(''),[lo,setLo]=useState(''),[hi,setHi]=useState(''),[csv,setCSV]=useState(''),[result,setResult]=useState<{g:number;t:number;mu:number}[]>([]),[fit,setFit]=useState<ReturnType<typeof E.fitHB>|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[archive,setArchive]=useState<Record<FitSide,FitEntry[]>>({A:[],B:[]}),[archiveBusy,setArchiveBusy]=useState(false),[archiveError,setArchiveError]=useState('');
+ const current=useRef({A:c.material,B:second});current.current={A:c.material,B:second};
+ const mounted=useRef(true);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ useEffect(()=>{setArchive({A:[],B:[]});setArchiveError('')},[c.material,second]);
  const reset=()=>{setResult([]);setFit(null);setError('');setMessage('')};
  const graph=(p:{model:string;tau:number;K:number;n:number},a:number,b:number)=>{if(!(Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>a))throw Error('Укажите измеренный диапазон γ > 0');return Array.from({length:41},(_,i)=>{const g=a*(b/a)**(i/40),r=E.flowCurve(p,g);return {g,t:r.stress_Pa,mu:r.apparent_Pa_s}})};
  const run=()=>{reset();try{if(!source.trim()||!Number.isFinite(val(T)))throw Error('Укажите источник и температуру испытания');setResult(graph({model,tau:model==='PowerLaw'?0:val(tau),K:val(K),n:val(n)},val(lo),val(hi)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
@@ -44,16 +50,40 @@ function Rheometer({context:c,second,onFit,download,bank,onGo}:{context:StudyCon
  const fitData=()=>{reset();try{if(!source.trim()||!Number.isFinite(val(T)))throw Error('Укажите источник и температуру испытания');
  const rows=rowsFromCSV();
  const f=E.fitHB(rows);setFit(f);setModel('HB');setTau(String(f.tau));setK(String(f.K));setN(String(f.n));setLo(String(f.gamma_min));setHi(String(f.gamma_max));setResult(graph({model:'HB',tau:f.tau,K:f.K,n:f.n},f.gamma_min,f.gamma_max))}catch(e){setError(e instanceof Error?e.message:String(e))}};
- const attach=(side:FitSide,slot:FitSlot)=>{
-  setMessage('');setError('');try{
+ const attach=async(side:FitSide,slot:FitSlot)=>{
+  if(archiveBusy)return;setArchiveBusy(true);setMessage('');setError('');try{
    const material=side==='A'?c.material:second;
    if(!fit||!material?.name.trim())throw Error('Нужны результат HB fit и конкретный выбранный материал.');
    if(!source.trim()||source.length>200||val(T)<-100||val(T)>300||!Number.isFinite(val(T)))throw Error('Для переноса нужен источник до 200 символов и T от -100 до 300 °C.');
    if(fit.tau>5000||fit.K<.01||fit.K>5000||fit.n<.1||fit.n>2)throw Error('Коэффициенты выходят за допустимые пределы решателя L2.');
    const evidence:FitEvidence={schema:'tribolab.hb-fit',version:1,approved:false,material,temperature_C:val(T),source:source.trim(),fit,points:rowsFromCSV()};
-   onFit(side,slot,evidence);setMessage('Набор записан в контекст опыта '+side+' · '+(slot==='a'?'T₁':'T₂')+'. Он не меняет TDS.');
-  }catch(e){setError(e instanceof Error?e.message:String(e))}
+   const reply=await rpc<FitReply>('grease.fit.save',{evidence});
+   const now=current.current[side];
+   if(!mounted.current)return;
+   if(!now||!sameMaterial(reply.evidence.material,now)){setMessage('Набор сохранён для прежнего снимка материала. Текущий выбор изменился; перенос отменён.');return}
+   onFit(side,slot,{...reply.evidence,record:reply.record});
+   setArchive(old=>({...old,[side]:[reply.record,...old[side].filter(r=>r.id!==reply.record.id)]}));
+   setMessage('Набор сохранён в базе и внесён в контекст '+side+' · '+(slot==='a'?'T₁':'T₂')+'. SHA-256 '+reply.record.digest);
+  }catch(e){if(mounted.current)setError(e instanceof Error?e.message:String(e))}
+  finally{if(mounted.current)setArchiveBusy(false)}
  };
+ async function searchArchive(side:FitSide){
+  if(archiveBusy)return;const material=current.current[side];if(!material?.name.trim())return;
+  setArchiveBusy(true);setArchiveError('');
+  try{const rows=await rpc<FitEntry[]>('grease.fit.find',{material});const now=current.current[side];if(mounted.current&&now&&sameMaterial(now,material))setArchive(old=>({...old,[side]:rows}))}
+  catch(e){if(mounted.current)setArchiveError(e instanceof Error?e.message:String(e))}
+  finally{if(mounted.current)setArchiveBusy(false)}
+ }
+ async function loadFit(side:FitSide,slot:FitSlot,row:FitEntry){
+  if(archiveBusy)return;const material=current.current[side];if(!material?.name.trim())return;
+  setArchiveBusy(true);setArchiveError('');
+  try{const reply=await rpc<FitReply>('grease.fit.load',{id:row.id,material});const now=current.current[side];
+   if(!mounted.current)return;
+   if(!now||!sameMaterial(reply.evidence.material,now)||reply.record.digest!==row.digest)throw Error('Материал или набор изменился; перенос отменён.');
+   onFit(side,slot,{...reply.evidence,record:reply.record});
+  }catch(e){if(mounted.current)setArchiveError(e instanceof Error?e.message:String(e))}
+  finally{if(mounted.current)setArchiveBusy(false)}
+ }
  const chart=(key:'t'|'mu',label:string)=>{const max=Math.max(...result.map(p=>p[key]),1e-12);return <div className="gl-chart"><b>{label}</b><svg viewBox="0 0 420 150" role="img" aria-label={label}><path d="M32 10V126H410" fill="none" stroke="#718096"/><polyline points={result.map((p,i)=>(32+378*i/40)+','+(126-110*p[key]/max)).join(' ')} fill="none" stroke="#087e87" strokeWidth="2.5"/><text x="34" y="12" fontSize="10">{fmt(max,2)}</text><text x="34" y="143" fontSize="10">{fmt(result[0].g,3)}</text><text x="340" y="143" fontSize="10">{fmt(result.at(-1)!.g,3)} с⁻¹</text></svg><small>Логарифмическая ось γ · линейная ось значения</small></div>};
  return <article className="panel"><h3>Виртуальный реометр · расчётные кривые</h3><p>Вводите параметры измеренной реологии, не класс NLGI. Это воспроизведение закона течения, не виртуальное измерение образца.</p><div className="actions">{['HB','Bingham','Casson','PowerLaw'].map(m=><button type="button" key={m} aria-pressed={model===m} onClick={()=>{setModel(m);reset()}}>{({HB:'Гершель — Балкли',Bingham:'Бингам',Casson:'Кассон',PowerLaw:'Степенной'} as Record<string,string>)[m]}</button>)}</div>
  <div className="fields">{([[ 'T, °C',T,setT],['τy, Па',tau,setTau],[model==='HB'||model==='PowerLaw'?'K, Па·сⁿ':'μ, Па·с',K,setK],['n',n,setN],['γ min, с⁻¹',lo,setLo],['γ max, с⁻¹',hi,setHi]] as const).map(([l,v,s])=><label className="field" key={l}><span>{l}</span><input inputMode="decimal" value={v} onChange={e=>{s(e.target.value);reset()}} disabled={(l==='n'&&(model==='Bingham'||model==='Casson'))||(l==='τy, Па'&&model==='PowerLaw')}/></label>)}</div>
@@ -62,10 +92,14 @@ function Rheometer({context:c,second,onFit,download,bank,onGo}:{context:StudyCon
  <textarea aria-label="Точки реометра" rows={4} value={csv} maxLength={100000} onChange={e=>{setCSV(e.target.value);reset()}} placeholder={'0.1;217\n1;242\n10;355'}/><button type="button" onClick={fitData}>Определить HB</button>
  {error&&<p className="notice">{error}</p>}{fit&&<p data-testid="gl-fit-result">τy = {fmt(fit.tau)} Па · K = {fmt(fit.K)} Па·сⁿ · n = {fmt(fit.n,5)} · RMSE = {fmt(fit.rmse_Pa,6)} Па · {fit.points} точек</p>}
  {result.length>0&&<div className="gl-pair">{chart('t','Напряжение τ, Па')}{chart('mu','Кажущаяся вязкость, Па·с')}</div>}
- {fit&&<section className="gl-source"><h4>Передача измеренного набора HB в L2</h4><p>Проверьте выбранный материал и температуру. Для каждого образца нужны два набора при разных T. Ввод остаётся исследовательским, не утверждённым паспортом.</p><div className="actions">{(['A','B'] as const).flatMap(side=>(['a','b'] as const).map(slot=><button type="button" key={side+slot} data-testid={'gl-fit-'+side+'-'+slot} disabled={!(side==='A'?c.material.name:second?.name)} onClick={()=>attach(side,slot)}>{side} · {slot==='a'?'T₁':'T₂'}</button>))}</div>{message&&<p data-testid="gl-fit-transfer">{message}</p>}</section>}
- <div className="gl-source"><h4>Наборы текущего опыта</h4>{(['A','B'] as const).map(side=><p key={side}>{side}: {(['a','b'] as const).map(slot=>bank[side][slot]?'T '+fmt(bank[side][slot]!.temperature_C)+' °C':'не задано').join(' / ')}</p>)}<div className="actions"><button type="button" disabled={!Object.values(bank).some(s=>s.a||s.b)} onClick={()=>download('tribolab-hb-evidence.json',JSON.stringify({schema:'tribolab.hb-fit-bank',version:1,approved:false,bank},null,2),'application/json')}>Экспорт исходных точек и подбора HB</button><button type="button" onClick={onGo}>К интерактивной физике</button></div></div><SourceNote id="rheology"/></article>
+ {fit&&<section className="gl-source"><h4>Передача измеренного набора HB в L2</h4><p>Выберите материал и температуру. Кнопка сохраняет неизменяемый набор исходных точек и коэффициентов в базе и назначает его текущему опыту. Ядро повторно проверяет подбор. Это заявление исследователя, не подтверждённый паспорт.</p><div className="actions">{(['A','B'] as const).flatMap(side=>(['a','b'] as const).map(slot=><button type="button" key={side+slot} data-testid={'gl-fit-'+side+'-'+slot} disabled={archiveBusy||!(side==='A'?c.material.name:second?.name)} onClick={()=>void attach(side,slot)}>{side} · {slot==='a'?'T₁':'T₂'}</button>))}</div>{message&&<p data-testid="gl-fit-transfer">{message}</p>}</section>}
+ <section className="panel" data-testid="gl-fit-archive"><h4>Сохранённые наборы HB</h4><p>Поиск только по совпадающему снимку выбранной карточки материала, включая её значения и источник. Данные не переносятся между редакциями автоматически.</p>
+ {(['A','B'] as const).map(side=><article key={side} className="gl-sample"><div className="sectionhead"><b>{side} · {current.current[side]?.name||'Материал не выбран'}</b><button type="button" data-testid={'gl-fit-find-'+side} disabled={archiveBusy||!current.current[side]?.name.trim()} onClick={()=>void searchArchive(side)}>Найти наборы</button></div>
+ {archive[side].length===0?<p className="muted">Список пуст. Выполните поиск сохранённых измерений.</p>:<div className="gl-archive">{archive[side].map(row=><div className="archive" key={row.id} data-testid={'gl-fit-row-'+side}><div><b>{fmt(row.temperature_C)} °C · {row.points} точек</b><p>{row.source}</p><small>RMSE {fmt(row.rmse_Pa,6)} Па · {row.created.slice(0,10)} · {row.digest.slice(0,12)}</small></div><div className="actions">{(['a','b'] as const).map(slot=><button type="button" key={slot} disabled={archiveBusy} data-testid={'gl-fit-load-'+side+'-'+slot} onClick={()=>void loadFit(side,slot,row)}>В {slot==='a'?'T₁':'T₂'}</button>)}</div></div>)}</div>}</article>)}
+ {archiveError&&<p role="alert" className="notice">{archiveError}</p>}
+ </section><div className="gl-source" data-testid="gl-fit-bank"><h4>Наборы текущего опыта</h4>{(['A','B'] as const).map(side=><p key={side} data-testid={'gl-fit-bank-'+side}>{side}: {(['a','b'] as const).map(slot=>bank[side][slot]?'T '+fmt(bank[side][slot]!.temperature_C)+' °C':'не задано').join(' / ')}</p>)}<div className="actions"><button type="button" disabled={!Object.values(bank).some(s=>s.a||s.b)} onClick={()=>download('tribolab-hb-evidence.json',JSON.stringify({schema:'tribolab.hb-fit-bank',version:2,approved:false,bank},null,2),'application/json')}>Экспорт исходных точек и подбора HB</button><button type="button" onClick={onGo}>К интерактивной физике</button></div></div><SourceNote id="rheology"/></article>
 }
-export function MaterialTools({context:c,second,download,bank,onFit,onGo}:{context:StudyContext;second:Material|null;download:(name:string,data:string,mime:string)=>void;bank:FitBank;onFit:(side:FitSide,slot:FitSlot,e:FitEvidence)=>void;onGo:()=>void}){
+export function MaterialTools({context:c,second,download,bank,onFit,onGo}:{context:StudyContext;second:Material|null;download:(name:string,data:string,mime:string)=>void;bank:FitBank;onFit:(side:FitSide,slot:FitSlot,e:StoredFit)=>void;onGo:()=>void}){
  const [tab,setTab]=useState<'selection'|'rheo'|'other'|'cycle'>('selection'),[guide,setGuide]=useState('normal'),[compat,setCompat]=useState(''),[reportRef,setReportRef]=useState('');
  useEffect(()=>{setCompat('');setReportRef('')},[c,second]);
  const cards:CardSpec[]=[

@@ -21,9 +21,11 @@ from .multicalc import verify_report
 from .stand import check_stand
 from .engineering_store import SaveCatalog,normalized
 from .grease_observations import GreaseObservationStore,validate as validate_observation
+from .grease_fits import GreaseFitStore,validate_row as validate_fit_row,MAX_RECORDS as MAX_FITS
 
 SCHEMA='tribolab-backup/1'
 SCHEMA_V2='tribolab-backup/2'
+SCHEMA_V3='tribolab-backup/3'
 MAX_RAW=16*1024*1024
 MAX_COMPRESSED=650*1024
 MAX_FILE=900*1024
@@ -34,8 +36,11 @@ TABLES={
     'catalog':('main.catalog',('id','kind','created','payload')),
     'projects':('legacy.projects',('id','name','created_utc','digest','snapshot')),
     'grease_observations':('main.grease_observations',('id','name','created','digest','payload')),
+    'grease_fits':('main.grease_fits',('id','created','digest','material_sha256','payload')),
 }
-V1_TABLES=tuple(k for k in TABLES if k!='grease_observations')
+V1_TABLES=tuple(k for k in TABLES if k not in ('grease_observations','grease_fits'))
+V2_TABLES=tuple(k for k in TABLES if k!='grease_fits')
+SCHEMA_TABLES={SCHEMA:V1_TABLES,SCHEMA_V2:V2_TABLES,SCHEMA_V3:tuple(TABLES)}
 class BackupImport(StrictModel):
     raw:str=Field(max_length=MAX_FILE)
 class BackupMerge(BackupImport):
@@ -62,6 +67,7 @@ def validate_row(table,row):
     elif table=='grease_observations':
         o=validate_observation(parse(row['payload'].encode('utf-8')))
         if sha256(canonical(o)).hexdigest()!=row['digest']:raise ValueError('Контрольная сумма наблюдения не совпадает')
+    elif table=='grease_fits':validate_fit_row(row)
     else:
         # Validate against supported catalog schema, retain original saved text.
         normalized(SaveCatalog(kind=row['kind'],data=parse(row['payload'].encode('utf-8'))))
@@ -70,7 +76,7 @@ def validate_row(table,row):
 def unpack(raw):
     if len(raw.encode('utf-8'))>MAX_FILE:raise ValueError('Файл резервной копии превышает 900 КиБ')
     outer=parse(raw.encode('utf-8'))
-    if not isinstance(outer,dict) or set(outer)!= {'schema','codec','sha256','content_base64','counts'} or outer['schema'] not in (SCHEMA,SCHEMA_V2) or outer['codec']!='gzip+base64':
+    if not isinstance(outer,dict) or set(outer)!= {'schema','codec','sha256','content_base64','counts'} or outer['schema'] not in (SCHEMA,SCHEMA_V2,SCHEMA_V3) or outer['codec']!='gzip+base64':
         raise ValueError('Неизвестный формат резервной копии')
     if type(outer['content_base64']) is not str:raise ValueError('Некорректное содержимое копии')
     data=b64decode(outer['content_base64'],validate=True)
@@ -83,7 +89,7 @@ def unpack(raw):
     digest=sha256(body).hexdigest()
     if digest!=outer['sha256']:raise ValueError('Контрольная сумма копии не совпадает')
     obj=parse(body)
-    tables=V1_TABLES if outer['schema']==SCHEMA else tuple(TABLES)
+    tables=SCHEMA_TABLES[outer['schema']]
     if not isinstance(obj,dict) or set(obj)!= {'schema','tables'} or obj['schema']!=outer['schema'] or not isinstance(obj['tables'],dict) or set(obj['tables'])!=set(tables):
         raise ValueError('Неподдерживаемая версия таблиц')
     rows=obj['tables'];counts={}
@@ -92,6 +98,7 @@ def unpack(raw):
         group=rows[table]
         if not isinstance(group,list):raise ValueError('Некорректный список записей')
         if table=='grease_observations' and len(group)>500:raise ValueError('Копия превышает 500 наблюдений')
+        if table=='grease_fits' and len(group)>MAX_FITS:raise ValueError('Копия превышает 200 наборов HB')
         total+=len(group)
         if total>MAX_ROWS:raise ValueError('Копия превышает 20000 записей')
         seen=set()
@@ -110,6 +117,7 @@ class BackupService:
         self.stand=Path(stand.path).resolve()
         # Additive table in the existing engineering v1 DB, no migration of passports.
         GreaseObservationStore(engineering)
+        GreaseFitStore(engineering)
 
     @contextmanager
     def transaction(self):
@@ -144,8 +152,8 @@ class BackupService:
                     group.append(validate_row(table,r))
                 rows[table]=group
         # Preserve byte-compatible v1 export when no research data exist.
-        schema=SCHEMA_V2 if rows['grease_observations'] else SCHEMA
-        if schema==SCHEMA:rows.pop('grease_observations')
+        schema=SCHEMA_V3 if rows['grease_fits'] else SCHEMA_V2 if rows['grease_observations'] else SCHEMA
+        rows={k:rows[k] for k in SCHEMA_TABLES[schema]}
         body=canonical(dict(schema=schema,tables=rows))
         if len(body)>MAX_RAW:raise ValueError('Копия превышает 16 МиБ')
         data=gzip.compress(body,mtime=0)
@@ -165,6 +173,8 @@ class BackupService:
                 else:raise ValueError(f'Конфликт UUID в {table}: {row["id"]}; ни одна запись не изменена')
             if table=='grease_observations' and c.execute('SELECT COUNT(*) FROM main.grease_observations').fetchone()[0]+len(items)>500:
                 raise ValueError('После объединения будет больше 500 наблюдений; импорт отменён')
+            if table=='grease_fits' and c.execute('SELECT COUNT(*) FROM main.grease_fits').fetchone()[0]+len(items)>MAX_FITS:
+                raise ValueError('После объединения будет больше 200 наборов HB; импорт отменён')
             pending[table]=items;counts[table]=dict(add=len(items),skip=skipped)
         return pending,counts
 

@@ -17,7 +17,7 @@ from PIL import Image, ImageChops
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def motion_frame(page, view, expected_box, destination):
+def motion_frame(page, canvas_handle, expected_box, destination):
     """Capture real compositor pixels without locator screenshot auto-wait.
 
     Locator.screenshot scrolls the target into view and waits for stable
@@ -27,7 +27,9 @@ def motion_frame(page, view, expected_box, destination):
     animation, or relaxed pixel assertion.
     """
     def bounds():
-        box=view.bounding_box(timeout=10000)
+        # Pin the actual canvas while paused; do not re-resolve a locator
+        # while two software-rendered WebGL views compete for the main thread.
+        box=canvas_handle.evaluate('''c=>{if(!c.isConnected||!c.getClientRects().length)return null;const r=c.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}''')
         assert box is not None, 'Animated canvas is not visible'
         assert all(abs(box[k]-expected_box[k])<=1 for k in ('x','y','width','height')), (expected_box,box)
         return box
@@ -87,15 +89,17 @@ def run(exe=None, output=ROOT/'artifacts'/'browser', chromium=None):
                 # Establish a fully visible, fixed crop while paused. During
                 # play use compositor screenshots rather than Locator.screenshot.
                 view.scroll_into_view_if_needed(timeout=15000)
-                motion_box=view.bounding_box()
+                canvas_handle=view.element_handle(timeout=15000)
+                assert canvas_handle is not None
+                motion_box=canvas_handle.bounding_box()
                 assert motion_box is not None
                 play=page.locator('#play')
                 play.click()
                 expect(play).to_have_attribute('aria-pressed','true')
                 try:
-                    first=motion_frame(page,view,motion_box,output/'05-motion-a.png')
+                    first=motion_frame(page,canvas_handle,motion_box,output/'05-motion-a.png')
                     page.wait_for_timeout(400)
-                    second=motion_frame(page,view,motion_box,output/'06-motion-b.png')
+                    second=motion_frame(page,canvas_handle,motion_box,output/'06-motion-b.png')
                     assert ImageChops.difference(first,second).getbbox() is not None, 'No kinematic motion'
                     (output/'motion.json').write_text(json.dumps({'status':'passed','capture':'viewport crop','size_css_px':list(first.size),'frames':['05-motion-a.png','06-motion-b.png'],'actual_pixels_changed':True},indent=2),encoding='utf-8')
                 finally:
