@@ -32,7 +32,7 @@ function Readout({s,r,study}:{s:PenStudy['samples'][number];r:Reading;study:PenS
  <text x="0" y="12" fontSize="10">{f(depth)} мм</text><text x="24" y="123" fontSize="10">0</text><text x="275" y="123" fontSize="10">{f(last)} с</text>
  </svg><small>Три исходных ряда. Схема конуса не в масштабе, движение воспроизводит глубину, не моделирует течение. s — выборочное стандартное отклонение трёх повторностей, не полная неопределённость.</small></article>
 }
-function PenArchive({current,a,b,selected,onLink,download}:{current:PenEvidence|null;a:Material;b:Material|null;selected:LinkRecord|null;onLink:(v:LinkRecord|null)=>void;download:(name:string,data:string,mime:string)=>void}){
+function PenArchive({current,a,b,selected,onLink,download,onInput}:{current:PenEvidence|null;a:Material;b:Material|null;selected:LinkRecord|null;onLink:(v:LinkRecord|null)=>void;download:(name:string,data:string,mime:string)=>void;onInput:()=>void}){
  const [rows,setRows]=useState<PenRow[]>([]),[opened,setOpened]=useState<OpenPen|null>(null),[name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const mounted=useRef(true),operation=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
@@ -43,7 +43,7 @@ function PenArchive({current,a,b,selected,onLink,download}:{current:PenEvidence|
  async function inspect(file:File){await action(async()=>{if(file.size>256*1024)throw Error('Файл превышает 256 КиБ');const v=await rpc<PenReply>('grease.pen.inspect',{raw:await file.text()});if(mounted.current){setOpened({...v,record:null});setName(file.name.slice(0,100))}})}
  const data=opened?JSON.parse(opened.raw) as PenEvidence:null;
  const target=[a,...(b?[b]:[])],compatible=data!=null&&data.materials.length===target.length&&data.materials.every((v,i)=>sameMaterial(v,target[i]));
- return <section className="panel" data-testid="gl-pen-archive"><h3>Архив измерений пенетрометра</h3>
+ return <section className="panel" data-testid="gl-pen-archive"><div className="sectionhead"><h3>Архив измерений пенетрометра</h3><button type="button" onClick={onInput}>К вводу измерений</button></div>
  <p>Неизменяемые записи исходных рядов и условий с точными снимками смазок. Ядро повторно проверяет вычисленные отсчёты и контрольную сумму. Сохранение не меняет каталог или паспорт P2.</p>
  <div className="actions"><label className="field"><span>Название записи пенетрометра</span><input aria-label="Название записи пенетрометра" maxLength={100} value={name} onChange={e=>setName(e.target.value)} disabled={busy}/></label>
  <button type="button" className="primary" data-testid="gl-pen-save" disabled={busy||!current} onClick={()=>{if(current)void saveRaw(JSON.stringify(current))}}>Сохранить текущий отсчёт</button>
@@ -56,7 +56,7 @@ function PenArchive({current,a,b,selected,onLink,download}:{current:PenEvidence|
  <div className="gl-archive">{rows.map(row=><div className="archive" key={row.id} data-testid="gl-pen-row"><div><b>{row.name}</b><small>{row.created.slice(0,10)} · {row.digest.slice(0,12)}</small></div><button type="button" data-testid="gl-pen-load" disabled={busy} onClick={()=>void load(row)}>Открыть запись</button></div>)}</div>
  {opened&&data&&<div data-testid="gl-pen-historical"><h4>{opened.record?'Архивный снимок · '+opened.record.name:'Импортированный снимок · не сохранён'}</h4>
  <p data-testid="gl-pen-digest">SHA-256: {opened.digest}</p><p>Метод: {data.study.protocol.method} · T = {f(data.study.protocol.T_C)} °C · {data.study.protocol.strokes} двойных ходов · t = {f(data.time_s,6)} с</p>
- <p className="notice">{compatible?'Точные снимки материалов совпадают; запись можно назначить L1 после сохранения.':'Материалы не совпадают с текущими A/B. Просмотр и экспорт доступны, включение в L1 заблокировано.'}</p>
+ <p className="notice">{compatible?(opened.record?'Точные снимки материалов совпадают; архивную запись можно включить в L1.':'Точные снимки материалов совпадают; сначала сохраните импортированную запись.'):'Материалы не совпадают с текущими A/B. Просмотр и экспорт доступны, включение в L1 заблокировано.'}</p>
  <div className="actions"><button type="button" data-testid="gl-pen-export-record" disabled={busy} onClick={()=>download('tribolab-penetration-record.json',opened.raw,'application/json')}>Экспорт проверенной записи JSON</button>
  {!opened.record&&<button type="button" data-testid="gl-pen-save-import" disabled={busy} onClick={()=>void saveRaw(opened.raw)}>Сохранить импортированную запись</button>}
  <button type="button" data-testid="gl-pen-attach" disabled={busy||!compatible||!opened.record} onClick={()=>{if(compatible&&opened.record)onLink({id:opened.record.id,digest:opened.record.digest})}}>Включить архивную запись в L1</button></div>
@@ -65,6 +65,7 @@ function PenArchive({current,a,b,selected,onLink,download}:{current:PenEvidence|
 }
 export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Material;b:Material|null;active:boolean;selected:LinkRecord|null;onLink:(v:LinkRecord|null)=>void;download:(name:string,data:string,mime:string)=>void}){
  const [p,setP]=useState(initial),[state,setState]=useState(''),[da,setDa]=useState(empty),[db,setDb]=useState(empty),[saved,setSaved]=useState<{signature:string;study:PenStudy}|null>(null),[error,setError]=useState(''),[t,setT]=useState(0),[play,setPlay]=useState(false);
+ const inputRef=useRef<HTMLDivElement>(null),archiveRef=useRef<HTMLDivElement>(null);
  const keyA=JSON.stringify(a),keyB=JSON.stringify(b),signature=JSON.stringify({p,state,a,b,da,db}),study=saved?.signature===signature?saved.study:null,max=study?.maxTime??0;
  useEffect(()=>{setDa(empty);setSaved(null)},[keyA]);
  useEffect(()=>{setDb(empty);setSaved(null)},[keyB]);
@@ -86,6 +87,7 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
  return <section className="panel" data-testid="gl-penetrometer"><h2>Виртуальный пенетрометр · воспроизведение измерений</h2>
+ <div ref={inputRef} className="actions"><button type="button" onClick={()=>{setPlay(false);archiveRef.current?.scrollIntoView({block:'start'})}}>К архиву измерений</button></div>
  <p className="notice">Без экспериментальных рядов результат недоступен. Паспортная пенетрация, NLGI и HB не используются для расчёта движения конуса. Метод не заменяет испытание.</p>
  <p>ISO 2137:2020 и ASTM D217 — эмпирическое определение консистенции. Для стандартного рабочего измерения ориентир: 25 °C, 60 двойных ходов, отсчёт в 5 с, три определения. Введите фактические условия, не предполагаемые значения. <a href="https://www.iso.org/standard/76989.html" target="_blank" rel="noreferrer">ISO 2137</a> · <a href="https://store.astm.org/d0217-21.html" target="_blank" rel="noreferrer">ASTM D217</a>.</p>
  <div className="actions">{states.map(([k,label])=><button type="button" key={k} aria-pressed={state===k} onClick={()=>setState(k)}>{label}</button>)}</div>
@@ -98,5 +100,5 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  {study&&<div data-testid="gl-pen-result"><div className="actions"><button type="button" onClick={()=>{if(t>=max)setT(0);setPlay(v=>!v)}}>{play?'Пауза':'Воспроизвести'}</button><button type="button" onClick={()=>{setPlay(false);setT(0)}}>В начало</button><button type="button" disabled={max<5} onClick={()=>{setPlay(false);setT(5)}}>Отсчёт 5 с</button><button type="button" onClick={()=>download('tribolab-penetration-replay.json',JSON.stringify({study,time_s:t,readings:r},null,2),'application/json')}>Экспорт исходных рядов JSON</button></div>
  <label className="field"><span>Время, с · {f(t,2)} / {f(max)} (общий диапазон)</span><input type="range" min={0} max={max} step="any" value={t} aria-label="Время воспроизведения" onChange={e=>{setPlay(false);setT(Number(e.target.value))}}/></label>
  <p data-testid="gl-pen-time">{f(t,2)} с</p><div className="gl-pair">{r.map((v,i)=><Readout key={i} s={study.samples[i]} r={v} study={study}/>)}</div><p>Интерполяция выполняется только между измеренными точками. Экспорт воспроизведения — отдельный исследовательский файл. Для L1 сохраните проверенную архивную запись ниже.</p></div>}
- <PenArchive current={current} a={a} b={b} selected={selected} onLink={onLink} download={download}/></section>
+ <div ref={archiveRef}><PenArchive current={current} a={a} b={b} selected={selected} onLink={onLink} download={download} onInput={()=>inputRef.current?.scrollIntoView({block:'start'})}/></div></section>
 }

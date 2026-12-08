@@ -4054,6 +4054,132 @@ def grease_lab_acceptance(page,output):
     expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
     (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True,'l1_report_all_manual_cards':True,'l1_report_two_materials':True,'l1_report_catalogue_node':True,'l1_report_flow_curve':True,'l1_report_import':True,'l1_report_reexport_identical':True,'l1_report_tamper_rejected':True,'l1_report_label_width':True,'pen_replay_blocked_without_data':True,'pen_replay_A_B':True,'pen_replay_export':True,'pen_replay_stale_guard':True,'pen_archive_save_load':True,'pen_archive_import':True,'pen_archive_tamper_rejected':True,'l1_pen_embedded':True,'l1_pen_stale_guard':True,'l1_pen_portable_import':True},indent=2),encoding='utf-8')
 
+
+BACKUP_V6_LABELS={
+    'calculations':'Паспорта','catalog':'Каталоги','projects':'Стенд',
+    'grease_observations':'Наблюдения L2','grease_fits':'Реология HB',
+    'grease_cycles':'Рабочие циклы L1','grease_l1_reports':'Общие отчёты L1',
+    'grease_penetrations':'Пенетрометр',
+}
+
+def _backup_page(page):
+    page.get_by_test_id('engineering-workspace-toggle').click()
+    page.get_by_role('button',name='Резервная копия',exact=True).click()
+    expect(page.get_by_role('button',name='Экспорт резервной копии JSON',exact=True)).to_be_enabled(timeout=30000)
+
+def _backup_download(page,path):
+    with page.expect_download() as e:page.get_by_role('button',name='Экспорт резервной копии JSON',exact=True).click()
+    e.value.save_as(str(path))
+    return json.loads(path.read_text(encoding='utf-8'))
+
+def _backup_preview_merge(page,path,counts,restore):
+    page.get_by_label('Проверить резервную копию',exact=True).set_input_files(str(path))
+    expect(page.get_by_role('status')).to_contain_text('записи ещё не изменены',timeout=30000)
+    preview=page.get_by_test_id('backup-preview')
+    expect(preview.locator('tbody tr')).to_have_count(len(counts))
+    for k,n in counts.items():
+        row=preview.locator('tbody tr').filter(has=page.get_by_role('cell',name=BACKUP_V6_LABELS[k],exact=True))
+        expect(row).to_have_count(1)
+        for col,value in [(1,n),(2,n if restore else 0),(3,0 if restore else n)]:
+            expect(row.locator('td').nth(col)).to_have_text(str(value))
+    merge=page.get_by_role('button',name='Объединить резервную копию',exact=True)
+    expect(merge).to_be_disabled()
+    page.get_by_text('Подтверждаю объединение проверенных записей без удаления существующих.',exact=True).click()
+    merge.click()
+    expect(page.get_by_role('status')).to_contain_text('добавлено записей: '+str(sum(counts.values()) if restore else 0),timeout=30000)
+    expect(preview).to_have_count(0)
+
+def export_grease_backup(page,output):
+    # After the complete installed-app workflow, export actual v6 through UI.
+    from tribolab.backup import unpack,SCHEMA_V6
+    from tribolab.protocol import canonical
+    import gzip,base64
+    _backup_page(page)
+    path=output/'grease-backup-v6.json'
+    obj=_backup_download(page,path)
+    assert obj['schema']==SCHEMA_V6
+    digest,rows,counts=unpack(path.read_text(encoding='utf-8'))
+    assert set(counts)==set(BACKUP_V6_LABELS)
+    assert counts['grease_penetrations']>=2 and counts['grease_l1_reports']>=3
+    pen=next(r for r in rows['grease_penetrations'] if r['name']=='QA-pen-portable.json')
+    l1=next(r for r in rows['grease_l1_reports'] if r['name']=='QA L1 with pen')
+    assert pen['payload'].encode('utf-8')==(output/'grease-pen-record.json').read_bytes()
+    assert l1['payload'].encode('utf-8')==(output/'grease-l1-with-pen.json').read_bytes()
+    assert json.loads(l1['payload'])['pen_record']==pen
+    _backup_preview_merge(page,path,counts,False)
+    # Semantic tampering, even with recomputed outer and row digests.
+    payload=json.loads(pen['payload']);payload['readings'][0]['mean_mm']+=1
+    pen['payload']=canonical(payload).decode('utf-8');pen['digest']=hashlib.sha256(canonical(payload)).hexdigest()
+    body=canonical({'schema':SCHEMA_V6,'tables':rows})
+    bad={**obj,'sha256':hashlib.sha256(body).hexdigest(),'content_base64':base64.b64encode(gzip.compress(body,mtime=0)).decode('ascii')}
+    bad_path=output/'grease-backup-v6-tampered.json'
+    bad_path.write_text(json.dumps(bad),encoding='utf-8')
+    page.get_by_label('Проверить резервную копию',exact=True).set_input_files(str(bad_path))
+    expect(page.get_by_role('status')).to_contain_text('Ошибка:',timeout=30000)
+    expect(page.get_by_test_id('backup-preview')).to_have_count(0)
+    page.screenshot(path=str(output/'grease-backup-v6-tamper-blocked.png'))
+    again=_backup_download(page,output/'grease-backup-v6-unchanged.json')
+    assert again==obj
+    (output/'grease-backup-v6-check.json').write_text(json.dumps({'status':'success','schema':SCHEMA_V6,'sha256':digest,'counts':counts,'idempotent_ui_merge':True,'semantic_tamper_rejected':True,'unchanged_after_rejection':True},indent=2),encoding='utf-8')
+    page.get_by_test_id('engineering-workspace-toggle').click()
+    expect(page.get_by_test_id('calculator-only')).to_be_visible(timeout=30000)
+    expect(page.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+
+def verify_grease_backup_restart(page,output,evidence,restore=False):
+    """Same installed app after actual process restart, or clean source DB restore."""
+    from tribolab.backup import unpack
+    output.mkdir(parents=True,exist_ok=True)
+    assert_calculator_entry(page)
+    source=evidence/'grease-backup-v6.json'
+    original=json.loads(source.read_text(encoding='utf-8'))
+    _,rows,counts=unpack(source.read_text(encoding='utf-8'))
+    _backup_page(page)
+    if restore:
+        empty=_backup_download(page,output/'before-restore.json')
+        assert empty['schema']=='tribolab-backup/1' and not any(empty['counts'].values())
+        _backup_preview_merge(page,source,counts,True)
+    after=_backup_download(page,output/'grease-backup-v6-restored.json')
+    assert after==original
+    # Open and export real records via the UI after the process restart or
+    # clean database merge, not only via Python fixture inspection.
+    page.get_by_role('button',name='Физическая лаборатория',exact=True).click()
+    lab=page.get_by_test_id('grease-lab')
+    expect(lab).to_be_visible(timeout=30000)
+    lab.get_by_role('button',name='Пенетрометр',exact=True).click()
+    pen=lab.get_by_test_id('gl-penetrometer')
+    pen.get_by_role('button',name='К архиву измерений',exact=True).click()
+    pa=pen.get_by_test_id('gl-pen-archive')
+    pa.get_by_test_id('gl-pen-refresh').click()
+    row=pa.get_by_test_id('gl-pen-row').filter(has_text='QA-pen-portable.json')
+    expect(row).to_have_count(1,timeout=30000)
+    row.get_by_test_id('gl-pen-load').click()
+    historical=pa.get_by_test_id('gl-pen-historical')
+    expect(historical).to_contain_text('Архивный снимок · QA-pen-portable.json',timeout=30000)
+    expect(historical).to_contain_text('Synthetic QA only')
+    # No B material is selected in this fresh lab: historical inspection is
+    # allowed, but an A/B archive must not attach to an incompatible context.
+    expect(pa.get_by_test_id('gl-pen-attach')).to_be_disabled()
+    with page.expect_download() as e:pa.get_by_test_id('gl-pen-export-record').click()
+    e.value.save_as(str(output/'grease-pen-record-restored.json'))
+    assert (output/'grease-pen-record-restored.json').read_bytes()==(evidence/'grease-pen-record.json').read_bytes()
+    historical.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-pen-after-restart.png'))
+    lab.get_by_role('button',name='Инженерный отчёт',exact=True).click()
+    l1=lab.get_by_test_id('gl-l1-report')
+    l1.get_by_test_id('gl-l1-refresh').click()
+    row=l1.get_by_test_id('gl-l1-row').filter(has_text='QA L1 with pen')
+    expect(row).to_have_count(1,timeout=30000)
+    row.get_by_test_id('gl-l1-load').click()
+    snapshot=l1.get_by_test_id('gl-l1-snapshot')
+    expect(snapshot).to_contain_text('Архивный снимок',timeout=30000)
+    expect(snapshot).to_contain_text('Пенетрометр · QA-pen-portable.json')
+    with page.expect_download() as e:l1.get_by_test_id('gl-l1-json').click()
+    e.value.save_as(str(output/'grease-l1-with-pen-restored.json'))
+    assert (output/'grease-l1-with-pen-restored.json').read_bytes()==(evidence/'grease-l1-with-pen.json').read_bytes()
+    l1.get_by_role('heading',name='Пенетрометр · QA-pen-portable.json',exact=True).scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'grease-l1-after-restart.png'))
+    (output/'grease-persistence.json').write_text(json.dumps({'status':'success','fresh_db_restore':restore,'native_restart':not restore,'backup_identity':True,'pen_identity':True,'l1_identity':True},indent=2),encoding='utf-8')
+
 def verify_p2_comparison(page,output):
     assert_calculator_entry(page)
     q=page.get_by_test_id('simple-calculator')
@@ -4080,6 +4206,7 @@ def verify_p2_comparison(page,output):
     expect(row).to_have_attribute('data-state','current')
     expect(row.get_by_test_id('simple-compare-value')).to_have_text('18 г')
     (output/'p2-comparison-restart.json').write_text(json.dumps({'status':'success','marked':['Q-SKF-RING'],'restored_g':16.56,'stale_after_width_mm':50,'recalculated_g':18},indent=2),encoding='utf-8')
+    export_grease_backup(page,output)
  
 
 def capture_failure(page,output):
@@ -4180,6 +4307,36 @@ def run(exe,output):
                     if restarted.poll() is None:restarted.terminate()
                     try:restarted.wait(timeout=10)
                     except subprocess.TimeoutExpired:restarted.kill();restarted.wait()
+
+
+        # Restore the exported v6 in a separate empty SQLite pair via the
+        # actual frontend. No copied database files or mocked RPC.
+        if not exe:
+            restored_out=output/'grease-clean-restore'
+            restored_out.mkdir(parents=True,exist_ok=True)
+            restore_port=free_port()
+            restore_args=[sys.executable,'-m','tribolab.local_app','--no-browser','--db',str(Path(temp)/'grease-restored'/'projects.sqlite3'),'--port',str(restore_port)]
+            with (restored_out/'process.log').open('wb') as log:
+                clean=subprocess.Popen(restore_args,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+                try:
+                    deadline=time.monotonic()+20
+                    while time.monotonic()<deadline:
+                        if clean.poll() is not None:raise RuntimeError('Clean restore service exited')
+                        try:
+                            with socket.create_connection(('127.0.0.1',restore_port),timeout=.5):break
+                        except OSError:time.sleep(.2)
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+                        page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True)
+                        page.goto(f'http://127.0.0.1:{restore_port}/workspace/')
+                        try:verify_grease_backup_restart(page,restored_out,output,restore=True)
+                        except Exception:
+                            capture_failure(page,restored_out);raise
+                        finally:browser.close()
+                finally:
+                    if clean.poll() is None:clean.terminate()
+                    try:clean.wait(timeout=10)
+                    except subprocess.TimeoutExpired:clean.kill();clean.wait()
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)

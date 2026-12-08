@@ -26,7 +26,7 @@ from playwright.sync_api import sync_playwright,expect
 from native_process_inventory import installed_processes
 from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
                            verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance,
-                           prepare_p2_comparison,verify_p2_comparison)
+                           prepare_p2_comparison,verify_p2_comparison,verify_grease_backup_restart)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -193,6 +193,8 @@ def attach(exe,driver,output,profile,full):
                     page.screenshot(path=str(output/'normal-entry.png'))
                     if full=='comparison':
                         verify_p2_comparison(page,output)
+                    elif full=='grease-persistence':
+                        verify_grease_backup_restart(page,output,output.parent/'comparison-restart')
                     elif full:
                         enter_legacy_qa(page)
                         scenario(page,output)
@@ -264,7 +266,8 @@ def main(exe,driver,output):
         attach(exe,driver,output/'first-launch',tmp/'profile',True)
         attach(exe,driver,output/'restart',tmp/'profile-restart',False)
         attach(exe,driver,output/'comparison-restart',tmp/'profile-comparison', 'comparison')
-    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
+        attach(exe,driver,output/'grease-restart',tmp/'profile-grease-restart','grease-persistence')
+    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--driver',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()

@@ -1,3 +1,9 @@
+## 08.12.2026 — архив пенетрометра и L1/v2 PASS; закрытие сквозного восстановления v6 — кандидат
+
+Последний зелёный SHA `cc927d504741a0e419ee80aba3c6c5a46c9d7066`, [CI 48008037933](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933) 6/6, native 1423 PASS. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933/artifacts/16145606188), [диагностика](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933/artifacts/16144877238). Диагностика SHA/CRC проверена, самостоятельная загрузка большого Windows ZIP не завершилась. Кандидат: UI backup v6, защита от подмены, перезапуск native, отдельное восстановление в пустую source DB, быстрый переход к архиву. Подробно: [GREASE_INTEGRATION_V6_ACCEPTANCE_RU.md](GREASE_INTEGRATION_V6_ACCEPTANCE_RU.md). Новый CI проверить; научная валидация и физические проверки открыты, main не изменять.
+
+---
+
 ## 08.12.2026 — Grease Engineering: пенетрометр replay PASS; архив и вложение L1/v2 — кандидат
 
 Последний зелёный бинарный SHA `73cfe2fc5c7bd571049c03d535b8e36d7bf4906a`, [CI 48002604862](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48002604862) 6/6, native 1404 PASS; [Windows ZIP 16141929226](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48002604862/artifacts/16141929226) независимо SHA/CRC проверен. Следующий кандидат: независимый Python-пересчёт измерений, долговременный архив, точные снимки A/B, вложение L1/v2, backup v6 при сохранении v1–v5. Подробно: [GREASE_INTEGRATION_PEN_ARCHIVE_RU.md](GREASE_INTEGRATION_PEN_ARCHIVE_RU.md). Новый CI должен пройти. Научная прогнозная пенетрация заблокирована отсутствием измерений, Radeon/clean offline/scientific validation OPEN, main untouched.
