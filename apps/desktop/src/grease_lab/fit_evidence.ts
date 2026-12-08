@@ -3,4 +3,9 @@ import type {fitHB} from './engineering.mjs';
 export type FitSide='A'|'B';
 export type FitSlot='a'|'b';
 export type FitEvidence={schema:'tribolab.hb-fit';version:1;approved:false;material:StudyContext['material'];temperature_C:number;source:string;fit:ReturnType<typeof fitHB>;points:number[][]};
-export type FitBank=Record<FitSide,Partial<Record<FitSlot,FitEvidence>>>;
+export type FitSelection=FitEvidence&{archive_digest?:string};
+export type FitBank=Record<FitSide,Partial<Record<FitSlot,FitSelection>>>;
+export function sameMaterial(a:StudyContext['material'],b:StudyContext['material']):boolean{
+ const keys=Object.keys(a) as (keyof StudyContext['material'])[];
+ return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&a[k]===b[k]);
+}
