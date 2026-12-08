@@ -195,3 +195,37 @@ def test_backup_v4_cycle_late_error_is_atomic(tmp_path):
     with b.engineering.connect() as c:c.execute("CREATE TRIGGER reject_cycle BEFORE INSERT ON grease_cycles BEGIN SELECT RAISE(ABORT,'test rollback'); END")
     with pytest.raises(sqlite3.IntegrityError):merge(b,out)
     assert b.dispatch('backup.export',{})==before
+
+
+def test_backup_v5_portable_l1_and_v1_v2_v3_v4(tmp_path):
+    from tribolab.backup import SCHEMA_V2,SCHEMA_V3,SCHEMA_V4,SCHEMA_V5
+    from test_grease_l1_report import linked
+    from test_grease_fits import fit_fixture
+    from test_grease_observations import fixture
+    from test_grease_cycles import cycle_fixture
+    a=filled(tmp_path/'a');v1=a.dispatch('backup.export',{})
+    a.dispatch('grease.study.save',{'name':'AB','observation':fixture()})
+    v2=a.dispatch('backup.export',{});assert v2['schema']==SCHEMA_V2
+    a.dispatch('grease.fit.save',{'evidence':fit_fixture()})
+    v3=a.dispatch('backup.export',{});assert v3['schema']==SCHEMA_V3
+    a.dispatch('grease.cycle.save',{'name':'Cycle','report':cycle_fixture()})
+    v4=a.dispatch('backup.export',{});assert v4['schema']==SCHEMA_V4
+    req=linked(a);r=a.dispatch('grease.l1.prepare',req)
+    saved=a.dispatch('grease.l1.save',{'raw':r['raw'],'name':'L1'})
+    v5=a.dispatch('backup.export',{});assert v5['schema']==SCHEMA_V5
+    assert v5['counts']['grease_l1_reports']==1
+    b=DesktopService(tmp_path/'b')
+    assert merge(b,v5)['plan']['grease_l1_reports']=={'add':1,'skip':0}
+    assert b.dispatch('backup.export',{})==v5
+    assert b.dispatch('grease.l1.load',{'id':saved['id']})==r
+    assert merge(b,v5)['plan']['grease_l1_reports']=={'add':0,'skip':1}
+    for v in (v1,v2,v3,v4):merge(b,v)
+    assert b.dispatch('backup.export',{})==v5
+    _,rows,_=unpack(raw(v5));payload=json.loads(rows['grease_l1_reports'][0]['payload'])
+    payload['spec']['manual']['density']['result']['density_kg_m3']+=1
+    rows['grease_l1_reports'][0]['payload']=raw(payload)
+    rows['grease_l1_reports'][0]['digest']=sha256(canonical(payload)).hexdigest()
+    body=canonical(dict(schema=SCHEMA_V5,tables=rows))
+    tampered=dict(schema=SCHEMA_V5,codec='gzip+base64',sha256=sha256(body).hexdigest(),counts={k:len(v) for k,v in rows.items()},content_base64=b64encode(gzip.compress(body,mtime=0)).decode())
+    with pytest.raises(ValueError):merge(b,tampered)
+    assert b.dispatch('backup.export',{})==v5

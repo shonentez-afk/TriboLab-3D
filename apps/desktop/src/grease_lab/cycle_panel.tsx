@@ -48,23 +48,23 @@ function CycleChart({r,oil=false}:{r:CycleResult;oil?:boolean}){
  {curves.map(c=><polyline key={c.label} points={r.points.map(p=>x(p.time_s)+','+y(c.value(p))).join(' ')} fill="none" stroke={c.stroke} strokeWidth="2.4"/>)}
  <text x="3" y="21" fontSize="11">{fmt(hi,2)}</text><text x="3" y="143" fontSize="11">{fmt(lo,2)}</text><text x="48" y="165" fontSize="11">0 с</text><text x="630" y="165" textAnchor="end" fontSize="11">{fmt(t,1)} с</text></svg><div className="actions">{curves.map(c=><span key={c.label}><svg width="20" height="10" aria-hidden="true"><line x1="0" x2="18" y1="5" y2="5" stroke={c.stroke} strokeWidth="3"/></svg> {c.label}</span>)}</div></div>
 }
-export function CyclePanel({context:c,download}:{context:StudyContext;download:(name:string,data:string,mime:string)=>void}){
+export function CyclePanel({context:c,download,onLink}:{context:StudyContext;download:(name:string,data:string,mime:string)=>void;onLink?:(r:{id:string;digest:string}|null)=>void}){
  const [draft,setDraft]=useState<Draft>(()=>empty(c)),[result,setResult]=useState<CycleResult|null>(null),[error,setError]=useState('');
  const [historical,setHistorical]=useState<CycleReport|null>(null),[digest,setDigest]=useState(''),[name,setName]=useState(''),[rows,setRows]=useState<CycleEntry[]>([]),[busy,setBusy]=useState(false),[archiveError,setArchiveError]=useState('');
  const mounted=useRef(true),operation=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
- const update=(d:Draft)=>{if(operation.current)return;setDraft(d);setResult(null);setError('');setHistorical(null);setDigest('');setArchiveError('')};
+ const update=(d:Draft)=>{if(operation.current)return;setDraft(d);setResult(null);setError('');setHistorical(null);setDigest('');setArchiveError('');onLink?.(null)};
  const report=():CycleReport|null=>historical??(result?{schema:'tribolab.grease-cycle-report',version:1,approved:false,context:c,result}:null);
  function accept(reply:CycleReply){setHistorical(reply.report);setResult(reply.report.result);setDraft(draftFromSpec(reply.report.result.spec));setDigest(reply.digest);setError('')}
  async function action(fn:()=>Promise<void>){if(operation.current)return;operation.current=true;setBusy(true);setArchiveError('');try{await fn()}catch(e){if(mounted.current)setArchiveError(e instanceof Error?e.message:String(e))}finally{operation.current=false;if(mounted.current)setBusy(false)}}
  async function refresh(){const list=await rpc<CycleEntry[]>('grease.cycle.list');if(mounted.current)setRows(list)}
- async function save(){const value=report();if(!value)return;await action(async()=>{const row=await rpc<CycleEntry>('grease.cycle.save',{name:name.trim()||'Рабочий цикл L1',report:value});if(mounted.current){setDigest(row.digest);setName(row.name);await refresh()}})}
- async function load(row:CycleEntry){await action(async()=>{const reply=await rpc<CycleReply>('grease.cycle.load',{id:row.id});if(!mounted.current)return;if(reply.digest!==row.digest)throw Error('Запись изменилась после открытия списка');accept(reply);setName(row.name)})}
- async function importReport(f:File){await action(async()=>{if(f.size>800*1024)throw Error('Файл цикла превышает 800 КиБ');const raw=JSON.parse(await f.text());const reply=await rpc<CycleReply>('grease.cycle.inspect',{report:raw});if(mounted.current){accept(reply);setName(f.name.slice(0,100))}})}
+ async function save(){const value=report();if(!value)return;await action(async()=>{const row=await rpc<CycleEntry>('grease.cycle.save',{name:name.trim()||'Рабочий цикл L1',report:value});if(mounted.current){setDigest(row.digest);setName(row.name);onLink?.({id:row.id,digest:row.digest});await refresh()}})}
+ async function load(row:CycleEntry){await action(async()=>{const reply=await rpc<CycleReply>('grease.cycle.load',{id:row.id});if(!mounted.current)return;if(reply.digest!==row.digest)throw Error('Запись изменилась после открытия списка');accept(reply);setName(row.name);onLink?.({id:row.id,digest:row.digest})})}
+ async function importReport(f:File){await action(async()=>{if(f.size>800*1024)throw Error('Файл цикла превышает 800 КиБ');const raw=JSON.parse(await f.text());const reply=await rpc<CycleReply>('grease.cycle.inspect',{report:raw});if(mounted.current){accept(reply);setName(f.name.slice(0,100));onLink?.(null)}})}
  const resultContext=historical?.context??c;
  const set=(key:keyof Draft,value:string|boolean)=>update({...draft,[key]:value});
  const setPhase=(i:number,key:keyof PhaseDraft,value:string)=>update({...draft,phases:draft.phases.map((p,j)=>j===i?{...p,[key]:value}:p)});
- const calculate=()=>{if(historical||operation.current)return;setResult(null);setError('');setDigest('');try{setResult(runCycle(compile(draft,c)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
+ const calculate=()=>{if(historical||operation.current)return;setResult(null);setError('');setDigest('');onLink?.(null);try{setResult(runCycle(compile(draft,c)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
  const input=(key:'source'|'T0'|'C'|'mass'|'fraction'|'reservoir'|'contact'|'oilSource',label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={draft[key]} onChange={e=>set(key,e.target.value)}/></label>;
  const phaseInput=(i:number,p:PhaseDraft,key:keyof PhaseDraft,label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={'Этап '+(i+1)+' · '+label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={p[key]} onChange={e=>setPhase(i,key,e.target.value)}/></label>;
  return <section className="panel gl-cycle" data-testid="gl-cycle">
