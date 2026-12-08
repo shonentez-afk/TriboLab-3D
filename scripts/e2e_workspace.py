@@ -3776,7 +3776,8 @@ def prepare_p2_comparison(page,output):
     page.screenshot(path=str(output/'p2-result-stand.png'))
     expect(page.get_by_test_id('stand-modes').get_by_role('button',name='Учебный стенд подачи')).to_be_enabled()
     stand.get_by_role('button',name='Вернуться к текущему черновику').click()
-    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    assert_visible_return(page,q,'16,56 г')
+    page.screenshot(path=str(output/'ux-return-immediate-native-or-source.png'))
     page.get_by_test_id('engineering-workspace-toggle').click()
     expect(page.locator('aside')).to_be_visible()
     expect(page.get_by_role('button',name='Инженерный 3D-стенд',exact=True)).to_be_enabled()
@@ -3804,7 +3805,7 @@ def prepare_p2_comparison(page,output):
 
 
 
-def pen_keyboard_navigation(page,pen,output,linked=None):
+def pen_keyboard_navigation(page,pen,output,linked=None,sizes=((1280,720),(390,844))):
     """Real focus and Tab sequence at desktop and narrow CSS viewport widths."""
     original=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
     fields=['Измеренные ряды A · CSV','Измеренные ряды B · CSV','Температура образца, °C']
@@ -3822,7 +3823,7 @@ def pen_keyboard_navigation(page,pen,output,linked=None):
         assert box and box['y']>=-1 and box['y']+box['height']<=page.evaluate('innerHeight')+1,box
     results=[]
     try:
-        for width,height in [(1280,720),(390,844)]:
+        for width,height in sizes:
             page.set_viewport_size(dict(width=width,height=height))
             assert page.evaluate('innerWidth')==width
             if linked is None:
@@ -4474,6 +4475,294 @@ def capture_failure(page,output):
         try:fn()
         except Exception as e:print('Diagnostic '+name+' failed: '+str(e),flush=True)
 
+
+def assert_visible_return(page,q,expected=None):
+    """No scrolling in the test after clicking Back: the app must reveal its result."""
+    if expected is None:
+        stale=q.get_by_test_id('quick-stale-result')
+        expect(stale).to_be_focused(timeout=10000)
+        expect(stale).to_contain_text('Устаревший результат')
+        expect(stale).to_contain_text('не использовать')
+        expect(stale).to_be_in_viewport()
+        expect(q.get_by_test_id('simple-result-value')).to_have_count(0)
+        return stale.bounding_box()
+    result=q.get_by_test_id('simple-result')
+    value=q.get_by_test_id('simple-result-value')
+    status=q.get_by_test_id('simple-result-status')
+    expect(result).to_be_focused(timeout=10000)
+    expect(result).to_have_attribute('data-status','arithmetic')
+    expect(value).to_have_text(expected)
+    expect(status).to_contain_text('актуален')
+    expect(value).to_be_in_viewport(ratio=1)
+    expect(status).to_be_in_viewport(ratio=1)
+    return value.bounding_box()
+
+def ux_six_scenario(page,output,width,height):
+    """Repeat the six supplied UX tasks on a new database, same action-count rule.
+    This is an automated assistant scenario, not human time or a physical PC test."""
+    assert_calculator_entry(page)
+    assert page.evaluate('innerWidth')==width and page.evaluate('innerHeight')==height
+    q=page.get_by_test_id('simple-calculator')
+    nav=q.get_by_test_id('quick-tabs')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    b=q.locator('[data-simple-input="width_mm"] input')
+    d=q.locator('[data-simple-input="outer_mm"] input')
+    marks=q.get_by_test_id('simple-compare-row')
+    front=q.get_by_test_id('quick-node-picker')
+    material=q.get_by_test_id('quick-material')
+    actions=[];checks=[];measure={'viewport':[width,height],'baseline_first_actions':7,'baseline_comparison_actions':12,'baseline_result_y':761.1 if width==1366 else 1162.7,'baseline_picker_y':823.8 if width==1366 else 1110.8,'environment':'Chromium source; isolated SQLite; assistant test; no human time'}
+    requests=[]
+    page.on('request',lambda r:requests.append(r.url) if '/api/quick-calculate' in r.url else None)
+    def action(name,fn):
+        fn();actions.append({'n':len(actions)+1,'action':name})
+    def tab(key):
+        calculator_pane(page,key)
+    def calc(value):
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result-value')).to_have_text(value,timeout=20000)
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    def assert_marks(states):
+        expect(marks).to_have_count(2)
+        for mid,state in states.items():
+            row=marks.and_(q.locator('[data-method-id="'+mid+'"]'))
+            expect(row).to_have_attribute('data-state',state)
+    both_current={'Q-SKF-SIDE':'current','Q-SKF-RING':'current'}
+    both_stale={'Q-SKF-SIDE':'stale','Q-SKF-RING':'stale'}
+    def check(code):
+        page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+1')
+        checks.append({'scenario':code,'status':'PASS'})
+    page.screenshot(path=str(output/'first-screen.png'))
+    # UX-01: no hidden setup, no preselection, only the visible actions below.
+    expect(select).to_have_value('Q-SKF-SIDE')
+    expect(marks).to_have_count(0)
+    action('Поиск SNL 520-617',lambda:front.get_by_label('Найти узел или подшипник').fill('SNL 520-617'))
+    action('TSN 520 L в группе 22220 EK/H320',lambda:front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click())
+    expect(front.get_by_test_id('quick-node-current')).to_contain_text('вал Ø90')
+    expect(front.get_by_test_id('quick-node-current')).to_contain_text('H 320')
+    expect(d).to_have_value('180');expect(b).to_have_value('46')
+    action('Вкладка Смазка',lambda:tab('grease'))
+    action('Поиск Shell Gadus S2 V220 2',lambda:material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2'))
+    direct=material.get_by_test_id('quick-grease-apply-return')
+    expect(direct).to_be_enabled()
+    action('Выбрать точную карточку Shell и вернуться к расчёту',direct.click)
+    expect(nav.locator('[data-quick-tab="calc"]')).to_have_attribute('aria-pressed','true')
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
+    action('Рассчитать сбоку',lambda:calc('41,4 г'))
+    expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
+    measure['actions_to_first']=len(actions)
+    assert len(actions)==6,actions
+    page.screenshot(path=str(output/'UX01-result.png'));check('UX-01')
+    # UX-02: retain explicit calculations and marks.
+    action('Отметить сбоку',q.get_by_test_id('simple-compare-toggle').click)
+    action('Выбрать SKF через кольцо',lambda:select.select_option('Q-SKF-RING'))
+    action('Рассчитать через кольцо',lambda:calc('16,56 г'))
+    action('Отметить через кольцо',q.get_by_test_id('simple-compare-toggle').click)
+    action('Открыть сравнение',lambda:tab('compare'))
+    assert_marks(both_current)
+    comp=q.get_by_test_id('simple-comparison')
+    expect(comp).to_contain_text('коэффициент 0,005')
+    expect(comp).to_contain_text('коэффициент 0,002')
+    expect(comp).to_contain_text('не усредняются')
+    for mid,value in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
+        expect(marks.and_(q.locator('[data-method-id="'+mid+'"]')).get_by_test_id('simple-compare-value')).to_have_text(value)
+    measure['actions_to_comparison']=len(actions)
+    assert len(actions)==11,actions
+    page.screenshot(path=str(output/'UX02-comparison.png'));check('UX-02')
+    (output/'actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
+    # UX-03: both stale, B=50 fresh ring result and actual return without RPC.
+    tab('calc');b.fill('50');tab('compare');assert_marks(both_stale)
+    page.screenshot(path=str(output/'UX03-stale.png'))
+    tab('calc');calc('18 г')
+    expect(q.get_by_test_id('quick-catalog-manual')).to_be_visible()
+    q.get_by_test_id('quick-open-stand').click()
+    stand=page.get_by_test_id('quick-result-stand')
+    expect(stand).to_be_visible()
+    expect(stand.get_by_test_id('quick-exact-cad')).to_have_count(0)
+    expect(stand.get_by_test_id('quick-cad-unavailable')).to_be_visible()
+    expect(stand.get_by_test_id('quick-stand-value')).to_contain_text('18 г')
+    count=len(requests)
+    stand.get_by_role('button',name='Вернуться к текущему черновику',exact=True).click()
+    box=assert_visible_return(page,q,'18 г')
+    assert len(requests)==count,'Return issued a new calculation'
+    measure['return_value_y']=box['y'];measure['return_value_bottom']=box['y']+box['height'];measure['return_calculation_requests']=len(requests)-count
+    # Screenshot the first rendered returned result, without scroll_into_view.
+    page.screenshot(path=str(output/'UX03-return-immediate.png'))
+    expect(b).to_have_value('50');expect(select).to_have_value('Q-SKF-RING')
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','true')
+    assert_marks({'Q-SKF-SIDE':'stale','Q-SKF-RING':'current'})
+    # Revisit the old immutable stand after making the draft stale. The old
+    # stand value must not be copied into the current calculator.
+    b.fill('46')
+    expect(q.get_by_test_id('quick-catalog-manual')).to_be_visible()
+    expect(q.get_by_test_id('quick-scene').get_by_test_id('quick-exact-cad')).to_have_count(0)
+    page.get_by_test_id('engineering-workspace-toggle').click()
+    page.get_by_role('button',name='Инженерный 3D-стенд',exact=True).click()
+    page.get_by_test_id('stand-modes').get_by_role('button',name='Расчёт калькулятора',exact=True).click()
+    expect(stand.get_by_test_id('quick-stand-value')).to_contain_text('18 г')
+    count=len(requests)
+    stand.get_by_role('button',name='Вернуться к текущему черновику',exact=True).click()
+    stale_box=assert_visible_return(page,q)
+    assert len(requests)==count
+    measure['stale_return_y']=stale_box['y']
+    page.screenshot(path=str(output/'UX03-stale-return.png'))
+    expect(b).to_have_value('46');assert_marks(both_stale)
+    q.get_by_test_id('quick-restore-catalog').click()
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('22220 EK')
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('H 320')
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    calc('16,56 г')
+    q.get_by_test_id('quick-open-stand').click()
+    expect(stand.get_by_test_id('quick-exact-cad')).to_have_attribute('data-state','ready',timeout=30000)
+    expect(stand.get_by_test_id('quick-exact-cad')).to_have_attribute('data-shaft','90')
+    expect(stand.get_by_test_id('quick-exact-cad')).to_have_attribute('data-adapter','H 320')
+    count=len(requests)
+    stand.get_by_role('button',name='Вернуться к текущему черновику',exact=True).click()
+    assert_visible_return(page,q,'16,56 г');assert len(requests)==count
+    page.screenshot(path=str(output/'UX03-restored-return.png'));check('UX-03')
+    # UX-04: discovery is the first section, and does not change arithmetic.
+    tab('method')
+    discovery=q.get_by_test_id('quick-method-discovery')
+    picker=q.get_by_test_id('method-picker')
+    title=picker.get_by_role('heading',name='Подобрать методику по узлу и операции',exact=True)
+    library=q.get_by_test_id('source-library')
+    expect(discovery).to_be_focused(timeout=10000)
+    expect(title).to_be_in_viewport(ratio=1)
+    expect(picker.get_by_label('Операция подбора',exact=True)).to_be_in_viewport(ratio=1)
+    # Document order plus actual geometric placement, not a CSS-only hiding trick.
+    assert page.evaluate("document.querySelector('[data-testid=method-picker]').compareDocumentPosition(document.querySelector('[data-testid=source-library]')) & Node.DOCUMENT_POSITION_FOLLOWING")
+    measure['picker_y']=title.bounding_box()['y']
+    measure['library_y']=library.bounding_box()['y']
+    assert measure['picker_y']<measure['library_y'],measure
+    page.screenshot(path=str(output/'UX04-methods-immediate.png'))
+    expect(q.get_by_test_id('simple-source')).to_contain_text('Формула:')
+    expect(library).to_be_visible()
+    active=picker.get_by_test_id('method-active-context')
+    expect(active).to_contain_text('Q-SKF-RING')
+    q.get_by_label('Объект методики',exact=True).select_option('housing')
+    expect(active).to_have_attribute('data-outside-filter','true')
+    q.get_by_label('Поиск в калькуляторе',exact=True).fill('NO-MATCH-UX-QA')
+    expect(picker.get_by_test_id('method-fit-row')).to_have_count(0)
+    expect(picker.get_by_test_id('method-filter-empty')).to_contain_text('Нет методик')
+    expect(nav.locator('[data-quick-tab="method"]')).to_have_attribute('aria-pressed','true')
+    expect(select).to_have_value('Q-SKF-RING')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    expect(b).to_have_value('46')
+    page.screenshot(path=str(output/'UX04-no-matches.png'))
+    picker.get_by_test_id('method-filter-reset').click()
+    expect(q.get_by_label('Объект методики',exact=True)).to_have_value('')
+    expect(q.get_by_label('Поиск в калькуляторе',exact=True)).to_have_value('')
+    expect(nav.locator('[data-quick-tab="method"]')).to_have_attribute('aria-pressed','true')
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    page.reload();assert_calculator_entry(page)
+    expect(select).to_have_value('Q-SKF-RING')
+    expect(b).to_have_value('46')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','true')
+    assert_marks({'Q-SKF-SIDE':'stale','Q-SKF-RING':'current'})
+    # Only one main entry per screen; actual analysis and original source stay.
+    expect(nav.get_by_role('button',name='Смазка',exact=True)).to_have_count(1)
+    expect(nav.get_by_role('button',name='Графики и таблицы',exact=True)).to_have_count(1)
+    expect(q.locator('button.quick-material-shortcut')).to_have_count(0)
+    expect(q.get_by_role('button',name='Графики и таблицы →',exact=True)).to_have_count(0)
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
+    tab('analysis');expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
+    tab('calc');select.select_option('Q-SNR')
+    q.get_by_test_id('open-method-source').click()
+    expect(q.get_by_test_id('quick-method-reference')).to_be_focused(timeout=10000)
+    expect(q.get_by_test_id('source-chart-guide').locator('[data-chart-id="snr-c"]')).to_be_visible()
+    tab('calc');select.select_option('Q-SKF-RING')
+    measure['one_grease_entry']=True;measure['one_graph_entry']=True;measure['original_chart_preserved']=True
+    check('UX-04')
+    # UX-06 (before laboratory, because it uses the restored exact node).
+    tab('method')
+    picker.get_by_test_id('method-filter-reset').click()
+    picker.get_by_label('Группа подбора',exact=True).select_option('blocked')
+    more=picker.get_by_role('button',name=re.compile(r'^Показать ещё'))
+    if more.count():more.click()
+    blocked=picker.get_by_test_id('method-fit-row')
+    expect(blocked).to_have_count(11)
+    assert all(v=='blocked' for v in blocked.evaluate_all('(xs)=>xs.map(x=>x.dataset.fit)'))
+    expect(blocked.get_by_role('button',name='Открыть',exact=True)).to_have_count(0)
+    page.screenshot(path=str(output/'UX06-blocked.png'))
+    tab('calc');b.fill('')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-status')).to_have_text('Не хватает данных')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('—')
+    expect(q.get_by_test_id('simple-result')).to_contain_text('Ширина B')
+    page.screenshot(path=str(output/'UX06-required.png'))
+    b.fill('46')
+    q.get_by_test_id('quick-restore-catalog').click()
+    calc('16,56 г');check('UX-06')
+    # UX-05: existing pen functions remain untouched; keyboard at requested width,
+    # explicit link before/after, with two synthetic traces per QA protocol.
+    q.get_by_test_id('quick-grease-lab').click()
+    lab=page.get_by_test_id('grease-lab')
+    expect(lab).to_be_visible(timeout=20000)
+    lab.get_by_label('Поиск смазки B',exact=True).fill('LGHP 2')
+    lab.get_by_role('button',name='SKF LGHP 2 — web 2026-12-01 · Встроенная карточка',exact=True).click()
+    lab.get_by_role('button',name='Пенетрометр',exact=True).click()
+    pen=lab.get_by_test_id('gl-penetrometer')
+    pen.get_by_role('button',name='60 двойных ходов',exact=True).click()
+    fields=[
+        ('Метод / редакция протокола','Синтетический UX QA'),
+        ('Конус: масштаб, тип и чертёж','QA cone drawing'),
+        ('Масса подвижной сборки, г','150'),
+        ('Внутренний диаметр чашки, мм','70'),
+        ('Высота образца, мм','65'),
+        ('Температура образца, °C','25'),
+        ('Двойные ходы обработки','60'),
+        ('Прибор / запись калибровки','QA calibration'),
+        ('Партия / образец A','QA lot A'),('Партия / образец B','QA lot B'),
+        ('Источник измерений A','Synthetic QA only'),('Источник измерений B','Synthetic QA only'),
+        ('Измеренные ряды A · CSV','0;0;0;0\n2;10;12;14\n5;25;27;29'),
+        ('Измеренные ряды B · CSV','0;0;0;0\n2;8;10;12\n5;18;20;22'),
+    ]
+    for label,value in fields:pen.get_by_label(label,exact=True).fill(value)
+    pen.get_by_test_id('gl-pen-prepare').click()
+    expect(pen.get_by_test_id('gl-pen-result')).to_be_visible(timeout=10000)
+    pen_keyboard_navigation(page,pen,output,sizes=((width,height),))
+    pen.get_by_role('button',name='Отсчёт 5 с',exact=True).click()
+    pa=pen.get_by_test_id('gl-pen-archive')
+    pa.get_by_label('Название записи пенетрометра',exact=True).fill('UX synthetic pen')
+    pa.get_by_test_id('gl-pen-save').click()
+    expect(pa.get_by_test_id('gl-pen-historical')).to_be_visible(timeout=30000)
+    pdigest=pa.get_by_test_id('gl-pen-digest').inner_text().split()[-1]
+    pa.get_by_test_id('gl-pen-attach').click()
+    pen_keyboard_navigation(page,pen,output,linked=pdigest,sizes=((width,height),))
+    page.screenshot(path=str(output/'UX05-keyboard.png'));check('UX-05')
+    (output/'measurements.json').write_text(json.dumps(measure,ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'results.json').write_text(json.dumps({'status':'success','checks':checks,'measurement':measure,'participant':'automated assistant, no human time'},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'UX-01..06 {width}x{height}: PASS; actions {measure["actions_to_first"]}/{measure["actions_to_comparison"]}',flush=True)
+
+def ux_six_fresh_databases(output,temp,env):
+    for width,height in ((1366,768),(390,844)):
+        target=output/'ux-six'/f'{width}x{height}'
+        target.mkdir(parents=True,exist_ok=True)
+        port=free_port()
+        args=[sys.executable,'-m','tribolab.local_app','--no-browser','--db',str(Path(temp)/f'ux-{width}'/'projects.sqlite3'),'--port',str(port)]
+        with (target/'process.log').open('wb') as log:
+            child=subprocess.Popen(args,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+            try:
+                deadline=time.monotonic()+30
+                while time.monotonic()<deadline:
+                    if child.poll() is not None:raise RuntimeError('UX source service exited')
+                    try:
+                        with socket.create_connection(('127.0.0.1',port),timeout=.5):break
+                    except OSError:time.sleep(.2)
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+                    page=browser.new_page(viewport={'width':width,'height':height},accept_downloads=True)
+                    page.goto(f'http://127.0.0.1:{port}/workspace/')
+                    try:ux_six_scenario(page,target,width,height)
+                    except Exception:
+                        capture_failure(page,target);raise
+                    finally:browser.close()
+            finally:
+                if child.poll() is None:child.terminate()
+                try:child.wait(timeout=10)
+                except subprocess.TimeoutExpired:child.kill();child.wait()
+
 def run(exe,output):
     output=output.resolve();output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='tribolab-qa-',ignore_cleanup_errors=bool(exe)) as temp:
@@ -4592,6 +4881,8 @@ def run(exe,output):
                     if clean.poll() is None:clean.terminate()
                     try:clean.wait(timeout=10)
                     except subprocess.TimeoutExpired:clean.kill();clean.wait()
+
+        if not exe:ux_six_fresh_databases(output,temp,env)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)

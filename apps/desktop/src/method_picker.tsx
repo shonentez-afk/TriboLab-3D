@@ -1,5 +1,6 @@
 import {QuickSection} from './quick_sections';
 import {useEffect,useMemo,useState} from 'react';
+import type {ReactNode} from 'react';
 import {kind} from './result_labels';
 import {assessMethod} from './quick_recommendation';
 import type {FitContext,Fit} from './quick_recommendation';
@@ -9,8 +10,8 @@ import {operations} from './workspace_ux';
 import {matchesOperation} from './calc_workspace';
 const labels:Record<Fit['state'],string>={candidate:'Совпадает по известным условиям',clarify:'Нужно уточнить',different:'Другая область / противоречие',blocked:'Заблокировано по источнику'};
 const order:Record<Fit['state'],number>={candidate:0,clarify:1,different:2,blocked:3};
-type Props={methods:Method[];specs:GuideSpec[];activeId?:string;objectFilter?:string;search?:string;onResetFilters?:()=>void;context:Omit<FitContext,'local'|'operation'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onConditions:(v:Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>)=>void;disabled:boolean};
-export function MethodPicker({methods,specs,activeId,objectFilter='',search='',onResetFilters,context,local,onChoose,onConditions,disabled}:Props){
+type Props={methods:Method[];specs:GuideSpec[];activeId?:string;filters?:ReactNode;objectFilter?:string;search?:string;onResetFilters?:()=>void;context:Omit<FitContext,'local'|'operation'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onConditions:(v:Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>)=>void;disabled:boolean};
+export function MethodPicker({methods,specs,activeId,filters,objectFilter='',search='',onResetFilters,context,local,onChoose,onConditions,disabled}:Props){
  const [operation,setOperation]=useState(''),[group,setGroup]=useState<Fit['state']|'relevant'>('relevant'),[limit,setLimit]=useState(8);
  useEffect(()=>setLimit(8),[objectFilter,search]);
  // Include blocked cards: discovery must not hide their source restrictions.
@@ -23,6 +24,7 @@ export function MethodPicker({methods,specs,activeId,objectFilter='',search='',o
  <p className="muted">Подбор по известным сведениям; не инженерное подтверждение. Фильтры меняют только список. Расчёт меняется по явной кнопке «Открыть».</p>
  {active&&<p className="notice" data-testid="method-active-context" data-outside-filter={String(outside)}>Текущая методика: <b>{active.name} · {active.id}</b>. {outside?'Вне текущего фильтра; расчёт не изменён.':'Расчёт не изменён при подборе.'}</p>}
  <fieldset disabled={disabled} className="picker-controls"><label className="field"><span>Что нужно рассчитать</span><select aria-label="Операция подбора" value={operation} onChange={e=>{setOperation(e.target.value);setLimit(8)}}><option value="">Все задачи</option>{Object.entries(operations).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>
+ {filters}
  <QuickSection title={<>Уточнить исполнение и путь подачи</>}><div className="simple-fields">
  <label className="field"><span>Исполнение подшипника</span><select aria-label="Исполнение для подбора" value={conditions.construction} onChange={e=>onConditions({...conditions,construction:e.target.value as FitContext['construction']})}><option value="unknown">Неизвестно</option><option value="open">Открытый</option><option value="sealed">Уплотнённый</option><option value="shielded">С защитными шайбами</option></select></label>
  <label className="field"><span>Разрешено обслуживание</span><select aria-label="Обслуживаемость для подбора" value={conditions.serviceable} onChange={e=>onConditions({...conditions,serviceable:e.target.value as FitContext['serviceable']})}><option value="unknown">Неизвестно</option><option value="yes">Да</option><option value="no">Нет</option></select></label>

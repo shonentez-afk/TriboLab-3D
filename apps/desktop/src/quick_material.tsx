@@ -4,12 +4,14 @@ import {LocaleNumber} from './focused_method';
 import type {Catalog,Grease,SaveQuickReference} from './types';
 import {blankGrease,greaseIssue,materialRows} from './quick_catalog_model';
 const fmt=(n:number|null|undefined)=>n==null?'Неизвестно':n.toLocaleString('ru-RU',{maximumFractionDigits:6});
-type Props={catalog:Catalog|null|undefined;value:Grease|null;temperature:number|null;onApply:(g:Grease|null)=>void;onSave:SaveQuickReference;disabled:boolean;manualDensity:number|null};
-export function QuickMaterial({catalog,value,temperature,onApply,onSave,disabled,manualDensity}:Props){
+type Props={catalog:Catalog|null|undefined;value:Grease|null;temperature:number|null;onApply:(g:Grease|null)=>void;onApplyAndReturn?:(g:Grease)=>void;onSave:SaveQuickReference;disabled:boolean;manualDensity:number|null};
+export function QuickMaterial({catalog,value,temperature,onApply,onApplyAndReturn,onSave,disabled,manualDensity}:Props){
  const [query,setQuery]=useState(''),[selected,setSelected]=useState(''),[draft,setDraft]=useState<Grease|null>(null),[saving,setSaving]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const rows=useMemo(()=>materialRows(catalog),[catalog]);
  const norm=(s:string)=>s.toLocaleLowerCase('ru').replace(/\s+/gu,'').replace(/,/g,'.');
  const matches=rows.filter(r=>norm(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(norm(query)));
+ const exactMatches=matches.filter(r=>norm(r.profile.name)===norm(query));
+ const directMatch=matches.length===1?matches[0]:exactMatches.length===1?exactMatches[0]:null;
  const groups=[...new Set(matches.map(r=>r.meta?'Shell Gadus · '+r.meta.series:r.id.startsWith('builtin:')?'Другие встроенные марки':'Мой справочник'))];
  const group=(r:typeof rows[number])=>r.meta?'Shell Gadus · '+r.meta.series:r.id.startsWith('builtin:')?'Другие встроенные марки':'Мой справочник';
  const metaFor=value?rows.find(r=>r.meta&&r.profile.name===value.name&&(value.reference===r.profile.reference||value.reference.startsWith(r.profile.reference+' ')))?.meta:undefined;
@@ -28,6 +30,7 @@ export function QuickMaterial({catalog,value,temperature,onApply,onSave,disabled
  const outside=value&&temperature!=null&&((value.t_min!=null&&temperature<value.t_min)||(value.t_max!=null&&temperature>value.t_max));
  return <QuickSection className="reference-help quick-material" data-testid="quick-material" title={<>Смазка{value?' · '+value.name:manualDensity!=null?' · ручная плотность '+fmt(manualDensity)+' г/см³':' (необязательно)'}</>}>
  <fieldset disabled={disabled||saving} className="quick-object-fields"><label className="field"><span>Поиск смазки</span><input aria-label="Поиск смазки в калькуляторе" value={query} onChange={e=>{setQuery(e.target.value);setSelected('')}} placeholder="Shell Gadus, S2 V220 2, SKF…"/></label>
+ {onApplyAndReturn&&query.trim()&&directMatch&&<div className="quick-grease-direct"><small>{directMatch.profile.name} · {directMatch.label}</small><button type="button" className="primary" data-testid="quick-grease-apply-return" disabled={disabled||saving||!!draft} onClick={()=>{setSelected(directMatch.id);setDraft(null);setMessage('Смазка выбрана. Неизвестные параметры не подставлены.');setError('');onApplyAndReturn(structuredClone(directMatch.profile))}}>Выбрать и вернуться к расчёту</button></div>}
  <label className="field"><span>Карточка смазки</span><select aria-label="Карточка смазки в калькуляторе" value={selected} onChange={e=>{const key=e.target.value;setSelected(key);const row=rows.find(r=>r.id===key);if(row){apply(row.profile);setDraft(null)}else if(value){onApply(null);setDraft(null)}}}><option value="">Не выбрана</option>{groups.map(g=><optgroup key={g} label={g}>{matches.filter(r=>group(r)===g).map(r=><option key={r.id} value={r.id}>{r.profile.name} · {r.label}</option>)}</optgroup>)}</select></label>{query.trim()&&matches.length===0&&<p aria-live="polite" data-testid="quick-grease-no-match" className="muted">Совпадений нет. Измените запрос или создайте собственную карточку по TDS.</p>}
  {current?.meta&&<p className="muted" data-testid="gadus-preview">{categoryLabels[current.meta.category]} · {metaLevels[current.meta.level]}{current.meta.declared_nlgi?' · NLGI '+current.meta.declared_nlgi:''}</p>}
  <div className="actions"><button type="button" onClick={()=>{setDraft(blankGrease());setError('');setMessage('')}}>Новая смазка</button>{value&&<><button type="button" onClick={()=>{setDraft({...value,reference:''});setError('');setMessage('Укажите источник для уточнённой карточки.')}}>Уточнить / сохранить копию</button><button type="button" onClick={()=>{onApply(null);setSelected('');setDraft(null);setMessage('');setError('')}}>Снять выбор смазки</button></>}</div>

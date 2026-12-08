@@ -328,3 +328,13 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 [data-testid="gl-pen-input-heading"]:focus,[data-testid="gl-pen-archive-heading"]:focus{outline:2px solid currentColor;outline-offset:3px;}
 
 .quick-primary>.quick-catalog-manual{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;margin:0}.quick-catalog-manual p{margin:4px 0}.quick-catalog-manual button{max-width:100%;white-space:normal}
+
+/* UX: one navigation entry per section, visible actual result on return, and
+   discovery before reference material. No changes to calculation/CAD. */
+.calculator-flat .quick-material-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px;min-width:0;padding:8px 10px;border:1px solid #d5dfe6;border-radius:6px;overflow-wrap:anywhere}
+.calculator-flat .quick-material-summary>span{font-size:12px;color:#526879}
+.calculator-flat .quick-material-summary>b{min-width:0}
+.calculator-flat .quick-grease-direct{display:grid;gap:5px;margin:6px 0 12px;min-width:0;overflow-wrap:anywhere}
+.calculator-flat .quick-grease-direct button{justify-self:start;max-width:100%;white-space:normal}
+.calculator-flat .quick-method-discovery,.calculator-flat .quick-method-reference,.calculator-flat .quick-stale-focus,.calculator-flat .simple-result{scroll-margin-top:12px;min-width:0}
+.calculator-flat .quick-method-discovery:focus,.calculator-flat .quick-method-reference:focus,.calculator-flat .quick-stale-focus:focus,.calculator-flat .simple-result:focus{outline:2px solid #148b83;outline-offset:2px}
