@@ -1,3 +1,9 @@
+## 08.12.2026 — новая интеграционная ветка Grease Engineering (проход 1 OPEN)
+
+Рабочая ветка `feature/grease-engineering-integration-20261208` от проверенной P2 `58ecc71daf33f78ab6998672e463bdfee5220c55` ([CI 47736313448](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47736313448), 6/6 PASS). Новый код `1e2546ed61b01170633380e61d3dd91be5b00720`, [CI 47974496765](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47974496765). Исходный worker 9/9 локально, новые тесты 11/11 и CAD 15/15 в CI; проверить остальные задания и артефакты по exact SHA. Не считать P2 повторно закрытым по промежуточной интеграции. Не начинать ветку заново. Полного автономного исходника Grease Engineering в полученном ZIP нет. L1/L2 в общем React/Tauri, цилиндрическая модель, L3 пока недоступен, наблюдения в существующей базе с отдельным JSON. Архитектура/матрица и актуальная точка: [GREASE_INTEGRATION_ARCHITECTURE_RU.md](GREASE_INTEGRATION_ARCHITECTURE_RU.md), [GREASE_INTEGRATION_PASS1_RU.md](GREASE_INTEGRATION_PASS1_RU.md). Ниже — сохранённая история P2.
+
+---
+
 # Дорожная карта TriboLab 3D
 
 ## 02.12.2026 — H1-R1 source PASS / H2 candidate
