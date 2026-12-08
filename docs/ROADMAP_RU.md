@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: единый инженерный отчёт L1 (проход 1 OPEN)
+
+Последний полностью зелёный бинарный кандидат `f90d240767212e6d643d3d250e3ee77593f77df5`, [CI 47988110700](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700) 6/6, Linux 1389+3 skip, Windows/native 1392 PASS, [Windows ZIP 16137135060](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700/artifacts/16137135060) independently SHA/CRC checked. Новый код `2af6dceaa085de9d235f374fc28ffc7e521d7a47`, [CI 47990887053](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47990887053): общий отчёт L1, независимая проверка карточек, архивные вложения HB/цикла, JSON/HTML, backup v5. На момент записи 3/6, Python Linux/Windows и production build Linux PASS; остальные статусы сверить. Отчёт и точка продолжения: [GREASE_INTEGRATION_PASS1_INCREMENT5_RU.md](GREASE_INTEGRATION_PASS1_INCREMENT5_RU.md). Ниже — история.
+
+---
+
 ## 08.12.2026 — Grease Engineering: архив рабочих циклов (проход 1 OPEN)
 
 Последний полностью зелёный бинарный кандидат `f29a5d2e9c77e5345148f97a705e807606e09877`, [CI 47984784830](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47984784830) 6/6, Linux 1371+3 skip, Windows/native 1374 PASS, [Windows ZIP 16134188958](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47984784830/artifacts/16134188958) независимо SHA/CRC проверен. Новый код `f90d240767212e6d643d3d250e3ee77593f77df5`, [CI 47988110700](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700): архив циклов, независимый пересчёт, импорт старого JSON, экспорт CSV, backup v4. На момент записи 3/6, Python на обеих ОС и native, production build Linux/Windows PASS, остальные результаты сверить. Отчёт и точка продолжения: [GREASE_INTEGRATION_PASS1_INCREMENT4_RU.md](GREASE_INTEGRATION_PASS1_INCREMENT4_RU.md). Ниже — история.
