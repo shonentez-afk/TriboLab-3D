@@ -323,3 +323,8 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 
 /* L1 tables: long source URLs must not collapse label columns. */
 .gl-l1-table{width:100%;table-layout:fixed}.gl-l1-table th,.gl-l1-table td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.gl-l1-table th{text-align:left}
+
+/* Keyboard navigation between measured penetrometer sections. */
+[data-testid="gl-pen-input-heading"]:focus,[data-testid="gl-pen-archive-heading"]:focus{outline:2px solid currentColor;outline-offset:3px;}
+
+.quick-primary>.quick-catalog-manual{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;margin:0}.quick-catalog-manual p{margin:4px 0}.quick-catalog-manual button{max-width:100%;white-space:normal}
