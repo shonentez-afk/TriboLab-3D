@@ -80,11 +80,15 @@ export function pipeHB({radius_m,length_m,delta_p_Pa,tau,K,n}){
 export function thermalBalance({T0,Ta,rpm,torque_Nm,other_W,H_W_K,C_J_K,seconds}){
  num(T0,'T0',-100,300);num(Ta,'Ta',-100,300);num(rpm,'n',-1e6,1e6);num(torque_Nm,'M ≥ 0 Н·м',0,1e7);num(other_W,'Pother ≥ 0 Вт',0,1e9);num(H_W_K,'H ≥ 0 Вт/К',0,1e9);positive(C_J_K,'C > 0 Дж/К');num(seconds,'t ≥ 0 с',0,1e7);
  const P=Math.abs(rpm)*2*Math.PI/60*torque_Nm+other_W,H=H_W_K,C=C_J_K,t=seconds;
- const T=H===0?T0+P*t/C:T0+(P-H*(T0-Ta))/H*(-Math.expm1(-H*t/C));
- const input=P*t,stored=C*(T-T0); // derive heat integral separately using analytic solution
- const e=H===0?0:-Math.expm1(-H*t/C);
- const loss=H===0?0:P*(t-C/H*e)+C*(T0-Ta)*e;
- return {temperature_C:num(T,'T вне численного диапазона'),power_W:P,input_J:input,stored_J:stored,loss_J:loss,balance_J:input-stored-loss,approved:false};
+ const x=H*t/C;
+ // f=(1-exp(-x))/x. Evaluate 1-f directly near zero to avoid cancellation.
+ // Independent integral H∫(T-Ta)dt = H(T0-Ta)t*f + P*t*(1-f).
+ const oneMinusF=x<1e-4?x*(.5+x*(-1/6+x*(1/24-x/120))):1-(-Math.expm1(-x))/x;
+ const f=x<1e-4?1-oneMinusF:(-Math.expm1(-x))/x;
+ const T=T0+(P-H*(T0-Ta))*t/C*f;
+ const input=P*t,stored=C*(T-T0),loss=H*(T0-Ta)*t*f+P*t*oneMinusF;
+ for(const v of [T,P,input,stored,loss])num(v,'Тепловой баланс вне численного диапазона');
+ return {temperature_C:T,power_W:P,input_J:input,stored_J:stored,loss_J:loss,balance_J:input-stored-loss,approved:false};
 }
 export function penetrationChange({before,after,source}){
  text(source,'Нужен протокол испытания');num(before,'Пенетрация до',0,1000);num(after,'Пенетрация после',0,1000);

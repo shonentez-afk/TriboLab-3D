@@ -309,3 +309,14 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-archive{max-height:360px;overflow:auto}.grease-lab .field input,.grease-lab textarea{min-width:0;max-width:100%}.grease-lab .field{min-width:0}
 .gl-quick-entry{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;flex-wrap:wrap}
 @media(max-width:950px){.gl-pair,.gl-tool-grid{grid-template-columns:1fr}.gl-modes{grid-template-columns:1fr}.gl-canvas{height:260px}}
+
+/* Grease lab: phase cards and compact normal-mode experiment controls */
+.gl-experiment-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:stretch;margin:12px 0}
+.gl-experiment-summary>div{background:#edf3f6;border:1px solid #d6e0e7;border-radius:8px;padding:10px;display:grid;gap:4px;overflow-wrap:anywhere;min-width:0}
+.gl-experiment-summary small{color:#4d6474;font-size:12px}
+.gl-cycle-phases{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.gl-cycle .gl-sample .fields{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+.gl-scroll-table{overflow:auto;margin:12px 0}
+.gl-cycle-chart{border:1px solid #d6e0e7;border-radius:8px;padding:12px;margin:12px 0}
+.gl-canvas{height:360px}.gl-visual{margin:8px 0}
+@media(max-width:950px){.gl-canvas{height:280px}}

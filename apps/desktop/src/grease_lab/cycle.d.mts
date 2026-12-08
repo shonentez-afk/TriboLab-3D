@@ -1,0 +1,10 @@
+export type OilInventory={grease_kg:number;oil_fraction:number;reservoir_kg:number;contact_kg:number;source:string};
+export type CyclePhase={name:string;seconds:number;rpm:number;Ta:number;torque_Nm:number;other_W:number;H_W_K:number;oilRates:number[]|null;rateSource:string|null};
+export type CycleSpec={source:string;evidence:'demonstration'|'user_data';T0:number;C_J_K:number;phases:CyclePhase[];oil:OilInventory|null;viscosity:{nu40:number;nu100:number;d:number|null;D:number|null;source:string}|null};
+export type CyclePoint={time_s:number;phase:number;rpm:number;T_C:number;power_W:number;nu_mm2_s:number|null;kappa:number|null;oil_kg:number[]|null;oil_balance_kg:number|null;input_J:number;loss_J:number;energy_balance_J:number};
+export type CycleSegment={name:string;start_s:number;end_s:number;start_C:number;end_C:number;power_W:number;oil_kg:number[]|null;input_J:number;loss_J:number};
+export type CycleResult={schema:'tribolab.grease-cycle';version:1;model:string;approved:false;spec:CycleSpec;sources:Record<string,string>;points:CyclePoint[];segments:CycleSegment[];final:CyclePoint;peak_C:number;initial_oil_kg:number|null;non_oil_kg:number|null};
+export const MODEL:string;
+export const MODEL_SOURCES:Record<string,string>;
+export function oilTransition(state:number[],rates:number[],seconds:number):number[];
+export function runCycle(raw:CycleSpec,samplesPerPhase?:number):CycleResult;
