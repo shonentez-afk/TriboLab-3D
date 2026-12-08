@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: архив рабочих циклов (проход 1 OPEN)
+
+Последний полностью зелёный бинарный кандидат `f29a5d2e9c77e5345148f97a705e807606e09877`, [CI 47984784830](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47984784830) 6/6, Linux 1371+3 skip, Windows/native 1374 PASS, [Windows ZIP 16134188958](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47984784830/artifacts/16134188958) независимо SHA/CRC проверен. Новый код `f90d240767212e6d643d3d250e3ee77593f77df5`, [CI 47988110700](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47988110700): архив циклов, независимый пересчёт, импорт старого JSON, экспорт CSV, backup v4. На момент записи 3/6, Python на обеих ОС и native, production build Linux/Windows PASS, остальные результаты сверить. Отчёт и точка продолжения: [GREASE_INTEGRATION_PASS1_INCREMENT4_RU.md](docs/GREASE_INTEGRATION_PASS1_INCREMENT4_RU.md). Ниже — история.
+
+---
+
 ## 08.12.2026 — Grease Engineering: долговременные наборы HB (проход 1 OPEN)
 
 Предыдущий полностью зелёный кандидат `c3f9b989dd46f102e695815ea91e15a561663768`, [CI 47979569347](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47979569347) 6/6 PASS; [Windows ZIP 16133341770](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47979569347/artifacts/16133341770), независимо SHA/CRC проверен. `8b8f004` — первая попытка 5/6 из-за BL1 bounding_box Windows Chromium, rerun начат. Новая ревизия `f29a5d2e9c77e5345148f97a705e807606e09877`, [CI 47984784830](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/47984784830): сохранение HB в единой базе, независимая проверка подбора, привязка к снимку материала, backup v1/v2/v3, стабилизация BL1. На момент записи 3/6, Python и frontend Linux PASS, остальные результаты сверить. Подробный отчёт и точка продолжения: [GREASE_INTEGRATION_PASS1_INCREMENT3_RU.md](docs/GREASE_INTEGRATION_PASS1_INCREMENT3_RU.md). Ниже — сохранённая история.
