@@ -1,0 +1,11 @@
+export const revision:string;
+export const sources:Record<string,{formula:string;source:string;url:string;validation:string}>;
+export function viscosityAt(nu40:number,nu100:number,T:number):number;
+export function viscosityAssessment(p:{d:number;D:number;rpm:number;T:number;nu40:number;nu100:number}):{dm_mm:number;nu_mm2_s:number;nu1_mm2_s:number;kappa:number;approved:false};
+export function densityAt(p:{rho:number;Tref:number;beta:number;T:number;Tmin:number;Tmax:number;source:string}):number;
+export function flowCurve(p:{model:string;tau:number;K:number;n:number},gamma:number):{stress_Pa:number;apparent_Pa_s:number};
+export function fitHB(points:number[][]):{tau:number;K:number;n:number;rmse_Pa:number;gamma_min:number;gamma_max:number;points:number;approved:false};
+export function pipeHB(p:{radius_m:number;length_m:number;delta_p_Pa:number;tau:number;K:number;n:number}):{flow_m3_s:number;wall_Pa:number;start_Pa:number;plug_fraction:number;approved:false};
+export function thermalBalance(p:{T0:number;Ta:number;rpm:number;torque_Nm:number;other_W:number;H_W_K:number;C_J_K:number;seconds:number}):{temperature_C:number;power_W:number;input_J:number;stored_J:number;loss_J:number;balance_J:number;approved:false};
+export function penetrationChange(p:{before:number;after:number;source:string}):{delta_01mm:number;approved:false};
+export function ehlReference(p:{U:number;G:number;W:number;k:number;Rx_m:number;rq1_m:number;rq2_m:number}):{h_min_m:number;lambda:number;approved:false};
