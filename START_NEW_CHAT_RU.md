@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: программный контур L1 / v6 AUTO_ACCEPTED
+
+Проверенный бинарный SHA `310a8f7a525d2f08d0a5b85368a8e62fe24e69b4`, [CI 48011028907](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48011028907) 6/6, Windows/native 1423 PASS, Linux 1420+3 skip. [Windows ZIP 16146956283](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48011028907/artifacts/16146956283) SHA/CRC/EXE независимо сверены; native и Linux диагностика SHA/CRC проверены. Перезапуск установленного приложения и восстановление в пустую source DB через UI — побайтная идентичность v6/пенетрометра/L1. [Итог приёмки](docs/GREASE_INTEGRATION_V6_CLOSEOUT_RU.md), [физические испытания и измерения](docs/GREASE_PHYSICAL_AND_MEASUREMENTS_RU.md). Документальный HEAD не является новым бинарным SHA. Физическая/научная приёмка и полный перенос отсутствующего автономного исходника OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 08.12.2026 — архив пенетрометра и L1/v2 PASS; закрытие сквозного восстановления v6 — кандидат
 
 Последний зелёный SHA `cc927d504741a0e419ee80aba3c6c5a46c9d7066`, [CI 48008037933](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933) 6/6, native 1423 PASS. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933/artifacts/16145606188), [диагностика](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48008037933/artifacts/16144877238). Диагностика SHA/CRC проверена, самостоятельная загрузка большого Windows ZIP не завершилась. Кандидат: UI backup v6, защита от подмены, перезапуск native, отдельное восстановление в пустую source DB, быстрый переход к архиву. Подробно: [GREASE_INTEGRATION_V6_ACCEPTANCE_RU.md](docs/GREASE_INTEGRATION_V6_ACCEPTANCE_RU.md). Новый CI проверить; научная валидация и физические проверки открыты, main не изменять.

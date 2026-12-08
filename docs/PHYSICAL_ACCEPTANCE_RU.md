@@ -1,3 +1,9 @@
+## 08.12.2026 — Grease Engineering: программный контур L1 / v6 AUTO_ACCEPTED
+
+Проверенный бинарный SHA `310a8f7a525d2f08d0a5b85368a8e62fe24e69b4`, [CI 48011028907](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48011028907) 6/6, Windows/native 1423 PASS, Linux 1420+3 skip. [Windows ZIP 16146956283](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48011028907/artifacts/16146956283) SHA/CRC/EXE независимо сверены; native и Linux диагностика SHA/CRC проверены. Перезапуск установленного приложения и восстановление в пустую source DB через UI — побайтная идентичность v6/пенетрометра/L1. [Итог приёмки](GREASE_INTEGRATION_V6_CLOSEOUT_RU.md), [физические испытания и измерения](GREASE_PHYSICAL_AND_MEASUREMENTS_RU.md). Документальный HEAD не является новым бинарным SHA. Физическая/научная приёмка и полный перенос отсутствующего автономного исходника OPEN; CFD не начинать, main не менять.
+
+---
+
 # Физическая приёмка TriboLab 3D P2 — Windows offline и Radeon 780M
 
 ## 03.12.2026 — актуальный P2 DGBB CI PASS / физическая приёмка OPEN
