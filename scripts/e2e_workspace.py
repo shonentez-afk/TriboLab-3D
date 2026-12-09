@@ -3927,6 +3927,26 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
     finally:
         if offline:page.context.set_offline(False)
 
+def jump_lab_issue(scope,test_id,label,selected=None):
+    """The real rendered error must focus exactly the corresponding field."""
+    error=scope.get_by_test_id(test_id)
+    expect(error).to_be_visible()
+    field=scope.get_by_label(label,exact=True)
+    before=field.input_value()
+    expect(field).to_have_attribute('aria-invalid','true')
+    error.get_by_test_id(test_id+'-jump').click()
+    expect(field).to_be_focused()
+    expect(field).to_have_value(before)
+    if selected is not None:
+        assert field.evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)')==selected
+    return field
+
+
+def capture_lab_frame(page,anchor,output,name):
+    anchor.evaluate("el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
+    page.screenshot(path=str(output/(name+'.png')),animations='disabled')
+
+
 def verify_measurement_imports(page,lab,output,suffix):
     """Actual source/native UI: staged local imports; no archive save."""
     inputs=ROOT/'docs'/'lab_demo_inputs'
@@ -3940,14 +3960,23 @@ def verify_measurement_imports(page,lab,output,suffix):
         old=raw_field.input_value()
         file.set_input_files({'name':'invalid.csv','mimeType':'text/csv','buffer':bad.encode('utf-8')})
         expect(panel.get_by_test_id(import_id+'-error')).to_contain_text('Строка 2')
+        rejected=panel.get_by_test_id(import_id+'-rejected-row')
+        expect(rejected).to_contain_text('invalid.csv · строка 2')
+        expect(rejected.locator('pre')).to_have_text(bad.splitlines()[1])
+        expect(panel.get_by_test_id(import_id+'-retry')).to_be_visible()
         expect(raw_field).to_have_value(old)
         expect(preview).to_have_count(0)
         panel.scroll_into_view_if_needed()
         if path.name in ('HB_A_T20.csv','PEN_A.csv','PEN_B.csv'):
-            page.screenshot(path=str(output/f'csv-{path.stem}-{suffix}-error.png'))
+            capture_lab_frame(page,rejected,output,f'csv-{path.stem}-{suffix}-error')
+        if path.name=='HB_A_T20.csv':
+            verify_ab_help(page,lab,panel.get_by_test_id(import_id+'-error-help'),'rheo','Реометр: кривые и подбор HB',output,suffix+'-error',offline=True)
+            expect(rejected.locator('pre')).to_have_text(bad.splitlines()[1])
+            expect(raw_field).to_have_value(old)
         payload={'name':path.name,'mimeType':'text/csv','buffer':path.read_bytes()}
         file.set_input_files(payload)
         expect(preview).to_contain_text(f'{expected_count} строк')
+        expect(rejected).to_have_count(0)
         expect(preview.locator('tbody tr')).to_have_count(min(expected_count,5))
         expect(apply).to_be_disabled()
         expect(raw_field).to_have_value(old)
@@ -3972,7 +4001,7 @@ def verify_measurement_imports(page,lab,output,suffix):
         expect(preview).to_have_count(0)
         expected=path.read_text(encoding='utf-8')
         expect(raw_field).to_have_value(expected)
-        result.append({'file':path.name,'count':expected_count,'raw_equal':True,'error_row':2,'cancel_preserved':True,'confirm_required':True})
+        result.append({'file':path.name,'count':expected_count,'raw_equal':True,'error_row':2,'cancel_preserved':True,'confirm_required':True,'rejected_row_visible':True})
     lab.get_by_role('button',name='Реометр',exact=True).click()
     rheo=lab.get_by_test_id('gl-material-tools').locator('article.panel').filter(has=page.get_by_role('heading',name='Виртуальный реометр · расчётные кривые',exact=True))
     expect(rheo.get_by_test_id('gl-field-guide')).to_have_count(7)
@@ -3981,6 +4010,16 @@ def verify_measurement_imports(page,lab,output,suffix):
     t=rheo.get_by_label('T, °C',exact=True)
     old=(raw.input_value(),t.input_value())
     try:
+        # A manual row is editable in place; a rejected file is not.
+        t.fill('')
+        raw.fill('0.1;261\n1;bad\n5;347\n20;458')
+        rheo.get_by_role('button',name='Определить HB',exact=True).click()
+        jump_lab_issue(rheo,'gl-rheo-error','T, °C')
+        t.fill('20')
+        rheo.get_by_role('button',name='Определить HB',exact=True).click()
+        jump_lab_issue(rheo,'gl-rheo-error','Точки реометра',selected='1;bad')
+        expect(rheo.get_by_test_id('gl-fit-result')).to_have_count(0)
+        page.screenshot(path=str(output/f'error-rheo-row-{suffix}.png'))
         for side in ('A','B'):
             for temp in (20,80):
                 t.fill(str(temp))
@@ -4003,8 +4042,18 @@ def verify_measurement_imports(page,lab,output,suffix):
     previous={label:pen.get_by_label(label,exact=True).input_value() for label,_ in fields}
     previous.update({f'Измеренные ряды {side} · CSV':pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True).input_value() for side in ('A','B')})
     try:
+        pen.get_by_label('Метод / редакция протокола',exact=True).fill('')
+        pen.get_by_test_id('gl-pen-prepare').click()
+        jump_lab_issue(pen,'gl-pen-error','Метод / редакция протокола')
         pen.get_by_role('button',name='60 двойных ходов',exact=True).click()
         for label,value in fields:pen.get_by_label(label,exact=True).fill(value)
+        pen.get_by_label('Измеренные ряды A · CSV',exact=True).fill((inputs/'PEN_A.csv').read_text(encoding='utf-8'))
+        pen.get_by_label('Измеренные ряды B · CSV',exact=True).fill('0;0;0;0\n2;10;bad;14\n5;25;27;29')
+        pen.get_by_test_id('gl-pen-prepare').click()
+        expect(pen.get_by_test_id('gl-pen-error')).to_contain_text('B · Строка 2')
+        jump_lab_issue(pen,'gl-pen-error','Измеренные ряды B · CSV',selected='2;10;bad;14')
+        expect(pen.get_by_test_id('gl-pen-result')).to_have_count(0)
+        page.screenshot(path=str(output/f'error-pen-B-row-{suffix}.png'))
         for side in ('A','B'):
             raw=pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True)
             select_csv(pen,raw,'gl-pen-csv-'+side,'Импорт измерений '+side+' CSV',inputs/f'PEN_{side}.csv',3,'0;0;0;0\n2;10;bad;14\n5;25;27;29')
@@ -4033,9 +4082,20 @@ def verify_measurement_imports(page,lab,output,suffix):
         expect(pen.get_by_test_id('gl-pen-time')).to_have_text('5 с')
         pen.get_by_test_id('gl-pen-result').scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'csv-PEN-{suffix}-result.png'))
+        reads=pen.get_by_test_id('gl-pen-result').locator('article.gl-sample')
+        expect(reads).to_have_count(2)
+        for index,side in enumerate(('A','B')):capture_lab_frame(page,reads.nth(index),output,f'lab-pen-readout-{side}-{suffix}')
     finally:
         for label,value in previous.items():pen.get_by_label(label,exact=True).fill(value)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    # These synthetic values are the same teaching examples shown in the help.
+    examples={
+        'density':([('ρref, кг/м³','900'),('Tref, °C','20'),('β, 1/К','0.0006'),('Рабочая T, °C','60'),('Tmin измерения, °C','20'),('Tmax измерения, °C','80')],'Рабочая T, °C','81'),
+        'penetration':([('До обработки, 0,1 мм','280'),('После обработки, 0,1 мм','295')],'После обработки, 0,1 мм','1001'),
+        'pipe':([('Внутренний радиус, мм','1'),('Длина, м','1'),('Перепад, бар','1'),('τy, Па','250'),('K, Па·сⁿ','40'),('n','0.55')],'Внутренний радиус, мм','0'),
+        'heat':([('Начальная T, °C','40'),('Окружающая T, °C','25'),('Обороты, об/мин','900'),('Момент трения, Н·м','0.3'),('Прочие теплопритоки, Вт','0'),('H, Вт/К','1'),('C, Дж/К','400'),('Время, с','600')],'C, Дж/К','0'),
+        'ehl':([('U','1e-10'),('G','1000'),('W','1e-5'),('k эллиптичности','1'),('Rx, мм','10'),('Rq1, мкм','0.1'),('Rq2, мкм','0.2')],'k эллиптичности','9'),
+    }
     for tool,count,heading in [('density',6,'Плотность при температуре'),('penetration',2,'Пенетрация и механическая стабильность'),('pipe',6,'Прокачиваемость: прямая труба HB'),('heat',8,'Нагрев и тепловой баланс'),('ehl',7,'EHL и λ: эталонный контакт')]:
         card=lab.get_by_test_id('gl-tool-'+tool)
         expect(card.get_by_test_id('gl-field-guide')).to_have_count(count)
@@ -4046,6 +4106,26 @@ def verify_measurement_imports(page,lab,output,suffix):
         assert values==card.locator('input').evaluate_all('(xs)=>xs.map(x=>x.value)')
         card.scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'guide-{tool}-{suffix}.png'))
+        fields,invalid_label,invalid_value=examples[tool]
+        originals={label:card.get_by_label(label,exact=True).input_value() for label,_ in fields}
+        try:
+            for label,value in fields:card.get_by_label(label,exact=True).fill(value)
+            card.get_by_label(invalid_label,exact=True).fill('')
+            card.get_by_role('button',name='Рассчитать',exact=True).click()
+            jump_lab_issue(card,'gl-card-error-'+tool,invalid_label)
+            card.get_by_label(invalid_label,exact=True).fill(invalid_value)
+            card.get_by_role('button',name='Рассчитать',exact=True).click()
+            jump_lab_issue(card,'gl-card-error-'+tool,invalid_label)
+            expect(card.get_by_test_id('gl-result-'+tool)).to_have_count(0)
+            card.get_by_label(invalid_label,exact=True).fill(dict(fields)[invalid_label])
+            card.get_by_role('button',name='Рассчитать',exact=True).click()
+            result_card=card.get_by_test_id('gl-result-'+tool)
+            expect(result_card).to_be_visible()
+            expect(card.get_by_test_id('gl-card-error-'+tool)).to_have_count(0)
+            capture_lab_frame(page,result_card,output,f'lab-physical-{tool}-result-{suffix}')
+        finally:
+            for label,value in originals.items():card.get_by_label(label,exact=True).fill(value)
+        expect(card.get_by_test_id('gl-result-'+tool)).to_have_count(0)
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
     cycle=lab.get_by_test_id('gl-cycle')
     expect(cycle.get_by_test_id('gl-field-guide').first).to_be_visible()
@@ -4058,6 +4138,15 @@ def verify_measurement_imports(page,lab,output,suffix):
     cycle.get_by_role('button',name='Ввод своих данных',exact=True).click()
     for label,value in [('Начальная T, °C','20'),('Теплоёмкость, Дж/К','100'),('Этап 1 · Длительность, с','50'),('Этап 1 · Обороты со знаком, об/мин','0'),('Этап 1 · T среды, °C','20'),('Этап 1 · Момент трения, Н·м','0'),('Этап 1 · Прочие теплопритоки, Вт','10'),('Этап 1 · Теплоотдача, Вт/К','0')]:
         cycle.get_by_label(label,exact=True).fill(value)
+    cycle.get_by_role('button',name='+ Добавить этап',exact=True).click()
+    for label,value in [('Этап 2 · Длительность, с','50'),('Этап 2 · Обороты со знаком, об/мин','0'),('Этап 2 · T среды, °C','301'),('Этап 2 · Момент трения, Н·м','0'),('Этап 2 · Прочие теплопритоки, Вт','10'),('Этап 2 · Теплоотдача, Вт/К','0')]:
+        cycle.get_by_label(label,exact=True).fill(value)
+    cycle.get_by_test_id('gl-cycle-run').click()
+    jump_lab_issue(cycle,'gl-cycle-error','Этап 2 · T среды, °C')
+    expect(cycle.get_by_label('Этап 1 · T среды, °C',exact=True)).to_have_value('20')
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_have_count(0)
+    page.screenshot(path=str(output/f'error-cycle-phase2-{suffix}.png'))
+    cycle.get_by_test_id('gl-cycle-phase-1').get_by_role('button',name='Удалить',exact=True).click()
     cycle.get_by_test_id('gl-cycle-run').click()
     expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
     expect(cycle.get_by_test_id('gl-cycle-origin')).to_contain_text('не подтверждено')
@@ -4077,8 +4166,13 @@ def verify_measurement_imports(page,lab,output,suffix):
     assert data['result']['spec']['evidence']=='user_data' and 'не подтверждено' in data['result']['spec']['source']
     cycle.get_by_test_id('gl-cycle-result').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'cycle-manual-{suffix}.png'))
+    cycle.get_by_test_id('gl-cycle-demo').click()
+    for i in range(3):capture_lab_frame(page,cycle.get_by_test_id('gl-cycle-phase-'+str(i)),output,f'lab-cycle-stage-{i+1}-{suffix}')
+    cycle.get_by_test_id('gl-cycle-run').click()
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
+    capture_lab_frame(page,cycle.get_by_test_id('gl-cycle-result'),output,f'lab-cycle-demo-result-{suffix}')
     cycle.get_by_role('button',name='Ввод своих данных',exact=True).click()
-    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200],'automatic_provenance':True,'pen_same_rows_preserve_replay':True,'manual_cycle_without_source':True,'rename_preserved_cycle':True,'help':tool_help},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200],'automatic_provenance':True,'pen_same_rows_preserve_replay':True,'manual_cycle_without_source':True,'rename_preserved_cycle':True,'input_error_navigation':{'manual_HB_line':True,'manual_pen_B_line':True,'five_physical_cards':True,'cycle_phase_2':True,'rejected_file_not_applied':True},'help':tool_help},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory CSV {suffix}: six original fixtures PASS',flush=True)
 
 
@@ -4170,6 +4264,15 @@ def grease_lab_acceptance(page,output):
     exp.get_by_label('A · n₁',exact=True).fill('0.8')
     expect(exp.get_by_test_id('gl-rheology-provenance-A')).to_contain_text('Ручной ввод')
     expect(exp.get_by_test_id('gl-rheology-provenance-A')).not_to_contain_text('SHA256=')
+    # An incomplete manual L2 input stays intact and leads to its actual field.
+    exp.get_by_role('button',name='Ввод измеренных параметров',exact=True).click()
+    exp.get_by_label('Внутренний радиус слоя R, мм',exact=True).fill('50')
+    exp.get_by_label('Начальная толщина h, мм',exact=True).fill('6')
+    exp.get_by_label('Длина участка B, мм',exact=True).fill('25')
+    exp.get_by_test_id('gl-prepare').click()
+    jump_lab_issue(exp,'gl-error','Начальная толщина h, мм')
+    expect(exp.get_by_label('Внутренний радиус слоя R, мм',exact=True)).to_have_value('50')
+    expect(exp.get_by_test_id('gl-observation')).to_have_count(0)
     exp.get_by_test_id('gl-demo').click()
     expect(exp.get_by_test_id('gl-advanced')).to_have_attribute('aria-pressed','false')
     verify_ab_help(page,lab,exp.get_by_test_id('gl-help-open-L2'),'L2','Интерактивная физика L2: цилиндрический слой',output,'installed-or-source',offline=True)
@@ -5225,6 +5328,11 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp.get_by_test_id('gl-geometry-provenance')).to_contain_text('Ручной ввод')
     R=exp.get_by_label('Внутренний радиус слоя R, мм',exact=True)
     R.fill('50');exp.get_by_label('Начальная толщина h, мм',exact=True).fill('2')
+    exp.get_by_test_id('gl-prepare').click()
+    jump_lab_issue(exp,'gl-error','Длина участка B, мм')
+    expect(R).to_have_value('50')
+    expect(exp.get_by_label('Начальная толщина h, мм',exact=True)).to_have_value('2')
+    page.screenshot(path=str(output/f'error-L2-{width}.png'))
     help_results.append(verify_ab_help(page,lab,exp.get_by_test_id('gl-help-open-L2'),'L2','Интерактивная физика L2: цилиндрический слой',output,str(width),escape=True,offline=True))
     expect(R).to_have_value('50')
     expect(exp.get_by_label('Начальная толщина h, мм',exact=True)).to_have_value('2')

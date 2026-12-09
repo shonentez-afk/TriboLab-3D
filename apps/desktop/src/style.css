@@ -379,3 +379,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-help-dialog li>figure{margin-left:0;margin-right:0}
 .gl-help-dialog .gl-help-narrow{display:none}
 @media(max-width:620px){.gl-help-dialog .gl-help-expand{display:none}.gl-help-dialog .gl-help-narrow{display:block}.gl-help-dialog ol{padding-left:17px}}
+
+/* Field-level laboratory errors: visible independently of focus. */
+[data-gl-form] [data-gl-field][aria-invalid=true]{border-color:#b54838;box-shadow:0 0 0 1px #b54838}
+[data-gl-form] [data-gl-field][aria-invalid=true]:focus-visible{outline:2px solid #b54838;outline-offset:2px}
+[data-gl-form] [data-testid$="-rejected-row"]{overflow-wrap:anywhere;min-width:0}
+[data-gl-form] [data-testid$="-rejected-row"] pre{max-height:12rem;overflow:auto;padding:8px;background:#fff;border:1px solid #d5dfe6;border-radius:4px}
