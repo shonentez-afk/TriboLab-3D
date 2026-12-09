@@ -3863,14 +3863,14 @@ def pen_keyboard_navigation(page,pen,output,linked=None,sizes=((1280,720),(390,8
     (output/('ux-pen-keyboard-linked.json' if linked else 'ux-pen-keyboard-paused.json')).write_text(json.dumps({'status':'success','rows':results},ensure_ascii=False,indent=2),encoding='utf-8')
 
 
-def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,expand=False,offline=False):
+def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,expand=False,offline=False,already_offline=False):
     """The actual packaged PNGs must decode with the network disabled.
     No source mock or placeholder can satisfy this check."""
     width=page.evaluate('innerWidth')
-    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1,'rheo':4,'pen':6,'density':2,'penetration':2,'pipe':2,'heat':2,'ehl':2,'cycle':7,'L2':3,'report':2}[topic]
+    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1,'rheo':4,'pen':6,'density':2,'penetration':2,'pipe':2,'heat':2,'ehl':2,'cycle':7,'L2':3,'report':2,'teaching':14}[topic]
     trigger.scroll_into_view_if_needed();trigger.focus()
     before=page.evaluate('({x:scrollX,y:scrollY})')
-    if offline:page.context.set_offline(True)
+    if offline and not already_offline:page.context.set_offline(True)
     try:
         page.keyboard.press('Enter')
         dialog=lab.get_by_test_id('gl-help')
@@ -3932,7 +3932,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
         after=page.evaluate('({x:scrollX,y:scrollY})')
         return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':{f['name']:expected_assets[f['name']]['dimensions'] for f in figures},'inline_png':True,'zoom_both_states_checked':zoom_checked,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
     finally:
-        if offline:page.context.set_offline(False)
+        if offline and not already_offline:page.context.set_offline(False)
 
 def jump_lab_issue(scope,test_id,label,selected=None):
     """The real rendered error must focus exactly the corresponding field."""
@@ -4290,6 +4290,15 @@ def verify_teaching_demo(page,lab,output,suffix):
         capture_lab_frame(page,view.get_by_test_id('gl-teach-report-complete'),output,f'teaching-report-{suffix}')
         # One explicit changed number propagates to all linked calculations.
         tab('ab');demo.get_by_test_id('gl-teach-field-rpm').fill('1200')
+        # Nested help retains the edited draft, selected tab and the internal scroll.
+        view=tab('hb')
+        view.evaluate('el=>el.scrollTop=240')
+        scroll_before=view.evaluate('el=>el.scrollTop')
+        assert scroll_before>0
+        nested_help=verify_ab_help(page,lab,demo.get_by_test_id('gl-teach-help-inside'),'teaching','Заполненный пример: от узла A/B до отчёта',output,suffix+'-inside',escape=True,offline=True,already_offline=True)
+        expect(demo.get_by_test_id('gl-teach-view-hb')).to_be_visible()
+        assert abs(view.evaluate('el=>el.scrollTop')-scroll_before)<=2
+        tab('ab');expect(demo.get_by_test_id('gl-teach-field-rpm')).to_have_value('1200')
         tab('report');expect(demo.get_by_test_id('gl-teach-json')).to_be_disabled()
         demo.get_by_test_id('gl-teach-recalc').click()
         expect(demo.get_by_test_id('gl-teach-status')).to_contain_text('Расчёты готовы')
@@ -4329,7 +4338,7 @@ def verify_teaching_demo(page,lab,output,suffix):
     after_draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert after_backup==before_backup,'catalog/archive backup changed'
     assert after_draft==before_draft,'persisted working draft changed'
-    evidence={'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'offline':True,'tabs':7,'fixtures':files,'original_reset_byte_equal':True,'linked_mode_change':True,'l2_step':True,'invalid_input_blocks_export':True,'work_form_equal':True,'work_backup_equal':True,'backup_sha256':before_backup['result']['sha256'],'backup_counts':before_backup['result']['counts'],'quick_draft_equal':True,'working_l1_rejected_teaching_schema':True,'elapsed_s':round(time.monotonic()-start,3),'http_requests':requests}
+    evidence={'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'offline':True,'tabs':7,'fixtures':files,'original_reset_byte_equal':True,'linked_mode_change':True,'l2_step':True,'invalid_input_blocks_export':True,'work_form_equal':True,'work_backup_equal':True,'backup_sha256':before_backup['result']['sha256'],'backup_counts':before_backup['result']['counts'],'quick_draft_equal':True,'working_l1_rejected_teaching_schema':True,'nested_help':nested_help,'nested_help_draft_and_scroll_preserved':True,'elapsed_s':round(time.monotonic()-start,3),'http_requests':requests}
     (output/f'teaching-acceptance-{suffix}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory teaching demo {suffix}: all seven tabs, offline export and unchanged DB PASS',flush=True)
 
@@ -4356,6 +4365,7 @@ def grease_lab_acceptance(page,output):
         for hw,hh in [(1366,768),(390,844)]:
             page.set_viewport_size({'width':hw,'height':hh})
             installed_help.append(verify_ab_help(page,lab,lab.get_by_role('button',name='Справка A/B ↗',exact=True),'route','Рабочий маршрут A/B',output,f'installed-or-source-{hw}',escape=hw==390,expand=hw==1366,offline=True))
+            installed_help.append(verify_ab_help(page,lab,lab.get_by_test_id('gl-teach-help'),'teaching','Заполненный пример: от узла A/B до отчёта',output,f'installed-or-source-{hw}',escape=hw==390,expand=hw==1366,offline=True))
             expect(lab.get_by_label('Обороты вала, об/мин',exact=True)).to_have_value('1800')
             expect(lab.get_by_label('Рабочая температура узла, °C',exact=True)).to_have_value('70')
     finally:
@@ -5389,7 +5399,8 @@ def lab_ab_pass1(page,output,width,height):
     help_results.append(verify_ab_help(page,lab,b.get_by_role('button',name='Где искать в паспорте ↗',exact=True),'tds','Где искать вязкости в паспорте',output,str(width),offline=True))
     help_results.append(verify_ab_help(page,lab,lab.get_by_role('button',name='Как проверить совместимость ↗',exact=True),'compat','Что означает совместимость',output,str(width),escape=True,offline=True))
     assert not outside,outside
-    assert {h['topic'] for h in help_results}=={'route','node','rpm','temperature','B','tds','compat'}
+    help_results.append(verify_ab_help(page,lab,lab.get_by_test_id('gl-teach-help'),'teaching','Заполненный пример: от узла A/B до отчёта',output,str(width),escape=width==390,expand=width==1366,offline=True))
+    assert {h['topic'] for h in help_results}=={'route','node','rpm','temperature','B','tds','compat','teaching'}
     lab.get_by_role('button',name='Совместимость по документу',exact=True).click()
     lab.get_by_label('Номер документа / протокол испытаний',exact=True).fill('Synthetic QA protocol only')
     expect(lab.get_by_test_id('gl-compatibility')).to_contain_text('Записано заявление')

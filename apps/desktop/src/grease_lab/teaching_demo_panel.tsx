@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import {DEMO_MARK,DEMO_FILES,DEMO_SOURCE,DEFAULT_STEPS,MAX_STEPS,createTeachingDraft,runTeachingDemo,teachingNumber as f,teachingSections,teachingHtml} from './teaching_demo.mjs';
 import type {TeachingDraft,TeachingReport} from './teaching_demo.mjs';
 import {PairScene,FieldMap,ScaleLegend} from './field_view';
+import {ABHelpDialog} from './ab_help';
 type Tab='ab'|'hb'|'pen'|'physical'|'cycle'|'L2'|'report';
 type Session={draft:TeachingDraft;result:TeachingReport|null;steps:number;error:string};
 const bundled=import.meta.glob('./demo_inputs/*.csv',{eager:true,query:'?raw',import:'default'}) as Record<string,string>;
@@ -28,9 +29,12 @@ function DemoChart({title,series,xUnit,yUnit,logX=false}:{title:string;series:Se
 }
 function Values({rows}:{rows:[string,string][]}){return <div className="gl-kpis">{rows.map(([key,value])=><div key={key}><small>{key}</small><b>{value}</b></div>)}</div>}
 export function TeachingDemo({download,onClose}:{download:(name:string,data:string,mime:string)=>void;onClose:()=>void}){
- const [session,setSession]=useState(initial),[tab,setTab]=useState<Tab>('ab');
+ const [session,setSession]=useState(initial),[tab,setTab]=useState<Tab>('ab'),[helpOpen,setHelpOpen]=useState(false);
+ const helpReturn=useRef<{el:HTMLElement;scroll:number;x:number;y:number}|null>(null);
  const modal=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),body=useRef<HTMLDivElement>(null);
  useEffect(()=>{const el=modal.current;if(el&&!el.open)el.showModal();heading.current?.focus({preventScroll:true});return()=>{if(el?.open)el.close()}},[]);
+ function openHelp(el:HTMLElement){helpReturn.current={el,scroll:body.current?.scrollTop??0,x:window.scrollX,y:window.scrollY};setHelpOpen(true)}
+ function closeHelp(){const prev=helpReturn.current;helpReturn.current=null;setHelpOpen(false);requestAnimationFrame(()=>{if(prev){prev.el.focus({preventScroll:true});if(body.current)body.current.scrollTop=prev.scroll;window.scrollTo({left:prev.x,top:prev.y,behavior:'instant'})}})}
  const d=session.draft,r=session.result;
  const edit=(key:string,value:string)=>setSession(old=>({...old,draft:{...old.draft,[key]:value},result:null,error:''}));
  const run=(steps=session.steps)=>setSession(compute(d,steps));
@@ -38,9 +42,9 @@ export function TeachingDemo({download,onClose}:{download:(name:string,data:stri
  const field=(key:string,label:string,hint='Учебное значение; меняет только этот пример.')=><label className="field" key={key}><span>{label}</span><input aria-label={label} data-testid={'gl-teach-field-'+key} inputMode="decimal" value={d[key]??''} maxLength={60} onChange={e=>edit(key,e.target.value)}/><small>{hint}</small></label>;
  const fields=(list:[string,string][])=> <div className="fields">{list.map(([key,label])=>field(key,label))}</div>;
  const csv=(file:string)=><label className="field"><span>{file} · учебный CSV</span><textarea rows={7} maxLength={100000} aria-label={file+' · учебный CSV'} data-testid={'gl-teach-csv-'+file.replace('.csv','')} value={d[file]} onChange={e=>edit(file,e.target.value)}/><small>{d[file]===fixtures[file]?'Исходный синтетический файл из комплекта':'Изменённый синтетический ряд; исходник можно восстановить'}. Не заводской протокол.</small></label>;
- const calc=()=> <div className="actions"><button type="button" className="primary" data-testid="gl-teach-recalc" onClick={()=>run()}>Пересчитать пример</button><button type="button" data-testid="gl-teach-reset" onClick={()=>setSession(initial())}>Восстановить исходный пример</button></div>;
+ const calc=()=> <div className="actions"><button type="button" className="primary" data-testid="gl-teach-recalc" onClick={()=>run()}>Пересчитать пример</button><button type="button" data-testid="gl-teach-reset" onClick={()=>setSession(initial())}>Восстановить исходный пример</button><button type="button" className="quick-text-link" data-testid="gl-teach-help-inside" onClick={e=>openHelp(e.currentTarget)}>Как пройти пример ↗</button></div>;
  const card=(title:string,content:ReactNode,id?:string)=><article className="panel gl-teach-card" data-testid={id}><h3>{title}</h3>{content}</article>;
- return <dialog ref={modal} className="gl-teaching-dialog" data-testid="gl-teaching-demo" aria-labelledby="gl-teach-title" onCancel={e=>{e.preventDefault();onClose()}}>
+ return <dialog ref={modal} className="gl-teaching-dialog" data-testid="gl-teaching-demo" aria-labelledby="gl-teach-title" onCancel={e=>{if(e.target!==e.currentTarget)return;e.preventDefault();onClose()}}>
  <div className="gl-teach-header"><div><span className="gl-teach-mark">Учебные данные</span><h2 id="gl-teach-title" ref={heading} tabIndex={-1}>Заполненный пример · A/B</h2><p>Отдельный сеанс. Рабочий узел, каталог, черновик и архивы не изменяются.</p></div><button type="button" data-testid="gl-teach-close" onClick={onClose}>Вернуться к моему узлу</button></div>
  <nav className="actions gl-teach-tabs" aria-label="Разделы учебного исследования">{tabs.map(([key,label])=><button type="button" key={key} data-testid={'gl-teach-tab-'+key} aria-pressed={tab===key} onClick={()=>choose(key)}>{label}</button>)}</nav>
  <div className="gl-teach-toolbar">{calc()}{r?<p role="status" data-testid="gl-teach-status">Расчёты готовы · 4 набора HB · 2 ряда Pen · 5 физических карточек · цикл · L2</p>:<p role="status" className="notice" data-testid="gl-teach-status">Ввод изменён или расчёт недоступен. Пересчитайте пример перед выгрузкой.</p>}{session.error&&<p role="alert" data-testid="gl-teach-error" className="notice">{session.error}</p>}</div>
@@ -77,5 +81,5 @@ export function TeachingDemo({download,onClose}:{download:(name:string,data:stri
  </>}
  {tab==='report'&&card('Связанный учебный отчёт · не рабочий L1',<><p>{DEMO_SOURCE}</p><p>Учебная выгрузка отдельного формата. Нет сохранения или утверждения в рабочем архиве.</p><div className="actions"><button type="button" className="primary" data-testid="gl-teach-json" disabled={!r} onClick={()=>r&&download('DEMO-TriboLab3D-teaching-study.json',JSON.stringify(r,null,2),'application/json')}>Выгрузить учебный JSON</button><button type="button" data-testid="gl-teach-html" disabled={!r} onClick={()=>r&&download('DEMO-TriboLab3D-teaching-study.html',teachingHtml(r),'text/html;charset=utf-8')}>Выгрузить учебный HTML</button></div>{r&&<><p data-testid="gl-teach-report-complete">Все расчёты готовы; 6 синтетических CSV, 4 HB, Pen A/B, 5 физических карточек, 2 расчёта цикла и L2.</p><div className="gl-teach-report">{teachingSections(r).map(s=><section key={s.title}><h4>{s.title}</h4><dl>{s.rows.map(([label,value],i)=><div key={label+'-'+i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>)}</div><h3>Ограничения</h3><ul>{r.limitations.map(s=><li key={s}>{s}</li>)}</ul></>}</>,'gl-teach-report')}
  <p className="muted">L3 / CFD не выполняется. Учебный пример не заменяет измерения, проверку OEM и научную валидацию.</p>
- </div></dialog>
+ </div>{helpOpen&&<ABHelpDialog topic="teaching" onClose={closeHelp}/>}</dialog>
 }

@@ -1,6 +1,6 @@
 {
   "schema": "tribolab.help-capture-provenance",
-  "version": 2,
+  "version": 3,
   "source_code_sha": "297f43d49a1ecf7b04058cd4e056459c78abb8d1",
   "source_ci_run": 48207995576,
   "source_linux_artifact": 16238628599,
@@ -20,7 +20,7 @@
       "sha256": "519f29e3c08b288b1e06f625f1f2d8b6b2250bc207419d66021bdae5a641c5e3"
     }
   ],
-  "processing": "Legacy fields describe CI188; sources and per-file source_ci identify both accepted runs. CI191 adds actual result and error frames.",
+  "processing": "Legacy fields describe CI188; sources and per-file source_ci identify all three accepted runs. CI191 adds result/error frames; CI193 adds entry, full teaching example and return.",
   "files": [
     {
       "path": "ab-A-only-1366.png",
@@ -1553,6 +1553,650 @@
       "sha256": "70cfd7d7d751663c1ffb7fdc63d2e3b9cbd0000290bda01b2408ecfbba028d9c",
       "git_blob": "019a4c4c52361dcbf90fb5cfb2838128a6e1551c",
       "source_ci": 188
+    },
+    {
+      "path": "teaching-ab-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1240,
+        736
+      ],
+      "bytes": 36552,
+      "sha256": "529a577b3c94133b6cc87676775175adcffb1a7dee5bd8e3301512bb790c60c3",
+      "git_blob": "0ddd8658fab0ace2424a5aedcc6b1e737abf56e1",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-ab-1366.png",
+      "source_sha256": "dbdfef6257c1f37979547d1b0b391fc891475f21705e3e9de9c9838073162db7",
+      "crop": [
+        63,
+        16,
+        1303,
+        752
+      ]
+    },
+    {
+      "path": "teaching-ab-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23198,
+      "sha256": "645e14db6e0b271153b0d932deeb3bacff8299124c694283097e7bfd1dfe46fc",
+      "git_blob": "a6abb3329076df99e218173e6d67b6f75163d35d",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-ab-390.png",
+      "source_sha256": "63d9e78a06a9b1859ee6d763b390f646d45348af5cae1bf48ae26619198e9076",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-cycle-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1240,
+        736
+      ],
+      "bytes": 27952,
+      "sha256": "446754348c3243e6445cbaae27fbac7b2b69ea6d06adf94ec5d9b0389c1458e5",
+      "git_blob": "12d1e2b95fa205b5f1a8ba7e013b773422dbeec9",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-cycle-1366.png",
+      "source_sha256": "c419e264831798f3682cf53208e8f22a75dc5efd299f37d4c1e73ebf46837aaa",
+      "crop": [
+        63,
+        16,
+        1303,
+        752
+      ]
+    },
+    {
+      "path": "teaching-cycle-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19801,
+      "sha256": "c3a2ecc46e76efaac9758815e9e8b4bcf353ffae2b31ef4477bb8ada93a5bce4",
+      "git_blob": "c5abc8e82203660e83d257a8712d37ed1a4f5986",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-cycle-390.png",
+      "source_sha256": "c9ce3590cf5cd3112e1b31a85e8b806bd05b936752424a4d52b827d689f97f23",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-entry-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 45615,
+      "sha256": "964f78116dde8c569000335b2e9cd5fd27f5e6ce692850037d93f4eb52036315",
+      "git_blob": "67eb1c2beefed4510b561de9baaf3ec4588a42b1",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-entry-1366.png",
+      "source_sha256": "8beab3fe167e3703ffc62900ac1297e53aaf5c49c245ae7c374b388efe49d188",
+      "crop": [
+        248,
+        0,
+        1366,
+        768
+      ]
+    },
+    {
+      "path": "teaching-entry-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 20925,
+      "sha256": "e0832797f2200ea8124d5cf12d72e0661ccac630fae31a8bbecb127d9c3b91a4",
+      "git_blob": "bdad0e1bc2bf5466be788a08bbb42861957a9e62",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-entry-390.png",
+      "source_sha256": "fe5d05aaabd08a58f8abe78db7964fbc0abbcc647a4846d533ae1ae646639e20",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-hb-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1240,
+        736
+      ],
+      "bytes": 24351,
+      "sha256": "6849dc56ae417d55f206a5f4a3fb0d2b09a916d83c15b8a32ed59c8fdea9eb2b",
+      "git_blob": "526dcb8c6536ab779d606d9fe20bc5a02c012a21",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-hb-1366.png",
+      "source_sha256": "eb0acebd5b3faa1c13c3b19d5668f4a16260cbb6d3a84efb4b13e0a7d218f2be",
+      "crop": [
+        63,
+        16,
+        1303,
+        752
+      ]
+    },
+    {
+      "path": "teaching-hb-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18148,
+      "sha256": "8ecad8f201d1d4259bc68dba8c05f421687de21c507defda709cdfaee4c488c9",
+      "git_blob": "78276468533e09bbe8b158bcea7a3f3140a4f0a5",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-hb-390.png",
+      "source_sha256": "cfe8b802f3fea665d825ed886ff274098adf232767ae99428e06ed77cf2589d3",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-L2-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1240,
+        736
+      ],
+      "bytes": 25511,
+      "sha256": "f7d9d7982ba47a7de14025cbe18009fb245b31462e0f0f6302dd4cd2229f264f",
+      "git_blob": "61cbd1ad526dd67e39e770c66e8161f7b87624c6",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-L2-1366.png",
+      "source_sha256": "e4863936c65f214f571a566a6ca06d4baed870c5091276a67bd62e704907189c",
+      "crop": [
+        63,
+        16,
+        1303,
+        752
+      ]
+    },
+    {
+      "path": "teaching-L2-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18384,
+      "sha256": "283a3f5a12bf97ff7a3b6244bd5f2c0afc0d3e45fe12b03a911adc5af59d6aa1",
+      "git_blob": "2059cb18e3e39a870776ba096d81ea269c78685f",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-L2-390.png",
+      "source_sha256": "f7c9bcc8660f429156b74b9583d72f96618c80a7c1e8049d26d3c75bc1caa1f2",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-pen-A-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 18083,
+      "sha256": "dfdd627c648f93f7c2dd6f64af486261d20039ab94c007ff1cc8a4d12672cb9c",
+      "git_blob": "8159ada9cd70e45c7d4ea81d25de852ad015469f",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-pen-A-1366.png",
+      "source_sha256": "698c16d941559c4281666c856c1afd9b8752697f3389faaf3cf8db5067e26ccf",
+      "crop": [
+        81,
+        16,
+        680,
+        752
+      ]
+    },
+    {
+      "path": "teaching-pen-A-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18079,
+      "sha256": "9b6558301cc4a0a85dc9258b0bd34cd441261b0fb607cd7a3986f8b90d0a8441",
+      "git_blob": "27a329daddf1042675574f052b215b914056de7d",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-pen-A-390.png",
+      "source_sha256": "b890af3374d2b5b3c6daf9584c93d63eb2c6f2ddd30fce519d858cacf149f698",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-pen-B-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 11411,
+      "sha256": "de00f1af57a1c454b3832456fe9c55ddd5526c8d25c979f5d647def1075c1e61",
+      "git_blob": "513a6a033012cc9183be5b8cdb7eb1abaa931d44",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-pen-B-1366.png",
+      "source_sha256": "698c16d941559c4281666c856c1afd9b8752697f3389faaf3cf8db5067e26ccf",
+      "crop": [
+        686,
+        16,
+        1285,
+        752
+      ]
+    },
+    {
+      "path": "teaching-pen-B-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18041,
+      "sha256": "359835146f08ce3a455e5b2174b286b894d7de23ede6a9d51e37976fe4c247bd",
+      "git_blob": "7920f86bc7eee24e692f731b2f8bdc5db5572e04",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-pen-B-390.png",
+      "source_sha256": "15da1b305a05a6894591e014a58cd421c059888a80c18ab619975cb0826789f6",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-physical-density-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 23268,
+      "sha256": "933688d291da58b836ad1ecf4be6a5a236c49ba9888a1068d8fae24378941daa",
+      "git_blob": "30f4faaa75d48bc854aeb621778c7159e52e6f30",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-physical-density-1366.png",
+      "source_sha256": "bfd42098ddf1cf2d11461ff77be21bebcd5907dfe066560371e7dda4cdddd5d6",
+      "crop": [
+        81,
+        16,
+        680,
+        752
+      ]
+    },
+    {
+      "path": "teaching-physical-density-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 20752,
+      "sha256": "bc9f163e0f815d80abb9881afb5c7f54321bd7b004e1f6ac33dcf44e00b6d6e9",
+      "git_blob": "58b15b79eeb5fc54f61a63dfb546cb2eba249e23",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-physical-density-390.png",
+      "source_sha256": "7e42ea019bbe25557e5cb77372c8d5c60caae614108c3b086f77feb4642d7b84",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-physical-ehl-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 19591,
+      "sha256": "35dbe0738fdb8ff19bf0dcb10405daf5742b739edf61ba97bbcbbd0d26d95a36",
+      "git_blob": "7eb9e1981598cae65c4ee57c99049219aedca716",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-physical-ehl-1366.png",
+      "source_sha256": "e09103a4b46280929d3d37341820bc4b5001dae6a1c0e09a4321eeb8134d2750",
+      "crop": [
+        81,
+        16,
+        680,
+        752
+      ]
+    },
+    {
+      "path": "teaching-physical-ehl-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18639,
+      "sha256": "814dee59dfc17446f38fcde3050cbb060e6a4eaf9040dc4b534cb53b24647bf6",
+      "git_blob": "03b134d03ad0f32fa4747f406de56e09e98b8a40",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-physical-ehl-390.png",
+      "source_sha256": "5a978b007a5b5e4c4e960fdee947f9f7a809a7b39c74c3bc1609dde1cd104c32",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-physical-heat-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 10508,
+      "sha256": "1ea3da0f393108a3e26b7d84f667ef43e46e2d1577a77823891ea1da3c807361",
+      "git_blob": "0f9cc238b2764521cc4f2e5bb66f7a25f6e59186",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-physical-heat-1366.png",
+      "source_sha256": "ebd508c6d147680181a4323fd1085add84559647a783f83b558009a156247ae2",
+      "crop": [
+        686,
+        16,
+        1285,
+        752
+      ]
+    },
+    {
+      "path": "teaching-physical-heat-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18456,
+      "sha256": "74422a045456f5c979ba5bafcdd144a3842793a20cae039cfe4a39b54e122887",
+      "git_blob": "834deb16c521202d2e67c08607102b6adaf28ce6",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-physical-heat-390.png",
+      "source_sha256": "9ee89f0e048d215c1244534d4c255a4741bbeb559f6757d39bb29906920a95a2",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-physical-penetration-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 11471,
+      "sha256": "408d1367d41534f9212b5a7feb1d8f69cec50bec3741336e188d7af3b1b6608c",
+      "git_blob": "0f9426c937d96988d58ed8c24cf6aa9a6aa91e82",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-physical-penetration-1366.png",
+      "source_sha256": "60b3f38d30090f0e9a354306ea1a9ebf2a29810ae17a72d6d8f48ecf57e0b9b3",
+      "crop": [
+        686,
+        16,
+        1285,
+        752
+      ]
+    },
+    {
+      "path": "teaching-physical-penetration-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21583,
+      "sha256": "e98269f13ea7974b5f38b43106148281f0baa5f5ad10a7a7080e82986962234e",
+      "git_blob": "d2953c9679bbe6136e8ccae89d3a982b080a3bc9",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-physical-penetration-390.png",
+      "source_sha256": "d9486306bd0f6e06d36a29f966c88fd2afa807feb0a262ea03956405057be076",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-physical-pipe-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        599,
+        736
+      ],
+      "bytes": 19681,
+      "sha256": "ee0b6dd12f7d09831d31c7da6e54bb2d62ea149c39c2cc7ab5271009a224e478",
+      "git_blob": "64055ea6b16e9319b353d1c2758d3c8ed8059c70",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-physical-pipe-1366.png",
+      "source_sha256": "938a3be790964298dd54ac977e80a92ec4fcc1b625cbd2d8d4c43f7222107a38",
+      "crop": [
+        81,
+        16,
+        680,
+        752
+      ]
+    },
+    {
+      "path": "teaching-physical-pipe-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 16120,
+      "sha256": "0356d369d29ac5ed9af467bcb8b731308e45f36a2f0834275feaff83308b373c",
+      "git_blob": "ffef08c1562f18fdae1d8e71200dae2ce8e864eb",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-physical-pipe-390.png",
+      "source_sha256": "ee2774a6028f27cdd2287fd98a691449a21deba290c9195afb0b11a0bc2de1a2",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-report-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1240,
+        736
+      ],
+      "bytes": 40281,
+      "sha256": "4c501775f27c30b37391264ba3164af1f4084122da269bb987ef5e60bb440a3e",
+      "git_blob": "ae78c67bc2b66d5142e528723d5a18edec05f823",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-report-1366.png",
+      "source_sha256": "90e2db5d3b09553516c78743107b629c4f1b52aee307aa8ca39634f5987756ba",
+      "crop": [
+        63,
+        16,
+        1303,
+        752
+      ]
+    },
+    {
+      "path": "teaching-report-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 25557,
+      "sha256": "f18a60e6f5b3154789a7dc0c345d68144e51cdfcfc8215f3439f755f88e8b689",
+      "git_blob": "4100934dfd47916b8e34fe54dcf33b736838cfdd",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-report-390.png",
+      "source_sha256": "b436aba30978337463f8e3d46c01a45a820c54e1358426e13fa82c9571b012cd",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
+    },
+    {
+      "path": "teaching-return-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 45598,
+      "sha256": "4c5815cde03be6b9d639696b3e929ca52ac03bd71584f6881dbb587610c0ca4b",
+      "git_blob": "f6f8ef61a22d30161d461cf337eb4cec3cd088be",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/1366x768/teaching-return-1366.png",
+      "source_sha256": "39ba838ced8c8ac8a8254941d713db379700562e3eb7d064a1515b47ca4e5bf0",
+      "crop": [
+        248,
+        0,
+        1366,
+        768
+      ]
+    },
+    {
+      "path": "teaching-return-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21017,
+      "sha256": "31fba03dd3fed08df8163179d69906e6018f73df4a39cfda0321dc5e7a233b25",
+      "git_blob": "393685e478943e4b443c96078e3be313b5960ccf",
+      "source_ci": 193,
+      "source_path": "artifacts/p2-browser/lab-ab-pass1/390x844/teaching-return-390.png",
+      "source_sha256": "dbdc18e5f1d85c687604fc20d28caa7b8c3bba660982e9fd5abbf4cb7bfbf893",
+      "crop": [
+        0,
+        0,
+        390,
+        844
+      ]
     }
   ],
   "sources": {
@@ -1597,6 +2241,27 @@
         }
       ],
       "processing": "Exact E2E screenshots, target-card crops on desktop or complete narrow viewport; palette 128 colors. Each file records source path and SHA-256, crop, PNG SHA-256 and Git blob SHA."
+    },
+    "193": {
+      "source_code_sha": "6120d49ec26b9a5fa3353b225822b158a2b008e1",
+      "source_ci_run": 48248394017,
+      "source_linux_artifact": 16257228305,
+      "source_linux_artifact_sha256": "77761c12828f47396c250d7ef2529360ea6ceaa5bc9082066251fd81dfa9f2c0",
+      "capture_run": 48263458003,
+      "capture_workflow_commit": "26a59ac64d1864cd4c74529d222af30ed19e6b97",
+      "capture_artifacts": [
+        {
+          "width": 1366,
+          "id": 16263708325,
+          "sha256": "6709b5b7c6795686eecba180dd809331626a4ed3517bcdc20436c4b73f5cea1b"
+        },
+        {
+          "width": 390,
+          "id": 16263124108,
+          "sha256": "9b4cbd5052f6ad1c68559785f78cef2deda91f467185621f346e44bd581e0d64"
+        }
+      ],
+      "processing": "Exact passing CI193 screenshots of the complete teaching example. Desktop crop to visible modal/target card or working area; narrow viewport unchanged. Palette 128 colors. No drawing or substitution; the capture precedes the addition of the new help links. Each PNG records original screenshot SHA-256, crop, output hash and Git blob."
     }
   }
 }
