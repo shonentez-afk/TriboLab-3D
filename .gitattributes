@@ -1,0 +1,3 @@
+# Preserve the exact supplied synthetic measurement bytes on all platforms.
+docs/lab_demo_inputs/*.csv -text
+apps/desktop/src/grease_lab/demo_inputs/*.csv -text

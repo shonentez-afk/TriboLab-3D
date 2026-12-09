@@ -51,7 +51,7 @@ function PenArchive({current,a,b,selected,onLink,download,onInput,headingRef}:{c
  async function inspect(file:File){await action(async()=>{if(file.size>256*1024)throw Error('Файл превышает 256 КиБ');const v=await rpc<PenReply>('grease.pen.inspect',{raw:await file.text()});if(mounted.current){setOpened({...v,record:null});setName(file.name.slice(0,100))}})}
  const data=opened?JSON.parse(opened.raw) as PenEvidence:null;
  const target=[a,...(b?[b]:[])],compatible=data!=null&&data.materials.length===target.length&&data.materials.every((v,i)=>sameMaterial(v,target[i]));
- return <section className="panel" data-testid="gl-pen-archive"><div className="sectionhead"><h3 ref={headingRef} tabIndex={-1} data-testid="gl-pen-archive-heading">Архив измерений пенетрометра</h3><button type="button" onClick={onInput}>К вводу измерений</button></div>
+ return <section className="panel" data-testid="gl-pen-archive" data-gl-work-busy={busy}><div className="sectionhead"><h3 ref={headingRef} tabIndex={-1} data-testid="gl-pen-archive-heading">Архив измерений пенетрометра</h3><button type="button" onClick={onInput}>К вводу измерений</button></div>
  <p>Неизменяемые записи исходных рядов и условий с точными снимками смазок. Ядро повторно проверяет вычисленные отсчёты и контрольную сумму. Сохранение не меняет каталог или паспорт P2.</p>
  <div className="actions"><label className="field"><span>Название записи пенетрометра</span><input aria-label="Название записи пенетрометра" maxLength={100} value={name} onChange={e=>setName(e.target.value)} disabled={busy}/></label>
  <button type="button" className="primary" data-testid="gl-pen-save" disabled={busy||!current} onClick={()=>{if(current)void saveRaw(JSON.stringify(current))}}>Сохранить текущий отсчёт</button>
@@ -107,7 +107,7 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download,onHelp}:{
  </article>}
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
- return <section className="panel" data-testid="gl-penetrometer" data-gl-form><h2 ref={inputRef} tabIndex={-1} data-testid="gl-pen-input-heading">Виртуальный пенетрометр · воспроизведение измерений</h2>
+ return <section className="panel" data-testid="gl-penetrometer" data-gl-work-busy={active&&play} data-gl-form><h2 ref={inputRef} tabIndex={-1} data-testid="gl-pen-input-heading">Виртуальный пенетрометр · воспроизведение измерений</h2>
  <div className="actions"><button type="button" onClick={()=>{setPlay(false);focusSection(archiveRef.current)}}>К архиву измерений</button><button type="button" className="quick-text-link" data-testid="gl-help-open-pen" onClick={onHelp}>Как заполнить пенетрометр ↗</button></div>
  <p className="notice">Без экспериментальных рядов результат недоступен. Паспортная пенетрация, NLGI и HB не используются для расчёта движения конуса. Метод не заменяет испытание.</p>
  <p>ISO 2137:2020 и ASTM D217 — эмпирическое определение консистенции. Для стандартного рабочего измерения ориентир: 25 °C, 60 двойных ходов, отсчёт в 5 с, три определения. Введите фактические условия, не предполагаемые значения. <a href="https://www.iso.org/standard/76989.html" target="_blank" rel="noreferrer">ISO 2137</a> · <a href="https://store.astm.org/d0217-21.html" target="_blank" rel="noreferrer">ASTM D217</a>.</p>

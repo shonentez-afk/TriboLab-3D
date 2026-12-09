@@ -17,6 +17,7 @@ import api from './study_core.mjs';
 import {GreaseStudyClient} from './client';
 import {PairScene,FieldMap,ScaleLegend} from './field_view';
 import {MaterialTools} from './material_tools';
+import {TeachingDemo} from './teaching_demo_panel';
 import {sameMaterial} from './fit_evidence';
 import type {FitBank,FitSide,FitSlot,StoredFit} from './fit_evidence';
 type Material=StudyContext['material'];
@@ -128,7 +129,7 @@ function Experiment({context:c,second,active,download,bank,onActivity,onHelp}:{c
  const field=(k:string,label:string,text=false)=><label className="field" key={k}><span>{label}</span><input aria-label={label} data-gl-field={k} aria-invalid={problem?.field===k} inputMode={text?'text':'decimal'} value={draft[k]??''} maxLength={text?1000:60} disabled={cannotEdit} onChange={e=>edit(k,e.target.value)}/><FieldGuide group="l2" field={k.startsWith('name')?'name':k.startsWith('source')?'source':/^[AB](aT|bT|atau|btau|aK|bK|an|bn|rho20|beta|tRec|kBreak|residual)$/.test(k)?k.slice(1):k}/></label>;
  const shownContext=loaded?.context??c;
  const top=r?Math.max(.000001,.1*r.spec.geometry.R*1000):1;
- return <div data-testid="gl-experiment" data-gl-form data-state={status} data-time={r?.results[0].time_s??''}>
+ return <div data-testid="gl-experiment" data-gl-work-busy={busy||storageBusy||status==='running'||status==='preparing'} data-gl-form data-state={status} data-time={r?.results[0].time_s??''}>
  <section className="panel"><div className="sectionhead"><h2>Физический эксперимент A/B · L2</h2><span className="tag">{draft.evidence==='demonstration'?'Учебные параметры':'Ввод исследователя'}</span></div>
  <p className="notice">Прикреплённый тонкий слой на цилиндре; учебные коэффициенты не относятся к выбранным каталожным смазкам. Фиксированная T, заданные тяга, вращение массы, подача и отвод. Это не течение внутри реального подшипника и не CFD. R, B и h не выводятся из габаритов, NLGI не определяет HB.</p>
  <div className="actions"><button type="button" disabled={cannotEdit} data-testid="gl-demo" onClick={()=>{invalidate(draftFromSpec(demo,'Учебный цилиндр v0.5, не OEM'));setAdvanced(false)}}>Открыть учебный опыт</button><button type="button" disabled={cannotEdit||draft.evidence!=='demonstration'} onClick={()=>{try{const s=compile(draft);s.materials[1]={...structuredClone(s.materials[0]),name:'B · контроль A'};invalidate(draftFromSpec(s,draft.geometrySource))}catch(e){setError(e)}}}>Контроль: одинаковые A/B</button><button type="button" disabled={cannotEdit} onClick={()=>{invalidate(initial(c,second));setAdvanced(true)}}>Ввод измеренных параметров</button><button type="button" className="quick-text-link" data-testid="gl-help-open-L2" onClick={onHelp}>Как заполнить L2 ↗</button></div>
@@ -160,7 +161,8 @@ function modeNumber(raw:string,label:string,min:number,max:number):number|null{
 export function GreaseLab({context:host,catalog,download,onBack,onSaveReference,renderGreaseForm}:Props){
  const [c,setContext]=useState(host),[tab,setTab]=useState<LabTab>('selection'),[compare,setCompare]=useState(false),[query,setQuery]=useState(''),[limit,setLimit]=useState(8),[second,setSecond]=useState<Material|null>(null),[choice,setChoice]=useState<{id:string;label:string;profile:Grease}|null>(null),[bank,setBank]=useState<FitBank>({A:{},B:{}}),[showSources,setShowSources]=useState(false);
  const [rpm,setRpm]=useState(rawNumber(host.operating.rpm)),[temperature,setTemperature]=useState(rawNumber(host.operating.temperature_C)),[modeErrors,setModeErrors]=useState<{field:'rpm'|'temperature';message:string}[]>([]),[modeNotice,setModeNotice]=useState(''),[aConfirmed,setAConfirmed]=useState(false);
- const [activity,setActivity]=useState({running:false,storageBusy:false}),[help,setHelp]=useState<HelpTopic|null>(null),[edit,setEdit]=useState<Grease|null>(null),[saving,setSaving]=useState(false),[bError,setBError]=useState('');
+ const [activity,setActivity]=useState({running:false,storageBusy:false}),[help,setHelp]=useState<HelpTopic|null>(null),[edit,setEdit]=useState<Grease|null>(null),[saving,setSaving]=useState(false),[bError,setBError]=useState(''),[teaching,setTeaching]=useState(false),[teachingNotice,setTeachingNotice]=useState('');
+ const workRef=useRef<HTMLDivElement>(null),teachingReturn=useRef<{el:HTMLElement;x:number;y:number}|null>(null);
  const rpmRef=useRef<HTMLInputElement>(null),temperatureRef=useRef<HTMLInputElement>(null),bRef=useRef<HTMLInputElement>(null),resultsRef=useRef<HTMLHeadingElement>(null),toolsRef=useRef<HTMLElement>(null),helpReturn=useRef<{el:HTMLElement|null;x:number;y:number}|null>(null);
  const norm=(s:string)=>s.toLocaleLowerCase('ru').replace(/\s+/gu,'').replace(/,/g,'.');
  const all=useMemo(()=>materialRows(catalog),[catalog]),matches=all.filter(x=>query.trim()&&norm(x.profile.name+' '+(x.meta?.aliases??[]).join(' ')).includes(norm(query)));
@@ -170,6 +172,17 @@ export function GreaseLab({context:host,catalog,download,onBack,onSaveReference,
  function focus(el:HTMLElement|null){if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})}
  function openHelp(topic:HelpTopic){helpReturn.current={el:document.activeElement instanceof HTMLElement?document.activeElement:null,x:window.scrollX,y:window.scrollY};setHelp(topic)}
  function closeHelp(){const prev=helpReturn.current;setHelp(null);helpReturn.current=null;requestAnimationFrame(()=>{prev?.el?.focus({preventScroll:true});if(prev)window.scrollTo({left:prev.x,top:prev.y,behavior:'instant'})})}
+ function openTeaching(el:HTMLElement){
+  // Do not interrupt ongoing work, storage, replay, or a staged file read.
+  if(saving||activity.running||activity.storageBusy||workRef.current?.querySelector('[data-gl-work-busy="true"]')){
+   setTeachingNotice('Завершите текущую операцию или поставьте воспроизведение/опыт на паузу, затем откройте учебный пример. Рабочие данные не менялись.');return
+  }
+  teachingReturn.current={el,x:window.scrollX,y:window.scrollY};setTeachingNotice('');setTeaching(true);
+ }
+ function closeTeaching(){
+  const prev=teachingReturn.current;setTeaching(false);teachingReturn.current=null;
+  requestAnimationFrame(()=>{prev?.el.focus({preventScroll:true});if(prev)window.scrollTo({left:prev.x,top:prev.y,behavior:'instant'})})
+ }
  function stopConfirmed(){return !activity.storageBusy&&(!activity.running||window.confirm('Активный L2 будет остановлен. Введённые параметры останутся, текущий результат потребует новой подготовки. Продолжить?'))}
  function applyMode(){
   const errors:typeof modeErrors=[];let n:number|null=null,T:number|null=null;
@@ -203,7 +216,7 @@ export function GreaseLab({context:host,catalog,download,onBack,onSaveReference,
  function chooseTool(next:LabTab){setTab(next);requestAnimationFrame(()=>focus(next==='selection'?resultsRef.current:toolsRef.current))}
  const toolTabs:readonly [LabTab,string][]=[['selection','Подбор и сравнение'],['rheo','Реометр'],['pen','Пенетрометр'],['other','Физические расчёты'],['cycle','Рабочие циклы'],['L2','Интерактивная физика'],['report','Инженерный отчёт']];
  const navigation=<section ref={toolsRef} tabIndex={-1} className="panel gl-extra" data-testid="gl-extra-tools"><h3>Дополнительные инструменты</h3><div className="actions gl-subtabs">{toolTabs.map(([k,label])=><button type="button" key={k} aria-pressed={tab===k} data-testid={k==='L2'?'gl-mode-L2':k==='selection'?'gl-mode-L1':undefined} onClick={()=>chooseTool(k)}>{label}</button>)}</div><p className="muted">CFD — исследовательский этап, недоступен. <button type="button" className="quick-text-link" data-testid="gl-mode-L3" aria-pressed={tab==='L3'} onClick={()=>chooseTool('L3')}>Условия CFD</button></p></section>;
- return <div className="grease-lab" data-testid="grease-lab"><section className="panel gl-hero gl-ab-workspace" data-testid="gl-ab-workspace">
+ return <div ref={workRef} className="grease-lab" data-testid="grease-lab"><section className="panel gl-hero gl-ab-workspace" data-testid="gl-ab-workspace">
  <div className="sectionhead"><div><small className="eyebrow">TRIBOLAB · ИНЖЕНЕРНАЯ ЛАБОРАТОРИЯ</small><h2>Ваш узел из калькулятора</h2></div><button type="button" data-testid="gl-back" onClick={onBack}>К исходному расчёту</button></div>
  <div data-testid="gl-host-context"><div className="gl-ab-node"><div><small>Подшипник</small><b>{c.node.designation||(c.node.bore_mm!=null?'Ручные размеры':'Не выбран')}</b><span>{fmt(c.node.bore_mm)} × {fmt(c.node.outer_mm)} × {fmt(c.node.width_mm)} мм ({c.node.width_kind})</span></div><div><small>Корпус</small><b>{c.node.housing||'Без корпуса / не задан'}</b><span>Свободный Vb: {fmt(c.node.bearing_free_cm3)} см³</span></div></div>
  <div className="actions"><button type="button" className="quick-text-link" aria-pressed={showSources} onClick={()=>setShowSources(v=>!v)}>{showSources?'Скрыть источники узла':'Источники и привязка узла →'}</button><button type="button" className="quick-text-link" onClick={()=>openHelp('node')}>Как сверить узел ↗</button></div>
@@ -222,11 +235,13 @@ export function GreaseLab({context:host,catalog,download,onBack,onSaveReference,
  <button type="button" disabled={!canChange||!!edit} onClick={()=>setEdit({...blankGrease(),name:query.trim()})}>Добавить по паспорту</button>
  {edit&&<div className="gl-source" data-testid="gl-B-editor"><h4>Новая ревизия в общем каталоге</h4><p>Вводите только данные точного паспорта. Неизвестные свойства оставьте пустыми.</p><fieldset disabled={saving}>{renderGreaseForm(edit,setEdit)}</fieldset>{greaseIssue(edit)&&<p className="muted">{greaseIssue(edit)}</p>}<div className="actions"><button type="button" className="primary" disabled={!canChange||!!greaseIssue(edit)} onClick={()=>void saveB()}>Сохранить ревизию и выбрать B</button><button type="button" disabled={saving} onClick={()=>setEdit(null)}>Отмена</button></div></div>}
  {bError&&<p role="alert" className="notice">{bError}</p>}</article></div></div>
- <div className="actions gl-ab-actions"><button type="button" className="primary" onClick={()=>showAssessment(false)}>Проверить текущую смазку</button><button type="button" className="primary" onClick={()=>showAssessment(true)}>Сравнить с заменой</button><button type="button" onClick={()=>openHelp('route')}>Справка A/B ↗</button></div>
+ <div className="actions gl-ab-actions"><button type="button" className="primary" onClick={()=>showAssessment(false)}>Проверить текущую смазку</button><button type="button" className="primary" onClick={()=>showAssessment(true)}>Сравнить с заменой</button><button type="button" data-testid="gl-teach-open" onClick={e=>openTeaching(e.currentTarget)}>Открыть заполненный пример</button><button type="button" onClick={()=>openHelp('route')}>Справка A/B ↗</button></div>
+ {teachingNotice&&<p role="status" className="notice" data-testid="gl-teach-blocked">{teachingNotice}</p>}
  {modeNotice&&<p role="status" className="muted" data-testid="gl-context-notice">{modeNotice}</p>}
  </section>
  <MaterialTools context={c} second={second} compare={compare} tab={tab} navigation={navigation} resultHeadingRef={resultsRef} onHelp={openHelp} onModeFocus={()=>focus(c.operating.rpm==null?rpmRef.current:temperatureRef.current)} onBFocus={()=>focus(bRef.current)} onEditB={()=>{if(choice){setEdit(structuredClone(choice.profile));requestAnimationFrame(()=>focus(bRef.current))}}} download={download} bank={bank} onFit={(side,slot,e)=>setBank(old=>({...old,[side]:{...old[side],[slot]:e}}))} onGo={()=>chooseTool('L2')}/>
  <div hidden={tab!=='L2'}><Experiment context={c} second={second} active={tab==='L2'} download={download} bank={bank} onActivity={setActivity} onHelp={()=>openHelp('L2')}/></div>
  {tab==='L3'&&<section className="panel"><h2>L3 · исследовательский CFD ещё недоступен</h2><p className="notice">Требуются проверенная расчётная полость BRep, сетка, кинематика колец и сепаратора, измеренная реология, граничные условия и независимые эталонные задачи. Модель L2 не заменяет эти данные.</p><p>Научный ориентир: Khan, Maccioni, Concli, WES 11 (2026), DOI <a href="https://doi.org/10.5194/wes-11-3427-2026" target="_blank" rel="noreferrer">10.5194/wes-11-3427-2026</a>. CFD не запускается из данного режима.</p></section>}
- {help&&<ABHelpDialog topic={help} onClose={closeHelp}/>}</div>
+ {help&&<ABHelpDialog topic={help} onClose={closeHelp}/>}
+ {teaching&&<TeachingDemo download={download} onClose={closeTeaching}/>}</div>
 }

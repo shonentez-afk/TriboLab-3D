@@ -385,3 +385,37 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 [data-gl-form] [data-gl-field][aria-invalid=true]:focus-visible{outline:2px solid #b54838;outline-offset:2px}
 [data-gl-form] [data-testid$="-rejected-row"]{overflow-wrap:anywhere;min-width:0}
 [data-gl-form] [data-testid$="-rejected-row"] pre{max-height:12rem;overflow:auto;padding:8px;background:#fff;border:1px solid #d5dfe6;border-radius:4px}
+
+/* Isolated teaching session. Work stays mounted behind a native modal. */
+.gl-teaching-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(1240px,calc(100vw - 32px));height:calc(100dvh - 32px);max-width:100%;max-height:100dvh;border:1px solid #cad7e0;border-radius:12px;padding:0;color:#213247;background:#f4f7f8;overflow:hidden}
+.gl-teaching-dialog[open]{display:flex;flex-direction:column}
+.gl-teaching-dialog::backdrop{background:#152a3a99}
+.gl-teach-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 20px;background:white;border-bottom:1px solid #d5dfe6;flex:none}
+.gl-teach-header h2{margin:5px 0;font-size:21px}
+.gl-teach-header p{margin:4px 0;color:#526879;font-size:13px}
+.gl-teach-mark{display:inline-block;background:#fff0c8;color:#785000;font-weight:700;font-size:12px;border:1px solid #dfb958;padding:4px 8px;border-radius:5px}
+.gl-teach-header button{white-space:normal;flex:none;max-width:45%}
+.gl-teach-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;max-width:100%;min-width:0;padding:9px 16px;margin:0!important;background:white;flex:none;justify-content:flex-start}
+.gl-teach-tabs button{white-space:nowrap;flex:none}
+.gl-teach-toolbar{padding:7px 16px;border-block:1px solid #d5dfe6;background:#edf3f6;flex:none}
+.gl-teach-toolbar .actions{margin:0;gap:6px}
+.gl-teach-toolbar p{margin:5px 0;font-size:13px;overflow-wrap:anywhere;max-height:100px;overflow:auto}
+.gl-teach-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 18px 24px;min-width:0}
+.gl-teach-scope{font-weight:600;background:#fff4d5;color:#694900;padding:9px;border-left:3px solid #b78419;border-radius:4px;margin:0 0 12px;font-size:13px}
+.gl-teach-body .panel{min-width:0;overflow-wrap:anywhere;margin:0 0 12px}
+.gl-teach-card h3{margin:0 0 10px}
+.gl-teach-card .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;align-items:start}
+.gl-teach-card textarea{width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace;white-space:pre;overflow:auto}
+.gl-teach-card .gl-kpis{grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}
+.gl-teach-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#526879}
+.gl-teach-legend span{display:flex;gap:5px;align-items:center}
+.gl-teach-legend i{display:inline-block;width:11px;height:11px;border-radius:2px}
+.gl-teach-chart{border:1px solid #d6e0e7;border-radius:6px;padding:10px;margin:10px 0;background:white;min-width:0}
+.gl-teach-chart h4{margin:0 0 5px}
+.gl-teach-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gl-teach-report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gl-teach-report section{border:1px solid #d5dfe6;border-radius:7px;padding:10px;min-width:0}
+.gl-teach-report h4{margin:0 0 8px}
+.gl-teach-report dl{margin:0}.gl-teach-report dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:5px 0;border-bottom:1px solid #e6edf0;font-size:13px}.gl-teach-report dd{margin:0;overflow-wrap:anywhere}.gl-teach-report dt{color:#526879;overflow-wrap:anywhere}
+@media(max-width:950px){.gl-teach-phases,.gl-teach-report{grid-template-columns:1fr}}
+@media(max-width:620px){.gl-teaching-dialog{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}.gl-teach-header{padding:10px;gap:8px}.gl-teach-header h2{font-size:17px}.gl-teach-header button{font-size:12px;max-width:40%;padding:7px}.gl-teach-header p{font-size:12px}.gl-teach-tabs{padding:6px 10px}.gl-teach-toolbar{padding:7px 10px}.gl-teach-toolbar button{font-size:12px;padding:7px;white-space:normal}.gl-teach-body{padding:10px}.gl-teach-card .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -4183,6 +4183,157 @@ def verify_measurement_imports(page,lab,output,suffix):
     print(f'Laboratory CSV {suffix}: six original fixtures PASS',flush=True)
 
 
+def teaching_readonly_rpc(page,method,params=None):
+    """Use only the existing read/inspect operations on the actual source/native backend."""
+    routes={'backup.export':'/api/backup-export','quick.draft.recovery.get':'/api/quick-draft-recovery','grease.l1.inspect':'/api/grease-l1-inspect'}
+    assert method in routes
+    return page.evaluate("""async ({method,params,path})=>{
+      if('__TAURI_INTERNALS__' in window){
+        const request={protocol:1,request_id:'qa-teaching-readonly',method,params};
+        const raw=await window.__TAURI_INTERNALS__.invoke('desktop_rpc',{requestJson:JSON.stringify(request)});
+        const reply=JSON.parse(raw);
+        if(reply.protocol!==1||reply.request_id!==request.request_id)throw Error('wrong readonly response');
+        return {ok:reply.ok,result:reply.result??null,error:reply.error?.message??''};
+      }
+      const token=document.querySelector('meta[name=tribolab-token]').content;
+      const post=method!=='quick.draft.recovery.get';
+      const response=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store'});
+      const result=await response.json();
+      return {ok:response.ok,result:response.ok?result:null,error:result?.error??''};
+    }""",arg={'method':method,'params':params or {},'path':routes[method]})
+
+
+def verify_teaching_demo(page,lab,output,suffix):
+    """One real complete synthetic session, including exports and exact DB isolation."""
+    import time
+    expect(lab.locator('[data-gl-work-busy="true"]')).to_have_count(0,timeout=30000)
+    before_backup=teaching_readonly_rpc(page,'backup.export')
+    before_draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before_backup['ok'] and before_draft['ok'],(before_backup.get('error'),before_draft.get('error'))
+    snapshot="""el=>({inputs:Array.from(el.querySelectorAll('input,textarea,select')).map(x=>[x.tagName,x.getAttribute('aria-label'),x.value,x.checked??null]),pressed:Array.from(el.querySelectorAll('button[aria-pressed]')).map(x=>[x.textContent,x.getAttribute('aria-pressed')]),context:el.querySelector('[data-testid=gl-host-context]')?.textContent,selected:el.querySelector('[data-testid=gl-selected-B]')?.textContent??null,archive:Array.from(el.querySelectorAll('[data-testid=gl-l1-row]')).map(x=>x.textContent)})"""
+    old=lab.evaluate(snapshot)
+    opener=lab.get_by_test_id('gl-teach-open')
+    opener.scroll_into_view_if_needed();opener.focus()
+    position=page.evaluate('({x:scrollX,y:scrollY})')
+    page.screenshot(path=str(output/f'teaching-entry-{suffix}.png'))
+    requests=[]
+    def record(req):
+        if req.url.startswith(('http://','https://')):requests.append(req.url)
+    page.on('request',record)
+    start=time.monotonic()
+    demo=lab.get_by_test_id('gl-teaching-demo')
+    inputs=ROOT/'docs'/'lab_demo_inputs'
+    files=['HB_A_T20.csv','HB_A_T80.csv','HB_B_T20.csv','HB_B_T80.csv','PEN_A.csv','PEN_B.csv']
+    def tab(key):
+        demo.get_by_test_id('gl-teach-tab-'+key).click()
+        view=demo.get_by_test_id('gl-teach-view-'+key)
+        expect(view).to_be_visible()
+        expect(view).to_contain_text('УЧЕБНЫЕ ДАННЫЕ')
+        return view
+    def save(kind,tag):
+        with page.expect_download() as e:demo.get_by_test_id('gl-teach-'+kind).click()
+        assert e.value.suggested_filename.startswith('DEMO-')
+        path=output/f'teaching-{tag}-{suffix}.{kind}'
+        e.value.save_as(str(path))
+        return path
+    page.context.set_offline(True)
+    try:
+        opener.click()
+        expect(demo).to_be_visible(timeout=30000)
+        expect(demo.get_by_test_id('gl-teach-status')).to_contain_text('Расчёты готовы')
+        expect(demo.get_by_role('heading',name='Заполненный пример · A/B')).to_be_focused()
+        expect(demo.get_by_test_id('gl-teach-field-rpm')).to_have_value('900')
+        expect(demo.get_by_test_id('gl-teach-field-T')).to_have_value('70')
+        expect(demo.get_by_test_id('gl-teach-material-A')).to_contain_text('κ')
+        expect(demo.get_by_test_id('gl-teach-material-B')).to_contain_text('κ')
+        page.screenshot(path=str(output/f'teaching-ab-{suffix}.png'))
+        view=tab('hb')
+        for file in files[:4]:
+            expect(view.get_by_test_id('gl-teach-csv-'+file.removesuffix('.csv'))).to_have_value((inputs/file).read_text(encoding='utf-8'))
+            expect(view.get_by_test_id('gl-teach-hb-'+file.removesuffix('.csv'))).to_contain_text('RMSE')
+        capture_lab_frame(page,view.get_by_test_id('gl-teach-hb-HB_A_T20').locator('.gl-teach-chart'),output,f'teaching-hb-{suffix}')
+        view=tab('pen')
+        for file in files[4:]:expect(view.get_by_test_id('gl-teach-csv-'+file.removesuffix('.csv'))).to_have_value((inputs/file).read_text(encoding='utf-8'))
+        expect(view.get_by_test_id('gl-teach-pen-A')).to_contain_text('270')
+        expect(view.get_by_test_id('gl-teach-pen-B')).to_contain_text('200')
+        for side in ('A','B'):capture_lab_frame(page,view.get_by_test_id('gl-teach-pen-'+side).locator('.gl-kpis'),output,f'teaching-pen-{side}-{suffix}')
+        view=tab('physical')
+        for key in ('density','penetration','pipe','heat','ehl'):
+            card=view.get_by_test_id('gl-teach-physical-'+key)
+            expect(card.locator('.gl-kpis').first).to_be_visible()
+            capture_lab_frame(page,card.locator('.gl-kpis').first,output,f'teaching-physical-{key}-{suffix}')
+        view=tab('cycle')
+        for i in range(1,4):expect(view.get_by_test_id('gl-teach-phase-'+str(i))).to_be_visible()
+        expect(view.get_by_test_id('gl-teach-cycle-result')).to_contain_text('1')
+        capture_lab_frame(page,view.get_by_test_id('gl-teach-cycle-result').locator('.gl-teach-chart').first,output,f'teaching-cycle-{suffix}')
+        view=tab('L2')
+        expect(view).to_contain_text('Учебный цилиндр, не модель выбранного подшипника')
+        scene=view.get_by_test_id('gl-pair-scene')
+        expect(scene.locator('canvas')).to_have_count(1,timeout=20000)
+        capture_lab_frame(page,scene,output,f'teaching-L2-{suffix}')
+        expect(view.get_by_test_id('gl-teach-l2-time')).to_contain_text('4 шагов')
+        view=tab('report')
+        expect(view.get_by_test_id('gl-teach-report-complete')).to_be_visible()
+        original_path=save('json','original')
+        original=json.loads(original_path.read_text(encoding='utf-8'))
+        assert original['schema']=='tribolab.teaching-study' and original['evidence']=='demonstration' and original['approved'] is False
+        assert 'УЧЕБНЫЕ ДАННЫЕ' in original['marker']
+        assert {x['file']:x['raw'] for x in original['files']}=={file:(inputs/file).read_text(encoding='utf-8') for file in files}
+        assert [x['penetration_01mm'] for x in original['pen']['readings']]==[270,200]
+        assert len(original['fits'])==4 and set(original['physical'])=={'density','stability','pipe','heat','ehl'}
+        assert all(x['final']['time_s']==1500 for x in original['cycles'])
+        assert original['l2']['result']['spec']['materials'][0]['a']['tau']==original['fits'][0]['fit']['tau']
+        assert original['l2']['result']['spec']['materials'][1]['b']['K']==original['fits'][3]['fit']['K']
+        html=save('html','original').read_text(encoding='utf-8')
+        assert 'УЧЕБНЫЕ ДАННЫЕ' in html and 'не рабочий L1' in html and all(file in html for file in files)
+        assert demo.get_by_role('button',name=re.compile('Сохранить|Утвердить')).count()==0
+        capture_lab_frame(page,view.get_by_test_id('gl-teach-report-complete'),output,f'teaching-report-{suffix}')
+        # One explicit changed number propagates to all linked calculations.
+        tab('ab');demo.get_by_test_id('gl-teach-field-rpm').fill('1200')
+        tab('report');expect(demo.get_by_test_id('gl-teach-json')).to_be_disabled()
+        demo.get_by_test_id('gl-teach-recalc').click()
+        expect(demo.get_by_test_id('gl-teach-status')).to_contain_text('Расчёты готовы')
+        changed=json.loads(save('json','edited').read_text(encoding='utf-8'))
+        assert changed['operating']['rpm']==1200
+        assert changed['physical']['heat']['inputs']['rpm']==1200
+        assert changed['cycles'][0]['spec']['phases'][0]['rpm']==1200
+        assert changed['l2']['result']['spec']['conditions']['rpm']==1200
+        assert changed['viscosity'][0]['kappa']!=original['viscosity'][0]['kappa']
+        # A bad number blocks export instead of replacing it by zero.
+        tab('ab');demo.get_by_test_id('gl-teach-field-T').fill('')
+        demo.get_by_test_id('gl-teach-recalc').click()
+        expect(demo.get_by_test_id('gl-teach-error')).to_contain_text('Общая температура')
+        tab('report');expect(demo.get_by_test_id('gl-teach-json')).to_be_disabled()
+        demo.get_by_test_id('gl-teach-reset').click()
+        expect(demo.get_by_test_id('gl-teach-status')).to_contain_text('Расчёты готовы')
+        assert save('json','reset').read_bytes()==original_path.read_bytes()
+        view=tab('L2');view.get_by_test_id('gl-teach-step').click()
+        expect(view.get_by_test_id('gl-teach-l2-time')).to_contain_text('5 шагов')
+        tab('report')
+        step=json.loads(save('json','step').read_text(encoding='utf-8'))
+        assert step['l2']['steps']==5 and abs(step['l2']['result']['results'][0]['time_s']-.125)<1e-10
+        demo.get_by_test_id('gl-teach-close').click()
+        expect(demo).to_have_count(0)
+        expect(opener).to_be_focused()
+        page.wait_for_function("p=>Math.abs(scrollX-p.x)<=2&&Math.abs(scrollY-p.y)<=2",arg=position)
+        assert old==lab.evaluate(snapshot),'working form changed'
+        page.screenshot(path=str(output/f'teaching-return-{suffix}.png'))
+    finally:
+        page.context.set_offline(False)
+        page.remove_listener('request',record)
+    assert not requests,requests
+    # The demo's schema is not accepted by the existing working L1 inspector.
+    rejected=teaching_readonly_rpc(page,'grease.l1.inspect',{'raw':original_path.read_text(encoding='utf-8')})
+    assert not rejected['ok'],'teaching export accepted as working L1'
+    after_backup=teaching_readonly_rpc(page,'backup.export')
+    after_draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert after_backup==before_backup,'catalog/archive backup changed'
+    assert after_draft==before_draft,'persisted working draft changed'
+    evidence={'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'offline':True,'tabs':7,'fixtures':files,'original_reset_byte_equal':True,'linked_mode_change':True,'l2_step':True,'invalid_input_blocks_export':True,'work_form_equal':True,'work_backup_equal':True,'backup_sha256':before_backup['result']['sha256'],'backup_counts':before_backup['result']['counts'],'quick_draft_equal':True,'working_l1_rejected_teaching_schema':True,'elapsed_s':round(time.monotonic()-start,3),'http_requests':requests}
+    (output/f'teaching-acceptance-{suffix}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Laboratory teaching demo {suffix}: all seven tabs, offline export and unchanged DB PASS',flush=True)
+
+
 def grease_lab_acceptance(page,output):
     q=page.get_by_test_id('simple-calculator')
     q.get_by_test_id('quick-grease-lab').click()
@@ -4552,6 +4703,7 @@ def grease_lab_acceptance(page,output):
     expect(p_l1_row).to_have_count(1,timeout=30000)
     l1_pen_digest=l1.get_by_test_id('gl-l1-digest').inner_text()
     verify_ab_help(page,lab,l1.get_by_test_id('gl-help-open-report'),'report','Инженерный отчёт L1',output,'installed-or-source',offline=True)
+    verify_teaching_demo(page,lab,output,'installed-or-source')
     expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1_pen_digest)
     with page.expect_download() as e:l1.get_by_test_id('gl-l1-json').click()
     e.value.save_as(str(output/'grease-l1-with-pen.json'))
@@ -5295,6 +5447,7 @@ def lab_ab_pass1(page,output,width,height):
     with page.expect_download() as e:l1.get_by_test_id('gl-l1-json').click()
     e.value.save_as(str(output/'ab-l1-archive.json'))
     assert (output/'ab-l1-archive.json').read_bytes()==original
+    verify_teaching_demo(page,lab,output,str(width))
     # Active L2 continues during typing. Cancel/confirm applies only the new
     # context, not a silent reset of typed geometry or scientific data.
     lab.get_by_test_id('gl-mode-L2').click()
@@ -5304,6 +5457,10 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp).to_have_attribute('data-state','ready',timeout=20000)
     exp.get_by_test_id('gl-start').click()
     expect(exp).to_have_attribute('data-state','running',timeout=20000)
+    lab.get_by_test_id('gl-teach-open').click()
+    expect(lab.get_by_test_id('gl-teach-blocked')).to_contain_text('поставьте воспроизведение/опыт на паузу')
+    expect(lab.get_by_test_id('gl-teaching-demo')).to_have_count(0)
+    expect(exp).to_have_attribute('data-state','running')
     exp.get_by_label('Название наблюдения',exact=True).fill('Только заголовок QA')
     expect(exp).to_have_attribute('data-state','running')
     lab.get_by_role('button',name='Источники и привязка узла →',exact=True).click()

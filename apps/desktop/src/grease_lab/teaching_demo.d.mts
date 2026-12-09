@@ -1,0 +1,18 @@
+import type {PairResult} from './study_core.mjs';
+import type {PenStudy,Reading} from './penetrometer.mjs';
+import type {CycleResult} from './cycle.mjs';
+import * as E from './engineering.mjs';
+export type TeachingDraft=Record<string,string>;
+export const DEMO_MARK:string;
+export const DEMO_SOURCE:string;
+export const DEMO_FILES:string[];
+export const DEFAULT_STEPS:number;
+export const MAX_STEPS:number;
+export function createTeachingDraft(fixtures:Record<string,string>):TeachingDraft;
+export type TeachingMaterial={side:string;name:string;reference:string;nu40:number;nu100:number;rho20:number;beta:number;tRec:number;kBreak:number;residual:number};
+export type TeachingFit={side:string;material:string;temperature_C:number;file:string;source:string;points:number[][];fit:ReturnType<typeof E.fitHB>;curve:{gamma_s_1:number;synthetic_stress_Pa:number;stress_Pa:number;apparent_Pa_s:number}[]};
+export type TeachingReport={schema:'tribolab.teaching-study';version:1;marker:string;evidence:'demonstration';approved:false;source:string;node:{designation:string;housing:string;d_mm:number;D_mm:number;B_mm:number;source:string};operating:{rpm:number;T_C:number};material:TeachingMaterial[];compatibility:string;viscosity:ReturnType<typeof E.viscosityAssessment>[];files:{file:string;origin:string;raw:string}[];draft:TeachingDraft;fits:TeachingFit[];bingham:{inputs:{model:string;temperature_C:number;tau:number;K:number;n:number;gamma_min:number;gamma_max:number};curve:{gamma_s_1:number;stress_Pa:number;apparent_Pa_s:number}[]};pen:{study:PenStudy;time_s:number;readings:Reading[]};physical:{density:{side:string;inputs:object;result:{density_kg_m3:number}}[];stability:{side:string;inputs:object;result:ReturnType<typeof E.penetrationChange>};pipe:{side:string;temperature_C:number;source:string;inputs:object;result:ReturnType<typeof E.pipeHB>&{flow_ml_min:number}}[];heat:{inputs:object;result:ReturnType<typeof E.thermalBalance>;scope:string};ehl:{inputs:object;result:ReturnType<typeof E.ehlReference>;scope:string}};cycles:CycleResult[];l2:{geometry_source:string;steps:number;result:PairResult;history:{time_s:number;mass_g:number[];mean_mm:number[];structure:number[];balance_kg:number[]}[]};methods:object;limitations:string[]};
+export function runTeachingDemo(draft:TeachingDraft,original:Record<string,string>,steps?:number):TeachingReport;
+export function teachingNumber(n:unknown):string;
+export function teachingSections(r:TeachingReport):{title:string;rows:string[][]}[];
+export function teachingHtml(r:TeachingReport):string;

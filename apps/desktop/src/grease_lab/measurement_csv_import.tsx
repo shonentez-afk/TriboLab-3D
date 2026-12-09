@@ -30,7 +30,7 @@ export function MeasurementCsvImport({onHelp,kind,scope,currentRaw,depth_mm,inpu
   if(!candidate||!preview||!confirmed||candidate.base!==latest.current)return;
   try{const checked=inspectMeasurementCsv(preview.raw,kind,{depth_mm});onApply(checked.raw,candidate.name);cancel()}catch(e){reportError(e,preview.raw,candidate.name)}
  }
- return <section className="gl-source" data-testid={testId}>
+ return <section className="gl-source" data-testid={testId} data-gl-work-busy={busy}>
  <h4>Загрузка измерений</h4>{onHelp&&<button type="button" className="quick-text-link" data-testid={testId+'-help'} onClick={onHelp}>Как подготовить CSV ↗</button>}<p>CSV без заголовка: {format.columns.join('; ')}. Проверьте единицы прибора. Числа не пересчитываются автоматически.</p>
  <div className="actions"><button type="button" onClick={()=>download('tribolab-'+kind+'-synthetic-template.csv',format.template,'text/csv;charset=utf-8')}>Скачать шаблон CSV</button>
  <label className="field"><span>Загрузить измерения</span><input ref={fileRef} type="file" accept=".csv,.txt,text/csv,text/plain" aria-label={inputLabel} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void select(file)}}/></label></div>
