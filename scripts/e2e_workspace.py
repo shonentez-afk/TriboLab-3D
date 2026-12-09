@@ -4436,7 +4436,16 @@ def grease_lab_acceptance(page,output):
     assert pen_report['pen_record']['digest']==pdigest.split()[-1]
     with page.expect_download() as e:l1.get_by_test_id('gl-l1-html').click()
     e.value.save_as(str(output/'grease-l1-with-pen.html'))
-    assert 'Synthetic QA only' in (output/'grease-l1-with-pen.html').read_text(encoding='utf-8')
+    # Pass 2B input simplification: the replay has automatic provenance,
+    # not a manually entered reference. Check both sample origins in the
+    # exported evidence and report rather than the obsolete QA note.
+    expected_pen_origin='Ручной ввод: ряд пенетрометра; измерение не подтверждено.'
+    assert [s['source'] for s in pobj['study']['samples']]==[expected_pen_origin,expected_pen_origin]
+    assert [s['lot'] for s in pobj['study']['samples']]==['QA lot A','QA lot B']
+    pen_html=(output/'grease-l1-with-pen.html').read_text(encoding='utf-8')
+    assert pen_html.count(expected_pen_origin)==2
+    assert 'QA lot A' in pen_html and 'QA lot B' in pen_html
+    assert pen_html.count('Точная строка исходного ряда')==2
     l1.get_by_role('heading',name='Пенетрометр · QA-pen-portable.json',exact=True).scroll_into_view_if_needed()
     page.screenshot(path=str(output/'grease-l1-with-pen.png'))
     lab.get_by_role('button',name='Пенетрометр',exact=True).click()
@@ -4568,7 +4577,13 @@ def verify_grease_backup_restart(page,output,evidence,restore=False):
     row.get_by_test_id('gl-pen-load').click()
     historical=pa.get_by_test_id('gl-pen-historical')
     expect(historical).to_contain_text('Архивный снимок · QA-pen-portable.json',timeout=30000)
-    expect(historical).to_contain_text('Synthetic QA only')
+    # Restore the original generated record, including both exact sources.
+    # A previous-version archive can retain its original text; no migration
+    # or rewriting of saved provenance is permitted.
+    original_pen=json.loads((evidence/'grease-pen-record.json').read_text(encoding='utf-8'))
+    for sample in original_pen['study']['samples']:
+        expect(historical).to_contain_text(sample['source'])
+        expect(historical).to_contain_text(sample['lot'])
     # No B material is selected in this fresh lab: historical inspection is
     # allowed, but an A/B archive must not attach to an incompatible context.
     expect(pa.get_by_test_id('gl-pen-attach')).to_be_disabled()
