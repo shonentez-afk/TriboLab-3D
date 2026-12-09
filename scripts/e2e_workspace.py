@@ -3968,27 +3968,31 @@ def verify_measurement_imports(page,lab,output,suffix):
         result.append({'file':path.name,'count':expected_count,'raw_equal':True,'error_row':2,'cancel_preserved':True,'confirm_required':True})
     lab.get_by_role('button',name='Реометр',exact=True).click()
     rheo=lab.get_by_test_id('gl-material-tools').locator('article.panel').filter(has=page.get_by_role('heading',name='Виртуальный реометр · расчётные кривые',exact=True))
-    expect(rheo.get_by_test_id('gl-field-guide')).to_have_count(8)
+    expect(rheo.get_by_test_id('gl-field-guide')).to_have_count(7)
+    expect(rheo.get_by_label('Источник измерений',exact=True)).to_have_count(0)
     raw=rheo.get_by_label('Точки реометра',exact=True)
-    t=rheo.get_by_label('T, °C',exact=True);source=rheo.get_by_label('Источник измерений',exact=True)
-    old=(raw.input_value(),t.input_value(),source.input_value())
+    t=rheo.get_by_label('T, °C',exact=True)
+    old=(raw.input_value(),t.input_value())
     try:
         for side in ('A','B'):
             for temp in (20,80):
-                t.fill(str(temp));source.fill('Synthetic QA '+side)
+                t.fill(str(temp))
                 select_csv(rheo,raw,'gl-hb-csv','Импорт экспериментальных данных',inputs/f'HB_{side}_T{temp}.csv',6,'0.1;261\n1;bad\n5;347\n20;458')
-                expect(t).to_have_value(str(temp));expect(source).to_have_value('Synthetic QA '+side)
+                expect(t).to_have_value(str(temp))
+                expect(rheo.get_by_test_id('gl-hb-origin')).to_contain_text(f'HB_{side}_T{temp}.csv')
+                expect(rheo.get_by_test_id('gl-hb-origin')).to_contain_text('не подтверждено')
                 rheo.get_by_role('button',name='Определить HB',exact=True).click()
                 expect(rheo.get_by_test_id('gl-fit-result')).to_contain_text('6 точек')
                 rheo.get_by_test_id('gl-fit-result').scroll_into_view_if_needed()
                 page.screenshot(path=str(output/f'csv-HB_{side}_T{temp}-{suffix}-result.png'))
     finally:
-        raw.fill(old[0]);t.fill(old[1]);source.fill(old[2])
+        raw.fill(old[0]);t.fill(old[1])
     lab.get_by_role('button',name='Пенетрометр',exact=True).click()
     pen=lab.get_by_test_id('gl-penetrometer')
-    expect(pen.get_by_test_id('gl-field-guide')).to_have_count(14)
+    expect(pen.get_by_test_id('gl-field-guide')).to_have_count(12)
+    for side in ('A','B'):expect(pen.get_by_label('Источник измерений '+side,exact=True)).to_have_count(0)
     protocol=[('Метод / редакция протокола','Synthetic QA'),('Конус: масштаб, тип и чертёж','QA cone'),('Масса подвижной сборки, г','150'),('Внутренний диаметр чашки, мм','70'),('Высота образца, мм','65'),('Температура образца, °C','25'),('Двойные ходы обработки','60'),('Прибор / запись калибровки','QA calibration')]
-    fields=protocol+[(f'Партия / образец {side}',f'QA {side}') for side in ('A','B')]+[(f'Источник измерений {side}','Synthetic QA') for side in ('A','B')]
+    fields=protocol+[(f'Партия / образец {side}',f'QA {side}') for side in ('A','B')]
     previous={label:pen.get_by_label(label,exact=True).input_value() for label,_ in fields}
     previous.update({f'Измеренные ряды {side} · CSV':pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True).input_value() for side in ('A','B')})
     try:
@@ -3997,6 +4001,8 @@ def verify_measurement_imports(page,lab,output,suffix):
         for side in ('A','B'):
             raw=pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True)
             select_csv(pen,raw,'gl-pen-csv-'+side,'Импорт измерений '+side+' CSV',inputs/f'PEN_{side}.csv',3,'0;0;0;0\n2;10;bad;14\n5;25;27;29')
+            expect(pen.get_by_test_id('gl-pen-origin-'+side)).to_contain_text(f'PEN_{side}.csv')
+            expect(pen.get_by_test_id('gl-pen-origin-'+side)).to_contain_text('не подтверждено')
         pen.get_by_test_id('gl-pen-prepare').click()
         expect(pen.get_by_test_id('gl-pen-result')).to_be_visible()
         pen.get_by_role('button',name='Отсчёт 5 с',exact=True).click()
@@ -4007,14 +4013,27 @@ def verify_measurement_imports(page,lab,output,suffix):
         replay=json.loads(target.read_text(encoding='utf-8'))
         assert [x['penetration_01mm'] for x in replay['readings']]==[270,200]
         assert all(x['exact'] for x in replay['readings'])
+        assert all(f'PEN_{side}.csv' in sample['source'] and 'не подтверждено' in sample['source'] for side,sample in zip(('A','B'),replay['study']['samples']))
+        # Re-import identical rows under a different name: only provenance
+        # changes; the completed result and the exact 5 s reading survive.
+        panel=pen.get_by_test_id('gl-pen-csv-A')
+        panel.get_by_label('Импорт измерений A CSV',exact=True).set_input_files({'name':'same-rows.csv','mimeType':'text/csv','buffer':(inputs/'PEN_A.csv').read_bytes()})
+        expect(panel.get_by_test_id('gl-pen-csv-A-preview')).to_be_visible()
+        panel.get_by_test_id('gl-pen-csv-A-confirm').check()
+        panel.get_by_test_id('gl-pen-csv-A-apply').click()
+        expect(pen.get_by_test_id('gl-pen-origin-A')).to_contain_text('same-rows.csv')
+        expect(pen.get_by_test_id('gl-pen-result')).to_be_visible()
+        expect(pen.get_by_test_id('gl-pen-time')).to_have_text('5 с')
         pen.get_by_test_id('gl-pen-result').scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'csv-PEN-{suffix}-result.png'))
     finally:
         for label,value in previous.items():pen.get_by_label(label,exact=True).fill(value)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
-    for tool,count in [('density',7),('penetration',3),('pipe',7),('heat',9),('ehl',8)]:
+    for tool,count in [('density',6),('penetration',2),('pipe',6),('heat',8),('ehl',7)]:
         card=lab.get_by_test_id('gl-tool-'+tool)
         expect(card.get_by_test_id('gl-field-guide')).to_have_count(count)
+        expect(card.get_by_label('Источник входных данных / протокол',exact=True)).to_have_count(0)
+        expect(card.get_by_test_id('gl-origin-'+tool)).to_contain_text('не подтверждено')
         card.scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'guide-{tool}-{suffix}.png'))
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -4022,7 +4041,32 @@ def verify_measurement_imports(page,lab,output,suffix):
     expect(cycle.get_by_test_id('gl-field-guide').first).to_be_visible()
     cycle.get_by_test_id('gl-field-guide').first.scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'guide-cycle-{suffix}.png'))
-    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200]},ensure_ascii=False,indent=2),encoding='utf-8')
+    for label in ('Источник момента, теплоотдачи и режимов','Источник состава и исходных масс','Этап 1 · Протокол измерения переноса'):
+        expect(cycle.get_by_label(label,exact=True)).to_have_count(0)
+    # A complete manual cycle without reference fields; stage-label edit
+    # must not discard the numeric result.
+    cycle.get_by_role('button',name='Ввод своих данных',exact=True).click()
+    for label,value in [('Начальная T, °C','20'),('Теплоёмкость, Дж/К','100'),('Этап 1 · Длительность, с','50'),('Этап 1 · Обороты со знаком, об/мин','0'),('Этап 1 · T среды, °C','20'),('Этап 1 · Момент трения, Н·м','0'),('Этап 1 · Прочие теплопритоки, Вт','10'),('Этап 1 · Теплоотдача, Вт/К','0')]:
+        cycle.get_by_label(label,exact=True).fill(value)
+    cycle.get_by_test_id('gl-cycle-run').click()
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
+    expect(cycle.get_by_test_id('gl-cycle-origin')).to_contain_text('не подтверждено')
+    before_energy=cycle.get_by_test_id('gl-cycle-energy').inner_text()
+    cycle.get_by_label('Этап 1 · Название',exact=True).fill('Переименованный этап')
+    expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
+    expect(cycle.get_by_test_id('gl-cycle-energy')).to_have_text(before_energy)
+    with page.expect_download() as e:cycle.get_by_test_id('gl-cycle-export').click()
+    target=output/f'cycle-manual-{suffix}.json'
+    e.value.save_as(str(target))
+    data=json.loads(target.read_text(encoding='utf-8'))
+    assert data['result']['final']['T_C']==25
+    assert data['result']['spec']['phases'][0]['name']=='Переименованный этап'
+    assert data['result']['segments'][0]['name']=='Переименованный этап'
+    assert data['result']['spec']['evidence']=='user_data' and 'не подтверждено' in data['result']['spec']['source']
+    cycle.get_by_test_id('gl-cycle-result').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'cycle-manual-{suffix}.png'))
+    cycle.get_by_role('button',name='Ввод своих данных',exact=True).click()
+    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200],'automatic_provenance':True,'pen_same_rows_preserve_replay':True,'manual_cycle_without_source':True,'rename_preserved_cycle':True},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory CSV {suffix}: six original fixtures PASS',flush=True)
 
 
@@ -4097,7 +4141,6 @@ def grease_lab_acceptance(page,output):
     # Synthetic QA data explicitly labelled; no claim of actual TDS measurement.
     for T,slot,tau,K in [(25,'a',200,30),(80,'b',80,12)]:
         rheo.get_by_label('T, °C',exact=True).fill(str(T))
-        rheo.get_by_label('Источник измерений',exact=True).fill('Синтетический QA fixture')
         rheo.get_by_label('Точки реометра',exact=True).fill('\n'.join(f'{g};{tau+K*g**.7:.9f}' for g in [.1,1,5,20,100,500]))
         rheo.get_by_role('button',name='Определить HB',exact=True).click()
         expect(rheo.get_by_test_id('gl-fit-result')).to_be_visible()
@@ -4110,9 +4153,11 @@ def grease_lab_acceptance(page,output):
     exp.get_by_test_id('gl-apply-fits-A').click()
     expect(exp.get_by_label('A · T₁, °C',exact=True)).to_have_value('25')
     expect(exp.get_by_label('A · T₂, °C',exact=True)).to_have_value('80')
-    expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value(re.compile('^HB CSV:'))
+    expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_count(0)
+    expect(exp.get_by_test_id('gl-rheology-provenance-A')).to_have_text(re.compile('^HB CSV:'))
     exp.get_by_label('A · n₁',exact=True).fill('0.8')
-    expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value('')
+    expect(exp.get_by_test_id('gl-rheology-provenance-A')).to_contain_text('Ручной ввод')
+    expect(exp.get_by_test_id('gl-rheology-provenance-A')).not_to_contain_text('SHA256=')
     exp.get_by_test_id('gl-demo').click()
     expect(exp.get_by_test_id('gl-advanced')).to_have_attribute('aria-pressed','false')
     exp.get_by_role('button',name='Контроль: одинаковые A/B',exact=True).click()
@@ -4196,7 +4241,7 @@ def grease_lab_acceptance(page,output):
     page.screenshot(path=str(output/'grease-hb-archive.png'))
     # Reproduce a sourced synthetic Bingham curve (not measured commercial grease).
     rheo.get_by_role('button',name='Бингам',exact=True).click()
-    for label,value in [('T, °C','25'),('τy, Па','100'),('μ, Па·с','10'),('γ min, с⁻¹','1'),('γ max, с⁻¹','100'),('Источник измерений','Синтетический QA')]:
+    for label,value in [('T, °C','25'),('τy, Па','100'),('μ, Па·с','10'),('γ min, с⁻¹','1'),('γ max, с⁻¹','100')]:
         rheo.get_by_label(label,exact=True).fill(value)
     rheo.get_by_role('button',name='Построить кривые',exact=True).click()
     expect(rheo.get_by_role('img',name='Напряжение τ, Па',exact=True)).to_be_visible()
@@ -4208,7 +4253,7 @@ def grease_lab_acceptance(page,output):
     expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
     density=lab.get_by_test_id('gl-tool-density')
-    for label,value in [('ρref, кг/м³','900'),('Tref, °C','20'),('β, 1/К','0.0006'),('Рабочая T, °C','60'),('Tmin измерения, °C','20'),('Tmax измерения, °C','80'),('Источник входных данных / протокол','Синтетический QA')]:
+    for label,value in [('ρref, кг/м³','900'),('Tref, °C','20'),('β, 1/К','0.0006'),('Рабочая T, °C','60'),('Tmin измерения, °C','20'),('Tmax измерения, °C','80')]:
         density.get_by_label(label,exact=True).fill(value)
     density.get_by_role('button',name='Рассчитать',exact=True).click()
     expect(density.get_by_test_id('gl-result-density')).to_be_visible()
@@ -4221,7 +4266,7 @@ def grease_lab_acceptance(page,output):
     }
     for key,fields in cards.items():
         card=lab.get_by_test_id('gl-tool-'+key)
-        for label,value in fields+[('Источник входных данных / протокол','Синтетический QA')]:
+        for label,value in fields:
             card.get_by_label(label,exact=True).fill(value)
         card.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(card.get_by_test_id('gl-result-'+key)).to_be_visible()
@@ -4317,8 +4362,6 @@ def grease_lab_acceptance(page,output):
         ('Прибор / запись калибровки','QA calibration'),
         ('Партия / образец A','QA lot A'),
         ('Партия / образец B','QA lot B'),
-        ('Источник измерений A','Synthetic QA only'),
-        ('Источник измерений B','Synthetic QA only'),
         ('Измеренные ряды A · CSV','0;0;0;0\n2;10;12;14\n5;25;27;29'),
         ('Измеренные ряды B · CSV','0;0;0;0\n2;8;10;12\n5;18;20;22'),
     ]
@@ -4419,7 +4462,7 @@ def grease_lab_acceptance(page,output):
     lab.get_by_test_id('gl-mode-L2').click()
     exp=lab.get_by_test_id('gl-experiment')
     exp.get_by_test_id('gl-apply-fits-A').click()
-    expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_value(re.compile(r'^HB CSV:.*SHA256=[0-9a-f]{64}.*SHA256=[0-9a-f]{64}'))
+    expect(exp.get_by_test_id('gl-rheology-provenance-A')).to_have_text(re.compile(r'^HB CSV:.*SHA256=[0-9a-f]{64}.*SHA256=[0-9a-f]{64}'))
     lab.get_by_test_id('gl-back').click()
     expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
     (output/'grease-lab.json').write_text(json.dumps({'status':'success','worker':True,'paired_time_s':.025,'identical_mass':True,'archive':True,'original_comparison_preserved':True,'cycle_energy':True,'cycle_oil_balance':True,'cycle_stale_guard':True,'rheometer_transfer':True,'fit_source_invalidation':True,'fit_persistent_archive':True,'fit_record_digests':True,'cycle_archive':True,'cycle_csv':True,'cycle_legacy_import':True,'cycle_tamper_rejected':True,'cycle_copy_stale_guard':True,'l1_report':True,'l1_report_embedded_evidence':True,'l1_report_stale_guard':True,'l1_report_all_manual_cards':True,'l1_report_two_materials':True,'l1_report_catalogue_node':True,'l1_report_flow_curve':True,'l1_report_import':True,'l1_report_reexport_identical':True,'l1_report_tamper_rejected':True,'l1_report_label_width':True,'pen_replay_blocked_without_data':True,'pen_replay_A_B':True,'pen_replay_export':True,'pen_replay_stale_guard':True,'pen_archive_save_load':True,'pen_archive_import':True,'pen_archive_tamper_rejected':True,'l1_pen_embedded':True,'l1_pen_stale_guard':True,'l1_pen_portable_import':True,'pen_keyboard_focus_1280_390':True,'pen_navigation_preserves_link':True},indent=2),encoding='utf-8')
@@ -4897,7 +4940,6 @@ def ux_six_scenario(page,output,width,height):
         ('Двойные ходы обработки','60'),
         ('Прибор / запись калибровки','QA calibration'),
         ('Партия / образец A','QA lot A'),('Партия / образец B','QA lot B'),
-        ('Источник измерений A','Synthetic QA only'),('Источник измерений B','Synthetic QA only'),
         ('Измеренные ряды A · CSV','0;0;0;0\n2;10;12;14\n5;25;27;29'),
         ('Измеренные ряды B · CSV','0;0;0;0\n2;8;10;12\n5;18;20;22'),
     ]
@@ -4953,7 +4995,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(lab.get_by_test_id('gl-card-A')).to_contain_text('Фактическая заправка пока не подтверждена')
     rpm=lab.get_by_label('Обороты вала, об/мин',exact=True)
     temp=lab.get_by_label('Рабочая температура узла, °C',exact=True)
-    src=lab.get_by_label('Источник режима / место замера',exact=True)
+    expect(lab.get_by_label('Источник режима / место замера',exact=True)).to_have_count(0)
     apply=lab.get_by_test_id('gl-apply-mode')
     applied=lab.get_by_test_id('gl-applied-mode')
     search=lab.get_by_label('Поиск смазки B',exact=True)
@@ -4989,18 +5031,28 @@ def lab_ab_pass1(page,output,width,height):
         expect(rpm).to_have_value('900');expect(temp).to_have_value('')
     assert not outside,outside
     act('Ввести температуру 70',lambda:temp.fill('70'))
-    act('Указать источник учебного режима',lambda:src.fill('Synthetic QA: n — тахометр; T — условный датчик в узле'))
     act('Применить режим',apply.click)
     expect(applied).to_contain_text('900 об/мин · 70 °C')
     expect(lab.get_by_test_id('gl-rpm-origin')).to_have_text('Ручной ввод')
     expect(lab.get_by_test_id('gl-temperature-origin')).to_have_text('Ручной ввод')
     expect(lab.get_by_test_id('gl-mode-pending')).to_have_count(0)
+    # Numerically equivalent formatting must not activate apply or stale
+    # a previously applied numeric regime.
+    rpm.fill('900,0');temp.fill('70.0')
+    expect(apply).to_be_disabled()
+    expect(lab.get_by_test_id('gl-mode-pending')).to_have_count(0)
+    rpm.fill('900');temp.fill('70')
+    lab.get_by_role('button',name='Источники и привязка узла →',exact=True).click()
+    expect(lab.get_by_test_id('gl-mode-provenance')).to_contain_text('n — ручной ввод, не подтверждён; T — ручной ввод, не подтверждён')
+    expect(apply).to_be_disabled()
+    lab.get_by_role('button',name='Скрыть источники узла',exact=True).click()
     act('Проверить A',lambda:lab.get_by_role('button',name='Проверить текущую смазку',exact=True).click())
     a=lab.get_by_test_id('gl-assessment-A')
     expect(a).to_be_visible()
     expect(a.get_by_test_id('gl-kappa-A')).not_to_have_text('Не задано')
     expect(lab.get_by_test_id('gl-assessment-B')).to_have_count(0)
     count_A=len(actions)-action_start
+    assert count_A==5,count_A
     kappa_A=a.get_by_test_id('gl-kappa-A').inner_text()
     page.screenshot(path=str(output/f'ab-A-only-{width}.png'))
     act('Сравнить с заменой',lambda:lab.get_by_role('button',name='Сравнить с заменой',exact=True).click())
@@ -5017,6 +5069,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(a.get_by_test_id('gl-kappa-A')).to_have_text(kappa_A)
     expect(applied).to_contain_text('900 об/мин · 70 °C')
     count_AB=len(actions)-action_start
+    assert count_AB==8,count_AB
     kappa_B=b.get_by_test_id('gl-kappa-B').inner_text()
     lab.get_by_test_id('gl-ab-results').get_by_role('heading',name='Вязкость и пригодность базового масла',exact=True).scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'ab-result-{width}.png'))
@@ -5085,7 +5138,11 @@ def lab_ab_pass1(page,output,width,height):
     obj=json.loads(original)
     assert obj['spec']['context']['operating']['rpm']==900
     assert obj['spec']['context']['operating']['temperature_C']==70
-    assert 'Synthetic QA' in obj['spec']['context']['source']
+    assert 'n — ручной ввод' in obj['spec']['context']['source'] and 'T — ручной ввод' in obj['spec']['context']['source']
+    assert 'не подтверждены измерением' in obj['spec']['context']['source']
+    l1.get_by_label('Название отчёта L1',exact=True).fill('Другой заголовок QA')
+    expect(l1.get_by_test_id('gl-l1-stale')).to_have_count(0)
+    expect(l1.get_by_test_id('gl-l1-save')).to_be_enabled()
     temp.fill('75');expect(l1.get_by_test_id('gl-l1-stale')).to_have_count(0)
     apply.click()
     expect(l1.get_by_test_id('gl-l1-stale')).to_be_visible()
@@ -5104,6 +5161,12 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp).to_have_attribute('data-state','ready',timeout=20000)
     exp.get_by_test_id('gl-start').click()
     expect(exp).to_have_attribute('data-state','running',timeout=20000)
+    exp.get_by_label('Название наблюдения',exact=True).fill('Только заголовок QA')
+    expect(exp).to_have_attribute('data-state','running')
+    lab.get_by_role('button',name='Источники и привязка узла →',exact=True).click()
+    expect(apply).to_be_disabled()
+    expect(exp).to_have_attribute('data-state','running')
+    lab.get_by_role('button',name='Скрыть источники узла',exact=True).click()
     rpm.fill('1200')
     expect(exp).to_have_attribute('data-state','running')
     expect(applied).to_contain_text('900 об/мин')
@@ -5123,8 +5186,14 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp.get_by_test_id('gl-observation')).to_have_count(0)
     expect(applied).to_contain_text(re.compile(r'1[\s\u00a0\u202f]?200 об/мин'))
     exp.get_by_role('button',name='Ввод измеренных параметров',exact=True).click()
+    expect(exp.get_by_label('Источник внутренней геометрии и начального слоя',exact=True)).to_have_count(0)
+    expect(exp.get_by_label('Источник реологии A',exact=True)).to_have_count(0)
+    expect(exp.get_by_label('Источник реологии B',exact=True)).to_have_count(0)
+    expect(exp.get_by_test_id('gl-geometry-provenance')).to_contain_text('Ручной ввод')
     R=exp.get_by_label('Внутренний радиус слоя R, мм',exact=True)
     R.fill('50');exp.get_by_label('Начальная толщина h, мм',exact=True).fill('2')
+    exp.get_by_test_id('gl-geometry-provenance').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'simplified-L2-{width}.png'))
     temp.fill('80');apply.click()
     expect(R).to_have_value('50')
     expect(exp.get_by_label('Начальная толщина h, мм',exact=True)).to_have_value('2')
@@ -5144,7 +5213,7 @@ def lab_ab_pass1(page,output,width,height):
     lab.get_by_test_id('gl-back').click()
     # The full source suite retains 89/11, Pen/L1/v6, and UX 6/11 separately.
     (output/'ab-actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
-    (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'source_field_removed':True,'numeric_equivalence_no_dirty':True,'metadata_preserved_running_L2':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory A/B pass1 {width}x{height}: PASS; A {count_A}; A/B {count_AB}',flush=True)
 
 def ux_six_fresh_databases(output,temp,env,scenario=ux_six_scenario,folder='ux-six'):

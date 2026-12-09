@@ -1,7 +1,8 @@
+import {manualOrigin,csvOrigin} from './input_origin';
 import {MeasurementCsvImport} from './measurement_csv_import';
 import {inspectMeasurementCsv} from './measurement_csv.mjs';
 import {FieldGuide} from './field_guides';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Ref} from 'react';
 import {rpc} from '../api';
 import {sameMaterial} from './fit_evidence';
@@ -16,7 +17,7 @@ type PenReply={raw:string;digest:string};
 type StoredPen=PenReply&{record:PenRow};
 type OpenPen=PenReply&{record:PenRow|null};
 const f=(n:number,d=3)=>n.toLocaleString('ru-RU',{maximumFractionDigits:d});
-const empty={lot:'',source:'',csv:''};
+const empty={lot:'',source:manualOrigin('ряд пенетрометра'),csv:''};
 const initial={method:'',cone:'',mass_g:'',cup_mm:'',depth_mm:'',T_C:'',strokes:'',instrument:''};
 const fields:[keyof typeof initial,string][]=[['method','Метод / редакция протокола'],['cone','Конус: масштаб, тип и чертёж'],['mass_g','Масса подвижной сборки, г'],['cup_mm','Внутренний диаметр чашки, мм'],['depth_mm','Высота образца, мм'],['T_C','Температура образца, °C'],['strokes','Двойные ходы обработки'],['instrument','Прибор / запись калибровки']];
 const states=[['unworked','Без обработки'],['worked60','60 двойных ходов'],['prolonged','Длительная обработка'],['research','Исследовательский режим']];
@@ -71,12 +72,16 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  const [p,setP]=useState(initial),[state,setState]=useState(''),[da,setDa]=useState(empty),[db,setDb]=useState(empty),[saved,setSaved]=useState<{signature:string;study:PenStudy}|null>(null),[error,setError]=useState(''),[t,setT]=useState(0),[play,setPlay]=useState(false);
  const inputRef=useRef<HTMLHeadingElement>(null),archiveRef=useRef<HTMLHeadingElement>(null);
  function focusSection(el:HTMLHeadingElement|null){if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:'center',inline:'nearest'})}
- const keyA=JSON.stringify(a),keyB=JSON.stringify(b),signature=JSON.stringify({p,state,a,b,da,db}),study=saved?.signature===signature?saved.study:null,max=study?.maxTime??0;
+ const keyA=JSON.stringify(a),keyB=JSON.stringify(b),signature=JSON.stringify({p,state,a,b,da:{lot:da.lot,csv:da.csv},db:{lot:db.lot,csv:db.csv}});
+ // The accepted file name is provenance, not a physical input. Preserve the replay
+ // and time for identical rows; a new archival snapshot gets the current provenance.
+ const study=useMemo(()=>saved?.signature===signature?{...saved.study,samples:saved.study.samples.map((s,i)=>({...s,source:i?db.source:da.source}))}:null,[saved,signature,da.source,db.source]);
+ const max=study?.maxTime??0;
  useEffect(()=>{setDa(empty);setSaved(null)},[keyA]);
  useEffect(()=>{setDb(empty);setSaved(null)},[keyB]);
  useEffect(()=>{setPlay(false)},[signature,active]);
  // A change of draft or time invalidates any previous attachment. Archive remains read-only.
- useEffect(()=>{onLink(null)},[signature,t,onLink]);
+ useEffect(()=>{onLink(null)},[signature,t,onLink,da.source,db.source]);
  useEffect(()=>{if(!active||!play||!study)return;const id=window.setInterval(()=>setT(v=>Math.min(max,v+.05)),50);return()=>window.clearInterval(id)},[active,play,study,max]);
  useEffect(()=>{if(play&&t>=max)setPlay(false)},[play,t,max]);
  function prepare(){setError('');setSaved(null);setPlay(false);try{
@@ -90,9 +95,8 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  }catch(e){setError(e instanceof Error?e.message:String(e))}}
  function sampleForm(side:string,m:Material,d:typeof empty,set:(v:typeof empty)=>void){return <article className="gl-sample"><h3>{side} · {m.name||'Смазка не выбрана'}</h3>
  <label className="field"><span>Партия / образец {side}</span><input aria-label={'Партия / образец '+side} maxLength={500} value={d.lot} onChange={e=>set({...d,lot:e.target.value})}/><FieldGuide group="pen" field="lot"/></label>
- <label className="field"><span>Источник измерений {side}</span><input aria-label={'Источник измерений '+side} maxLength={500} value={d.source} onChange={e=>set({...d,source:e.target.value})}/><FieldGuide group="pen" field="source"/></label>
- <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value})} placeholder="t; h1; h2; h3"/><FieldGuide group="pen" field="csv"/></label>
- <MeasurementCsvImport kind="pen" scope={JSON.stringify([m,p,state,d.lot,d.source])} currentRaw={d.csv} depth_mm={p.depth_mm.trim()?Number(p.depth_mm.replace(',','.')):null} inputLabel={'Импорт измерений '+side+' CSV'} testId={'gl-pen-csv-'+side} download={download} onApply={raw=>set({...d,csv:raw})}/>
+ <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value,source:manualOrigin('ряд пенетрометра')})} placeholder="t; h1; h2; h3"/><FieldGuide group="pen" field="csv"/></label>
+ <MeasurementCsvImport kind="pen" scope={JSON.stringify([m,p,state,d.lot])} currentRaw={d.csv} depth_mm={p.depth_mm.trim()?Number(p.depth_mm.replace(',','.')):null} inputLabel={'Импорт измерений '+side+' CSV'} testId={'gl-pen-csv-'+side} download={download} onApply={(raw,name)=>set({...d,csv:raw,source:csvOrigin(name)})}/><p className="muted" data-testid={'gl-pen-origin-'+side}>{d.source}</p>
  </article>}
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
