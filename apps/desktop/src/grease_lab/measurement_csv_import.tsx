@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {CSV_FORMATS,CSV_LIMIT,inspectMeasurementCsv} from './measurement_csv.mjs';
 import type {CsvKind,CsvPreview} from './measurement_csv.mjs';
-type Props={kind:CsvKind;scope:string;currentRaw:string;depth_mm?:number|null;inputLabel:string;testId:string;onApply:(raw:string,fileName:string)=>void;download:(name:string,data:string,mime:string)=>void};
+type Props={onHelp?:()=>void;kind:CsvKind;scope:string;currentRaw:string;depth_mm?:number|null;inputLabel:string;testId:string;onApply:(raw:string,fileName:string)=>void;download:(name:string,data:string,mime:string)=>void};
 type Candidate={base:string;name:string;preview:CsvPreview};
 const msg=(e:unknown)=>e instanceof Error?e.message:String(e);
 /** No write to the form or archive until explicit apply. */
-export function MeasurementCsvImport({kind,scope,currentRaw,depth_mm,inputLabel,testId,onApply,download}:Props){
+export function MeasurementCsvImport({onHelp,kind,scope,currentRaw,depth_mm,inputLabel,testId,onApply,download}:Props){
  const [candidate,setCandidate]=useState<Candidate|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const sequence=useRef(0),base=JSON.stringify([kind,scope,currentRaw,depth_mm??null]),latest=useRef(base);latest.current=base;
  useEffect(()=>{sequence.current++;setCandidate(null);setConfirmed(false);setError('');setBusy(false);return()=>{sequence.current++}},[base]);
@@ -28,12 +28,12 @@ export function MeasurementCsvImport({kind,scope,currentRaw,depth_mm,inputLabel,
   try{const checked=inspectMeasurementCsv(preview.raw,kind,{depth_mm});onApply(checked.raw,candidate.name);cancel()}catch(e){setError(msg(e))}
  }
  return <section className="gl-source" data-testid={testId}>
- <h4>Загрузка измерений</h4><p>CSV без заголовка: {format.columns.join('; ')}. Проверьте единицы прибора. Числа не пересчитываются автоматически.</p>
+ <h4>Загрузка измерений</h4>{onHelp&&<button type="button" className="quick-text-link" data-testid={testId+'-help'} onClick={onHelp}>Как подготовить CSV ↗</button>}<p>CSV без заголовка: {format.columns.join('; ')}. Проверьте единицы прибора. Числа не пересчитываются автоматически.</p>
  <div className="actions"><button type="button" onClick={()=>download('tribolab-'+kind+'-synthetic-template.csv',format.template,'text/csv;charset=utf-8')}>Скачать шаблон CSV</button>
  <label className="field"><span>Загрузить измерения</span><input type="file" accept=".csv,.txt,text/csv,text/plain" aria-label={inputLabel} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void select(file)}}/></label></div>
  <small>Шаблон содержит только синтетический пример формата. Не используйте его как измерение реальной смазки.</small>
  {busy&&<p role="status">Чтение файла…</p>}
- {error&&<p role="alert" className="notice" data-testid={testId+'-error'}>{error}. Прежний ввод сохранён.</p>}
+ {error&&<p role="alert" className="notice" data-testid={testId+'-error'}>{error}. Прежний ввод сохранён. Исправьте указанную строку в копии CSV и выберите файл повторно.</p>}
  {preview&&candidate&&<div data-testid={testId+'-preview'}>
  <p><b>{candidate.name}</b> · {preview.count} строк · первые {preview.firstRows.length} строк</p>
  <div className="gl-scroll-table"><table><thead><tr><th>Строка</th>{preview.columns.map((c,i)=><th key={c}>{c} ({preview.units[i]})</th>)}</tr></thead><tbody>{preview.firstRows.map((r,i)=><tr key={i}><td>{i+1}</td>{r.map((v,j)=><td key={j}>{String(v)}</td>)}</tr>)}</tbody></table></div>

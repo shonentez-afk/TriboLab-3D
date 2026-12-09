@@ -3867,7 +3867,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
     """The actual packaged PNGs must decode with the network disabled.
     No source mock or placeholder can satisfy this check."""
     width=page.evaluate('innerWidth')
-    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1}[topic]
+    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1,'rheo':3,'pen':3,'density':1,'penetration':1,'pipe':1,'heat':1,'ehl':1,'cycle':2,'L2':2,'report':2}[topic]
     trigger.scroll_into_view_if_needed();trigger.focus()
     before=page.evaluate('({x:scrollX,y:scrollY})')
     if offline:page.context.set_offline(True)
@@ -3895,7 +3895,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
           steps:f.closest('dialog').querySelectorAll('ol>li').length,
           visible:!!f.getClientRects().length
         }))""")
-        assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] for f in figures),figures
+        assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] and 'CI 188' in f['caption'] for f in figures),figures
         zoom_checked=False
         if expand and width>620:
             zoom=dialog.get_by_test_id('gl-help-expand')
@@ -3931,6 +3931,7 @@ def verify_measurement_imports(page,lab,output,suffix):
     """Actual source/native UI: staged local imports; no archive save."""
     inputs=ROOT/'docs'/'lab_demo_inputs'
     result=[]
+    tool_help=[]
     def select_csv(scope,raw_field,import_id,label,path,expected_count,bad):
         panel=scope.get_by_test_id(import_id)
         file=panel.get_by_label(label,exact=True)
@@ -3950,6 +3951,12 @@ def verify_measurement_imports(page,lab,output,suffix):
         expect(preview.locator('tbody tr')).to_have_count(min(expected_count,5))
         expect(apply).to_be_disabled()
         expect(raw_field).to_have_value(old)
+        if path.name in ('HB_A_T20.csv','PEN_A.csv'):
+            topic,heading=('rheo','Реометр: кривые и подбор HB') if path.name.startswith('HB') else ('pen','Пенетрометр: воспроизведение A/B')
+            tool_help.append(verify_ab_help(page,lab,panel.get_by_test_id(import_id+'-help'),topic,heading,output,suffix,escape=True,expand=topic=='rheo',offline=True))
+            expect(preview).to_be_visible()
+            expect(raw_field).to_have_value(old)
+            expect(apply).to_be_disabled()
         panel.get_by_test_id(import_id+'-confirm').check()
         expect(apply).to_be_enabled()
         panel.get_by_test_id(import_id+'-cancel').click()
@@ -4029,11 +4036,14 @@ def verify_measurement_imports(page,lab,output,suffix):
     finally:
         for label,value in previous.items():pen.get_by_label(label,exact=True).fill(value)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
-    for tool,count in [('density',6),('penetration',2),('pipe',6),('heat',8),('ehl',7)]:
+    for tool,count,heading in [('density',6,'Плотность при температуре'),('penetration',2,'Пенетрация и механическая стабильность'),('pipe',6,'Прокачиваемость: прямая труба HB'),('heat',8,'Нагрев и тепловой баланс'),('ehl',7,'EHL и λ: эталонный контакт')]:
         card=lab.get_by_test_id('gl-tool-'+tool)
         expect(card.get_by_test_id('gl-field-guide')).to_have_count(count)
         expect(card.get_by_label('Источник входных данных / протокол',exact=True)).to_have_count(0)
         expect(card.get_by_test_id('gl-origin-'+tool)).to_contain_text('не подтверждено')
+        values=card.locator('input').evaluate_all('(xs)=>xs.map(x=>x.value)')
+        tool_help.append(verify_ab_help(page,lab,card.get_by_test_id('gl-help-open-'+tool),tool,heading,output,suffix,offline=True))
+        assert values==card.locator('input').evaluate_all('(xs)=>xs.map(x=>x.value)')
         card.scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'guide-{tool}-{suffix}.png'))
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -4052,6 +4062,8 @@ def verify_measurement_imports(page,lab,output,suffix):
     expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
     expect(cycle.get_by_test_id('gl-cycle-origin')).to_contain_text('не подтверждено')
     before_energy=cycle.get_by_test_id('gl-cycle-energy').inner_text()
+    tool_help.append(verify_ab_help(page,lab,cycle.get_by_test_id('gl-help-open-cycle'),'cycle','Рабочий цикл: тепло и подпитка',output,suffix,escape=True,offline=True))
+    expect(cycle.get_by_test_id('gl-cycle-energy')).to_have_text(before_energy)
     cycle.get_by_label('Этап 1 · Название',exact=True).fill('Переименованный этап')
     expect(cycle.get_by_test_id('gl-cycle-result')).to_be_visible()
     expect(cycle.get_by_test_id('gl-cycle-energy')).to_have_text(before_energy)
@@ -4066,7 +4078,7 @@ def verify_measurement_imports(page,lab,output,suffix):
     cycle.get_by_test_id('gl-cycle-result').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'cycle-manual-{suffix}.png'))
     cycle.get_by_role('button',name='Ввод своих данных',exact=True).click()
-    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200],'automatic_provenance':True,'pen_same_rows_preserve_replay':True,'manual_cycle_without_source':True,'rename_preserved_cycle':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200],'automatic_provenance':True,'pen_same_rows_preserve_replay':True,'manual_cycle_without_source':True,'rename_preserved_cycle':True,'help':tool_help},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory CSV {suffix}: six original fixtures PASS',flush=True)
 
 
@@ -4159,6 +4171,8 @@ def grease_lab_acceptance(page,output):
     expect(exp.get_by_test_id('gl-rheology-provenance-A')).to_contain_text('Ручной ввод')
     expect(exp.get_by_test_id('gl-rheology-provenance-A')).not_to_contain_text('SHA256=')
     exp.get_by_test_id('gl-demo').click()
+    expect(exp.get_by_test_id('gl-advanced')).to_have_attribute('aria-pressed','false')
+    verify_ab_help(page,lab,exp.get_by_test_id('gl-help-open-L2'),'L2','Интерактивная физика L2: цилиндрический слой',output,'installed-or-source',offline=True)
     expect(exp.get_by_test_id('gl-advanced')).to_have_attribute('aria-pressed','false')
     exp.get_by_role('button',name='Контроль: одинаковые A/B',exact=True).click()
     exp.get_by_test_id('gl-prepare').click()
@@ -4427,6 +4441,8 @@ def grease_lab_acceptance(page,output):
     p_l1_row=l1.get_by_test_id('gl-l1-row').filter(has_text='QA L1 with pen')
     expect(p_l1_row).to_have_count(1,timeout=30000)
     l1_pen_digest=l1.get_by_test_id('gl-l1-digest').inner_text()
+    verify_ab_help(page,lab,l1.get_by_test_id('gl-help-open-report'),'report','Инженерный отчёт L1',output,'installed-or-source',offline=True)
+    expect(l1.get_by_test_id('gl-l1-digest')).to_have_text(l1_pen_digest)
     with page.expect_download() as e:l1.get_by_test_id('gl-l1-json').click()
     e.value.save_as(str(output/'grease-l1-with-pen.json'))
     pen_report_bytes=(output/'grease-l1-with-pen.json').read_bytes()
@@ -5144,6 +5160,8 @@ def lab_ab_pass1(page,output,width,height):
     l1.get_by_test_id('gl-l1-prepare').click()
     expect(l1.get_by_test_id('gl-l1-snapshot')).to_be_visible(timeout=30000)
     l1.get_by_label('Название отчёта L1',exact=True).fill('QA AB original')
+    help_results.append(verify_ab_help(page,lab,l1.get_by_test_id('gl-help-open-report'),'report','Инженерный отчёт L1',output,str(width),offline=True))
+    expect(l1.get_by_label('Название отчёта L1',exact=True)).to_have_value('QA AB original')
     l1.get_by_test_id('gl-l1-save').click()
     row=l1.get_by_test_id('gl-l1-row').filter(has_text='QA AB original')
     expect(row).to_have_count(1,timeout=30000)
@@ -5207,6 +5225,9 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp.get_by_test_id('gl-geometry-provenance')).to_contain_text('Ручной ввод')
     R=exp.get_by_label('Внутренний радиус слоя R, мм',exact=True)
     R.fill('50');exp.get_by_label('Начальная толщина h, мм',exact=True).fill('2')
+    help_results.append(verify_ab_help(page,lab,exp.get_by_test_id('gl-help-open-L2'),'L2','Интерактивная физика L2: цилиндрический слой',output,str(width),escape=True,offline=True))
+    expect(R).to_have_value('50')
+    expect(exp.get_by_label('Начальная толщина h, мм',exact=True)).to_have_value('2')
     exp.get_by_test_id('gl-geometry-provenance').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'simplified-L2-{width}.png'))
     temp.fill('80');apply.click()

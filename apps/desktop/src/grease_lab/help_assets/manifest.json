@@ -1,105 +1,27 @@
 {
   "schema": "tribolab.help-capture-provenance",
   "version": 1,
-  "source_code_sha": "59b4e84070dd89c863277b4428481234135e6e37",
-  "source_ci_run": 48054065335,
-  "source_linux_artifact": 16165392811,
-  "source_linux_artifact_sha256": "7ca5d7baf8a5bdc54a4ab9692ae9c624b39693c647eecd8fa0b03052b04ac393",
-  "capture_run": 48059483197,
-  "capture_workflow_commit": "1c17a56f73ee236b018c13701231f4892f8e17f4",
+  "source_code_sha": "297f43d49a1ecf7b04058cd4e056459c78abb8d1",
+  "source_ci_run": 48207995576,
+  "source_linux_artifact": 16238628599,
+  "source_linux_artifact_sha256": "0c556fa1eb028517724df48f0aec56577643e541f75cc5193637cdf44f71be81",
+  "capture_run": 48211215635,
+  "capture_workflow_commit": "96930f2b135a3f5021a6526ac80c0d5025440a82",
   "evidence": "Synthetic QA operating conditions; exact catalog choices; never a plant measurement",
   "capture_artifacts": [
     {
       "width": 1366,
-      "id": 16167680507,
-      "sha256": "5341a1a5bb8feb987437547f59cca0f53698b29136b2302ff93d54254d0f0008"
+      "id": 16241350696,
+      "sha256": "f8fe93ba4b06aeb0567a629013be25448689b3c28f007bad957e996e8a59e72a"
     },
     {
       "width": 390,
-      "id": 16165869294,
-      "sha256": "b90dd57546b4fed41e54bcf48f80e03b6d0c936f16364aa543c620f3201b8122"
+      "id": 16241031211,
+      "sha256": "519f29e3c08b288b1e06f625f1f2d8b6b2250bc207419d66021bdae5a641c5e3"
     }
   ],
-  "processing": "Real Chromium viewport screenshots. Desktop cropped x=248 to 1366, removes navigation rail; mobile full viewport. PNG palette quantized to 128 colors without changing geometry or text. Step numbers rendered in dedicated figure margin, not over controls.",
+  "processing": "Real accepted CI188 wheel capture (13 frames per viewport) and exact CI188 E2E screenshots (14 per viewport). Desktop crop x=248..1366, mobile full viewport; PNG 128-color palette. Step markers rendered in figure, not over controls.",
   "files": [
-    {
-      "path": "ab-node-1366.png",
-      "viewport": [
-        1366,
-        768
-      ],
-      "dimensions": [
-        1118,
-        768
-      ],
-      "bytes": 43360,
-      "sha256": "92e941daf7c2cd1413d048c2137c85106377ee01c9beb906bd5c1771ff39b0d0"
-    },
-    {
-      "path": "ab-node-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 19017,
-      "sha256": "75787fd0e5498c634715685ebfc15162b12e76d62b48153e271b747ba45275fc"
-    },
-    {
-      "path": "ab-input-1366.png",
-      "viewport": [
-        1366,
-        768
-      ],
-      "dimensions": [
-        1118,
-        768
-      ],
-      "bytes": 42403,
-      "sha256": "913e578288d277f589e260aec4e78ec2bf5353c8a4e25ce3752feb8682581dba"
-    },
-    {
-      "path": "ab-input-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 24569,
-      "sha256": "91ecdf2eabfd2b8d9869c00a47e6940adbf5634418a38473f8676e3b82bf189c"
-    },
-    {
-      "path": "ab-mode-1366.png",
-      "viewport": [
-        1366,
-        768
-      ],
-      "dimensions": [
-        1118,
-        768
-      ],
-      "bytes": 44114,
-      "sha256": "e1cc5b4dcb56a490703bfb39ad77fa99a70891a0165a22ada7531ec5154f3954"
-    },
-    {
-      "path": "ab-mode-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 28368,
-      "sha256": "c1a2cca956ee97105e86fdd13d8db6077cccc337e344860e5798e9c00c7a3ce0"
-    },
     {
       "path": "ab-A-only-1366.png",
       "viewport": [
@@ -110,21 +32,9 @@
         1118,
         768
       ],
-      "bytes": 43390,
-      "sha256": "25ec485de31d8024b6b803e8bdeda7b06138f94c426edb0741ccb995b4b2a1cd"
-    },
-    {
-      "path": "ab-A-only-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 23493,
-      "sha256": "eafe907856269a9a68db7c7a3abb6b8ac68e084ab1dbc99f3599f7c276c633d9"
+      "bytes": 43074,
+      "sha256": "787fb64896d5c10a5aaf1d480a2e44386aa6f86503f5f63b1c54f424ee3b8891",
+      "git_blob": "fba5b45699d1e66163eabfc2e15a13a5fde9f95a"
     },
     {
       "path": "ab-B-1366.png",
@@ -136,24 +46,12 @@
         1118,
         768
       ],
-      "bytes": 47952,
-      "sha256": "77ee07397a8e5c2eb1f31c81e25a66d4f790d4033601f2d0794231d5564a87c9"
+      "bytes": 49023,
+      "sha256": "7182360dde35a884d411aee4bba2d4f2d43962a3c588b26cad3be434b1c37b1e",
+      "git_blob": "57cfb350d68f27faf06a8086ade805798c1418ba"
     },
     {
-      "path": "ab-B-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 24977,
-      "sha256": "e34f66dd6801db5cfdb3a3e5790a04935918944e37bbdc3cf4f06dd5d19b2c62"
-    },
-    {
-      "path": "ab-result-1366.png",
+      "path": "ab-compat-1366.png",
       "viewport": [
         1366,
         768
@@ -162,24 +60,12 @@
         1118,
         768
       ],
-      "bytes": 42923,
-      "sha256": "074f6b607289b4d0f9dc04041d9d7ee93fbcd5d6100a78687af74e13e512abab"
+      "bytes": 30281,
+      "sha256": "503d3705bc0ed1ce3dfcd80c4876d21e3150110061f830b913980ddd43b09ccd",
+      "git_blob": "8e5d9696531a19b13b11d813fbb075b3e5316158"
     },
     {
-      "path": "ab-result-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 23355,
-      "sha256": "429eca7174245d8a7d221d1aba4f1865b3353086153bdc296cea84b45213a2d9"
-    },
-    {
-      "path": "ab-result-B-1366.png",
+      "path": "ab-input-1366.png",
       "viewport": [
         1366,
         768
@@ -188,21 +74,9 @@
         1118,
         768
       ],
-      "bytes": 42819,
-      "sha256": "a3138b11f954547cd34c5979b3ade5f715e8675f7c9969a2d4b2b0f9d46faa26"
-    },
-    {
-      "path": "ab-result-B-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 21717,
-      "sha256": "1f868d135fe5f6b8c7b1fed0af4c8abfa8f5c0a145ecc5ba2b5cf61e4dc4ea39"
+      "bytes": 43475,
+      "sha256": "d673958f9914109acefdd448133f98b0e3bab638dbcbab58c2b3472136d390bc",
+      "git_blob": "18ff4e3507ad81dfb873c4b4bbdd170f87d4807a"
     },
     {
       "path": "ab-missing-1366.png",
@@ -214,21 +88,65 @@
         1118,
         768
       ],
-      "bytes": 50999,
-      "sha256": "f6cc81d1f3cbe0a1f7ce8a08ab1e08c34624fa889139a303b65906e2b972f772"
+      "bytes": 51065,
+      "sha256": "09102effec66bfc15ff7708fc7aff33d09d02b33b3ded63ef5a5d969fa7d8e6e",
+      "git_blob": "7319fe02152a3375aa57ea3d4c3366618df422bb"
     },
     {
-      "path": "ab-missing-390.png",
+      "path": "ab-mode-1366.png",
       "viewport": [
-        390,
-        844
+        1366,
+        768
       ],
       "dimensions": [
-        390,
-        844
+        1118,
+        768
       ],
-      "bytes": 19275,
-      "sha256": "2b1f5b4efdf7f22813dd96d282d84ab614c040509492b654f038b91cb3d64196"
+      "bytes": 45353,
+      "sha256": "af2e8c13e492a3697b64c63b046472b978deb1c10558448a0f1e40706f29d4f7",
+      "git_blob": "6a60a7e27712246d97a7f82abec1b0db868ef3a2"
+    },
+    {
+      "path": "ab-node-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 43375,
+      "sha256": "07edcb9918064ef6ee35236fa2b2d46d856d3f570bf149cfd83f4ff305005b53",
+      "git_blob": "b564dedeeff563a482b25128183d361d63b742b2"
+    },
+    {
+      "path": "ab-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 42920,
+      "sha256": "c1e6aeaab00de11d21c5642fbffab76848d0d37c442217d8829508f93ceb4c00",
+      "git_blob": "3b0b1e95d7c6beedc4d4ddec69d5e1379c1ab874"
+    },
+    {
+      "path": "ab-result-B-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 42817,
+      "sha256": "6b5e7ba3b02576e6a415f13207aba7e833122deb692f61202367a4b02cd1756c",
+      "git_blob": "072b9f5fe1d56c33325a02e4c38d2544ef454dbc"
     },
     {
       "path": "ab-tds-1366.png",
@@ -241,23 +159,11 @@
         768
       ],
       "bytes": 30846,
-      "sha256": "87291b42e7aec3d4e2fba1d3f8f769463c4424c8cbbdd63a28a1882a1c650f97"
+      "sha256": "1afc5a08df47559dd86b40b06c9b727b3cd0d830f409b3dff60aada1892d54a4",
+      "git_blob": "1b56b6cc20f5a0115dcc8c16d229d848069cc1bd"
     },
     {
-      "path": "ab-tds-390.png",
-      "viewport": [
-        390,
-        844
-      ],
-      "dimensions": [
-        390,
-        844
-      ],
-      "bytes": 16534,
-      "sha256": "18585881ba8e30cdf604be9d7c75e71ca28c1fb5a04fc7d4f02c7d380e6db0de"
-    },
-    {
-      "path": "ab-compat-1366.png",
+      "path": "lab-cycle-1366.png",
       "viewport": [
         1366,
         768
@@ -266,8 +172,261 @@
         1118,
         768
       ],
-      "bytes": 30280,
-      "sha256": "c729e704282377ba79341fe8374dc4819f46dca1f55dc885d21627d8aa25816d"
+      "bytes": 40415,
+      "sha256": "8bb958deee04494e99f2c6256e30aebb9f36f81b82b33588729a5f931bb03d58",
+      "git_blob": "f946d9242029d04c62ac239cf6b7ebbece606177"
+    },
+    {
+      "path": "lab-cycle-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 26626,
+      "sha256": "4c8d3c1f871159348526376aa13e3eac0b503b5a09910b9b99b355fbb4c8424d",
+      "git_blob": "4a146a030cfd430a3671aedf12ca2ef5b57befc0"
+    },
+    {
+      "path": "lab-density-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 51400,
+      "sha256": "4e41746265dccdd4fac78d70266e7b7f1d743bdc56928ed16d0a28c22773e995",
+      "git_blob": "ad55cfda2321d4d0fe59d5f533af1da6aaeabe23"
+    },
+    {
+      "path": "lab-ehl-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 34010,
+      "sha256": "55bfd35fbef827a41d678854fd8564ffd9459f65702f7f3c19ce8779154e75a5",
+      "git_blob": "9d1831afe0d0ae7977270ad3dd10e2758aa3c534"
+    },
+    {
+      "path": "lab-hb-error-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 34608,
+      "sha256": "b271097ee852cbc277c25f8d65c41fd227c5bea82c49078a80efb5673dae4284",
+      "git_blob": "916326fa9d634d633ec465c9736225c76e7ed07d"
+    },
+    {
+      "path": "lab-hb-preview-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 29677,
+      "sha256": "c33333845aecff6a20c4b2466e381797be7586c193a2b6853172e158399b918c",
+      "git_blob": "7b7e96e2bc433d6f900043695ce9f1d282ec81fa"
+    },
+    {
+      "path": "lab-hb-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 31289,
+      "sha256": "767f57b14cde13be6f15590bffd302c3cd0c1d984b7304ad096e072eb7fe5a05",
+      "git_blob": "524921fcbfcbd4fec1f8694f76418a4cca51b5c4"
+    },
+    {
+      "path": "lab-heat-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 54356,
+      "sha256": "960c283c376d6ae529eb4d3fae795626e281f3e4585e9ce711dd0aed51e84a69",
+      "git_blob": "1c444d652a21a7de717bafad2ea549c0356a677f"
+    },
+    {
+      "path": "lab-l2-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 44579,
+      "sha256": "d14a08f8c4aa593c6aaff7fd7ac46bd04a109973ea6fe4181bb39863b901e22a",
+      "git_blob": "ee3cc4e354feca1318781a2ce937639a7fcbf524"
+    },
+    {
+      "path": "lab-l2-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 20542,
+      "sha256": "3d721c27d02ba0d38d939313edf57df08228f516fe0e9c084f5aef153a10119b",
+      "git_blob": "6d292cc51eddb1a2b22674da1c7e60020a7e3708"
+    },
+    {
+      "path": "lab-pen-error-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 43285,
+      "sha256": "f33937a4e056935307c74aaae89162152d0f804d2132c19913b02b0f2b71553e",
+      "git_blob": "2ad748ed20a33338027fb6b2a92af42bde549a73"
+    },
+    {
+      "path": "lab-pen-preview-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 29111,
+      "sha256": "12bb0b20b8788a1b790988bc1067d92d05ed18d95812abd8ce093ce8257d0eb4",
+      "git_blob": "603298f5d2e2f0e5c52af36bfbc8db0b5c959b55"
+    },
+    {
+      "path": "lab-pen-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 26913,
+      "sha256": "0c15a0ccba8b02cfdd9ed20d3e81cd191ff7a3687c17d36ff8e479126d839a6d",
+      "git_blob": "777d151fd8a7a3be4537eaa34b87c6fd742d2f15"
+    },
+    {
+      "path": "lab-penetration-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 51400,
+      "sha256": "4e41746265dccdd4fac78d70266e7b7f1d743bdc56928ed16d0a28c22773e995",
+      "git_blob": "ad55cfda2321d4d0fe59d5f533af1da6aaeabe23"
+    },
+    {
+      "path": "lab-pipe-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 54356,
+      "sha256": "960c283c376d6ae529eb4d3fae795626e281f3e4585e9ce711dd0aed51e84a69",
+      "git_blob": "1c444d652a21a7de717bafad2ea549c0356a677f"
+    },
+    {
+      "path": "lab-report-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 36023,
+      "sha256": "3d5927fcc55565cf5092bef2199c9cbe405bcab690c2dbf91ffdd01731eec62f",
+      "git_blob": "cfed0fab00c2bffafa4966fbe8b995804d659877"
+    },
+    {
+      "path": "lab-report-result-1366.png",
+      "viewport": [
+        1366,
+        768
+      ],
+      "dimensions": [
+        1118,
+        768
+      ],
+      "bytes": 52583,
+      "sha256": "e98d3ef0228aeefcec9d6e0da7668868465c38a933a56717de0239e42b22cc3c",
+      "git_blob": "8b4de06eb324044f79230d1d5a504ead178a2ace"
+    },
+    {
+      "path": "ab-A-only-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23486,
+      "sha256": "90b79fac86ef0501b25a289dfe516317c76cdee26ed80b41dc34a48e33fe08ac",
+      "git_blob": "495dc6874d842ac90b1ce1c9fe0d57f083206d7e"
+    },
+    {
+      "path": "ab-B-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 24977,
+      "sha256": "e34f66dd6801db5cfdb3a3e5790a04935918944e37bbdc3cf4f06dd5d19b2c62",
+      "git_blob": "74858e18d45ed8f3cb3e61df47d0f32f10a3ec28"
     },
     {
       "path": "ab-compat-390.png",
@@ -280,7 +439,344 @@
         844
       ],
       "bytes": 19955,
-      "sha256": "5c70d97711d295d62ebfa70a8212157c6119e651cf9697a1e2f40bb8a553a3a7"
+      "sha256": "5c70d97711d295d62ebfa70a8212157c6119e651cf9697a1e2f40bb8a553a3a7",
+      "git_blob": "896efe42abe41ca405a9b60f8aebe66a72674baf"
+    },
+    {
+      "path": "ab-input-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 24679,
+      "sha256": "f20dbe7d215d4a5df7e9b2537421cfabb5667b8abba7e401bc7db8b1a1d8983f",
+      "git_blob": "6b9d279722054c3890df7f7db0333735367e0047"
+    },
+    {
+      "path": "ab-missing-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19274,
+      "sha256": "1f019076b5218882b7dc20549281ef8f3118a185323f86ad3e255d5992a34ef6",
+      "git_blob": "5973d5b33dce8f8cda2edd32cfb2226bd34b9bcc"
+    },
+    {
+      "path": "ab-mode-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 25304,
+      "sha256": "7e1918c080f226fdf14ae66381a88d69c62e07cbaf92b48dc90b54c2b966446c",
+      "git_blob": "226812436f693fc7f03e539a6bbace57b9c76cce"
+    },
+    {
+      "path": "ab-node-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18992,
+      "sha256": "16f521eed9489c797e1910e7db0ab4317c6582bd530a8f51c18ca1cf00315e7d",
+      "git_blob": "48d1149328b5d627b1c11f5fde93cf64984421ac"
+    },
+    {
+      "path": "ab-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23355,
+      "sha256": "429eca7174245d8a7d221d1aba4f1865b3353086153bdc296cea84b45213a2d9",
+      "git_blob": "3a43741907e4a0d811d997138e3b2e74d3b0ae00"
+    },
+    {
+      "path": "ab-result-B-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21715,
+      "sha256": "c05ea121d1d3cd9fadb955c1689e266ac75e53b1e52c717a9bc2feb20ed52285",
+      "git_blob": "f1da63a82a903b0ac35b4e3ab99be34ed9ac7f82"
+    },
+    {
+      "path": "ab-tds-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 16534,
+      "sha256": "18585881ba8e30cdf604be9d7c75e71ca28c1fb5a04fc7d4f02c7d380e6db0de",
+      "git_blob": "52af483a350acf5c352a2f33f7961bda882cd7a6"
+    },
+    {
+      "path": "lab-cycle-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 22173,
+      "sha256": "afacf935e90dcbf68e6453733318964faf09e0f04b81e942990b22e197ba29c9",
+      "git_blob": "e02ac06624f4003a032e7b0737f3836379beea82"
+    },
+    {
+      "path": "lab-cycle-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19013,
+      "sha256": "1c5ca38c1b64061e1b235df82ea1130aaac21120d617dc652edcb4af4fa407fe",
+      "git_blob": "0a807889f80b3f0ada358f6cc100996509f6648c"
+    },
+    {
+      "path": "lab-density-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23376,
+      "sha256": "6459094e2a3b06b46168279bc74786335073f5f0a5369b1c62afd594185f3890",
+      "git_blob": "e1b6550799da1bbe53f6905e3f6d63978532c1c1"
+    },
+    {
+      "path": "lab-ehl-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21497,
+      "sha256": "98b7d6a72fae573afbebc4e45060f419aa2f7c443c4804544c7486c4f6262f65",
+      "git_blob": "0368a0783949c4ac6616b387f511f1e377dcec26"
+    },
+    {
+      "path": "lab-hb-error-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23594,
+      "sha256": "b8d269cc7935c2aa51ac0c6dd61369a21f31b1f8e39b51cb0c338471426c621e",
+      "git_blob": "657b4e5f4deb22013abf7099c7b6a7a5c56883a7"
+    },
+    {
+      "path": "lab-hb-preview-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 24198,
+      "sha256": "43f7b2fe285c0e6036aa228b13442c0a75e5c2f8a678cb0f2e51d8b573f6d5c3",
+      "git_blob": "5423f176eaef7eea571df42488b0c5c6c9df718e"
+    },
+    {
+      "path": "lab-hb-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23801,
+      "sha256": "2962b8e90006dc1ac43886890a5143c4ebb6efc2390f6c072b4fa70f7b8e5925",
+      "git_blob": "837b214ad57b35186d31cfe66ca223a746ea15ec"
+    },
+    {
+      "path": "lab-heat-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 19669,
+      "sha256": "a3c58ce520cd1ce5f4cd4b2b7e0bb95feb9a4bd85cb460185973526081a6800c",
+      "git_blob": "5acd3809ab1460cba28db724c29cc4eea9de2f42"
+    },
+    {
+      "path": "lab-l2-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 18776,
+      "sha256": "c1623fec8e4e8667ef4ed9e2e47a6509d72813fc89fc30b131affd8333aa8d0a",
+      "git_blob": "78e40c944236de7d3aef22c25bca29164c75a34b"
+    },
+    {
+      "path": "lab-l2-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 15462,
+      "sha256": "1e3b7540c01c08bda8dc08916a7183f33cb610891f2343095c26a22a9836d2f7",
+      "git_blob": "a8fd2d02e14b8f2a6c9e8540ecc5f1fac3bccb84"
+    },
+    {
+      "path": "lab-pen-error-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 22525,
+      "sha256": "81c06576fb4fe14ba74b7d898693c14d4a31d955fe9a6490e46fa5966c371ab7",
+      "git_blob": "8ae76837cb3ed12b08b91fbb841e868bb2c0e7d5"
+    },
+    {
+      "path": "lab-pen-preview-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 20243,
+      "sha256": "24096e21c8a83acb7fbd0dc9020e180c39058b6abae4aa4ccde2d6b375a35845",
+      "git_blob": "ddb0997cb79423759676e7b95ac715975f70d6e9"
+    },
+    {
+      "path": "lab-pen-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 14797,
+      "sha256": "de80319c5a9f945797c1277337b8ecd894a1e175ff5c09df6b0aba902fa14154",
+      "git_blob": "c0001095fbbc9573a88ff0b9be65550e8b9fb46a"
+    },
+    {
+      "path": "lab-penetration-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 22781,
+      "sha256": "e7eec285155befeb6bb1b10545fd4afc8d95d70cd178416001ea9bfb2c682806",
+      "git_blob": "283ae1fe6d8f4ca911f159a14c5cff6c13a1211d"
+    },
+    {
+      "path": "lab-pipe-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 21016,
+      "sha256": "e68e54080e8cb140dd92d3167d95a3288b00516b5ff7fb5c3673b00f1607bee0",
+      "git_blob": "6fc52a7037e29eaa880d4ac172a4e75d4c8f9b3f"
+    },
+    {
+      "path": "lab-report-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 22793,
+      "sha256": "c95c41da270ac2869393d1eed762216e65950cbe642a4285a13f83baf4cdd179",
+      "git_blob": "7592d0f16f2e478cd119ebeb4dca080544d20ef6"
+    },
+    {
+      "path": "lab-report-result-390.png",
+      "viewport": [
+        390,
+        844
+      ],
+      "dimensions": [
+        390,
+        844
+      ],
+      "bytes": 23902,
+      "sha256": "70cfd7d7d751663c1ffb7fdc63d2e3b9cbd0000290bda01b2408ecfbba028d9c",
+      "git_blob": "019a4c4c52361dcbf90fb5cfb2838128a6e1551c"
     }
   ]
 }

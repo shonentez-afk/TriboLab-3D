@@ -1,3 +1,9 @@
+## 09.12.2026 — CI №188 PASS; справка 2B1 кандидат
+
+[CI №188](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48207995576) 6/6 PASS на `297f43d49a1ecf7b04058cd4e056459c78abb8d1`. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48207995576/artifacts/16240076734). Упрощение по коммиту Додика принято автоматически. Встроенная справка обновляется 54 реальными кадрами №188, всего 17 статей. [Проход 2B1, доказательства и открытые задачи](LAB_AB_PASS2B_RU.md). После приёмки — довести навигацию ошибок и иллюстрации результатов, затем изолированное демо. main, расчётное ядро, каталоги и архивы не менять.
+
+---
+
 ## 09.12.2026 — проход 2A CI №186 PASS, упрощение полей кандидат
 
 [CI №186](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48200993967) 6/6 PASS, проверенный бинарный SHA `965628deba8cbdf45e2a0b7dd45557c59367bfc4`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48200993967/artifacts/16236623504). Следующий кандидат реализует решение `7d8faaee` об удалении справочных полей с автоматическим происхождением. [Протокол приёмки](LAB_INPUT_SIMPLIFICATION_ACCEPTANCE_RU.md). Приёмка нового SHA, обновление встроенных кадров, полный справочник 2B и изолированное демо 3 OPEN.

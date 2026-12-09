@@ -68,7 +68,7 @@ function PenArchive({current,a,b,selected,onLink,download,onInput,headingRef}:{c
  <div className="gl-pair">{data.readings.map((v,i)=><Readout key={i} s={data.study.samples[i]} r={v} study={data.study}/>)}</div></div>}
  </section>
 }
-export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Material;b:Material|null;active:boolean;selected:LinkRecord|null;onLink:(v:LinkRecord|null)=>void;download:(name:string,data:string,mime:string)=>void}){
+export function PenetrometerPanel({a,b,active,selected,onLink,download,onHelp}:{a:Material;onHelp:()=>void;b:Material|null;active:boolean;selected:LinkRecord|null;onLink:(v:LinkRecord|null)=>void;download:(name:string,data:string,mime:string)=>void}){
  const [p,setP]=useState(initial),[state,setState]=useState(''),[da,setDa]=useState(empty),[db,setDb]=useState(empty),[saved,setSaved]=useState<{signature:string;study:PenStudy}|null>(null),[error,setError]=useState(''),[t,setT]=useState(0),[play,setPlay]=useState(false);
  const inputRef=useRef<HTMLHeadingElement>(null),archiveRef=useRef<HTMLHeadingElement>(null);
  function focusSection(el:HTMLHeadingElement|null){if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:'center',inline:'nearest'})}
@@ -96,12 +96,12 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  function sampleForm(side:string,m:Material,d:typeof empty,set:(v:typeof empty)=>void){return <article className="gl-sample"><h3>{side} · {m.name||'Смазка не выбрана'}</h3>
  <label className="field"><span>Партия / образец {side}</span><input aria-label={'Партия / образец '+side} maxLength={500} value={d.lot} onChange={e=>set({...d,lot:e.target.value})}/><FieldGuide group="pen" field="lot"/></label>
  <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value,source:manualOrigin('ряд пенетрометра')})} placeholder="t; h1; h2; h3"/><FieldGuide group="pen" field="csv"/></label>
- <MeasurementCsvImport kind="pen" scope={JSON.stringify([m,p,state,d.lot])} currentRaw={d.csv} depth_mm={p.depth_mm.trim()?Number(p.depth_mm.replace(',','.')):null} inputLabel={'Импорт измерений '+side+' CSV'} testId={'gl-pen-csv-'+side} download={download} onApply={(raw,name)=>set({...d,csv:raw,source:csvOrigin(name)})}/><p className="muted" data-testid={'gl-pen-origin-'+side}>{d.source}</p>
+ <MeasurementCsvImport onHelp={onHelp} kind="pen" scope={JSON.stringify([m,p,state,d.lot])} currentRaw={d.csv} depth_mm={p.depth_mm.trim()?Number(p.depth_mm.replace(',','.')):null} inputLabel={'Импорт измерений '+side+' CSV'} testId={'gl-pen-csv-'+side} download={download} onApply={(raw,name)=>set({...d,csv:raw,source:csvOrigin(name)})}/><p className="muted" data-testid={'gl-pen-origin-'+side}>{d.source}</p>
  </article>}
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
  return <section className="panel" data-testid="gl-penetrometer"><h2 ref={inputRef} tabIndex={-1} data-testid="gl-pen-input-heading">Виртуальный пенетрометр · воспроизведение измерений</h2>
- <div className="actions"><button type="button" onClick={()=>{setPlay(false);focusSection(archiveRef.current)}}>К архиву измерений</button></div>
+ <div className="actions"><button type="button" onClick={()=>{setPlay(false);focusSection(archiveRef.current)}}>К архиву измерений</button><button type="button" className="quick-text-link" data-testid="gl-help-open-pen" onClick={onHelp}>Как заполнить пенетрометр ↗</button></div>
  <p className="notice">Без экспериментальных рядов результат недоступен. Паспортная пенетрация, NLGI и HB не используются для расчёта движения конуса. Метод не заменяет испытание.</p>
  <p>ISO 2137:2020 и ASTM D217 — эмпирическое определение консистенции. Для стандартного рабочего измерения ориентир: 25 °C, 60 двойных ходов, отсчёт в 5 с, три определения. Введите фактические условия, не предполагаемые значения. <a href="https://www.iso.org/standard/76989.html" target="_blank" rel="noreferrer">ISO 2137</a> · <a href="https://store.astm.org/d0217-21.html" target="_blank" rel="noreferrer">ASTM D217</a>.</p>
  <div className="actions">{states.map(([k,label])=><button type="button" key={k} aria-pressed={state===k} onClick={()=>setState(k)}>{label}</button>)}</div>
@@ -110,7 +110,7 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  <div className="gl-pair">{sampleForm('A',a,da,setDa)}{b?sampleForm('B',b,db,setDb):<article className="gl-sample"><h3>Смазка B</h3><p>Для сравнения выберите вторую смазку в общем каталоге.</p></article>}</div>
  <button type="button" className="primary" data-testid="gl-pen-prepare" onClick={prepare}>Проверить и воспроизвести</button>
  {error&&<p role="alert" className="notice" data-testid="gl-pen-error">{error}</p>}
- {!study&&<p data-testid="gl-pen-blocked">{saved?'Входные данные изменены. Проверьте заново.':'Нет проверенных рядов: заполните условия, источник и три измерения.'}</p>}
+ {!study&&<p data-testid="gl-pen-blocked">{saved?'Входные данные изменены. Проверьте заново.':'Нет проверенных рядов: заполните условия протокола и три ряда глубины.'}</p>}
  {study&&<div data-testid="gl-pen-result"><div className="actions"><button type="button" onClick={()=>{if(t>=max)setT(0);setPlay(v=>!v)}}>{play?'Пауза':'Воспроизвести'}</button><button type="button" onClick={()=>{setPlay(false);setT(0)}}>В начало</button><button type="button" disabled={max<5} onClick={()=>{setPlay(false);setT(5)}}>Отсчёт 5 с</button><button type="button" onClick={()=>download('tribolab-penetration-replay.json',JSON.stringify({study,time_s:t,readings:r},null,2),'application/json')}>Экспорт исходных рядов JSON</button></div>
  <label className="field"><span>Время, с · {f(t,2)} / {f(max)} (общий диапазон)</span><input type="range" min={0} max={max} step="any" value={t} aria-label="Время воспроизведения" onChange={e=>{setPlay(false);setT(Number(e.target.value))}}/></label>
  <p data-testid="gl-pen-time">{f(t,2)} с</p><div className="gl-pair">{r.map((v,i)=><Readout key={i} s={study.samples[i]} r={v} study={study}/>)}</div><p>Интерполяция выполняется только между измеренными точками. Экспорт воспроизведения — отдельный исследовательский файл. Для L1 сохраните проверенную архивную запись ниже.</p></div>}
