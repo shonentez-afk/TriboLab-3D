@@ -1,3 +1,9 @@
+## 09.12.2026 — CI №191 PASS; проход 2B2B кандидат
+
+[CI №191](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48223070160) 6/6 PASS на `d6e21d23a3342d0daed3de70fb231b87d6046364`. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48223070160/artifacts/16248300225). 2B2A принят автоматически. Кандидат 2B2B: 17 статей, 84 реальных PNG, новые кадры результатов/ошибок из №191. [Технический протокол](docs/LAB_AB_PASS2B2_RU.md). После полного PASS нового SHA — пройти изолированное учебное демо (проход 3). Формулы, CAD, каталоги, Pen/L1/v6, main не менять; CFD не начинать.
+
+---
+
 ## 09.12.2026 — CI №189 PASS; проход 2B2A кандидат
 
 [CI №189](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48212348597) 6/6 PASS на `9521f6bb3443d4002548b5641108bf443dfe3818`. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48212348597/artifacts/16242402853). Справка 2B1 принята. [2B2A — навигация ошибок и съёмка результатов](docs/LAB_AB_PASS2B2_RU.md): новый CI обязателен. После PASS встроить полученные кадры, принять 2B полностью, затем реализовать единое изолированное демо. main, расчётное ядро, каталоги и архивы не менять.

@@ -3867,7 +3867,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
     """The actual packaged PNGs must decode with the network disabled.
     No source mock or placeholder can satisfy this check."""
     width=page.evaluate('innerWidth')
-    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1,'rheo':3,'pen':3,'density':1,'penetration':1,'pipe':1,'heat':1,'ehl':1,'cycle':2,'L2':2,'report':2}[topic]
+    expected={'route':7,'node':2,'rpm':3,'temperature':3,'B':4,'tds':2,'compat':1,'rheo':4,'pen':6,'density':2,'penetration':2,'pipe':2,'heat':2,'ehl':2,'cycle':7,'L2':3,'report':2}[topic]
     trigger.scroll_into_view_if_needed();trigger.focus()
     before=page.evaluate('({x:scrollX,y:scrollY})')
     if offline:page.context.set_offline(True)
@@ -3883,19 +3883,26 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
         expect(dialog.get_by_test_id('gl-help-figure')).to_have_count(expected)
         dims=dialog.bounding_box()
         assert dims and dims['x']>=-1 and dims['x']+dims['width']<=width+1,dims
-        image_width=390 if width<=620 else 1118
-        image_height=844 if width<=620 else 768
-        page.wait_for_function("""([w,h])=>{
+        # Each actual crop has its own verified dimensions and source CI.
+        # Assert exact natural size and the correct desktop/mobile data URI.
+        asset_manifest=json.loads((ROOT/'apps/desktop/src/grease_lab/help_assets/manifest.json').read_text(encoding='utf-8'))
+        variant=390 if width<=620 else 1366
+        ending=f'-{variant}.png'
+        expected_assets={x['path'][:-len(ending)]:x for x in asset_manifest['files'] if x['path'].endswith(ending)}
+        page.wait_for_function("""expected=>{
           const imgs=Array.from(document.querySelectorAll('[data-testid=gl-help] img')).filter(i=>i.getClientRects().length);
-          return imgs.length>0&&imgs.every(i=>i.complete&&i.naturalWidth===w&&i.naturalHeight===h&&i.currentSrc.startsWith('data:image/png;base64,'));
-        }""",arg=[image_width,image_height],timeout=15000)
+          return imgs.length>0&&imgs.every(i=>{
+            const f=i.closest('figure'),m=expected[f.dataset.image];
+            return !!m&&i.complete&&i.naturalWidth===m.dimensions[0]&&i.naturalHeight===m.dimensions[1]&&Number(f.dataset.sourceCi)===m.source_ci&&i.currentSrc.startsWith('data:image/png;base64,');
+          });
+        }""",arg=expected_assets,timeout=15000)
         figures=dialog.get_by_test_id('gl-help-figure').evaluate_all("""fs=>fs.map(f=>({
-          step:Number(f.dataset.step),name:f.dataset.image,marker:f.querySelector('.gl-help-step').textContent,
+          step:Number(f.dataset.step),name:f.dataset.image,source_ci:Number(f.dataset.sourceCi),marker:f.querySelector('.gl-help-step').textContent,
           alt:f.querySelector('img').alt,caption:f.querySelector('figcaption').textContent,
           steps:f.closest('dialog').querySelectorAll('ol>li').length,
           visible:!!f.getClientRects().length
         }))""")
-        assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] and 'CI 188' in f['caption'] for f in figures),figures
+        assert all(1<=f['step']<=f['steps'] and f['marker']==str(f['step']) and f['alt'].startswith('Шаг '+str(f['step'])+'.') and 'Учебный режим' in f['caption'] and f['name'] in expected_assets and f['source_ci']==expected_assets[f['name']]['source_ci'] and ('CI '+str(f['source_ci'])) in f['caption'] for f in figures),figures
         zoom_checked=False
         if expand and width>620:
             zoom=dialog.get_by_test_id('gl-help-expand')
@@ -3923,7 +3930,7 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
         expect(trigger).to_be_focused()
         page.wait_for_function("p=>Math.abs(scrollX-p.x)<=2&&Math.abs(scrollY-p.y)<=2",arg=before)
         after=page.evaluate('({x:scrollX,y:scrollY})')
-        return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':[image_width,image_height],'inline_png':True,'zoom_both_states_checked':zoom_checked,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
+        return {'topic':topic,'focus_restored':True,'scroll_before':before,'scroll_after':after,'bundled_images':len(figures),'visible_images':sum(f['visible'] for f in figures),'image_pixels':{f['name']:expected_assets[f['name']]['dimensions'] for f in figures},'inline_png':True,'zoom_both_states_checked':zoom_checked,'network_disabled':offline,'close':'Escape' if escape else 'button','figures':figures}
     finally:
         if offline:page.context.set_offline(False)
 
