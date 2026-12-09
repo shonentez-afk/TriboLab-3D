@@ -1,0 +1,82 @@
+name: Lab teaching help capture (read-only, one-time)
+on:
+  push:
+    branches:
+      - feature/grease-engineering-integration-20261208
+    paths:
+      - .github/workflows/lab-teaching-help-once.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 1366
+            height: 768
+          - width: 390
+            height: 844
+    steps:
+      - name: Download exact accepted CI 193 artifact and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api /repos/${{ github.repository }}/actions/artifacts/16257228305/zip > /tmp/ci193.zip
+          echo '77761c12828f47396c250d7ef2529360ea6ceaa5bc9082066251fd81dfa9f2c0  /tmp/ci193.zip' | sha256sum -c
+          python -m pip install --quiet Pillow
+      - name: Extract actual passing screenshots
+        env:
+          WIDTH: ${{ matrix.width }}
+          HEIGHT: ${{ matrix.height }}
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from io import BytesIO
+          from pathlib import Path
+          import os,zipfile,hashlib,base64,json
+          w,h=int(os.environ['WIDTH']),int(os.environ['HEIGHT'])
+          root=f'artifacts/p2-browser/lab-ab-pass1/{w}x{h}/'
+          out=Path('help-results');out.mkdir()
+          modal=(63,16,1303,752)
+          left=(81,16,680,752);right=(686,16,1285,752)
+          work=(248,0,1366,768)
+          mapping={}
+          for key in ('entry','ab','hb','pen-A','pen-B','physical-density','physical-penetration','physical-pipe','physical-heat','physical-ehl','cycle','L2','report','return'):
+              src='teaching-'+key
+              crop=work if key in ('entry','return') else left if key in ('pen-A','physical-density','physical-pipe','physical-ehl') else right if key in ('pen-B','physical-penetration','physical-heat') else modal
+              mapping[src]=(src,crop)
+          assert len(mapping)==14
+          manifest=[]
+          with zipfile.ZipFile('/tmp/ci193.zip') as z:
+              assert z.testzip() is None
+              for src,(dst,desktop_crop) in sorted(mapping.items()):
+                  name=(src.replace('WIDTH',str(w)) if 'WIDTH' in src else src+'-'+str(w))+'.png'
+                  source_path=root+name
+                  raw=z.read(source_path)
+                  image=Image.open(BytesIO(raw)).convert('RGB')
+                  assert image.size==(w,h),(source_path,image.size)
+                  crop=desktop_crop if w==1366 else (0,0,w,h)
+                  image=image.crop(crop).quantize(colors=128,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
+                  path=out/f'{dst}-{w}.png'
+                  image.save(path,optimize=True)
+                  data=path.read_bytes()
+                  row=dict(path=path.name,viewport=[w,h],dimensions=list(image.size),bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),git_blob=hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest(),source_ci=193,source_path=source_path,source_sha256=hashlib.sha256(raw).hexdigest(),crop=list(crop))
+                  manifest.append(row)
+                  print('LABHELP META '+json.dumps(row,separators=(',',':')),flush=True)
+                  enc=base64.b64encode(data).decode()
+                  for i in range(0,len(enc),10000):
+                      print(f'LABHELP DATA {path.name} {i//10000} {enc[i:i+10000]}',flush=True)
+                  print('LABHELP END '+path.name,flush=True)
+          (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('CAPTURE PASS',w,len(manifest))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-teaching-help-193-${{ matrix.width }}
+          path: help-results
+          if-no-files-found: error
