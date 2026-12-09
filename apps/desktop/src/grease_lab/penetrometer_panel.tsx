@@ -1,3 +1,6 @@
+import {MeasurementCsvImport} from './measurement_csv_import';
+import {inspectMeasurementCsv} from './measurement_csv.mjs';
+import {FieldGuide} from './field_guides';
 import {useEffect,useRef,useState} from 'react';
 import type {Ref} from 'react';
 import {rpc} from '../api';
@@ -77,14 +80,19 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  useEffect(()=>{if(!active||!play||!study)return;const id=window.setInterval(()=>setT(v=>Math.min(max,v+.05)),50);return()=>window.clearInterval(id)},[active,play,study,max]);
  useEffect(()=>{if(play&&t>=max)setPlay(false)},[play,t,max]);
  function prepare(){setError('');setSaved(null);setPlay(false);try{
- const sample=(m:Material,d:typeof empty):SampleInput=>({material:m.name,material_reference:m.reference,...d});
- const result=preparePenetration({...p,mass_g:decimal(p.mass_g),cup_mm:decimal(p.cup_mm),depth_mm:decimal(p.depth_mm),T_C:decimal(p.T_C),strokes:decimal(p.strokes),state},sample(a,da),b?sample(b,db):null);
+ const sample=(m:Material,d:typeof empty,side:string):SampleInput=>{
+  try{inspectMeasurementCsv(d.csv,'pen',{depth_mm:decimal(p.depth_mm)})}catch(e){throw Error(side+' · '+(e instanceof Error?e.message:String(e)))}
+  // Only line-ending normalization for legacy replay parser; draft and protocol remain unchanged.
+  return {material:m.name,material_reference:m.reference,...d,csv:d.csv.replace(/\r\n|\r/g,'\n')};
+ };
+ const result=preparePenetration({...p,mass_g:decimal(p.mass_g),cup_mm:decimal(p.cup_mm),depth_mm:decimal(p.depth_mm),T_C:decimal(p.T_C),strokes:decimal(p.strokes),state},sample(a,da,'A'),b?sample(b,db,'B'):null);
  setSaved({signature,study:result});setT(0)
  }catch(e){setError(e instanceof Error?e.message:String(e))}}
  function sampleForm(side:string,m:Material,d:typeof empty,set:(v:typeof empty)=>void){return <article className="gl-sample"><h3>{side} · {m.name||'Смазка не выбрана'}</h3>
- <label className="field"><span>Партия / образец {side}</span><input maxLength={500} value={d.lot} onChange={e=>set({...d,lot:e.target.value})}/></label>
- <label className="field"><span>Источник измерений {side}</span><input maxLength={500} value={d.source} onChange={e=>set({...d,source:e.target.value})}/></label>
- <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value})} placeholder="t; h1; h2; h3"/></label>
+ <label className="field"><span>Партия / образец {side}</span><input aria-label={'Партия / образец '+side} maxLength={500} value={d.lot} onChange={e=>set({...d,lot:e.target.value})}/><FieldGuide group="pen" field="lot"/></label>
+ <label className="field"><span>Источник измерений {side}</span><input aria-label={'Источник измерений '+side} maxLength={500} value={d.source} onChange={e=>set({...d,source:e.target.value})}/><FieldGuide group="pen" field="source"/></label>
+ <label className="field"><span>Измеренные ряды {side} · CSV</span><textarea aria-label={`Измеренные ряды ${side} · CSV`} rows={5} maxLength={100000} value={d.csv} onChange={e=>set({...d,csv:e.target.value})} placeholder="t; h1; h2; h3"/><FieldGuide group="pen" field="csv"/></label>
+ <MeasurementCsvImport kind="pen" scope={JSON.stringify([m,p,state,d.lot,d.source])} currentRaw={d.csv} depth_mm={p.depth_mm.trim()?Number(p.depth_mm.replace(',','.')):null} inputLabel={'Импорт измерений '+side+' CSV'} testId={'gl-pen-csv-'+side} download={download} onApply={raw=>set({...d,csv:raw})}/>
  </article>}
  const r=study?penetrationAt(study,t):[];
  const current:PenEvidence|null=study?{schema:'tribolab.penetration-record',version:1,approved:false,materials:[a,...(b?[b]:[])],study,time_s:t,readings:r}:null;
@@ -93,7 +101,7 @@ export function PenetrometerPanel({a,b,active,selected,onLink,download}:{a:Mater
  <p className="notice">Без экспериментальных рядов результат недоступен. Паспортная пенетрация, NLGI и HB не используются для расчёта движения конуса. Метод не заменяет испытание.</p>
  <p>ISO 2137:2020 и ASTM D217 — эмпирическое определение консистенции. Для стандартного рабочего измерения ориентир: 25 °C, 60 двойных ходов, отсчёт в 5 с, три определения. Введите фактические условия, не предполагаемые значения. <a href="https://www.iso.org/standard/76989.html" target="_blank" rel="noreferrer">ISO 2137</a> · <a href="https://store.astm.org/d0217-21.html" target="_blank" rel="noreferrer">ASTM D217</a>.</p>
  <div className="actions">{states.map(([k,label])=><button type="button" key={k} aria-pressed={state===k} onClick={()=>setState(k)}>{label}</button>)}</div>
- <div className="fields">{fields.map(([k,label])=><label className="field" key={k}><span>{label}</span><input maxLength={500} value={p[k]} onChange={e=>setP({...p,[k]:e.target.value})}/></label>)}</div>
+ <div className="fields">{fields.map(([k,label])=><label className="field" key={k}><span>{label}</span><input aria-label={label} maxLength={500} value={p[k]} onChange={e=>setP({...p,[k]:e.target.value})}/><FieldGuide group="pen" field={k}/></label>)}</div>
  <p>Одна и та же установка, геометрия, температура и подготовка для A/B. Только свободный конус без дополнительного усилия. CSV без заголовка: время в секундах и три независимых глубины в мм на общей временной сетке каждой смазки; разделитель «;». Начните с 0;0;0;0. Для 5 с желательно иметь фактическую строку на 5 с.</p>
  <div className="gl-pair">{sampleForm('A',a,da,setDa)}{b?sampleForm('B',b,db,setDb):<article className="gl-sample"><h3>Смазка B</h3><p>Для сравнения выберите вторую смазку в общем каталоге.</p></article>}</div>
  <button type="button" className="primary" data-testid="gl-pen-prepare" onClick={prepare}>Проверить и воспроизвести</button>

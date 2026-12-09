@@ -3927,6 +3927,105 @@ def verify_ab_help(page,lab,trigger,topic,heading,output,suffix,escape=False,exp
     finally:
         if offline:page.context.set_offline(False)
 
+def verify_measurement_imports(page,lab,output,suffix):
+    """Actual source/native UI: staged local imports; no archive save."""
+    inputs=ROOT/'docs'/'lab_demo_inputs'
+    result=[]
+    def select_csv(scope,raw_field,import_id,label,path,expected_count,bad):
+        panel=scope.get_by_test_id(import_id)
+        file=panel.get_by_label(label,exact=True)
+        preview=panel.get_by_test_id(import_id+'-preview')
+        apply=panel.get_by_test_id(import_id+'-apply')
+        old=raw_field.input_value()
+        file.set_input_files({'name':'invalid.csv','mimeType':'text/csv','buffer':bad.encode('utf-8')})
+        expect(panel.get_by_test_id(import_id+'-error')).to_contain_text('Строка 2')
+        expect(raw_field).to_have_value(old)
+        expect(preview).to_have_count(0)
+        panel.scroll_into_view_if_needed()
+        if path.name in ('HB_A_T20.csv','PEN_A.csv','PEN_B.csv'):
+            page.screenshot(path=str(output/f'csv-{path.stem}-{suffix}-error.png'))
+        payload={'name':path.name,'mimeType':'text/csv','buffer':path.read_bytes()}
+        file.set_input_files(payload)
+        expect(preview).to_contain_text(f'{expected_count} строк')
+        expect(preview.locator('tbody tr')).to_have_count(min(expected_count,5))
+        expect(apply).to_be_disabled()
+        expect(raw_field).to_have_value(old)
+        panel.get_by_test_id(import_id+'-confirm').check()
+        expect(apply).to_be_enabled()
+        panel.get_by_test_id(import_id+'-cancel').click()
+        expect(preview).to_have_count(0)
+        expect(raw_field).to_have_value(old)
+        file.set_input_files(payload)
+        expect(preview).to_be_visible()
+        expect(apply).to_be_disabled()
+        panel.get_by_test_id(import_id+'-confirm').check()
+        preview.scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'csv-{path.stem}-{suffix}-preview.png'))
+        apply.click()
+        expect(preview).to_have_count(0)
+        expected=path.read_text(encoding='utf-8')
+        expect(raw_field).to_have_value(expected)
+        result.append({'file':path.name,'count':expected_count,'raw_equal':True,'error_row':2,'cancel_preserved':True,'confirm_required':True})
+    lab.get_by_role('button',name='Реометр',exact=True).click()
+    rheo=lab.get_by_test_id('gl-material-tools').locator('article.panel').filter(has=page.get_by_role('heading',name='Виртуальный реометр · расчётные кривые',exact=True))
+    expect(rheo.get_by_test_id('gl-field-guide')).to_have_count(8)
+    raw=rheo.get_by_label('Точки реометра',exact=True)
+    t=rheo.get_by_label('T, °C',exact=True);source=rheo.get_by_label('Источник измерений',exact=True)
+    old=(raw.input_value(),t.input_value(),source.input_value())
+    try:
+        for side in ('A','B'):
+            for temp in (20,80):
+                t.fill(str(temp));source.fill('Synthetic QA '+side)
+                select_csv(rheo,raw,'gl-hb-csv','Импорт экспериментальных данных',inputs/f'HB_{side}_T{temp}.csv',6,'0.1;261\n1;bad\n5;347\n20;458')
+                expect(t).to_have_value(str(temp));expect(source).to_have_value('Synthetic QA '+side)
+                rheo.get_by_role('button',name='Определить HB',exact=True).click()
+                expect(rheo.get_by_test_id('gl-fit-result')).to_contain_text('6 точек')
+                rheo.get_by_test_id('gl-fit-result').scroll_into_view_if_needed()
+                page.screenshot(path=str(output/f'csv-HB_{side}_T{temp}-{suffix}-result.png'))
+    finally:
+        raw.fill(old[0]);t.fill(old[1]);source.fill(old[2])
+    lab.get_by_role('button',name='Пенетрометр',exact=True).click()
+    pen=lab.get_by_test_id('gl-penetrometer')
+    expect(pen.get_by_test_id('gl-field-guide')).to_have_count(14)
+    protocol=[('Метод / редакция протокола','Synthetic QA'),('Конус: масштаб, тип и чертёж','QA cone'),('Масса подвижной сборки, г','150'),('Внутренний диаметр чашки, мм','70'),('Высота образца, мм','65'),('Температура образца, °C','25'),('Двойные ходы обработки','60'),('Прибор / запись калибровки','QA calibration')]
+    fields=protocol+[(f'Партия / образец {side}',f'QA {side}') for side in ('A','B')]+[(f'Источник измерений {side}','Synthetic QA') for side in ('A','B')]
+    previous={label:pen.get_by_label(label,exact=True).input_value() for label,_ in fields}
+    previous.update({f'Измеренные ряды {side} · CSV':pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True).input_value() for side in ('A','B')})
+    try:
+        pen.get_by_role('button',name='60 двойных ходов',exact=True).click()
+        for label,value in fields:pen.get_by_label(label,exact=True).fill(value)
+        for side in ('A','B'):
+            raw=pen.get_by_label(f'Измеренные ряды {side} · CSV',exact=True)
+            select_csv(pen,raw,'gl-pen-csv-'+side,'Импорт измерений '+side+' CSV',inputs/f'PEN_{side}.csv',3,'0;0;0;0\n2;10;bad;14\n5;25;27;29')
+        pen.get_by_test_id('gl-pen-prepare').click()
+        expect(pen.get_by_test_id('gl-pen-result')).to_be_visible()
+        pen.get_by_role('button',name='Отсчёт 5 с',exact=True).click()
+        expect(pen.get_by_test_id('gl-pen-time')).to_have_text('5 с')
+        with page.expect_download() as e:pen.get_by_role('button',name='Экспорт исходных рядов JSON',exact=True).click()
+        target=output/f'csv-pen-{suffix}-result.json'
+        e.value.save_as(str(target))
+        replay=json.loads(target.read_text(encoding='utf-8'))
+        assert [x['penetration_01mm'] for x in replay['readings']]==[270,200]
+        assert all(x['exact'] for x in replay['readings'])
+        pen.get_by_test_id('gl-pen-result').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'csv-PEN-{suffix}-result.png'))
+    finally:
+        for label,value in previous.items():pen.get_by_label(label,exact=True).fill(value)
+    lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    for tool,count in [('density',7),('penetration',3),('pipe',7),('heat',9),('ehl',8)]:
+        card=lab.get_by_test_id('gl-tool-'+tool)
+        expect(card.get_by_test_id('gl-field-guide')).to_have_count(count)
+        card.scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'guide-{tool}-{suffix}.png'))
+    lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
+    cycle=lab.get_by_test_id('gl-cycle')
+    expect(cycle.get_by_test_id('gl-field-guide').first).to_be_visible()
+    cycle.get_by_test_id('gl-field-guide').first.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'guide-cycle-{suffix}.png'))
+    (output/f'csv-import-{suffix}.json').write_text(json.dumps({'status':'success','viewport':page.evaluate('({width:innerWidth,height:innerHeight})'),'fixtures':result,'pen_5s':[270,200]},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Laboratory CSV {suffix}: six original fixtures PASS',flush=True)
+
+
 def grease_lab_acceptance(page,output):
     q=page.get_by_test_id('simple-calculator')
     q.get_by_test_id('quick-grease-lab').click()
@@ -3960,6 +4059,7 @@ def grease_lab_acceptance(page,output):
         expect(lab.get_by_role('heading',name='B · SKF LGHP 2 — web 2026-12-01',exact=True)).to_be_visible()
     select_second_material()
     page.screenshot(path=str(output/'grease-l1.png'))
+    verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
     cycle=lab.get_by_test_id('gl-cycle')
@@ -4969,6 +5069,7 @@ def lab_ab_pass1(page,output,width,height):
     search.fill('QA AB same name')
     matches.filter(has_text='revision with nu100').get_by_role('button').click()
     expect(b.get_by_test_id('gl-kappa-B')).not_to_have_text('Не задано')
+    verify_measurement_imports(page,lab,output,str(width))
     # Capture immutable L1, then change only local mode; the saved archive must not change.
     lab.get_by_role('button',name='Инженерный отчёт',exact=True).click()
     l1=lab.get_by_test_id('gl-l1-report')

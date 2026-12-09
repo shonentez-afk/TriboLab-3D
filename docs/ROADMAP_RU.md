@@ -1,3 +1,9 @@
+## 09.12.2026 — проход 1 AUTO_ACCEPTED, проход 2A кандидат
+
+[CI №185](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48071402082) 6/6 PASS на `7efde8132cd336f66aadb129de041bd5a04c8a3e`. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48071402082/artifacts/16172934000). Следующий кандидат: ввод и CSV с предпросмотром; полный офлайн-справочник и связанное демо OPEN. [Приёмка и следующий шаг](LAB_AB_PASS2_RU.md). main и расчётное ядро не менять.
+
+---
+
 ## 08.12.2026 — проход 1: A/B PASS в CI №183, кандидат со встроенными иллюстрациями
 
 [CI №183](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48054065335) 6/6 PASS, бинарная база `59b4e84070dd89c863277b4428481234135e6e37`. На двух ширинах A 6, A/B 9 целевых действий; рабочий маршрут принят автоматически, но полное закрытие прохода 1 требует нового CI со встроенными 20 PNG. Снимки получены из точно проверенного wheel в [read-only capture](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48059483197), SHA/CRC проверены. [Подробности и критерии](LAB_AB_PASS1_RU.md). Остальные формы, CSV-импорт и связанное демо не начаты. main, расчёты, каталоги, модели, форматы Pen/L1/v6 не менять.

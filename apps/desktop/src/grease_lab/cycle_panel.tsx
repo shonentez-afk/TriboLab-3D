@@ -1,3 +1,4 @@
+import {FieldGuide} from './field_guides';
 import {useEffect,useRef,useState} from 'react';
 import {rpc} from '../api';
 import {runCycle,MODEL_SOURCES} from './cycle.mjs';
@@ -67,8 +68,8 @@ export function CyclePanel({context:c,download,onLink}:{context:StudyContext;dow
  const set=(key:keyof Draft,value:string|boolean)=>update({...draft,[key]:value});
  const setPhase=(i:number,key:keyof PhaseDraft,value:string)=>update({...draft,phases:draft.phases.map((p,j)=>j===i?{...p,[key]:value}:p)});
  const calculate=()=>{if(historical||operation.current)return;setResult(null);setError('');setDigest('');onLink?.(null);try{setResult(runCycle(compile(draft,c)))}catch(e){setError(e instanceof Error?e.message:String(e))}};
- const input=(key:'source'|'T0'|'C'|'mass'|'fraction'|'reservoir'|'contact'|'oilSource',label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={draft[key]} onChange={e=>set(key,e.target.value)}/></label>;
- const phaseInput=(i:number,p:PhaseDraft,key:keyof PhaseDraft,label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={'Этап '+(i+1)+' · '+label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={p[key]} onChange={e=>setPhase(i,key,e.target.value)}/></label>;
+ const input=(key:'source'|'T0'|'C'|'mass'|'fraction'|'reservoir'|'contact'|'oilSource',label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={draft[key]} onChange={e=>set(key,e.target.value)}/><FieldGuide group="cycle" field={key}/></label>;
+ const phaseInput=(i:number,p:PhaseDraft,key:keyof PhaseDraft,label:string,text=false)=><label className="field" key={key}><span>{label}</span><input aria-label={'Этап '+(i+1)+' · '+label} inputMode={text?'text':'decimal'} maxLength={text?1000:60} value={p[key]} onChange={e=>setPhase(i,key,e.target.value)}/><FieldGuide group="cycle" field={key}/></label>;
  return <section className="panel gl-cycle" data-testid="gl-cycle">
  <div className="sectionhead"><div><h2>Рабочий цикл · тепловой баланс и подпитка</h2><p className="muted">Последовательные режимы запуска, работы, останова и реверса. Это отдельная модель L1; с течением цилиндрического слоя L2 пока не связана.</p></div><span className="tag">{draft.evidence==='demonstration'?'Учебные параметры':'Ввод исследователя'}</span></div>
  <div className="actions"><button type="button" data-testid="gl-cycle-demo" disabled={busy} onClick={()=>{update(demo());setName('')}}>Учебный цикл</button><button type="button" disabled={busy} onClick={()=>{update(empty(c));setName('')}}>Ввод своих данных</button></div>

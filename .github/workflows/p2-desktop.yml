@@ -59,7 +59,7 @@ jobs:
       - name: Exact CAD catalogue association tests
         run: node --experimental-strip-types --test scripts/test_cad_library_index.mjs scripts/test_p2_cad_identity.mjs scripts/test_open_dgbb.mjs scripts/test_quick_mounted_match.mjs
       - name: Grease laboratory analytical and conservative solver tests
-        run: node --test scripts/test_grease_lab.mjs scripts/test_grease_cycle.mjs scripts/test_penetrometer.mjs
+        run: node --test scripts/test_grease_lab.mjs scripts/test_grease_cycle.mjs scripts/test_penetrometer.mjs scripts/test_measurement_csv.mjs
       - name: Align Tauri lock with explicitly pinned package versions
         working-directory: apps/desktop
         shell: bash

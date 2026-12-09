@@ -1,3 +1,4 @@
+import {FieldGuide} from './field_guides';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Catalog,Grease,SaveQuickReference} from '../types';
 import type {ReactNode} from 'react';
@@ -117,7 +118,7 @@ function Experiment({context:c,second,active,download,bank,onActivity}:{context:
  async function importFile(f:File){if(f.size>256*1024){setError('Файл опыта превышает 256 КиБ');return}setStorageBusy(true);setError('');try{const v=await rpc<Stored>('grease.study.inspect',{observation:JSON.parse(await f.text())});if(alive.current)showStored(v)}catch(e){if(alive.current)setError(errorText(e))}finally{if(alive.current)setStorageBusy(false)}}
  const ready=!!client.current&&['ready','running','paused'].includes(status);
  const cannotEdit=status==='running'||busy||storageBusy;
- const field=(k:string,label:string,text=false)=><label className="field" key={k}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} value={draft[k]??''} maxLength={text?1000:60} disabled={cannotEdit} onChange={e=>edit(k,e.target.value)}/></label>;
+ const field=(k:string,label:string,text=false)=><label className="field" key={k}><span>{label}</span><input aria-label={label} inputMode={text?'text':'decimal'} value={draft[k]??''} maxLength={text?1000:60} disabled={cannotEdit} onChange={e=>edit(k,e.target.value)}/><FieldGuide group="l2" field={k.startsWith('name')?'name':k.startsWith('source')?'source':/^[AB](aT|bT|atau|btau|aK|bK|an|bn|rho20|beta|tRec|kBreak|residual)$/.test(k)?k.slice(1):k}/></label>;
  const shownContext=loaded?.context??c;
  const top=r?Math.max(.000001,.1*r.spec.geometry.R*1000):1;
  return <div data-testid="gl-experiment" data-state={status} data-time={r?.results[0].time_s??''}>

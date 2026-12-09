@@ -1,0 +1,46 @@
+import {useEffect,useRef,useState} from 'react';
+import {CSV_FORMATS,CSV_LIMIT,inspectMeasurementCsv} from './measurement_csv.mjs';
+import type {CsvKind,CsvPreview} from './measurement_csv.mjs';
+type Props={kind:CsvKind;scope:string;currentRaw:string;depth_mm?:number|null;inputLabel:string;testId:string;onApply:(raw:string)=>void;download:(name:string,data:string,mime:string)=>void};
+type Candidate={base:string;name:string;preview:CsvPreview};
+const msg=(e:unknown)=>e instanceof Error?e.message:String(e);
+/** No write to the form or archive until explicit apply. */
+export function MeasurementCsvImport({kind,scope,currentRaw,depth_mm,inputLabel,testId,onApply,download}:Props){
+ const [candidate,setCandidate]=useState<Candidate|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const sequence=useRef(0),base=JSON.stringify([kind,scope,currentRaw,depth_mm??null]),latest=useRef(base);latest.current=base;
+ useEffect(()=>{sequence.current++;setCandidate(null);setConfirmed(false);setError('');setBusy(false);return()=>{sequence.current++}},[base]);
+ const format=CSV_FORMATS[kind],preview=candidate?.base===base?candidate.preview:null;
+ async function select(file:File){
+  const request=++sequence.current,original=base;
+  setCandidate(null);setConfirmed(false);setError('');setBusy(true);
+  try{
+   if(file.size>CSV_LIMIT)throw Error('CSV превышает 100 КБ. Разделите исходный протокол на корректные наборы.');
+   let raw:string;
+   try{raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())}catch{throw Error('Не удалось прочитать CSV в кодировке UTF-8. Сохраните копию исходной выгрузки в UTF-8.')}
+   const p=inspectMeasurementCsv(raw,kind,{depth_mm});
+   if(request===sequence.current&&original===latest.current)setCandidate({base:original,name:file.name,preview:p});
+  }catch(e){if(request===sequence.current&&original===latest.current)setError(msg(e))}
+  finally{if(request===sequence.current&&original===latest.current)setBusy(false)}
+ }
+ function cancel(){sequence.current++;setCandidate(null);setConfirmed(false);setError('');setBusy(false)}
+ function apply(){
+  if(!candidate||!preview||!confirmed||candidate.base!==latest.current)return;
+  try{const checked=inspectMeasurementCsv(preview.raw,kind,{depth_mm});onApply(checked.raw);cancel()}catch(e){setError(msg(e))}
+ }
+ return <section className="gl-source" data-testid={testId}>
+ <h4>Загрузка измерений</h4><p>CSV без заголовка: {format.columns.join('; ')}. Проверьте единицы прибора. Числа не пересчитываются автоматически.</p>
+ <div className="actions"><button type="button" onClick={()=>download('tribolab-'+kind+'-synthetic-template.csv',format.template,'text/csv;charset=utf-8')}>Скачать шаблон CSV</button>
+ <label className="field"><span>Загрузить измерения</span><input type="file" accept=".csv,.txt,text/csv,text/plain" aria-label={inputLabel} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void select(file)}}/></label></div>
+ <small>Шаблон содержит только синтетический пример формата. Не используйте его как измерение реальной смазки.</small>
+ {busy&&<p role="status">Чтение файла…</p>}
+ {error&&<p role="alert" className="notice" data-testid={testId+'-error'}>{error}. Прежний ввод сохранён.</p>}
+ {preview&&candidate&&<div data-testid={testId+'-preview'}>
+ <p><b>{candidate.name}</b> · {preview.count} строк · первые {preview.firstRows.length} строк</p>
+ <div className="gl-scroll-table"><table><thead><tr><th>Строка</th>{preview.columns.map((c,i)=><th key={c}>{c} ({preview.units[i]})</th>)}</tr></thead><tbody>{preview.firstRows.map((r,i)=><tr key={i}><td>{i+1}</td>{r.map((v,j)=><td key={j}>{String(v)}</td>)}</tr>)}</tbody></table></div>
+ <dl>{preview.ranges.map(r=><div key={r.column}><dt>{r.column}, {r.unit}</dt><dd>{String(r.min)} — {String(r.max)}</dd></div>)}</dl>
+ {preview.warnings.map(w=><p className="notice" key={w}>{w}</p>)}
+ <label className="confirm"><input type="checkbox" checked={confirmed} data-testid={testId+'-confirm'} onChange={e=>setConfirmed(e.target.checked)}/>Подтверждаю единицы и принадлежность файла выбранному образцу/протоколу.</label>
+ <p>Применение заменит только исходный CSV этой формы. Температура, партия и источник останутся введёнными пользователем.</p>
+ <div className="actions"><button type="button" className="primary" disabled={!confirmed||busy} data-testid={testId+'-apply'} onClick={apply}>Применить измерения</button><button type="button" data-testid={testId+'-cancel'} onClick={cancel}>Отмена</button></div>
+ </div>}</section>
+}
