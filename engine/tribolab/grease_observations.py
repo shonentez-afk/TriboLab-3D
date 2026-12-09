@@ -132,14 +132,27 @@ class GreaseObservationStore:
             if p:raise ValueError('Лишние параметры')
             with self.engineering.connect() as c:return [dict(r) for r in c.execute('SELECT id,name,created,digest FROM grease_observations ORDER BY created DESC,id DESC LIMIT 500')]
         if method in ('grease.study.save','grease.study.inspect'):
-            shape(p,'name observation' if method.endswith('save') else 'observation')
+            # Keep the existing payload and table. An optional operation UUID
+            # makes a replay after loss of the response safe.
+            has_id=method.endswith('save') and isinstance(p,dict) and 'id' in p
+            shape(p,'name observation id' if has_id else 'name observation' if method.endswith('save') else 'observation')
             o=validate(p['observation']);raw=canonical(o);digest=sha256(raw).hexdigest()
             if method.endswith('inspect'):return {'observation':o,'digest':digest}
             strings(p,'name',100);name=p['name'].strip()
             if not name:raise ValueError('Нужно название')
-            row=dict(id=str(uuid4()),name=name,created=datetime.now(timezone.utc).isoformat(),digest=digest)
+            if has_id:
+                strings(p,'id',36)
+                operation_id=str(UUID(p['id']))
+                if operation_id!=p['id']:raise ValueError('Некорректный ID сохранения наблюдения')
+            else:operation_id=str(uuid4())
+            row=dict(id=operation_id,name=name,created=datetime.now(timezone.utc).isoformat(),digest=digest)
             with self.engineering.connect() as c:
                 c.execute('BEGIN IMMEDIATE')
+                existing=c.execute('SELECT id,name,created,digest,payload FROM grease_observations WHERE id=?',(operation_id,)).fetchone()
+                if existing is not None:
+                    if not has_id or existing['name']!=name or existing['digest']!=digest or existing['payload']!=raw.decode():
+                        raise ValueError('ID сохранения уже связан с другим наблюдением')
+                    return {k:existing[k] for k in row}
                 if c.execute('SELECT COUNT(*) FROM grease_observations').fetchone()[0]>=500:raise ValueError('Лимит 500 наблюдений')
                 c.execute('INSERT INTO grease_observations VALUES(?,?,?,?,?)',(*row.values(),raw.decode()))
             return row

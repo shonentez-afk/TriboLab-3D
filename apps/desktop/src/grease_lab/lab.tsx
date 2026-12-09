@@ -8,6 +8,7 @@ import type {Catalog,Grease,SaveQuickReference} from '../types';
 import type {ReactNode} from 'react';
 import {materialRows,blankGrease,greaseIssue} from '../quick_catalog_model';
 import {rpc} from '../api';
+import {LocalTransportError} from '../draft_recovery_write';
 import {contextFromHost,validateContext} from './bridge';
 import {ABHelpDialog} from './ab_help';
 import type {HelpTopic} from './ab_help';
@@ -25,7 +26,43 @@ type History={time_s:number;mass_g:[number,number];mean_mm:[number,number];struc
 type Observation={schema:'tribolab.grease-observation';version:1;approved:false;context:StudyContext;material_b:Material|null;geometry_source:string;result:PairResult;history:History[]};
 type RecordEntry={id:string;name:string;created:string;digest:string};
 type Stored={observation:Observation;digest:string};
+type ObservationWrite={id:string;name:string;observation:Observation};
 type Draft=Record<string,string>;
+function observationKey(value:unknown):string {
+ return JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+}
+function observationId():string {
+ const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ const hex=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
+ return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+// Reconcile the actual archive before replaying. The only possible replay
+// uses the identical UUID; the store commits that UUID at most once.
+async function readObservation<T>(call:()=>Promise<T>):Promise<T>{
+ try{return await call()}catch(e){if(!(e instanceof LocalTransportError))throw e;return await call()}
+}
+async function verifiedObservationSave(request:ObservationWrite):Promise<RecordEntry>{
+ const write=()=>rpc<RecordEntry>('grease.study.save',request);
+ const find=async()=> (await readObservation(()=>rpc<RecordEntry[]>('grease.study.list'))).find(row=>row.id===request.id);
+ let row:RecordEntry;
+ try{row=await write()}
+ catch(e){
+  if(!(e instanceof LocalTransportError))throw e;
+  const committed=await find();
+  if(committed)row=committed;
+  else{
+   try{row=await write()}
+   catch(replayError){
+    if(!(replayError instanceof LocalTransportError))throw replayError;
+    const final=await find();if(!final)throw replayError;row=final;
+   }
+  }
+ }
+ if(row.id!==request.id||row.name!==request.name||!/^[0-9a-f]{64}$/.test(row.digest))throw Error('Неверное подтверждение сохранения наблюдения');
+ const restored=await readObservation(()=>rpc<Stored>('grease.study.load',{id:row.id}));
+ if(restored.digest!==row.digest||observationKey(restored.observation)!==observationKey(request.observation))throw Error('Архивный снимок не совпадает с сохранённым наблюдением');
+ return row;
+}
 const fmt=(n:number|null,digits=3)=>n==null?'Не задано':n.toLocaleString('ru-RU',{maximumFractionDigits:digits});
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 const parseNumber=(v:string|undefined,label:string)=>{if(!v?.trim())throw Error('Не задано: '+label);const n=Number(v.replace(',','.'));if(!Number.isFinite(n))throw Error('Неверное число: '+label);return n};
@@ -55,6 +92,8 @@ function ContextFacts({context:c}:{context:StudyContext}){return <div className=
 function Experiment({context:c,second,active,download,bank,onActivity,onHelp}:{context:StudyContext;onHelp:()=>void;second:Material|null;active:boolean;bank:FitBank;download:(name:string,data:string,mime:string)=>void;onActivity:(v:{running:boolean;storageBusy:boolean})=>void}){
  const [draft,setDraft]=useState<Draft>(()=>initial(c,second)),[r,setR]=useState<PairResult|null>(null),[history,setHistory]=useState<History[]>([]),[loaded,setLoaded]=useState<Observation|null>(null),[status,setStatus]=useState('empty'),[busy,setBusy]=useState(false),[problem,setProblem]=useState<InputProblem|null>(null),[speed,setSpeed]=useState(80),[name,setName]=useState(''),[entries,setEntries]=useState<RecordEntry[]>([]),[storedDigest,setStoredDigest]=useState(''),[storageBusy,setStorageBusy]=useState(false),[advanced,setAdvanced]=useState(false);
  const setError=(e:unknown)=>setProblem(asProblem(e));
+ const saveLock=useRef(false),pendingWrite=useRef<ObservationWrite|null>(null);
+ const [storageError,setStorageError]=useState('');
  const client=useRef<GreaseStudyClient|null>(null),running=useRef(false),pending=useRef(false),alive=useRef(true),timer=useRef<ReturnType<typeof setTimeout>|null>(null),delay=useRef(80);
  function terminate(){running.current=false;if(timer.current!=null)clearTimeout(timer.current);timer.current=null;const w=client.current;client.current=null;w?.close();pending.current=false}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;terminate()}},[]);
@@ -120,7 +159,25 @@ function Experiment({context:c,second,active,download,bank,onActivity,onHelp}:{c
  function stop(){terminate();setBusy(false);setStatus('stopped')}
  function observation():Observation|null{return loaded??(r?{schema:'tribolab.grease-observation',version:1,approved:false,context:c,material_b:second,geometry_source:draft.geometrySource,result:r,history}:null)}
  async function refresh(){try{const rows=await rpc<RecordEntry[]>('grease.study.list');if(alive.current)setEntries(rows)}catch(e){if(alive.current)setError(e)}}
- async function save(){const o=observation();if(!o||running.current||pending.current)return;setStorageBusy(true);try{const v=await rpc<RecordEntry>('grease.study.save',{name:name.trim()||'Физический опыт A/B',observation:o});if(alive.current){setStoredDigest(v.digest);await refresh()}}catch(e){if(alive.current)setError(e)}finally{if(alive.current)setStorageBusy(false)}}
+ async function save(){
+  const o=observation();if(!o||running.current||pending.current||saveLock.current||storageBusy)return;
+  saveLock.current=true;setStorageBusy(true);setError('');setStorageError('');setStoredDigest('');
+  try{
+   const title=name.trim()||'Физический опыт A/B';
+   // If read-back was impossible, repeat for the same snapshot with its
+   // original UUID, not an unrelated new archive entry.
+   const prior=pendingWrite.current;
+   const request=prior&&prior.name===title&&observationKey(prior.observation)===observationKey(o)?prior:{id:observationId(),name:title,observation:o};
+   pendingWrite.current=request;
+   const v=await verifiedObservationSave(request);pendingWrite.current=null;
+   if(alive.current){
+    setEntries(old=>[v,...old.filter(x=>x.id!==v.id)]);
+    setStoredDigest(v.digest);
+    await refresh()
+   }
+  }catch(e){if(alive.current){setError(e);setStorageError(errorText(e)+' · сохранение не подтверждено; повтор для того же снимка не создаст новую запись.')}}
+  finally{saveLock.current=false;if(alive.current)setStorageBusy(false)}
+ }
  function showStored(v:Stored){terminate();setLoaded(v.observation);setR(v.observation.result);setHistory(v.observation.history);setStoredDigest(v.digest);setStatus('historical');setBusy(false)}
  async function load(id:string){setStorageBusy(true);setError('');try{const v=await rpc<Stored>('grease.study.load',{id});if(alive.current)showStored(v)}catch(e){if(alive.current)setError(e)}finally{if(alive.current)setStorageBusy(false)}}
  async function importFile(f:File){if(f.size>256*1024){setError('Файл опыта превышает 256 КиБ');return}setStorageBusy(true);setError('');try{const v=await rpc<Stored>('grease.study.inspect',{observation:JSON.parse(await f.text())});if(alive.current)showStored(v)}catch(e){if(alive.current)setError(e)}finally{if(alive.current)setStorageBusy(false)}}
@@ -147,6 +204,7 @@ function Experiment({context:c,second,active,download,bank,onActivity,onHelp}:{c
  <div className="gl-pair">{r.results.map((s,i)=><article className="gl-sample" key={i} data-testid={'gl-sample-'+i}><h3>{i?'B':'A'} · {s.name}</h3><FieldMap result={r} sample={s} top={top}/><div className="gl-kpis"><div><small>Масса</small><b data-testid={'gl-mass-'+i}>{fmt(s.mass_kg*1000,5)} г</b></div><div><small>Средняя толщина</small><b>{fmt(s.mean_thickness_mm,5)} мм</b></div><div><small>Структура</small><b>{fmt(s.structure*100,3)}%</b></div></div><p>ρ {fmt(s.density_kg_m3)} кг/м³ · τy {fmt(s.yield_Pa)} Па · T {fmt(s.temperature_C)} °C</p><p>Подано {fmt(s.feed_kg*1000,6)} г · отведено {fmt(s.drain_kg*1000,6)} г · <span data-testid={'gl-balance-'+i}>невязка массы {s.balance_error_kg.toExponential(3)} кг</span></p><p>Нижняя доля массы {fmt(s.lower_mass_fraction*100,3)}% · первая осевая половина {fmt(s.first_half_mass_fraction*100,3)}%</p><small>{s.source} · {s.evidence==='demonstration'?'учебные':'ввод пользователя'}</small></article>)}</div>
  <HistoryChart history={history}/><p className="muted">Потоки определяются градиентом приближённого давления, тяжестью и заданной тягой; уменьшение структуры связано со сдвигом, восстановление — с заданным временем релаксации. Маслоотделение, тепловой баланс и контактная кинематика здесь не вычисляются.</p></section>}
  <section className="panel"><h2>Наблюдения физической лаборатории</h2><p>Сохранение в существующей инженерной SQLite-базе, отдельный исследовательский формат. Архив P2 и паспорт не меняются. Сохранённые наблюдения и наборы реологии входят в общую резервную копию. Для обмена одним опытом также доступен отдельный JSON.</p><div className="actions"><label className="field"><span>Название наблюдения</span><input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><button type="button" data-testid="gl-save" disabled={!r||busy||status==='running'||storageBusy} onClick={()=>void save()}>Сохранить наблюдение</button><button type="button" data-testid="gl-export" disabled={!r||busy||status==='running'||storageBusy} onClick={()=>{const o=observation();if(o)download('tribolab-grease-observation.json',JSON.stringify(o,null,2),'application/json')}}>Экспорт JSON</button></div>
+ {storageError&&<p role="alert" data-testid="gl-storage-error">{storageError}</p>}
  {storedDigest&&<p data-testid="gl-digest">SHA-256 снимка: {storedDigest}</p>}
  <label className="field"><span>Открыть JSON наблюдения (только чтение)</span><input type="file" accept=".json,application/json" aria-label="Импорт наблюдения" disabled={cannotEdit} onChange={e=>{const f=e.target.files?.[0];if(f)void importFile(f);e.target.value=''}}/></label><button type="button" disabled={storageBusy||cannotEdit} onClick={()=>void refresh()}>Обновить архив</button><div className="gl-archive">{entries.map(e=><div key={e.id} className="archive"><div><b>{e.name}</b><small>{e.created} · {e.digest.slice(0,12)}</small></div><button type="button" data-testid="gl-load" disabled={cannotEdit} onClick={()=>void load(e.id)}>Открыть</button></div>)}</div></section>
  </div>

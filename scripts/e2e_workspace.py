@@ -4185,7 +4185,7 @@ def verify_measurement_imports(page,lab,output,suffix):
 
 def teaching_readonly_rpc(page,method,params=None):
     """Use only the existing read/inspect operations on the actual source/native backend."""
-    routes={'backup.export':'/api/backup-export','quick.draft.recovery.get':'/api/quick-draft-recovery','grease.l1.inspect':'/api/grease-l1-inspect'}
+    routes={'backup.export':'/api/backup-export','quick.draft.recovery.get':'/api/quick-draft-recovery','grease.l1.inspect':'/api/grease-l1-inspect','grease.study.list':'/api/grease-study-list','grease.study.load':'/api/grease-study-load'}
     assert method in routes
     return page.evaluate("""async ({method,params,path})=>{
       if('__TAURI_INTERNALS__' in window){
@@ -4196,11 +4196,95 @@ def teaching_readonly_rpc(page,method,params=None):
         return {ok:reply.ok,result:reply.result??null,error:reply.error?.message??''};
       }
       const token=document.querySelector('meta[name=tribolab-token]').content;
-      const post=method!=='quick.draft.recovery.get';
+      const post=method!=='quick.draft.recovery.get'&&method!=='grease.study.list';
       const response=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store'});
       const result=await response.json();
       return {ok:response.ok,result:response.ok?result:null,error:result?.error??''};
     }""",arg={'method':method,'params':params or {},'path':routes[method]})
+
+
+def verify_l2_archive_save(page,exp,output,suffix,fault=None):
+    """Actual UI, persisted SQLite archive and exact read-back, including a lost HTTP response."""
+    import hashlib
+    from urllib.parse import urljoin
+    from tribolab.protocol import canonical
+    native=page.evaluate("'__TAURI_INTERNALS__' in window")
+    def archive(method,params=None):
+        if native:
+            result=teaching_readonly_rpc(page,method,params)
+            assert result['ok'],result
+            return result['result']
+        # Independent HTTP client: not subject to the page's injected failure.
+        token=page.locator('meta[name=tribolab-token]').get_attribute('content')
+        headers={'X-Tribolab-Token':token}
+        path='/api/grease-study-list' if method.endswith('.list') else '/api/grease-study-load'
+        url=urljoin(page.url,path)
+        response=page.request.get(url,headers=headers) if method.endswith('.list') else page.request.post(url,headers=headers,data=params)
+        assert response.ok,(response.status,response.text())
+        return response.json()
+    before=archive('grease.study.list')
+    old_ids={r['id'] for r in before}
+    if fault:
+        assert not native
+        exp.get_by_label('Название наблюдения',exact=True).fill('QA '+suffix+' '+fault)
+    # Obtain the actual current solver observation through its normal export.
+    with page.expect_download() as e:exp.get_by_test_id('gl-export').click()
+    exported=output/f'l2-observation-{suffix}.json'
+    e.value.save_as(str(exported))
+    observation=json.loads(exported.read_text(encoding='utf-8'))
+    digest=hashlib.sha256(canonical(observation)).hexdigest()
+    attempts=[];requests_failed=[];committed=[]
+    def on_failed(req):
+        if '/api/grease-study-' in req.url:requests_failed.append({'url':req.url,'method':req.method,'failure':req.failure})
+    def intercept(route):
+        request=route.request.post_data_json
+        attempts.append(request['id'])
+        if len(attempts)!=1:
+            route.continue_();return
+        if fault=='after':
+            response=route.fetch()
+            assert response.ok,(response.status,response.text())
+            committed.append(response.json())
+        route.abort('connectionreset')
+    page.on('requestfailed',on_failed)
+    if fault:page.route('**/api/grease-study-save',intercept)
+    evidence={'fault':fault,'before':before,'expected_digest':digest}
+    try:
+        exp.get_by_test_id('gl-save').click()
+        # Original gate retained, no extra timeout; require the full digest.
+        expect(exp.get_by_test_id('gl-digest')).to_contain_text(re.compile(r'SHA-256 снимка: '+digest),timeout=20000)
+    finally:
+        if fault:page.unroute('**/api/grease-study-save',intercept)
+        page.remove_listener('requestfailed',on_failed)
+        evidence.update(attempts=attempts,requests_failed=requests_failed,committed=committed)
+        # Even on UI failure, retain independent real archive list/load evidence.
+        try:
+            after=archive('grease.study.list')
+            new=[row for row in after if row['id'] not in old_ids]
+            restored=[archive('grease.study.load',{'id':row['id']}) for row in new]
+            evidence.update(after=after,new=new,readback=restored)
+        except Exception as exc:evidence['readback_error']=str(exc)
+        (output/f'l2-save-evidence-{suffix}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
+    assert 'readback_error' not in evidence,evidence
+    assert len(new)==1,(before,after)
+    row=new[0]
+    assert row['digest']==digest and restored==[{'digest':digest,'observation':observation}]
+    if fault=='before':assert len(attempts)==2 and len(set(attempts))==1 and attempts[0]==row['id'],attempts
+    if fault=='after':assert attempts==[row['id']] and committed==[row],(attempts,committed,row)
+    expect(exp.get_by_test_id('gl-storage-error')).to_have_count(0)
+    button=exp.locator('.gl-archive .archive').filter(has_text=row['name']).get_by_test_id('gl-load').first
+    expect(button).to_be_enabled(timeout=20000)
+    button.click()
+    expect(exp).to_have_attribute('data-state','historical',timeout=20000)
+    expect(exp.get_by_test_id('gl-digest')).to_contain_text(digest)
+    expect(exp.get_by_test_id('gl-step')).to_be_disabled()
+    with page.expect_download() as e:exp.get_by_test_id('gl-export').click()
+    reopened=output/f'l2-reopened-{suffix}.json';e.value.save_as(str(reopened))
+    assert json.loads(reopened.read_text(encoding='utf-8'))==observation
+    evidence['ui_reopened_equal']=True
+    (output/f'l2-save-evidence-{suffix}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
+    exp.get_by_test_id('gl-digest').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'l2-reopened-{suffix}.png'))
 
 
 def verify_teaching_demo(page,lab,output,suffix):
@@ -4464,12 +4548,7 @@ def grease_lab_acceptance(page,output):
     scene.get_by_role('button',name='Разрез',exact=True).click()
     scene.scroll_into_view_if_needed()
     page.screenshot(path=str(output/'grease-l2-pair.png'))
-    exp.get_by_test_id('gl-save').click()
-    expect(exp.get_by_test_id('gl-digest')).to_contain_text('SHA-256',timeout=20000)
-    expect(exp.get_by_test_id('gl-load').first).to_be_enabled(timeout=20000)
-    exp.get_by_test_id('gl-load').first.click()
-    expect(exp).to_have_attribute('data-state','historical',timeout=20000)
-    expect(exp.get_by_test_id('gl-step')).to_be_disabled()
+    verify_l2_archive_save(page,exp,output,'normal')
     lab.get_by_test_id('gl-back').click()
     expect(page.get_by_test_id('calculator-only')).to_be_visible()
     expect(q.get_by_test_id('simple-compare-row').get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
@@ -5518,6 +5597,15 @@ def lab_ab_pass1(page,output,width,height):
     expect(exp.get_by_label('Начальная толщина h, мм',exact=True)).to_have_value('2')
     expect(exp.get_by_label('Температура T, °C',exact=True)).to_have_value('80')
     expect(exp.get_by_label('Обороты (со знаком), об/мин',exact=True)).to_have_value('1200')
+    # Disposable source databases at both viewport sizes: first request lost
+    # before commit, then an actual commit whose response is dropped.
+    for fault in ('before','after'):
+        exp.get_by_test_id('gl-demo').click()
+        exp.get_by_test_id('gl-prepare').click()
+        expect(exp).to_have_attribute('data-state','ready',timeout=20000)
+        exp.get_by_test_id('gl-step').click()
+        expect(exp).to_have_attribute('data-state','paused',timeout=20000)
+        verify_l2_archive_save(page,exp,output,str(width)+'-'+fault,fault)
     # Return to the still-mounted source calculator. Neither common mode nor
     # the selected B replaces the original draft or its marked result.
     lab.get_by_test_id('gl-back').click()

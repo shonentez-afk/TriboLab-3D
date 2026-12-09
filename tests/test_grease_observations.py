@@ -40,3 +40,27 @@ def test_observation_rejects_bad_data(bad):
     elif bad=='temperature':o['result']['spec']['conditions']['T']=90
     elif bad=='version':o['version']=2
     with pytest.raises(ValueError):validate(o)
+
+def test_observation_operation_uuid_reconciles_without_duplicate(tmp_path):
+    from uuid import uuid4
+    p=tmp_path/'engineering.db'
+    s=GreaseObservationStore(EngineeringStore(p))
+    request={'id':str(uuid4()),'name':'AB retry','observation':fixture()}
+    first=s.dispatch('grease.study.save',request)
+    # Simulate lost response: reopen the real DB, replay the identical write.
+    reopened=GreaseObservationStore(EngineeringStore(p))
+    assert reopened.dispatch('grease.study.save',request)==first
+    assert reopened.dispatch('grease.study.list',{})==[first]
+    assert reopened.dispatch('grease.study.load',{'id':first['id']})==s.dispatch('grease.study.inspect',{'observation':request['observation']})
+    with pytest.raises(ValueError):
+        reopened.dispatch('grease.study.save',{**request,'name':'different'})
+    changed=deepcopy(request)
+    changed['observation']['geometry_source']='different valid source'
+    with pytest.raises(ValueError):
+        reopened.dispatch('grease.study.save',changed)
+    with pytest.raises(ValueError):
+        reopened.dispatch('grease.study.save',{**request,'id':'invalid'})
+    assert reopened.dispatch('grease.study.list',{})==[first]
+    another=reopened.dispatch('grease.study.save',{'name':request['name'],'observation':request['observation']})
+    assert another['id']!=first['id'] and another['digest']==first['digest']
+    assert len(reopened.dispatch('grease.study.list',{}))==2
