@@ -1,3 +1,9 @@
+## 10.12.2026 — 4A.1 AUTO_ACCEPTED, 4B.1/4C.1 кандидат
+
+[CI №196](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48456630559) 6/6 PASS на `9261da60a3e2a0f14e2bb28e5ed05945f2531ce0`: подтверждены первый аудит и partial TDS. [Windows ZIP №196](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48456630559/artifacts/16359529008). [Источники и независимое планирование](docs/ENGINEER_INPUT_4B_4C_RU.md): первый поиск источников; реализованы зависимые от наличия данных расчёты в PLAN-AUTO, PLAN-FEED-DAILY, PLAN-WORK, PLAN-STROKE. Новый код кандидат, требуется full CI. Следующее: завершить 4B (проверка таблиц/измерений/лицензий), 4C.2 resolver переносимых доз/интервалов с инвалидизацией и точной NKE строкой, 4D каталоги/библиотека. Не изменять main, CAD, архивы; CFD не начинать. Физический Radeon OPEN.
+
+---
+
 ## 10.12.2026 — инженерный аудит 4A; 4A.1 кандидат
 
 Пользователь подтвердил переход к инженерному режиму с минимумом доступных механику исходных данных. [Аудит всей программы](docs/ENGINEER_INPUT_AUDIT_RU.md): 100 методик, 89 доступны, 380 полей полного реестра, 235 вхождений 113 ключей в quick, проверена фактическая заполненность каталогов из wheel CI195. `scripts/audit_engineer_inputs.py` воспроизводит инвентаризацию. 4A.1: промежуточные расчёты при неполном TDS и безопасный перенос каталожных C/группы и NTN grease_limit_rpm. Новый кандидат требует полного CI; последняя принятая сборка — [№195](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48279729922) на `244edb8763a3d995d2115afe3d9206cdc1756cce`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48279729922/artifacts/16272378663). Далее 4B–4G, не начинать CFD, main не менять; физическая и научная приёмка отдельно.

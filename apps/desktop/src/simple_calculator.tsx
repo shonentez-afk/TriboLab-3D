@@ -1,6 +1,8 @@
 import type {HostCalcInput} from './grease_lab/study_core.mjs';
 import {QuickSection,QuickFlatContext} from './quick_sections';
 import {catalogAssistedLocal} from './catalog_assistance.mjs';
+import {planningPrimary} from './planning_progress.mjs';
+import {PlanningProgress} from './planning_progress_card';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
 import {useDraftRecovery} from './draft_workspace';
@@ -406,6 +408,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
+ const primaryPlan=spec?planningPrimary(spec.id):null;
+ const localField=(f:QuickField)=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}</div>;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
  if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference} onApplyAndReturn={flat?g=>{applyGrease(g);choosePane('calc')}:undefined}/>;
@@ -467,8 +471,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
-    {spec.local.map(f=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec.nke_rows} mid={id}/>{flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}</div>)}
+    {spec.local.filter(f=>!primaryPlan||primaryPlan.includes(f.key)).map(localField)}
    </fieldset>
+   {primaryPlan&&<><PlanningProgress spec={spec} params={params}/><h3>Дополнительные показатели</h3><p className="muted">Заполняйте по наличию данных. Эти поля не препятствуют расчёту независимых показателей выше. Для прежнего полного расчёта нужны все поля методики.</p><fieldset disabled={busy} className="simple-fields">{spec.local.filter(f=>!primaryPlan.includes(f.key)).map(localField)}</fieldset></>}
    {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
    {optionalFields.length>0&&<QuickSection className="simple-optional" title={<>Дополнительно: пересчёт объёма в массу</>}><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></QuickSection>}
    <button type="submit" className="primary simple-calculate" disabled={!connected||busy}>{busy?'Расчёт…':'Рассчитать'}</button>

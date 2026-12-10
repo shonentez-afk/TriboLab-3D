@@ -5343,6 +5343,61 @@ def ux_six_scenario(page,output,width,height):
     print(f'UX-01..06 {width}x{height}: PASS; actions {measure["actions_to_first"]}/{measure["actions_to_comparison"]}',flush=True)
 
 
+def verify_independent_planning(page,q,output,width):
+    """Live partial results with blanks; a full engine calculation remains separate."""
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    evidence={}
+    def enter(key,v):q.locator('[data-simple-local="'+key+'"] input').fill(str(v))
+    def ready(key,expected):
+        card=q.get_by_test_id('partial-card-'+key)
+        expect(card).to_have_attribute('data-state','ready')
+        expect(card.get_by_test_id('partial-value-'+key)).to_have_attribute('data-value',str(expected))
+    def missing(key):
+        expect(q.get_by_test_id('partial-card-'+key)).to_have_attribute('data-state','unavailable')
+        expect(q.get_by_test_id('partial-value-'+key)).to_have_text('—')
+    select.select_option('PLAN-AUTO')
+    enter('dose',12);enter('interval',400)
+    ready('feed',0.03);missing('annual');missing('cartridge');missing('strokes')
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    q.get_by_test_id('partial-planning').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'partial-planning-{width}.png'))
+    enter('operating_hours',8000);ready('annual',240);missing('cartridge')
+    enter('cartridge',120);ready('cartridge',4000)
+    enter('stroke',1.2);ready('strokes',10)
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('0,03 г/ч')
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    enter('stroke','');ready('feed',0.03);missing('strokes')
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    enter('interval',0);missing('feed');missing('annual');missing('cartridge')
+    enter('interval',400);ready('feed',0.03)
+    evidence['PLAN-AUTO']='partial/full parity, clearing and invalidation'
+    select.select_option('PLAN-FEED-DAILY')
+    enter('dose',12);enter('interval',400);enter('hours_day',16)
+    ready('feed',0.03);ready('daily',0.48);missing('cartridge_days')
+    enter('cartridge',120);ready('cartridge_days',250)
+    evidence['PLAN-FEED-DAILY']='independent daily and cartridge outputs'
+    select.select_option('PLAN-WORK')
+    enter('interval',600);enter('hours_day',16)
+    ready('days',37.5);missing('annual');missing('ppr_cycles')
+    enter('ppr_days',14);ready('ppr_cycles',2);ready('ppr_days',28)
+    enter('annual_hours',5000);enter('dose',12);enter('supports',2);ready('annual',200)
+    enter('supports',1.5);missing('annual');ready('days',37.5)
+    evidence['PLAN-WORK']='calendar and resource independent; integer guard'
+    select.select_option('PLAN-STROKE')
+    enter('before',100);enter('after',112);enter('strokes',10)
+    ready('calibration',1.2);missing('strokes')
+    enter('dose',12);ready('strokes',10);missing('floor_ok')
+    enter('tolerance',0.1);ready('floor_ok','true')
+    enter('after',100);missing('calibration');missing('strokes')
+    evidence['PLAN-STROKE']='calibration independent; relation guard'
+    select.select_option('Q-SKF-SIDE')
+    expect(q.get_by_test_id('partial-planning')).to_have_count(0)
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    (output/'independent-planning.json').write_text(json.dumps({'status':'success','viewport_width':width,'checks':evidence},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Independent planning {width}: PASS; 4 methods',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5624,6 +5679,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(rpm).to_have_value('');expect(temp).to_have_value('')
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
     lab.get_by_test_id('gl-back').click()
+    verify_independent_planning(page,q,output,width)
     # The full source suite retains 89/11, Pen/L1/v6, and UX 6/11 separately.
     (output/'ab-actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
     (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'source_field_removed':True,'numeric_equivalence_no_dirty':True,'metadata_preserved_running_L2':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')
