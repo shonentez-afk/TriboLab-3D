@@ -1,3 +1,9 @@
+## 10.12.2026 — исправление CI №198 для 4C.2a
+
+CI №198: 4/6, одинаковый KeyError: draft в проверке сохранённой записи на Linux и Windows source. Исправлен контракт GET: result.entry.draft; добавлены строгий readback и повторное открытие UI после reload. Прикладной код и таймауты не изменены. Новый полный CI обязателен. Последняя принятая Windows-сборка — №197. Подробности: [4C.2a](docs/ENGINEER_INPUT_4C2_RU.md).
+
+---
+
 ## 10.12.2026 — 4C.1 AUTO_ACCEPTED; 4C.2a кандидат
 
 [CI №197](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707) 6/6 PASS, проверенный SHA `dfbfaf5bf0e4c0d9e3ebf0ad27757fa214f7a385`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707/artifacts/16362953270). [Перенос результатов](docs/ENGINEER_INPUT_4C2_RU.md): первый сеансовый resolver совместимых результатов SKF в планирование; ручные значения сохраняются, смена исходных данных отзывает связь, архивы не меняются. Новый кандидат требует полного CI. Далее 4C.2b постоянная прослеживаемость, другие совместимые пары, NKE; 4B/4D источники и физические свойства. Физический Radeon OPEN, CFD не начинать, main не менять.

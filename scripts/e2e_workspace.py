@@ -5458,9 +5458,22 @@ def verify_session_planning_handoff(page,q,output,width):
     expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
     saved=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert saved['ok'],saved
-    draft=saved['result']['draft']
-    assert draft['savedResults']['PLAN-AUTO']['reason'],draft['savedResults']['PLAN-AUTO']
+    # Recovery GET returns {"entry": <stored entry or null>}, unlike PUT.
+    # Require the actual persisted entry, not a successful HTTP response alone.
+    entry=saved['result']['entry']
+    assert isinstance(entry,dict) and entry['schema']=='tribolab-quick-draft/1',saved
+    assert re.fullmatch(r'[0-9a-f]{64}',entry['sha256']),entry
+    draft=entry['draft']
+    assert draft['id']=='PLAN-AUTO',draft['id']
+    snap=draft['savedResults']['PLAN-AUTO']
+    assert snap['reason'].startswith('Перенос действовал в предыдущем сеансе'),snap
+    assert math.isclose(snap['params']['dose'],41.4,rel_tol=1e-12) and snap['params']['interval']==700,snap
+    assert snap['unit']=='g/h' and math.isclose(snap['value'],41.4/700,rel_tol=1e-12),snap
+    links=json.loads(snap['context'])[-1]['sessionPlanning']
+    assert {x['key']:x['mid'] for x in links}=={'dose':'Q-SKF-SIDE','interval':'T-SKF'},links
+    assert all(x['revision'] for x in links),links
     assert draft['local']['PLAN-AUTO'].get('dose') is None and draft['local']['PLAN-AUTO'].get('interval') is None
+    (output/'planning-handoff-recovery.json').write_text(json.dumps({'entry_sha256':entry['sha256'],'schema':entry['schema'],'snapshot':snap,'manual_dose':draft['local']['PLAN-AUTO'].get('dose'),'manual_interval':draft['local']['PLAN-AUTO'].get('interval')},ensure_ascii=False,indent=2),encoding='utf-8')
     select.select_option('T-SKF');enter('temperature_c',75,True)
     select.select_option('PLAN-AUTO')
     expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
@@ -5471,7 +5484,28 @@ def verify_session_planning_handoff(page,q,output,width):
     select.select_option('T-SKF');enter('temperature_c',70,True)
     select.select_option('PLAN-AUTO')
     expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
-    (output/'planning-handoff.json').write_text(json.dumps({'status':'success','viewport_width':width,'scope':'conditional_session_only','manual_preserved':True,'cross_method':True,'source_edit_invalidates':True,'no_revive':True,'mode_invalidates':True,'passport_not_promoted':True,'saved_draft_marks_stale':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    # Reconnect explicitly, persist a new linked arithmetic snapshot, and start
+    # a fresh UI session. Linked fields must not become manual values or revive.
+    run('T-SKF','700 ч')
+    run('Q-SKF-SIDE','41,4 г')
+    select.select_option('PLAN-AUTO')
+    q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
+    q.get_by_test_id('handoff-use-T-SKF').click()
+    feed(41.4/700)
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    page.reload();assert_calculator_entry(page)
+    expect(select).to_have_value('PLAN-AUTO')
+    expect(q.get_by_test_id('quick-stale-result')).to_contain_text('Перенос действовал в предыдущем сеансе')
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    expect(q.locator('[data-simple-local="dose"] input')).to_have_value('')
+    expect(q.locator('[data-simple-local="interval"] input')).to_have_value('')
+    expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    page.screenshot(path=str(output/f'planning-handoff-restarted-{width}.png'))
+    (output/'planning-handoff.json').write_text(json.dumps({'status':'success','viewport_width':width,'scope':'conditional_session_only','manual_preserved':True,'cross_method':True,'source_edit_invalidates':True,'no_revive':True,'mode_invalidates':True,'passport_not_promoted':True,'saved_draft_marks_stale':True,'reloaded_without_links':True},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Planning handoff {width}: PASS; exact SKF source binding',flush=True)
 
 
