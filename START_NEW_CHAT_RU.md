@@ -1,3 +1,9 @@
+## 10.12.2026 — проход 3B AUTO_ACCEPTED, CI №195 PASS
+
+Проверенный бинарный SHA `244edb8763a3d995d2115afe3d9206cdc1756cce`, [CI №195](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48279729922) 6/6 PASS. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48279729922/artifacts/16272378663), SHA-256 `2d62a0816d494802e7db4c6e483c0389ac68d98c056a5643d93bb89e1c73de84`; EXE SHA-256 `c22431091861077e408813cd8f2b08b795a7bd175d1aa012fcc058c29fdcd1bf`. Независимо проверены четыре архивных SHA/CRC и SHA EXE. Сохранение L2 после обрыва до/после записи, повторное открытие, отсутствие дубликатов, 1366/390 source Linux/Windows и installed WebView2 PASS. 18 статей, 112 PNG, 14 фигур справки на каждой ширине; демо 7 вкладок/6 CSV, офлайн, 900→1200 об/мин, вложенная справка сохраняет черновик/прокрутку, выгрузка и точное равенство рабочего backup/черновика/формы. [Итоговый протокол](docs/LAB_3B_CLOSEOUT_RU.md). Физический ПК пользователя/Radeon, clean offline без WebView2, время реального пользователя и научная валидация OPEN; CFD не начинать, main не менять. Документальный HEAD не является новым бинарным SHA.
+
+---
+
 ## 09.12.2026 — CI №193 PASS; проход 3B кандидат
 
 [CI №193](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48248394017) 6/6 PASS на `6120d49ec26b9a5fa3353b225822b158a2b008e1`. [Windows ZIP №193](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48248394017/artifacts/16257693927). Проход 3A AUTO_ACCEPTED: 7 вкладок, 6 исходных CSV, оба экспорта, изменение режима, побайтовое восстановление и неизменность рабочей формы, черновика и резервной копии на source/installed WebView2. [Проход 3B](docs/LAB_TEACHING_DEMO_RU.md) — кандидат: 18 статей, 112 реальных PNG; справка о демо доступна с рабочего экрана и из учебного окна. После PASS проверить фактические новые кадры, завершить автоматическую приёмку; физический ПК и научная валидация отдельно. CFD не начинать.
