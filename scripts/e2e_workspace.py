@@ -5663,6 +5663,58 @@ def verify_published_profiles(page,lab,output,width):
     print(f'Published rheology profiles {width}: PASS; 25 C, offline, working DB unchanged',flush=True)
 
 
+def verify_temperature_observations(page,lab,output,width):
+    """Discrete reported ranges, isolated diagnostics and no write/network side effects."""
+    import math
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    requested=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        lab.get_by_test_id('gl-mode-temperature-data').click()
+        p=lab.get_by_test_id('gl-temperature-library')
+        expect(p).to_be_visible()
+        expect(p.get_by_test_id('temperature-work-mode')).to_have_text('60 °C')
+        expect(p.get_by_test_id('temperature-selected')).to_have_text('20 °C')
+        expect(p.get_by_test_id('temperature-audit')).to_have_attribute('data-status','review-only')
+        expect(p.get_by_test_id('temperature-scope')).to_contain_text('Перенос в L2')
+        def check(name,v):
+            el=p.get_by_test_id(name);expect(el).to_be_visible()
+            assert math.isclose(float(el.get_attribute('data-value')),v,rel_tol=1e-12),(name,v)
+        check('temperature-lower',11.5);check('temperature-upper',14419.5)
+        p.get_by_test_id('temperature-pick-2').click()
+        p.get_by_test_id('temperature-pick-T-20').click()
+        check('temperature-lower',13.3);check('temperature-upper',34044.1)
+        fit=(563.76+943.30*100**.68)/100
+        check('temperature-fit',fit);check('temperature-ratio',fit/13.3)
+        expect(p.get_by_role('row')).to_have_count(5)
+        expect(p.get_by_role('img')).to_have_count(1)
+        p.get_by_test_id('temperature-audit').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'temperature-audit-{width}.png'))
+        p.get_by_test_id('temperature-pick-3').click()
+        p.get_by_test_id('temperature-pick-T100').click()
+        check('temperature-lower',.73);check('temperature-upper',2862.2)
+        p.get_by_role('img').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'temperature-observations-{width}.png'))
+        lab.get_by_test_id('gl-mode-published').click()
+        expect(lab.get_by_test_id('published-stress-ca-complex')).to_be_visible()
+        lab.get_by_test_id('gl-mode-practical').click()
+        expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'temperature-observations.json').write_text(json.dumps({'status':'success','viewport_width':width,'doi':'10.3390/lubricants11070299','sample2_cold_fit_Pa_s':fit,'sample2_cold_reported_lower_Pa_s':13.3,'fit_quarantined':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Temperature observations {width}: PASS; 12 source rows, diagnostic only, offline',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5945,6 +5997,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
     verify_practical_lab(page,lab,output,width)
     verify_published_profiles(page,lab,output,width)
+    verify_temperature_observations(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)

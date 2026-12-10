@@ -1,3 +1,9 @@
+## 10.12.2026 — 4D.1 AUTO_ACCEPTED; 4D.2a кандидат
+
+[CI №203](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48501955068) 6/6 PASS на `ede2878ee6edb8ab5b03329c7eb24f20e0f16e70`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48501955068/artifacts/16383955174). 5 профилей при 25 °C работают офлайн, без записи в БД. [Температурные наблюдения](docs/ENGINEER_LAB_TEMPERATURE_RU.md): 12 строк Peng et al., 3 исследованные марки × 4 температуры; HB изолирован из-за расхождения с диапазонами табл.4. Только источник и сравнение наблюдений, не модель для L2. Новый кандидат требует full CI. 4D.2b — независимые многотемпературные наборы и тепловые свойства; CFD не начинать, main не менять, физический Radeon OPEN.
+
+---
+
 ## 10.12.2026 — 4E.1/4C.3 AUTO_ACCEPTED; 4D.1 кандидат
 
 [CI №202](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48496327327) 6/6 PASS на `8e3d41cee2780af56c9c0ef588032867a4a10d77`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48496327327/artifacts/16380375637). Практические расчёты прошли автоматическую проверку. [Научные профили 4D.1](docs/ENGINEER_LAB_PUBLISHED_PROFILES_RU.md): 5 опубликованных HB-профилей Delgado et al. при 25 °C, отдельный оценочный экран с ограниченным диапазоном, без привязки к марке, без изменения рабочих данных. Новый кандидат требует полного CI. 4D.2 — первичные многотемпературные наборы и физические свойства. Физический Radeon OPEN; CFD не начинать, main не менять.

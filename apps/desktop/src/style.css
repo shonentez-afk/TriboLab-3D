@@ -457,3 +457,11 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-published-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px}
 .gl-published-legend span{display:inline-flex;align-items:center;gap:6px}
 .gl-published-legend i{display:inline-block;width:12px;height:4px;flex-shrink:0;border-radius:2px}
+
+/* Discrete source observations; never a smooth interpolated temperature curve. */
+.gl-temp-observations .gl-published-chart{max-width:640px;width:100%;box-sizing:border-box}
+.gl-temp-table{display:grid;min-width:0;border:1px solid #d5e0e5;border-radius:8px;overflow:hidden}
+.gl-temp-row{display:grid;grid-template-columns: minmax(36px,.55fr) minmax(0,1.3fr) minmax(0,1.3fr);gap:8px;padding:10px;border-bottom:1px solid #d5e0e5;overflow-wrap:anywhere;align-items:center;font-variant-numeric:tabular-nums}
+.gl-temp-row:last-child{border-bottom:0}
+.gl-temp-head{background:#edf4f5;font-weight:600;font-size:12px}
+.gl-temp-row.selected{background:#e5f1f3}

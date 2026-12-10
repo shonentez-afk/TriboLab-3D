@@ -4,6 +4,7 @@ import GP from '../apps/desktop/src/grease_lab/physics_solver.mjs';
 import api from '../apps/desktop/src/grease_lab/study_core.mjs';
 import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
 import {publication,publishedProfiles,publishedPoint,publishedCurve} from '../apps/desktop/src/grease_lab/published_profiles.mjs';
+import {temperatureSource,temperatureLevels,temperatureSamples,temperatureObservation,temperatureAudit} from '../apps/desktop/src/grease_lab/temperature_observations.mjs';
 import {optionalDecimal,densityPoint,quantities,lineScreen,temperatureDifference} from '../apps/desktop/src/grease_lab/practical_screen.mjs';
 import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 import {planningProgress,planningPrimary} from '../apps/desktop/src/planning_progress.mjs';
@@ -197,4 +198,37 @@ test('published grease fits retain source values and never become a material ide
  assert.equal(publishedPoint('Shell Gadus S2 V220 2',25,20),null);
  assert.deepEqual(publishedCurve('SKF LGHP 2',25),[]);
  assert.notEqual(publishedPoint(publication.id+':lithium',25,20).stress_Pa,publishedPoint(publication.id+':polyurea',25,20).stress_Pa);
+});
+
+test('multi-temperature published ranges remain separate from unverified fitted model',()=>{
+ assert.equal(temperatureSource.doi,'10.3390/lubricants11070299');
+ assert.equal(temperatureSource.license,'CC BY 4.0');
+ assert.equal(temperatureSource.engine_eligible,false);
+ assert.equal(temperatureSource.uncertainty,null);
+ assert.deepEqual(temperatureLevels,[-20,20,60,100]);
+ const expected=[
+ [1,'Mobil SHC 461WT',[[-20,38630.3,72.9,998.98,162.71,.78],[20,14419.5,11.5,104.87,525.55,.15],[60,6466.2,5,94.62,293.92,.17],[100,4919.7,3,47.47,166.18,.26]]],
+ [2,'Fuchs 585K plus',[[-20,34044.1,13.3,563.76,943.30,.68],[20,10221.6,7.5,107.90,400.06,.14],[60,4910.2,5.9,46.26,241.85,.22],[100,1630.1,4.4,31.94,149.50,.28]]],
+ [3,'Haihua FCL1',[[-20,2108904,57.3,457.52,319.20,.61],[20,9283.6,6.8,69.97,235.62,.20],[60,5680.5,2.3,52.41,133.11,.11],[100,2862.2,.73,47.14,58.38,.13]]],
+ ];
+ assert.equal(temperatureSamples.length,3);assert.ok(Object.isFrozen(temperatureSamples));
+ for(const [sample,label,rows] of expected){
+  const id=temperatureSource.id+':sample-'+sample,p=temperatureSamples.find(x=>x.id===id);
+  assert.equal(p.label,label);assert.equal(p.batch,null);assert.ok(Object.isFrozen(p.rows));
+  assert.equal(p.rows.length,4);
+  for(const [T,upper,lower,tau,K,n] of rows){
+   const row=temperatureObservation(id,T);
+   assert.deepEqual([row.temperature_C,row.reported_upper_Pa_s,row.reported_lower_Pa_s,row.reported_fit.tau,row.reported_fit.K,row.reported_fit.n],[T,upper,lower,tau,K,n]);
+   assert.equal(row.evidence,'published_range_summary');assert.equal(row.fit_status,'review_only');assert.equal(row.engine_eligible,false);
+   assert.ok(Object.isFrozen(row.reported_fit));
+   const a=temperatureAudit(id,T),fit=(tau+K*100**n)/100;
+   near(a.fit_at_100_Pa_s,fit);near(a.ratio_to_reported_lower,fit/lower);near(a.relative_difference_pct,(fit/lower-1)*100);
+   assert.equal(a.engine_eligible,false);assert.equal(a.production_approved,false);assert.equal(a.scope,'source_consistency_check_only');
+   assert.equal(publishedPoint(id,T,50),null);
+  }
+  for(const T of [-21,-19,0,25,40,59.9,101,NaN,null,'20']){assert.equal(temperatureObservation(id,T),null);assert.equal(temperatureAudit(id,T),null)}
+  assert.equal(temperatureObservation(label,20),null);
+ }
+ assert.equal(temperatureObservation('SKF LGHP 2',60),null);
+ assert.ok(temperatureAudit(temperatureSource.id+':sample-2',-20).ratio_to_reported_lower>10);
 });
