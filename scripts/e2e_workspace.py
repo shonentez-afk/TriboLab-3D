@@ -5552,6 +5552,56 @@ def verify_nke_hint(page,q,output,width):
     print(f'NKE designation hint {width}: PASS; 3300/1650 h conditional',flush=True)
 
 
+def verify_practical_lab(page,lab,output,width):
+    """Known catalogue density at reference temperature; independent plant inputs only."""
+    import math
+    before=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'],before
+    tab=lab.get_by_test_id('gl-mode-practical')
+    lab.get_by_test_id('gl-practical-open').click()
+    expect(tab).to_have_attribute('aria-pressed','true')
+    p=lab.get_by_test_id('gl-practical-tools')
+    expect(p).to_be_visible()
+    def enter(k,v):p.get_by_test_id('gl-practical-input-'+k).fill(str(v))
+    def number(k,v):
+        el=p.get_by_test_id(k)
+        assert math.isclose(float(el.get_attribute('data-value')),v,rel_tol=1e-12,abs_tol=1e-12),(k,el.get_attribute('data-value'),v)
+    def missing(k):expect(p.get_by_test_id(k)).to_have_attribute('data-value','')
+    expect(p.get_by_test_id('gl-practical-rho-temperature-A')).to_have_text('15 °C')
+    expect(p.get_by_test_id('gl-practical-rho-A')).to_contain_text(re.compile(r'1[\s\u00a0\u202f]?000'))
+    missing('gl-practical-volume-A');missing('gl-practical-wall')
+    enter('mass',12);number('gl-practical-volume-A',12)
+    enter('volume',20);number('gl-practical-mass-A',20)
+    enter('diameter',4);enter('length',2)
+    number('gl-practical-line-volume',8*math.pi);number('gl-practical-line-mass-A',8*math.pi)
+    missing('gl-practical-wall')
+    enter('dp',2);number('gl-practical-wall',100)
+    enter('dp','2 bar');missing('gl-practical-wall');number('gl-practical-line-volume',8*math.pi)
+    enter('dp',2)
+    enter('ambient',20);missing('gl-practical-temperature-difference')
+    lab.get_by_label('Рабочая температура узла, °C',exact=True).fill('60')
+    lab.get_by_test_id('gl-apply-mode').click()
+    number('gl-practical-temperature-difference',40)
+    expect(p.get_by_test_id('gl-practical-rho-temperature-A')).to_have_text('15 °C')
+    number('gl-practical-volume-A',12)
+    p.get_by_test_id('gl-practical-volume-A').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'practical-lab-{width}.png'))
+    lab.get_by_label('Поиск смазки B',exact=True).fill('Shell Gadus S2 V100 2')
+    lab.get_by_role('button',name=re.compile(r'^Shell Gadus S2 V100 2 · Встроенная карточка')).click()
+    tab.click()
+    expect(p.get_by_test_id('gl-practical-rho-temperature-B')).to_have_text('15 °C')
+    number('gl-practical-volume-B',12/.9);number('gl-practical-mass-B',18)
+    lab.get_by_label('Поиск смазки B',exact=True).fill('SKF LGWA 2 — web 2026-12-03')
+    lab.get_by_role('button',name=re.compile(r'^SKF LGWA 2 — web 2026-12-03 · Встроенная карточка')).click()
+    tab.click()
+    missing('gl-practical-volume-B');missing('gl-practical-mass-B')
+    number('gl-practical-volume-A',12);number('gl-practical-line-volume',8*math.pi)
+    after=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert after==before,(before,after)
+    (output/'practical-lab.json').write_text(json.dumps({'status':'success','viewport_width':width,'rho_reference_C':15,'mass_to_volume_A_cm3':12,'mass_to_volume_B_cm3':12/.9,'tube_cm3':8*math.pi,'wall_Pa':100,'temperature_difference_C':40,'missing_density_blocked':True,'quick_recovery_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Practical laboratory {width}: PASS; exact reference density, independent results',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5832,6 +5882,7 @@ def lab_ab_pass1(page,output,width,height):
     q.get_by_test_id('quick-grease-lab').click()
     expect(rpm).to_have_value('');expect(temp).to_have_value('')
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
+    verify_practical_lab(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)

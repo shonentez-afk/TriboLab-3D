@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import GP from '../apps/desktop/src/grease_lab/physics_solver.mjs';
 import api from '../apps/desktop/src/grease_lab/study_core.mjs';
 import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
+import {optionalDecimal,densityPoint,quantities,lineScreen,temperatureDifference} from '../apps/desktop/src/grease_lab/practical_screen.mjs';
 import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 import {planningProgress,planningPrimary} from '../apps/desktop/src/planning_progress.mjs';
 import {planAccepts,planSourceKey,makePlanFact,usablePlanFact,planFieldValue,sessionPlanContext} from '../apps/desktop/src/planning_handoff.mjs';
@@ -129,4 +130,36 @@ test('session planning handoff requires same current SKF arithmetic and exact co
  assert.equal(planAccepts('PLAN-WORK','interval'),true);
  assert.equal(sessionPlanContext(JSON.stringify(['old',{}])),false);
  assert.equal(sessionPlanContext(JSON.stringify(['old',{sessionPlanning:[fact]}])),true);
+});
+
+test('practical lab never guesses temperature, identity, density or missing measurements',()=>{
+ const g={name:'QA exact',nlgi:'2',penetration:null,penetration_min:265,penetration_max:295,penetration_standard:'ISO 2137',density:.9,base_oil:'Минеральное',thickener:'Литий',nu40:110,nu100:10,t_min:-20,t_max:100,reference:'QA SDS 15 C'};
+ const c={grease:[g],shell_gadus_meta:{[g.name]:{level:'manufacturer_tds_text',density_temperature_c:15,sources:['https://example.invalid/fixture']}}};
+ const m={name:g.name,nlgi:g.nlgi,penetration_01mm:null,penetration_min_01mm:265,penetration_max_01mm:295,penetration_standard:g.penetration_standard,density_kg_m3:900,density_temperature_C:null,base_oil:g.base_oil,thickener:g.thickener,nu40_mm2_s:110,nu100_mm2_s:10,t_min_C:-20,t_max_C:100,reference:g.reference};
+ const p=densityPoint(m,c);
+ assert.equal(p.temperature_C,15);assert.equal(p.origin,'catalog_density');near(p.rho_kg_m3,900);
+ assert.equal(densityPoint({...m,reference:'different revision'},c).temperature_C,null);
+ assert.equal(densityPoint({...m,density_kg_m3:950},c).temperature_C,null);
+ assert.equal(densityPoint({...m,nu40_mm2_s:111},c).temperature_C,null);
+ assert.equal(densityPoint(m,{...c,grease:[g,g]}).temperature_C,null);
+ assert.equal(densityPoint(m,{...c,shell_gadus_meta:{}}).temperature_C,null);
+ assert.equal(densityPoint({...m,density_temperature_C:20},c).temperature_C,20);
+ assert.equal(densityPoint({...m,reference:''},c),null);
+ assert.equal(densityPoint({...m,density_kg_m3:null},c),null);
+ assert.equal(densityPoint(null,c),null);
+ near(quantities(p,12,null).volume_cm3,12/.9);
+ near(quantities(p,null,20).mass_g,18);
+ assert.equal(quantities(p,0,null).volume_cm3,0);
+ assert.equal(quantities(p,-1,null).volume_cm3,null);
+ assert.deepEqual(quantities(null,12,20),{volume_cm3:null,mass_g:null});
+ const line=lineScreen(4,2,null);near(line.volume_cm3,8*Math.PI);assert.equal(line.wall_Pa,null);
+ near(lineScreen(4,2,2).wall_Pa,100);assert.equal(lineScreen(4,2,0).wall_Pa,0);
+ assert.deepEqual(lineScreen(4,null,2),{volume_cm3:null,wall_Pa:null});
+ assert.deepEqual(lineScreen(0,2,2),{volume_cm3:null,wall_Pa:null});
+ assert.equal(temperatureDifference(60,20),40);assert.equal(temperatureDifference(20,30),-10);
+ assert.equal(temperatureDifference(null,20),null);assert.equal(temperatureDifference(60,null),null);
+ assert.deepEqual(optionalDecimal('',0,100),{value:null,issue:null});
+ assert.deepEqual(optionalDecimal('0',0,100),{value:0,issue:null});
+ assert.deepEqual(optionalDecimal(' 1,25 ',0,100),{value:1.25,issue:null});
+ for(const v of ['0x10','NaN','Infinity','12 bar','1e2','-1','101']){assert.equal(optionalDecimal(v,0,100).value,null);assert.ok(optionalDecimal(v,0,100).issue)}
 });
