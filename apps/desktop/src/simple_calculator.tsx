@@ -1,5 +1,6 @@
 import type {HostCalcInput} from './grease_lab/study_core.mjs';
 import {QuickSection,QuickFlatContext} from './quick_sections';
+import {catalogAssistedLocal} from './catalog_assistance.mjs';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
 import {useDraftRecovery} from './draft_workspace';
@@ -268,9 +269,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   setShared(old=>{const n={...old};for(const k of keys)delete n[k];for(const k of keys)n[k]=k==='family'?row.family:k==='width_mm'&&row.width_kind!=='B'?null:row.dimensions_mm[k]??null;return n});
   const additions:Record<string,Values>={};
   for(const s of specs.filter(s=>s.enabled)){
-   const v:Values={};
-   if(s.local.some(f=>f.key==='mass_kg')&&row.source_level==='manufacturer_web_text'&&row.construction==='open'&&row.metal_cage===true&&row.mass_kg!=null)v.mass_kg=row.mass_kg;
-   if(s.id==='Q-NSK-INIT'&&row.grease_limit_rpm!=null)v.nmax=row.grease_limit_rpm;
+   const v=catalogAssistedLocal(row,s);
    if(Object.keys(v).length)additions[s.id]=v;
   }
   setLocal(old=>{const next={...old};for(const [mid,v] of Object.entries(additions))next[mid]={...next[mid],...v};return next});

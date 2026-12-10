@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import GP from '../apps/desktop/src/grease_lab/physics_solver.mjs';
 import api from '../apps/desktop/src/grease_lab/study_core.mjs';
 import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
+import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 const near=(x,y,t=1e-9)=>assert.ok(Math.abs(x-y)<=t*Math.max(1,Math.abs(y)),String(x)+' != '+String(y));
 const A={name:'A',source:'educational fixture',evidence:'demonstration',a:{T:20,tau:250,K:40,n:.55},b:{T:80,tau:80,K:15,n:.65},rho20:900,beta:.0006,tRec:60,kBreak:.002,residual:.5};
 const sample=(nt=24,nz=6)=>({geometry:{R:.05,B:.025,h:.002,nt,nz,pattern:'patch'},conditions:{T:70,rpm:900,tilt:0,traction:.25,swirl:.25,feed:0,drain:0,feedAngle:0},materials:[A,{...A,name:'B'}]});
@@ -17,3 +18,34 @@ test('L1 Walther endpoints, monotonic, kappa and blocked zero rpm',()=>{near(L1.
 test('L1 rheology limiting cases and synthetic fit',()=>{near(L1.flowCurve({model:'HB',tau:10,K:2,n:1},5).stress_Pa,20);near(L1.flowCurve({model:'Bingham',tau:10,K:2,n:1},5).stress_Pa,20);near(L1.flowCurve({model:'Casson',tau:0,K:2,n:1},5).stress_Pa,10);const data=[.1,.5,1,5,20,100,500].map(g=>[g,210+31*g**.66]);const r=L1.fitHB(data);near(r.tau,210,1e-6);near(r.K,31,1e-6);near(r.n,.66,1e-6);assert.ok(r.rmse_Pa<1e-5);assert.throws(()=>L1.fitHB([[1,2],[1,3],[1,4],[1,5]]))});
 test('L1 pipe HB reduces to Hagen-Poiseuille and Buckingham-Reiner',()=>{const p={radius_m:.005,length_m:2,delta_p_Pa:1e6,tau:0,K:2,n:1};const q=Math.PI*p.radius_m**4*p.delta_p_Pa/(8*p.K*p.length_m);near(L1.pipeHB(p).flow_m3_s,q,1e-13);const a=.4,tau=p.delta_p_Pa*p.radius_m/(2*p.length_m)*a;near(L1.pipeHB({...p,tau}).flow_m3_s,q*(1-4*a/3+a**4/3),1e-13);assert.equal(L1.pipeHB({...p,tau:1e6}).flow_m3_s,0)});
 test('L1 density, heat first law and EHL dimensional scaling',()=>{near(L1.densityAt({rho:900,Tref:20,beta:.001,T:70,Tmin:20,Tmax:80,source:'QA'}),900/1.05);const x={T0:20,Ta:20,rpm:60,torque_Nm:1,other_W:0,H_W_K:2,C_J_K:10,seconds:5};const r=L1.thermalBalance(x);near(r.temperature_C,20+Math.PI*(1-Math.exp(-1)));near(r.balance_J,0,1e-10);const e={U:1e-11,G:5000,W:1e-5,k:1,Rx_m:.01,rq1_m:1e-7,rq2_m:1e-7};const f=L1.ehlReference(e);near(L1.ehlReference({...e,Rx_m:.02}).h_min_m,2*f.h_min_m,1e-14);assert.equal(L1.penetrationChange({before:280,after:300,source:'QA'}).delta_01mm,20)});
+
+test('practical screen computes independent values without inventing missing TDS data',()=>{
+ const p={d:25,D:52,rpm:1500,T:70,nu40:110,nu100:null,reference:'QA exact TDS',tMin:-20,tMax:120};
+ const a=L1.practicalScreen(p);
+ near(a.dm_mm,38.5);near(a.speed_mm_rpm,57750);near(a.nu1_mm2_s,4500/Math.sqrt(1500*38.5));
+ assert.equal(a.nu_mm2_s,null);assert.equal(a.kappa,null);assert.equal(a.approved,false);
+ const t40=L1.practicalScreen({...p,T:40});assert.equal(t40.nu_mm2_s,110);assert.equal(t40.nu_origin,'tds40');near(t40.kappa,110/a.nu1_mm2_s);
+ const t100=L1.practicalScreen({...p,T:100,nu40:null,nu100:10});assert.equal(t100.nu_origin,'tds100');near(t100.kappa,10/a.nu1_mm2_s);
+ const complete=L1.practicalScreen({...p,nu100:10});const old=L1.viscosityAssessment({...p,nu100:10});near(complete.kappa,old.kappa);near(complete.nu_mm2_s,old.nu_mm2_s);
+ const noNode=L1.practicalScreen({...p,d:null,D:null,nu100:10});assert.ok(noNode.nu_mm2_s>0);assert.equal(noNode.nu1_mm2_s,null);assert.equal(noNode.kappa,null);
+ const zero=L1.practicalScreen({...p,rpm:0,T:40});assert.equal(zero.speed_mm_rpm,0);assert.equal(zero.nu1_mm2_s,null);assert.equal(zero.kappa,null);
+ const invalid=L1.practicalScreen({...p,T:40,nu100:200});assert.equal(invalid.nu_mm2_s,null);
+ assert.equal(L1.practicalScreen({...p,T:40,reference:''}).nu_mm2_s,null);
+ assert.equal(L1.practicalScreen({...p,T:40,tMin:50}).kappa,null);
+});
+test('catalog assistance fills verified constants only, never load or another speed',()=>{
+ const row={kind:'bearing',manufacturer:'NTN',family:'ball',source_level:'manufacturer_web_text',source_url:'QA exact manufacturer page',construction:'open',metal_cage:true,mass_kg:.2,dynamic_kn:21.6,grease_limit_rpm:11000,mechanical_limit_rpm:15000,oil_limit_rpm:13000,reference_rpm:14000};
+ const num=(key,unit)=>({key,type:'number',unit,min:0,max:1e7});
+ const life={id:'L-FATIGUE-BASE',enabled:true,local:[num('c','kN'),num('p','kN'),{key:'exponent',type:'choice',options:['ball','roller']}]};
+ assert.deepEqual(catalogAssistedLocal(row,life),{c:21.6,exponent:'ball'});
+ assert.deepEqual(catalogAssistedLocal({...row,source_level:'prior_reference'},life),{});
+ assert.deepEqual(catalogAssistedLocal({...row,family:'thrust'},life),{c:21.6});
+ const ntn={id:'T-NTN-MANUAL',enabled:true,local:[num('n_limit','rpm'),num('base_interval','h')]};
+ assert.deepEqual(catalogAssistedLocal(row,ntn),{n_limit:11000});
+ assert.deepEqual(catalogAssistedLocal({...row,manufacturer:'NSK'},ntn),{});
+ assert.deepEqual(catalogAssistedLocal({...row,grease_limit_rpm:null},ntn),{});
+ assert.deepEqual(catalogAssistedLocal({...row,construction:'sealed'},ntn),{});
+ assert.deepEqual(catalogAssistedLocal(row,{id:'L-NSK-GENERAL',enabled:true,local:[num('nmax','rpm'),num('load_ratio','1')]}),{});
+ assert.deepEqual(catalogAssistedLocal(row,{id:'Q-SKF-VOL',enabled:true,local:[num('mass_kg','kg')]}),{mass_kg:.2});
+ assert.deepEqual(catalogAssistedLocal(row,{id:'Q-NSK-INIT',enabled:true,local:[num('nmax','rpm')]}),{nmax:11000});
+});

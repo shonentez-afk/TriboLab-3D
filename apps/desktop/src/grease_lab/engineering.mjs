@@ -23,14 +23,38 @@ export function viscosityAt(nu40,nu100,T){
  const y=f(nu40)+(f(nu100)-f(nu40))*(x-x0)/(x1-x0);
  return 10**(10**y)-.7;
 }
-export function viscosityAssessment({d,D,rpm,T,nu40,nu100}){
+// Reference viscosity is independent of the lubricant's TDS and temperature.
+// Keep the original domain and arithmetic used by the complete L1 assessment.
+export function referenceViscosity({d,D,rpm}){
  num(d,'d > 0 мм',.001,10000);num(D,'D > d',.001,10000);if(D<=d)throw Error('D должно быть больше d');
  num(rpm,'Нужна ненулевая частота вращения',-1e6,1e6);const n=Math.abs(rpm);
  // Explicit engineering screening domain, not claimed standard validity at extremes.
  num(n,'Рабочий диапазон оценки 1–100 000 об/мин',1,100000);
  const dm=(d+D)/2;const nu1=(n<1000?45000*n**(-.83):4500*n**(-.5))*dm**(-.5);
+ return {dm_mm:dm,nu1_mm2_s:nu1};
+}
+export function viscosityAssessment({d,D,rpm,T,nu40,nu100}){
+ const {dm_mm:dm,nu1_mm2_s:nu1}=referenceViscosity({d,D,rpm});
  const nu=viscosityAt(nu40,nu100,T);
  return {dm_mm:dm,nu_mm2_s:nu,nu1_mm2_s:nu1,kappa:nu/nu1,approved:false};
+}
+// Read-only partial engineering screen. Missing inputs remain null; an
+// exact TDS endpoint is a passport value, never a one-point extrapolation.
+// This is NOT a complete L1 record or an approval. No persistence schema changes.
+export function practicalScreen({d,D,rpm,T,nu40,nu100,reference,tMin,tMax}){
+ const present=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
+ const dm=present(d,.001,10000)&&present(D,.001,10000)&&D>d?(d+D)/2:null;
+ const speed=dm!==null&&present(rpm,-1e6,1e6)?dm*Math.abs(rpm):null;
+ let nu1=null,nu=null,origin=null;
+ try{nu1=referenceViscosity({d,D,rpm}).nu1_mm2_s}catch{}
+ if(typeof reference==='string'&&reference.trim()){
+  if(nu40!=null&&nu100!=null){
+   try{nu=viscosityAt(nu40,nu100,T);origin='interpolated'}catch{}
+  }else if(T===40&&nu100==null&&present(nu40,2.000001,1e6)){nu=nu40;origin='tds40'}
+  else if(T===100&&nu40==null&&present(nu100,2.000001,1e6)){nu=nu100;origin='tds100'}
+ }
+ const outside=typeof T==='number'&&((typeof tMin==='number'&&T<tMin)||(typeof tMax==='number'&&T>tMax));
+ return {dm_mm:dm,speed_mm_rpm:speed,nu1_mm2_s:nu1,nu_mm2_s:nu,nu_origin:origin,kappa:nu!==null&&nu1!==null&&!outside?nu/nu1:null,outside_tds:outside,approved:false};
 }
 export function densityAt({rho,Tref,beta,T,Tmin,Tmax,source}){
  text(source,'Укажите источник β и диапазон T');positive(rho,'ρref > 0 кг/м³');num(beta,'β, 1/K',0,.003);

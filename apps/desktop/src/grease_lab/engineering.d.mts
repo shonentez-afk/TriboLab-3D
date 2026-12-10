@@ -2,6 +2,8 @@ export const revision:string;
 export const sources:Record<string,{formula:string;source:string;url:string;validation:string}>;
 export function viscosityAt(nu40:number,nu100:number,T:number):number;
 export function viscosityAssessment(p:{d:number;D:number;rpm:number;T:number;nu40:number;nu100:number}):{dm_mm:number;nu_mm2_s:number;nu1_mm2_s:number;kappa:number;approved:false};
+export function referenceViscosity(p:{d:number;D:number;rpm:number}):{dm_mm:number;nu1_mm2_s:number};
+export function practicalScreen(p:{d:number|null;D:number|null;rpm:number|null;T:number|null;nu40:number|null;nu100:number|null;reference:string;tMin:number|null;tMax:number|null}):{dm_mm:number|null;speed_mm_rpm:number|null;nu1_mm2_s:number|null;nu_mm2_s:number|null;nu_origin:'interpolated'|'tds40'|'tds100'|null;kappa:number|null;outside_tds:boolean;approved:false};
 export function densityAt(p:{rho:number;Tref:number;beta:number;T:number;Tmin:number;Tmax:number;source:string}):number;
 export function flowCurve(p:{model:string;tau:number;K:number;n:number},gamma:number):{stress_Pa:number;apparent_Pa_s:number};
 export function fitHB(points:number[][]):{tau:number;K:number;n:number;rmse_Pa:number;gamma_min:number;gamma_max:number;points:number;approved:false};
