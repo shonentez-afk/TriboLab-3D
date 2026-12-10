@@ -82,3 +82,41 @@ def test_legacy_replay_preserves_previous_guard_behavior():
     old=make_report(x,ASSEMBLY_V4_REV)
     assert old['results'][0]['status']=='conditional' and verify_report(old)==old
     assert make_report(x)['results'][0]['status']=='out_of_domain'
+
+@pytest.mark.parametrize('designation,family,row',[
+    ('22220 EK','spherical','spherical:222'),
+    ('22320 E','spherical','spherical:223'),
+    ('6205','ball','ball:160/60/62'),
+    ('6306 C3','ball','ball:63'),
+    ('7204 B','angular','angular:72 B'),
+    ('NJ 220 E','cylindrical','cylindrical:N10/N2/N2E'),
+    ('30205','tapered','tapered:302/320/322'),
+    ('222200','spherical',None),
+    ('222/500','spherical',None),
+    ('SPECIAL 22220','spherical',None),
+    ('22220 EK','ball',None),
+    ('6205','needle',None),
+])
+def test_nke_hint_uses_same_classifier_and_readonly_rpc(tmp_path,designation,family,row):
+    from tribolab.nke_domain import series_candidates,suggest_series
+    from tribolab.desktop import DesktopService
+    from tribolab.multicalc import NKE_SERIES
+    p={'designation':designation,'family':family}
+    expected=[row] if row else []
+    assert series_candidates(designation,family)==expected
+    result=suggest_series(p)
+    assert result['candidates']==expected
+    assert result['status']==('matched' if row else 'unrecognized')
+    assert result['scope']=='designation_hint_only'
+    assert result['production_approved'] is False and result['applicability_verified'] is False
+    assert all(k in NKE_SERIES for k in expected)
+    service=DesktopService(tmp_path)
+    assert service.dispatch('method.nke.suggest',p)==result
+    assert service.dispatch('quick.draft.recovery.get',{})=={'entry':None}
+
+@pytest.mark.parametrize('bad',[{}, {'designation':'x'*101,'family':'ball'},
+    {'designation':'6205','family':'unknown'}, {'designation':6205,'family':'ball'},
+    {'designation':'6205','family':'ball','series':'ball:63'}])
+def test_nke_hint_rejects_bad_contract(bad):
+    from tribolab.nke_domain import suggest_series
+    with pytest.raises(ValueError):suggest_series(bad)

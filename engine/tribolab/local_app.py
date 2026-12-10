@@ -15,6 +15,7 @@ from .stand import APP_VERSION, StandInput, ProjectInput, ProjectStore, make_sta
 from .multicalc import REV, METHODS, MultiInput, make_report, verify_report
 from .method_preview import method_preview
 from .quick_methods import quick_specs, calculate_quick
+from .nke_domain import suggest_series
 from .engineering_store import EngineeringStore, SaveReport, SaveCatalog, CatalogBundle
 from .desktop import RawImport
 from .workspace import SweepRequest,CalendarRequest,sweep,calendar,StudyImport,import_study
@@ -140,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path=urlsplit(self.path).path
         if not self.authorize(True): return
-        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/quick-draft-recovery','/api/quick-draft-pack','/api/method-preview','/api/quick-specs','/api/quick-calculate','/api/source-chart-get','/api/source-chart-save','/api/source-chart-fetch','/api/source-chart-remove','/api/source-chart-status','/api/grease-study-save','/api/grease-study-load','/api/grease-study-inspect','/api/grease-fit-save','/api/grease-fit-find','/api/grease-fit-load','/api/grease-cycle-save','/api/grease-cycle-load','/api/grease-cycle-inspect','/api/grease-l1-prepare','/api/grease-l1-save','/api/grease-l1-load','/api/grease-l1-inspect','/api/grease-pen-save','/api/grease-pen-load','/api/grease-pen-inspect'):
+        if path not in ('/api/run','/api/projects','/api/verify','/api/calculate','/api/calculations','/api/calc-verify','/api/catalog','/api/calc-import','/api/stand-import','/api/catalog-import','/api/report-sweep','/api/plan-calendar','/api/study-import','/api/report-xlsx','/api/project-pack','/api/project-import','/api/backup-export','/api/backup-preview','/api/backup-merge','/api/report-pdf','/api/draft-recovery','/api/draft-checkpoint','/api/draft-load','/api/draft-pack','/api/draft-import','/api/quick-draft-recovery','/api/quick-draft-pack','/api/method-preview','/api/quick-specs','/api/quick-calculate','/api/nke-suggest','/api/source-chart-get','/api/source-chart-save','/api/source-chart-fetch','/api/source-chart-remove','/api/source-chart-status','/api/grease-study-save','/api/grease-study-load','/api/grease-study-inspect','/api/grease-fit-save','/api/grease-fit-find','/api/grease-fit-load','/api/grease-cycle-save','/api/grease-cycle-load','/api/grease-cycle-inspect','/api/grease-l1-prepare','/api/grease-l1-save','/api/grease-l1-load','/api/grease-l1-inspect','/api/grease-pen-save','/api/grease-pen-load','/api/grease-pen-inspect'):
             self.response(404,{'error':'Not found'}); return
         if self.headers.get_content_type()!='application/json' or self.headers.get('Transfer-Encoding'):
             self.response(415,{'error':'Expected application/json'}); return
@@ -169,6 +170,7 @@ class Handler(BaseHTTPRequestHandler):
                 if data:raise ValueError('This operation accepts no parameters')
                 result=quick_specs()
             elif path=='/api/quick-calculate': result=calculate_quick(data)
+            elif path=='/api/nke-suggest': result=suggest_series(data)
             elif path=='/api/calculate': result=make_report(MultiInput.model_validate(data))
             elif path=='/api/report-sweep': result=sweep(SweepRequest.model_validate(data))
             elif path=='/api/plan-calendar': result=calendar(CalendarRequest.model_validate(data))

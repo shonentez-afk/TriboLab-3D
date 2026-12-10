@@ -1,3 +1,9 @@
+## 10.12.2026 — 4C.2a AUTO_ACCEPTED; 4C.2b.1 кандидат
+
+[CI №199](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48470465469) 6/6 PASS на `1dce4f4346878d084f9e4eb1da9328cf67b9ca39`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48470465469/artifacts/16365958602). Подтверждена проверка сохранённых связей и reload на Linux/Windows 1366/390. [4C.2b.1](docs/ENGINEER_INPUT_4C2B_RU.md): подсказка NKE из одного классификатора ядра и исправление оформления связанных полей. Новый кандидат требует full CI. Постоянные связи, другие совместимые пары, 4B/4D/4E/4F/4G открыты. main не менять, CFD не начинать.
+
+---
+
 ## 10.12.2026 — исправление CI №198 для 4C.2a
 
 CI №198: 4/6, одинаковый KeyError: draft в проверке сохранённой записи на Linux и Windows source. Исправлен контракт GET: result.entry.draft; добавлены строгий readback и повторное открытие UI после reload. Прикладной код и таймауты не изменены. Новый полный CI обязателен. Последняя принятая Windows-сборка — №197. Подробности: [4C.2a](docs/ENGINEER_INPUT_4C2_RU.md).

@@ -6,6 +6,9 @@ are not silently assigned coefficients. Original calculation revisions
 must never call these new guards.
 """
 import re
+from typing import Literal
+from pydantic import Field
+from .units import StrictModel
 
 # The selected family is part of the row key, not inferred from a substring.
 # Basic designation followed by ordinary letter/space/slash/hyphen suffix.
@@ -33,10 +36,25 @@ ROWS={
 SUFFIX=r'(?:[A-Z][A-Z0-9 ./+-]*|[ /-][A-Z][A-Z0-9 ./+-]*)?'
 MINERAL={'минеральное','минеральное масло','минеральное базовое масло','mineral','mineral oil','mineral base oil','mineralöl'}
 
-def check_series(designation,family,selected,require,Missing):
+def series_candidates(designation,family):
+    """Single classifier for both the existing report guard and the UI hint."""
     value=designation.strip().upper()
-    candidates=[row for row,pattern in ROWS.items()
-                if row.split(':')[0]==family and re.fullmatch(pattern+SUFFIX,value)]
+    return [row for row,pattern in ROWS.items()
+            if row.split(':')[0]==family and re.fullmatch(pattern+SUFFIX,value)]
+
+class SeriesHintRequest(StrictModel):
+    designation:str=Field(min_length=1,max_length=100)
+    family:Literal['ball','angular','self_aligning','cylindrical','spherical','tapered','needle','thrust']
+
+def suggest_series(data):
+    q=SeriesHintRequest.model_validate(data)
+    candidates=series_candidates(q.designation,q.family)
+    return dict(status='matched' if len(candidates)==1 else 'ambiguous' if candidates else 'unrecognized',
+                candidates=candidates,designation=q.designation,family=q.family,
+                scope='designation_hint_only',applicability_verified=False,production_approved=False)
+
+def check_series(designation,family,selected,require,Missing):
+    candidates=series_candidates(designation,family)
     if not candidates:raise Missing('NKE: точная серия обозначения не распознана по таблице 9.5; нужен стандартный основной код и подтверждение исполнения')
     require(len(candidates)==1 and selected==candidates[0],
             'NKE: выбранная строка таблицы 9.5 не соответствует обозначению ('+', '.join(candidates)+')')

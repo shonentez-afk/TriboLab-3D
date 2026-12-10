@@ -1,3 +1,9 @@
+## 10.12.2026 — 4C.2a AUTO_ACCEPTED; 4C.2b.1 кандидат
+
+[CI №199](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48470465469) 6/6 PASS на `1dce4f4346878d084f9e4eb1da9328cf67b9ca39`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48470465469/artifacts/16365958602). Подтверждена проверка сохранённых связей и reload на Linux/Windows 1366/390. [4C.2b.1](ENGINEER_INPUT_4C2B_RU.md): подсказка NKE из одного классификатора ядра и исправление оформления связанных полей. Новый кандидат требует full CI. Постоянные связи, другие совместимые пары, 4B/4D/4E/4F/4G открыты. main не менять, CFD не начинать.
+
+---
+
 ## 10.12.2026 — 4C.1 AUTO_ACCEPTED; 4C.2a кандидат
 
 [CI №197](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707) 6/6 PASS, проверенный SHA `dfbfaf5bf0e4c0d9e3ebf0ad27757fa214f7a385`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707/artifacts/16362953270). [Перенос результатов](ENGINEER_INPUT_4C2_RU.md): первый сеансовый resolver совместимых результатов SKF в планирование; ручные значения сохраняются, смена исходных данных отзывает связь, архивы не меняются. Новый кандидат требует полного CI. Далее 4C.2b постоянная прослеживаемость, другие совместимые пары, NKE; 4B/4D источники и физические свойства. Физический Radeon OPEN, CFD не начинать, main не менять.

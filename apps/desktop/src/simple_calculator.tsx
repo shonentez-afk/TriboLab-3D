@@ -48,6 +48,7 @@ import type {ManualDgbb} from './open_dgbb_catalog';
 export type QuickStandSnapshot={scene:Omit<Parameters<typeof QuickScene>[0],'active'|'onDensity'>;bearing:string;housing:string;shaft:number|null;adapter:string|null;seal:string|null;grease:Grease|null;rpm:number|null;temperature:number|null;method:Method;result:QuickResult};
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
+type NkeHint={status:'matched'|'ambiguous'|'unrecognized';candidates:string[];designation:string;family:string;scope:'designation_hint_only';applicability_verified:false;production_approved:false};
 export type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
 type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
@@ -142,6 +143,22 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [planFacts,setPlanFacts]=useState<Record<string,PlanFact>>({});
  const [planLinks,setPlanLinks]=useState<Partial<Record<PlanKey,string>>>({});
  const [planNotice,setPlanNotice]=useState('');
+ const [nkeReply,setNkeReply]=useState<{key:string;hint:NkeHint|null;error?:string}|null>(null);
+ const nkeDesignation=(selectedBearing?.designation??manualName).trim();
+ const nkeFamily=typeof shared.family==='string'?shared.family:'';
+ const nkeMethod=id==='T-NKE-LIFE'||id==='T-NKE-INITIAL';
+ const nkeBlocked=fitConditions.construction==='sealed'||fitConditions.construction==='shielded'||selectedBearing?.construction==='sealed'||selectedBearing?.construction==='shielded'||fitConditions.serviceable==='no';
+ const nkeReady=nkeMethod&&!nkeBlocked&&!!nkeDesignation&&nkeDesignation.length<=100&&['ball','angular','self_aligning','cylindrical','spherical','tapered','needle','thrust'].includes(nkeFamily);
+ const nkeKey=stableKey([nkeDesignation,nkeFamily,objectRevision,selectedBearing?.id??null]);
+ useEffect(()=>{
+  if(!connected||!nkeReady)return;
+  let live=true;
+  void rpc<NkeHint>('method.nke.suggest',{designation:nkeDesignation,family:nkeFamily}).then(hint=>{
+   if(hint.scope!=='designation_hint_only'||hint.applicability_verified!==false||hint.production_approved!==false||hint.designation!==nkeDesignation||hint.family!==nkeFamily||!Array.isArray(hint.candidates))throw Error('Неверный ответ классификатора');
+   if(live)setNkeReply({key:nkeKey,hint});
+  }).catch(()=>{if(live)setNkeReply({key:nkeKey,hint:null,error:'Локальный подбор недоступен. Выберите строку вручную по источнику.'})});
+  return()=>{live=false};
+ },[connected,nkeReady,nkeKey]);
  const planContext=stableKey([node,housing,selectedBearing,selectedHousing,manualName,housingName,axialWidth,objectRevision,shared,greaseProfile,fitConditions,manualDgbb]);
  const previousPlanContext=useRef(planContext);
  useEffect(()=>{
@@ -466,10 +483,25 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const needsBearing=true;
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
+ const hintReply=nkeReady&&nkeReply?.key===nkeKey?nkeReply:null;
+ const hintRow=hintReply?.hint?.status==='matched'&&hintReply.hint.candidates.length===1&&spec?.nke_rows[hintReply.hint.candidates[0]]?hintReply.hint.candidates[0]:null;
+ function acceptNkeHint(){
+  if(!hintRow||busy||!nkeReady||!nkeMethod||params.series===hintRow)return;
+  changeLocal('series',hintRow);
+  setOrigins(old=>({...old,[id]:{...old[id],series:'NKE, табл. 9.5 · обозначение '+nkeDesignation+' · '+nkeLabel(hintRow)+' · строка выбрана пользователем'}}));
+ }
+ const nkeHelp=nkeMethod&&<section className="gl-source nke-hint" data-testid="nke-hint" data-state={nkeBlocked?'blocked':!nkeReady?'missing':hintReply?.error?'error':!hintReply?'checking':hintRow?'matched':'unrecognized'} aria-live="polite">
+  <h3>Строка таблицы по подшипнику</h3>
+  {nkeBlocked?<p>Для выбранного закрытого или необслуживаемого исполнения автоматическое предложение не применяется.</p>:!nkeReady?<p>Выберите подшипник с обозначением и типом. Без этих данных строка выбирается вручную.</p>:!hintReply?<p>Проверяется обозначение {nkeDesignation}…</p>:hintReply.error?<p>{hintReply.error}</p>:hintRow?<><p><b data-testid="nke-hint-designation">{nkeDesignation}</b> · <span data-testid="nke-hint-row">{nkeLabel(hintRow)}</span></p><p>a = {fmt(spec!.nke_rows[hintRow][0])}; b = {fmt(spec!.nke_rows[hintRow][1])}</p>
+   {params.series&&params.series!==hintRow&&<p className="notice" data-testid="nke-hint-conflict">Текущая строка отличается от распознанной. Сверьте исполнение; выбор не заменён автоматически.</p>}
+   <button type="button" data-testid="nke-hint-apply" disabled={busy||params.series===hintRow} onClick={acceptNkeHint}>{params.series===hintRow?'Строка выбрана':'Использовать предложенную строку'}</button>
+  </>:<p>Однозначное соответствие обозначения {nkeDesignation} не найдено. Проверьте точную серию по оригиналу.</p>}
+  <small>Это подбор строки существующей таблицы, не проверка применимости. Исполнение, условия и оригинальную страницу необходимо сверить; значения коэффициентов не изменены.</small>
+ </section>;
  const primaryPlan=spec?planningPrimary(spec.id):null;
  const localField=(f:QuickField)=>{
   const linked=activePlanFact(id,f.key);
-  return <div key={f.key} data-simple-local={f.key}>{linked?<div className="reference-applied" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
+  return <div key={f.key} data-simple-local={f.key}>{linked?<div className="reference-applied plan-linked-field" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
    {flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}
   </div>
  };
@@ -545,6 +577,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {flat?<>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<button type="button" className="quick-text-link" onClick={()=>choosePane('node')}>Определить свободный объём в разделе «Узел»</button>}</>:volumeTools}
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
    {handoff}
+   {nkeHelp}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
     {spec.local.filter(f=>!primaryPlan||primaryPlan.includes(f.key)).map(localField)}

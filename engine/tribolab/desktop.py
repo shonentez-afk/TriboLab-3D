@@ -24,6 +24,7 @@ from .draft_store import DraftStore,DRAFT_METHODS
 from .quick_draft_store import QuickDraftStore,QUICK_DRAFT_METHODS
 from .method_preview import method_preview
 from .quick_methods import quick_specs, calculate_quick
+from .nke_domain import suggest_series
 from .source_charts import SourceChartStore
 from .grease_observations import GreaseObservationStore
 from .grease_fits import GreaseFitStore
@@ -87,6 +88,7 @@ class DesktopService:
             if p:raise ValueError('This operation accepts no parameters')
             return quick_specs()
         if method=='method.quick.calculate':return calculate_quick(p)
+        if method=='method.nke.suggest':return suggest_series(p)
         if method=='report.calculate':return make_report(MultiInput.model_validate(p))
         if method=='project.pack':return pack_project(ProjectPack.model_validate(p))
         if method=='project.import':return open_project(ProjectImport.model_validate(p))

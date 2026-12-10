@@ -5509,6 +5509,49 @@ def verify_session_planning_handoff(page,q,output,width):
     print(f'Planning handoff {width}: PASS; exact SKF source binding',flush=True)
 
 
+def verify_nke_hint(page,q,output,width):
+    """The actual selected catalogue bearing suggests the existing table row."""
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    select.select_option('T-NKE-LIFE')
+    hint=q.get_by_test_id('nke-hint')
+    expect(hint).to_have_attribute('data-state','matched')
+    expect(q.get_by_test_id('nke-hint-designation')).to_contain_text('22220 EK')
+    series=q.locator('[data-simple-local="series"] select')
+    expect(series).to_have_value('')
+    series.select_option('spherical:223')
+    expect(q.get_by_test_id('nke-hint-conflict')).to_be_visible()
+    expect(series).to_have_value('spherical:223')
+    q.get_by_test_id('nke-hint-apply').click()
+    expect(series).to_have_value('spherical:222')
+    expect(q.get_by_test_id('simple-nke-coefficients')).to_contain_text('a = 20; b = 7')
+    q.locator('[data-simple-input="rpm"] input').fill('500')
+    q.locator('[data-simple-input="temperature_c"] input').fill('70')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text(re.compile(r'^3[\s\u00a0\u202f]?300 ч$'))
+    hint.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'nke-hint-{width}.png'))
+    select.select_option('T-NKE-INITIAL')
+    expect(hint).to_have_attribute('data-state','matched')
+    expect(series).to_have_value('')
+    q.get_by_test_id('nke-hint-apply').click()
+    expect(series).to_have_value('spherical:222')
+    q.locator('[data-simple-local="initial_fraction"] input').fill('0.5')
+    q.locator('[data-simple-local="environment_factor"] input').fill('1')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text(re.compile(r'^1[\s\u00a0\u202f]?650 ч$'))
+    calculator_pane(page,'node')
+    q.get_by_test_id('quick-manual').get_by_label('Обозначение для 3D',exact=True).fill('222200')
+    calculator_pane(page,'calc')
+    expect(hint).to_have_attribute('data-state','unrecognized')
+    expect(series).to_have_value('')
+    expect(q.get_by_test_id('nke-hint-apply')).to_have_count(0)
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    (output/'nke-hint.json').write_text(json.dumps({'status':'success','viewport_width':width,'bearing':'22220 EK','row':'spherical:222','life_h':3300,'initial_h':1650,'manual_conflict_preserved':True,'unknown_designation_rejected':True,'prior_result_invalidated':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'NKE designation hint {width}: PASS; 3300/1650 h conditional',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5792,6 +5835,7 @@ def lab_ab_pass1(page,output,width,height):
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)
+    verify_nke_hint(page,q,output,width)
     # The full source suite retains 89/11, Pen/L1/v6, and UX 6/11 separately.
     (output/'ab-actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
     (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'source_field_removed':True,'numeric_equivalence_no_dirty':True,'metadata_preserved_running_L2':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')
