@@ -1,3 +1,9 @@
+## 10.12.2026 — 4D.2b.1 AUTO_ACCEPTED; 4D.2b.2/4F.1 кандидат
+
+[CI №205](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48511980247) 6/6 PASS на `8fbd30fb978547d797cf793ea66beb19fa1fc2cb`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48511980247/artifacts/16388531620). [Остановка и восстановление структуры](ENGINEER_LAB_REST_RECOVERY_RU.md): реальные 3ITT-наблюдения при 28 °C отдельно от условной чувствительности существующей формулы L2 при отсутствии сдвига. Вводится только время остановки; три демонстрационных темпа не являются свойствами марки. Новый кандидат требует full CI. Теплопроводность, объёмное расширение, многотемпературная реология, постоянные связи, дальнейшие 4D/4E/4F/4G и физическая/научная приёмка OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4D.2a AUTO_ACCEPTED; 4D.2b.1 кандидат
 
 [CI №204](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48506971144) 6/6 PASS на `14dc93a3fb84f1773f1282a6d8a684df4ac8b768`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48506971144/artifacts/16384939117). [Теплоёмкость исследованных смазок](ENGINEER_LAB_THERMAL_PROFILES_RU.md): 10 записей Ahme et al. при 20 °C, теплоёмкость одинаковой массы/объёма, только отдельный оценочный экран. Новый кандидат требует full CI; многотемпературная реология, k, кинетика, 4F и физическая/научная приёмка OPEN. CFD не начинать, main не менять.

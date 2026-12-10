@@ -5784,6 +5784,69 @@ def verify_thermal_profiles(page,lab,output,width):
     print(f'Thermal profiles {width}: PASS; 10 reference samples, isolated portion capacity, offline',flush=True)
 
 
+def verify_rest_recovery(page,lab,output,width):
+    """Use only the stop time; the scenario is isolated from the working material and DB."""
+    import math
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    requested=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        lab.get_by_test_id('gl-mode-rest-recovery').click()
+        p=lab.get_by_test_id('gl-rest-recovery')
+        expect(p).to_be_visible()
+        expect(p.get_by_test_id('rest-work-mode')).to_have_text('60 °C')
+        expect(p.get_by_test_id('rest-scope')).to_contain_text('не разрешение на пуск')
+        def check(name,v):
+            el=p.get_by_test_id(name);expect(el).to_be_visible()
+            assert math.isclose(float(el.get_attribute('data-value')),v,rel_tol=1e-12,abs_tol=1e-12),(name,v)
+        for half in (5,60,480):check('rest-result-half-'+str(half),1-2**(-60/half))
+        expect(p.get_by_test_id('rest-curve')).to_be_visible()
+        check('rest-observed-60',24.05);check('rest-observed-1440',34.92)
+        p.get_by_test_id('rest-pick-480').click()
+        check('rest-result-half-480',.5)
+        check('rest-result-half-60',1-2**(-8))
+        check('rest-observed-60',24.05)
+        p.get_by_test_id('rest-curve').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'rest-recovery-curves-{width}.png'))
+        p.get_by_text('Проверка пригодности одноэкспоненциальной модели',exact=True).click()
+        expect(p.get_by_test_id('rest-audit')).to_have_attribute('data-status','review-only')
+        expect(p.get_by_test_id('rest-audit')).to_contain_text('10,87')
+        p.get_by_test_id('rest-audit').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'rest-recovery-source-{width}.png'))
+        p.get_by_test_id('rest-duration').fill('')
+        for half in (5,60,480):expect(p.get_by_test_id('rest-result-half-'+str(half))).to_have_attribute('data-value','')
+        expect(p.get_by_test_id('rest-curve')).to_have_count(0)
+        p.get_by_test_id('rest-duration').fill('60 min')
+        expect(p.get_by_test_id('rest-duration')).to_have_attribute('aria-invalid','true')
+        expect(p.get_by_test_id('rest-result-half-60')).to_have_attribute('data-value','')
+        p.get_by_test_id('rest-pick-0').click()
+        for half in (5,60,480):check('rest-result-half-'+str(half),0)
+        expect(p.get_by_test_id('rest-curve')).to_have_count(0)
+        p.get_by_test_id('rest-duration').fill('2,5')
+        check('rest-result-half-5',1-2**(-.5))
+        p.get_by_test_id('rest-pick-1440').click()
+        check('rest-result-half-480',.875)
+        lab.get_by_test_id('gl-mode-thermal-data').click()
+        expect(lab.get_by_test_id('thermal-count')).to_contain_text('0 из 2')
+        expect(lab.get_by_test_id('thermal-amount')).to_have_value('0')
+        lab.get_by_test_id('gl-mode-practical').click()
+        expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'rest-recovery.json').write_text(json.dumps({'status':'success','viewport_width':width,'scope':'assumed_zero_shear_sensitivity','half_time_min':[5,60,480],'slow_after_24h':.875,'source_doi':'10.1007/s11249-014-0390-4','observed_percent':[24.05,34.92],'source_diagnostic_only':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Rest recovery {width}: PASS; zero-shear sensitivity, distinct 3ITT observations, offline',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -6068,6 +6131,7 @@ def lab_ab_pass1(page,output,width,height):
     verify_published_profiles(page,lab,output,width)
     verify_temperature_observations(page,lab,output,width)
     verify_thermal_profiles(page,lab,output,width)
+    verify_rest_recovery(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)

@@ -6,6 +6,7 @@ import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
 import {publication,publishedProfiles,publishedPoint,publishedCurve} from '../apps/desktop/src/grease_lab/published_profiles.mjs';
 import {temperatureSource,temperatureLevels,temperatureSamples,temperatureObservation,temperatureAudit} from '../apps/desktop/src/grease_lab/temperature_observations.mjs';
 import {thermalSource,thermalSamples,thermalPoint,thermalPortion} from '../apps/desktop/src/grease_lab/thermal_profiles.mjs';
+import {recoveryPresets,recoveryDomain,recoveryAt,recoveryCurve,recoveryStudy,recoveryObservations,recoveryObservation,recoverySourceAudit} from '../apps/desktop/src/grease_lab/rest_recovery.mjs';
 import {optionalDecimal,densityPoint,quantities,lineScreen,temperatureDifference} from '../apps/desktop/src/grease_lab/practical_screen.mjs';
 import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 import {planningProgress,planningPrimary} from '../apps/desktop/src/planning_progress.mjs';
@@ -271,4 +272,57 @@ test('published heat capacities at 20 C support only local grease portion arithm
   assert.equal(thermalPoint(sample,20),null);
  }
  assert.equal(thermalPoint('Shell Gadus S2 V220 2',20),null);
+});
+
+test('zero-shear rest sensitivity reuses L2 equation without a material assignment or calibration',()=>{
+ assert.deepEqual(recoveryPresets.map(p=>p.half_time_min),[5,60,480]);
+ assert.ok(Object.isFrozen(recoveryPresets));assert.equal(recoveryDomain.max_minutes,1440);
+ assert.equal(recoveryDomain.engine_eligible,false);
+ for(const p of recoveryPresets){
+  const half=recoveryAt(p.id,p.half_time_min);
+  near(half.restored_fraction,.5);near(half.tRec_s,p.half_time_min*60/Math.LN2);
+  assert.equal(half.scope,'zero_shear_normalized_deficit_only');
+  assert.equal(half.evidence,'assumed_sensitivity');assert.equal(half.material_id,null);assert.equal(half.temperature_C,null);
+  assert.equal(half.engine_eligible,false);assert.equal(half.production_approved,false);
+  for(const t of [0,.001,5,30,60,240,480,1440]){
+   const v=recoveryAt(p.id,t);
+   near(v.restored_fraction,1-2**(-t/p.half_time_min));near(v.remaining_fraction,2**(-t/p.half_time_min));
+   for(const s0 of [0,.2,.6,.95]){
+    const s=GP.structure(s0,0,t*60,v.tRec_s,0);
+    near((s-s0)/(1-s0),v.restored_fraction);
+   }
+   assert.ok(v.restored_fraction>=0&&v.restored_fraction<=1);
+  }
+  for(const t of [-1,1440.01,null,undefined,NaN,Infinity,'60']){
+   assert.equal(recoveryAt(p.id,t),null);assert.deepEqual(recoveryCurve(p.id,t),[]);
+  }
+  const curve=recoveryCurve(p.id,1440);assert.equal(curve.length,61);
+  assert.equal(curve[0].minutes,0);assert.equal(curve.at(-1).minutes,1440);
+  assert.ok(curve.every((v,i)=>i===0||v.restored_fraction>=curve[i-1].restored_fraction));
+  assert.equal(recoveryCurve(p.id,0).length,1);
+ }
+ assert.equal(recoveryAt('SKF LGHP 2',60),null);
+ assert.equal(recoveryAt('Shell Gadus S2 V220 2',60),null);
+ assert.deepEqual(recoveryCurve('unknown',60),[]);
+ assert.ok(recoveryAt('half-5',60).restored_fraction>recoveryAt('half-60',60).restored_fraction);
+ assert.ok(recoveryAt('half-60',60).restored_fraction>recoveryAt('half-480',60).restored_fraction);
+});
+test('published 3ITT facts and one-exponential diagnostic are not model parameters',()=>{
+ assert.equal(recoveryStudy.doi,'10.1007/s11249-014-0390-4');assert.equal(recoveryStudy.temperature_C,28);
+ assert.equal(recoveryStudy.observation_kind,'storage_modulus_deficit_recovered');assert.equal(recoveryStudy.engine_eligible,false);
+ assert.equal(recoveryStudy.load_duration_min,60);near(recoveryStudy.load_shear_s_1,8.1);
+ assert.equal(recoveryStudy.recovery_frequency_Hz,1);near(recoveryStudy.recovery_strain_percent,.09);
+ assert.deepEqual(recoveryObservations.map(o=>[o.minutes,o.recovery_percent,o.storage_modulus_Pa]),[[60,24.05,12445.83],[1440,34.92,15763.37]]);
+ for(const o of recoveryObservations){
+  assert.equal(recoveryObservation(recoveryStudy.id,28,o.minutes),o);assert.ok(Object.isFrozen(o));
+  assert.equal(o.engine_eligible,false);assert.equal(recoveryObservation(recoveryStudy.id,60,o.minutes),null);
+  assert.equal(recoveryObservation('SN-400',28,o.minutes),null);
+  assert.equal(recoveryAt(recoveryStudy.id,o.minutes),null);assert.equal(thermalPoint(recoveryStudy.id,20),null);
+  assert.equal(publishedPoint(recoveryStudy.id,25,50),null);
+ }
+ for(const t of [0,5,30,61,240,1439,1441,null,'60'])assert.equal(recoveryObservation(recoveryStudy.id,28,t),null);
+ const a=recoverySourceAudit();near(a.arithmetic_increment_pp,10.87);near(a.reported_increment_percent,11.87);
+ for(let i=0;i<2;i++){const o=recoveryObservations[i],p=a.implied[i];near(p.implied_tRec_min,-o.minutes/Math.log1p(-o.recovery_percent/100));near(1-Math.exp(-o.minutes/p.implied_tRec_min),o.recovery_percent/100)}
+ assert.ok(a.ratio_of_implied_constants>10);assert.equal(a.calibrated,false);assert.equal(a.engine_eligible,false);assert.equal(a.production_approved,false);
+ assert.equal(a.scope,'one_exponential_assumption_check_only');
 });

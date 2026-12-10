@@ -1,0 +1,11 @@
+export type RecoveryPreset=Readonly<{id:string;half_time_min:number;label:string}>;
+export type RecoveryValue=Readonly<{id:string;minutes:number;half_time_min:number;tRec_s:number;restored_fraction:number;remaining_fraction:number;scope:'zero_shear_normalized_deficit_only';evidence:'assumed_sensitivity';temperature_C:null;material_id:null;engine_eligible:false;production_approved:false}>;
+export const recoveryPresets:readonly RecoveryPreset[];
+export const recoveryDomain:Readonly<{min_minutes:number;max_minutes:number;evidence:'assumed_sensitivity';engine_eligible:false;production_approved:false}>;
+export function recoveryAt(id:string,minutes:number|null):RecoveryValue|null;
+export function recoveryCurve(id:string,minutes:number|null):RecoveryValue[];
+export type RecoveryObservation=Readonly<{minutes:number;recovery_percent:number;storage_modulus_Pa:number;study_id:string;temperature_C:number;evidence:'published_3itt_summary';engine_eligible:false}>;
+export const recoveryStudy:Readonly<{id:string;revision:string;authors:string;title:string;citation:string;doi:string;url:string;locator:string;temperature_C:number;base_oil:string;thickener:string;thickener_volume_percent:number;instrument:string;gap_mm:number;load_shear_s_1:number;load_duration_min:number;recovery_frequency_Hz:number;recovery_strain_percent:number;repeats:number;observation_kind:'storage_modulus_deficit_recovered';reported_increment_percent:number;uncertainty:null;batch:null;commercial_name:null;engine_eligible:false}>;
+export const recoveryObservations:readonly RecoveryObservation[];
+export function recoveryObservation(studyId:string,temperature_C:number,minutes:number):RecoveryObservation|null;
+export function recoverySourceAudit():Readonly<{arithmetic_increment_pp:number;reported_increment_percent:number;implied:readonly Readonly<{minutes:number;implied_tRec_min:number}>[];ratio_of_implied_constants:number;scope:'one_exponential_assumption_check_only';calibrated:false;engine_eligible:false;production_approved:false}>;
