@@ -1,3 +1,9 @@
+## 10.12.2026 — 4C.1 AUTO_ACCEPTED; 4C.2a кандидат
+
+[CI №197](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707) 6/6 PASS, проверенный SHA `dfbfaf5bf0e4c0d9e3ebf0ad27757fa214f7a385`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48461350707/artifacts/16362953270). [Перенос результатов](ENGINEER_INPUT_4C2_RU.md): первый сеансовый resolver совместимых результатов SKF в планирование; ручные значения сохраняются, смена исходных данных отзывает связь, архивы не меняются. Новый кандидат требует полного CI. Далее 4C.2b постоянная прослеживаемость, другие совместимые пары, NKE; 4B/4D источники и физические свойства. Физический Radeon OPEN, CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4A.1 AUTO_ACCEPTED, 4B.1/4C.1 кандидат
 
 [CI №196](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48456630559) 6/6 PASS на `9261da60a3e2a0f14e2bb28e5ed05945f2531ce0`: подтверждены первый аудит и partial TDS. [Windows ZIP №196](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48456630559/artifacts/16359529008). [Источники и независимое планирование](ENGINEER_INPUT_4B_4C_RU.md): первый поиск источников; реализованы зависимые от наличия данных расчёты в PLAN-AUTO, PLAN-FEED-DAILY, PLAN-WORK, PLAN-STROKE. Новый код кандидат, требуется full CI. Следующее: завершить 4B (проверка таблиц/измерений/лицензий), 4C.2 resolver переносимых доз/интервалов с инвалидизацией и точной NKE строкой, 4D каталоги/библиотека. Не изменять main, CAD, архивы; CFD не начинать. Физический Radeon OPEN.

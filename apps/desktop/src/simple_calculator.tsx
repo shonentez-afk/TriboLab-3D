@@ -3,6 +3,8 @@ import {QuickSection,QuickFlatContext} from './quick_sections';
 import {catalogAssistedLocal} from './catalog_assistance.mjs';
 import {planningPrimary} from './planning_progress.mjs';
 import {PlanningProgress} from './planning_progress_card';
+import {planAccepts,planSourceKey,makePlanFact,usablePlanFact,planFieldValue,sessionPlanContext} from './planning_handoff.mjs';
+import type {PlanFact,PlanKey} from './planning_handoff.mjs';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
 import {useDraftRecovery} from './draft_workspace';
@@ -137,6 +139,20 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [catalogRestore,setCatalogRestore]=useState<CatalogRestore|null>(null);
  const [fitConditions,setFitConditions]=useState<QuickFit>(unknownFit);
  const [manualDgbb,setManualDgbb]=useState<ManualDgbb>(blankManualDgbb);
+ const [planFacts,setPlanFacts]=useState<Record<string,PlanFact>>({});
+ const [planLinks,setPlanLinks]=useState<Partial<Record<PlanKey,string>>>({});
+ const [planNotice,setPlanNotice]=useState('');
+ const planContext=stableKey([node,housing,selectedBearing,selectedHousing,manualName,housingName,axialWidth,objectRevision,shared,greaseProfile,fitConditions,manualDgbb]);
+ const previousPlanContext=useRef(planContext);
+ useEffect(()=>{
+  if(previousPlanContext.current===planContext)return;
+  previousPlanContext.current=planContext;
+  if(Object.keys(planLinks).length){
+   invalidateQuick(mid=>(['dose','interval'] as const).some(k=>!!planLinks[k]&&planAccepts(mid,k)&&local[mid]?.[k]==null),'Изменился узел, материал или рабочий режим; перенос нужно подтвердить заново.');
+   setPlanNotice('Связь с расчётами снята: изменились узел, материал или рабочий режим. Пересчитайте исходные методики.');
+  }
+  setPlanFacts({});setPlanLinks({});
+ },[planContext]);
  const resultRef=useRef<HTMLElement>(null),staleRef=useRef<HTMLElement>(null),calcPanelRef=useRef<HTMLElement>(null),methodPanelRef=useRef<HTMLElement>(null),sourcePanelRef=useRef<HTMLElement>(null);
  const consumedReturn=useRef(0);
  const [methodJump,setMethodJump]=useState<'picker'|'source'|null>(null);
@@ -147,10 +163,11 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  useEffect(()=>{if(pane==='compare'&&focusComparison.current){focusComparison.current=false;focusCompare()}},[pane]);
  function choosePane(next:QuickPane,target:'picker'|'source'='picker'){setPane(next);if(next==='method')setMethodJump(target);else setMethodJump(null);}
  useEffect(()=>{if(!flat||!active||pane!=='method'||!methodJump)return;const frame=requestAnimationFrame(()=>{reveal(methodJump==='source'?sourcePanelRef.current:methodPanelRef.current);setMethodJump(null)});return()=>cancelAnimationFrame(frame)},[flat,active,pane,methodJump]);
- const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults:Object.fromEntries(Object.entries(savedResults).filter(([mid])=>mid===id||marked.includes(mid)))}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults]);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults:Object.fromEntries(Object.entries(savedResults).filter(([mid])=>mid===id||marked.includes(mid)).map(([mid,r])=>[mid,sessionPlanContext(r.context)?{...r,reason:r.reason||'Перенос действовал в предыдущем сеансе; восстановите исходные расчёты и связь.'}:r]))}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);setCatalogRestore(null);
+  setPlanFacts({});setPlanLinks({});setPlanNotice('');
   const restored=flat?stripStepInputs(d.local,d.origins):{local:d.local,origins:d.origins};
   setLocal(restored.local);setOrigins(restored.origins);
   // Old quick-draft snapshots remain readable; unverified references are no
@@ -169,15 +186,35 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  // The calculation selector is independent of the method discovery filters.
  const objects=[...new Map(specs.filter(s=>s.enabled&&s.scope_info).map(s=>[s.scope_info!.object,s.scope_info!.label])).entries()];
  const groups=[...new Set(cards.map(m=>m.kind))];
- const params=spec?localValues(spec,local[id]??{}):{};
+ function currentPlanFact(mid:string):PlanFact|undefined{
+  const f=planFacts[mid];
+  if(!f||!planSourceKey(mid)||f.context!==planContext)return undefined;
+  return usablePlanFact(f,planContext,resultFor(mid),cards.find(m=>m.id===mid))?f:undefined;
+ }
+ function activePlanFact(mid:string,key:string):PlanFact|undefined{
+  if(!planAccepts(mid,key)||key!=='dose'&&key!=='interval')return undefined;
+  const source=planLinks[key],fact=source?currentPlanFact(source):undefined;
+  return planFieldValue(byId.get(mid),key,local[mid]?.[key],fact)!==null?fact:undefined;
+ }
+ function linkedPlanKeys(mid:string){return (['dose','interval'] as const).flatMap(key=>{const f=activePlanFact(mid,key);return f?[{key,mid:f.mid,revision:f.revision,value:f.value}]:[]})}
+ function effectiveLocal(mid:string):Values{
+  const sp=byId.get(mid);
+  if(!sp)return {};
+  const v=localValues(sp,local[mid]??{});
+  for(const key of ['dose','interval'] as const){const f=activePlanFact(mid,key);if(f)v[key]=f.value}
+  return v;
+ }
+ const params=effectiveLocal(id);
  function projected(mid:string){
   const sp=byId.get(mid);
-  return sp?{shared:Object.fromEntries(visibleShared(sp,shared).map(f=>[f.key,shared[f.key]??null])),params:localValues(sp,local[mid]??{})}:null;
+  return sp?{shared:Object.fromEntries(visibleShared(sp,shared).map(f=>[f.key,shared[f.key]??null])),params:effectiveLocal(mid)}:null;
  }
  function contextFor(mid:string){
-  return stableKey([node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
+  const base=[node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
    shared.bore_mm??null,shared.outer_mm??null,shared.width_mm??null,shared.family??null,
-   greaseProfile?.name??null,greaseProfile?.reference??null,origins[mid]??{}]);
+   greaseProfile?.name??null,greaseProfile?.reference??null,origins[mid]??{}];
+  const links=linkedPlanKeys(mid);
+  return stableKey(links.length?[...base,{sessionPlanning:links}]:base);
  }
  function mismatch(mid:string,saved:QuickSavedResult){
   if(saved.reason)return saved.reason;
@@ -197,8 +234,25 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  // The parent restores window scroll in a layout effect; focus after that commit.
  useEffect(()=>{if(!flat||!active||!returnRequest||consumedReturn.current===returnRequest||recovery.state==='loading'||restoringResults)return;if(pane!=='calc'){setPane('calc');return}const el=resultRef.current??staleRef.current??calcPanelRef.current;if(!el)return;const frame=requestAnimationFrame(()=>{reveal(el);consumedReturn.current=returnRequest});return()=>cancelAnimationFrame(frame)},[flat,active,returnRequest,pane,recovery.state,restoringResults,result,savedResults]);
  function invalidateQuick(test:(mid:string)=>boolean,reason:string){
-  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!test(mid))));
-  setSavedResults(old=>Object.fromEntries(Object.entries(old).map(([mid,r])=>[mid,test(mid)?{...r,reason}:r])));
+  const retired=(['dose','interval'] as const).filter(key=>!!planLinks[key]&&test(planLinks[key]!));
+  const affected=(mid:string)=>test(mid)||retired.some(key=>planAccepts(mid,key)&&local[mid]?.[key]==null);
+  setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected(mid))));
+  setSavedResults(old=>Object.fromEntries(Object.entries(old).map(([mid,r])=>[mid,affected(mid)?{...r,reason}:r])));
+  setPlanFacts(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!test(mid))));
+  if(retired.length){
+   setPlanLinks(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!retired.includes(key as PlanKey))));
+   setPlanNotice('Связь с исходным расчётом снята. '+reason);
+  }
+ }
+ function choosePlanFact(key:PlanKey,mid:string|null){
+  if(busy)return;
+  const fact=mid?currentPlanFact(mid):undefined;
+  if(mid&&(!fact||fact.key!==key))return;
+  if((planLinks[key]??null)===mid)return;
+  invalidateQuick(target=>planAccepts(target,key)&&local[target]?.[key]==null,'Изменён источник планирования.');
+  setPlanLinks(old=>{const next={...old};if(mid)next[key]=mid;else delete next[key];return next});
+  setPlanNotice(mid?'Связь действует для пустых полей планирования в текущем сеансе.':'Связь снята; введите значение вручную или выберите другой источник.');
+  setTransferAsk(false);
  }
  function validQuick(r:QuickResult,mid:string){
   return r.scope==='formula_only'&&r.method_id===mid&&r.production_approved===false&&r.applicability_verified===false&&r.report_compatible===false;
@@ -337,12 +391,14 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
      if(previous&&!previous.step&&why)setChangeHistory(old=>({...old,[mid]:{before:previous.value,after:r.value!,reason:why,unit:r.unit}}));
      else setChangeHistory(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!==mid)));
      setSavedResults(old=>({...old,[mid]:{revision:m.revision,shared:r.input.shared,params:r.input.params,value:r.value!,unit:r.unit,context:contextFor(mid),step:Object.values(origins[mid]??{}).some(isStepOrigin)}}));
+     const fact=makePlanFact(r,m,sp.scope_info?.object,planContext,{bearing:(selectedBearing?.designation??manualName).trim(),grease:greaseProfile?.name.trim()??'',node,construction:fitConditions.construction,selectedConstruction:selectedBearing?.construction,serviceable:fitConditions.serviceable,route:fitConditions.route});
+     if(fact)setPlanFacts(old=>({...old,[mid]:fact}));
     }else setSavedResults(old=>old[mid]?{...old,[mid]:{...old[mid],reason:r.notes.at(-1)??r.status}}:old);
     if(mid===id&&pane!=='compare')requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:'nearest'}));
    }catch(e){const message=String(e instanceof Error?e.message:e);setError(message);setSavedResults(old=>old[mid]?{...old,[mid]:{...old[mid],reason:message}}:old)}finally{setBusy(false)}
  }
 
- function transfer(){if(!method||!spec)return;setTransferAsk(false);const source=origins[id]?.value;
+ function transfer(){if(!method||!spec||linkedPlanKeys(id).length)return;setTransferAsk(false);const source=origins[id]?.value;
   const context:QuickTransferContext={};if(material)context.grease=material;
   // Keep the explicit chosen/identified node, not fabricated defaults.
   if(selectedBearing||manualName.trim()){
@@ -396,6 +452,8 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  function originFor(f:QuickField,isLocal:boolean){
   if(isLocal){
+   const linked=activePlanFact(id,f.key);
+   if(linked)return 'Связано с '+linked.name+' · '+linked.revision+' · условный расчёт текущего сеанса';
    if(origins[id]?.[f.key])return 'Из указанного источника: '+origins[id][f.key];
    if(f.key==='series'&&typeof params.series==='string'&&spec?.nke_rows[params.series])return 'Из строки таблицы NKE 9.5 · '+nkeLabel(params.series);
    if(f.type==='number'&&f.min!=null&&f.min===f.max)return 'Из формулы / таблицы источника';
@@ -409,7 +467,24 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const needsHousing=node!=='bare'||!!spec?.scope_info&&['assembly','housing','insert','seal','machine'].includes(spec.scope_info.object)||spec?.scope_info?.mounting==='housing_required';
  const selectedNKE=typeof params.series==='string'?spec?.nke_rows[params.series]:undefined;
  const primaryPlan=spec?planningPrimary(spec.id):null;
- const localField=(f:QuickField)=><div key={f.key} data-simple-local={f.key}><Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}</div>;
+ const localField=(f:QuickField)=>{
+  const linked=activePlanFact(id,f.key);
+  return <div key={f.key} data-simple-local={f.key}>{linked?<div className="reference-applied" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
+   {flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}
+  </div>
+ };
+ const availablePlanFacts=primaryPlan?Object.keys(planFacts).map(currentPlanFact).filter((f):f is PlanFact=>!!f&&planAccepts(id,f.key)):[];
+ const handoff=primaryPlan&&<section className="gl-source" data-testid="planning-handoff">
+  <h3>Взять из расчётов этого узла</h3>
+  <p>Одна обслуживаемая опора · обычное пополнение SKF. Выбирайте совместимые дозу и интервал одного режима. Расчёт не подтверждает технологию смазывания.</p>
+  {(['dose','interval'] as const).filter(key=>planAccepts(id,key)).map(key=><div key={key} className="reference-detail" data-testid={'handoff-'+key}><b>{key==='dose'?'Доза пополнения':'Интервал пополнения'}</b>
+   {availablePlanFacts.filter(f=>f.key===key).map(f=><div key={f.mid} className="actions"><button type="button" disabled={busy||planLinks[key]===f.mid} data-testid={'handoff-use-'+f.mid} onClick={()=>choosePlanFact(key,f.mid)}>{planLinks[key]===f.mid?'Связано: ':'Использовать: '}{f.name} · {fmt(f.value)} {unit(f.unit)}</button>{planLinks[key]===f.mid&&<button type="button" disabled={busy} data-testid={'handoff-clear-'+key} onClick={()=>choosePlanFact(key,null)}>Снять связь</button>}</div>)}
+   {!availablePlanFacts.some(f=>f.key===key)&&<small>Нет актуального результата. Сначала рассчитайте {key==='dose'?'SKF: пополнение сбоку / через кольцо':'интервал SKF'} при выбранных узле, смазке и режиме.</small>}
+   {local[id]?.[key]!=null&&<small>Здесь уже введено значение вручную. Оно сохраняется; очистите поле, чтобы использовать связанный результат.</small>}
+  </div>)}
+  {planNotice&&<p role="status" data-testid="handoff-notice">{planNotice}</p>}
+  <small>Связи действуют в сеансе и подставляют только пустые поля. При изменении источника, узла, смазки или режима снимаются. После перезапуска нужно восстановить исходные расчёты.</small>
+ </section>;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
  if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference} onApplyAndReturn={flat?g=>{applyGrease(g);choosePane('calc')}:undefined}/>;
@@ -469,6 +544,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {flat&&needsSourceChart(id)&&<button type="button" className="quick-text-link" data-testid="open-method-source" onClick={()=>choosePane('method','source')}>Оригинальный график методики →</button>}
    {flat?<>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<button type="button" className="quick-text-link" onClick={()=>choosePane('node')}>Определить свободный объём в разделе «Узел»</button>}</>:volumeTools}
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
+   {handoff}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
     {spec.local.filter(f=>!primaryPlan||primaryPlan.includes(f.key)).map(localField)}
@@ -482,7 +558,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {result&&<section ref={resultRef} tabIndex={-1} aria-label="Результат текущего расчёта" className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small data-testid="simple-result-status">{result.status==='arithmetic'?'Расчёт по формуле · актуален':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
-    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<>{pane==='calc'&&<ActualInputs result={result} spec={spec} originFor={originFor}/>}</>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
+    {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&linkedPlanKeys(id).length===0&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{linkedPlanKeys(id).length>0&&<small>Связанный расчёт действует в сеансе. Для полного паспорта подтвердите исходные значения и их источники отдельно.</small>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<>{pane==='calc'&&<ActualInputs result={result} spec={spec} originFor={originFor}/>}</>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     
     {!flat&&analysisTools}
     </>:<p>{result.notes.at(-1)}</p>}

@@ -5398,6 +5398,83 @@ def verify_independent_planning(page,q,output,width):
     print(f'Independent planning {width}: PASS; 4 methods',flush=True)
 
 
+def verify_session_planning_handoff(page,q,output,width):
+    """Reuse actual quick results; no initial fill, sealed life or stale source transfer."""
+    import math
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    def enter(key,v,shared=False):
+        selector='[data-simple-input="' if shared else '[data-simple-local="'
+        q.locator(selector+key+'"] input').fill(str(v))
+    def run(mid,value):
+        select.select_option(mid)
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+        expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
+    def feed(expected):
+        expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','ready')
+        assert math.isclose(float(q.get_by_test_id('partial-value-feed').get_attribute('data-value')),expected,rel_tol=1e-12)
+    select.select_option('T-SKF')
+    enter('rpm',900,True);enter('temperature_c',70,True)
+    enter('base_interval',600);enter('bf',2);enter('environment_factor',1)
+    q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
+    run('T-SKF','600 ч')
+    run('Q-SKF-SIDE','41,4 г')
+    # Previous independent-planning test intentionally left a manual pair.
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('handoff-use-Q-SKF-SIDE')).to_be_visible()
+    expect(q.get_by_test_id('handoff-use-T-SKF')).to_be_visible()
+    q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
+    q.get_by_test_id('handoff-use-T-SKF').click()
+    feed(0.03)
+    enter('dose','');enter('interval','')
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('600')
+    feed(41.4/600)
+    q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'planning-handoff-{width}.png'))
+    # Same links in other methods, but their manually entered fields remain.
+    select.select_option('PLAN-FEED-DAILY')
+    feed(0.03)
+    enter('dose','');enter('interval','')
+    expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
+    expect(q.get_by_test_id('plan-linked-interval')).to_be_visible()
+    feed(41.4/600)
+    # Only interval source changes; dose stays connected. No silent revival.
+    select.select_option('T-SKF');enter('base_interval',700)
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+    run('T-SKF','700 ч')
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    q.get_by_test_id('handoff-use-T-SKF').click()
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
+    # Full quick arithmetic can be used, but not silently promoted to passport.
+    enter('stroke',1.2)
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    saved=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert saved['ok'],saved
+    draft=saved['result']['draft']
+    assert draft['savedResults']['PLAN-AUTO']['reason'],draft['savedResults']['PLAN-AUTO']
+    assert draft['local']['PLAN-AUTO'].get('dose') is None and draft['local']['PLAN-AUTO'].get('interval') is None
+    select.select_option('T-SKF');enter('temperature_c',75,True)
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+    expect(q.get_by_test_id('handoff-use-Q-SKF-SIDE')).to_have_count(0)
+    expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    select.select_option('T-SKF');enter('temperature_c',70,True)
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+    (output/'planning-handoff.json').write_text(json.dumps({'status':'success','viewport_width':width,'scope':'conditional_session_only','manual_preserved':True,'cross_method':True,'source_edit_invalidates':True,'no_revive':True,'mode_invalidates':True,'passport_not_promoted':True,'saved_draft_marks_stale':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Planning handoff {width}: PASS; exact SKF source binding',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5680,6 +5757,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
+    verify_session_planning_handoff(page,q,output,width)
     # The full source suite retains 89/11, Pen/L1/v6, and UX 6/11 separately.
     (output/'ab-actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
     (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'source_field_removed':True,'numeric_equivalence_no_dirty':True,'metadata_preserved_running_L2':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')

@@ -1,0 +1,12 @@
+import type {GuideSpec} from './method_guide';
+import type {Method,Param} from './types';
+import type {QuickResult} from './simple_calculator';
+export type PlanKey='dose'|'interval';
+export type PlanFact={mid:string;key:PlanKey;name:string;revision:string;value:number;unit:string;context:string};
+export type PlanIdentity={bearing:string;grease:string;node:string;construction:string;serviceable:string;route:string;selectedConstruction?:string};
+export function planAccepts(mid:string,key:string):boolean;
+export function planSourceKey(mid:string):PlanKey|null;
+export function makePlanFact(result:QuickResult,method:Method,scope:string|undefined,context:string,identity:PlanIdentity):PlanFact|null;
+export function usablePlanFact(fact:PlanFact|undefined,context:string,result:QuickResult|undefined,method:Method|undefined):boolean;
+export function planFieldValue(spec:GuideSpec|undefined,key:string,manual:Param|undefined,fact:PlanFact|undefined):number|null;
+export function sessionPlanContext(context:string):boolean;
