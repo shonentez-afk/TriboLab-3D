@@ -1,0 +1,6 @@
+export type ThermalSample=Readonly<{id:string;sample:string;label:string;nlgi:number|null;thickener_pct:number|null;oil_nu40_mm2_s:number|null;rho_g_cm3:number;theoretical_rho_g_cm3:number;cp_J_g_K:number;rho_kg_m3:number;cp_J_kg_K:number;temperature_C:20;source_id:string;evidence:'published_table_values';commercial_name:null;batch:null;uncertainty:null;conductivity_W_m_K:null;cp_temperature_model:null;heat_transfer_W_K:null;engine_eligible:false;production_approved:false}>;
+export type ThermalPortion=Readonly<{profile_id:string;temperature_C:20;kind:'mass'|'volume';mass_g:number|null;volume_cm3:number|null;capacity_J_K:number|null;volumetric_capacity_J_cm3_K:number;scope:'grease_portion_local_heat_capacity';engine_eligible:false;production_approved:false}>;
+export const thermalSource:Readonly<{id:string;revision:string;authors:string;title:string;doi:string;url:string;publication:string;locator:string;license:string;license_url:string;temperature_C:20;uncertainty:null;engine_eligible:false}>;
+export const thermalSamples:readonly ThermalSample[];
+export function thermalPoint(id:string,temperature_C:number):ThermalSample|null;
+export function thermalPortion(id:string,temperature_C:number,kind:'mass'|'volume',amount:number|null):ThermalPortion|null;

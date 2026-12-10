@@ -465,3 +465,11 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-temp-row:last-child{border-bottom:0}
 .gl-temp-head{background:#edf4f5;font-weight:600;font-size:12px}
 .gl-temp-row.selected{background:#e5f1f3}
+
+/* Equal-quantity heat capacity: a single selection uses the full width. */
+.gl-thermal-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;min-width:0}
+.gl-thermal-result{min-width:0;overflow-wrap:anywhere}
+.gl-thermal-bar-row{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(82px,auto);align-items:center;gap:8px;margin:10px 0;font-variant-numeric:tabular-nums}
+.gl-thermal-bar-row b{text-align:right;font-size:13px}
+.gl-thermal-bar-track{height:12px;background:#dfe8eb;border-radius:4px;overflow:hidden}
+.gl-thermal-bar{height:100%;background:#176c82;border-radius:4px}

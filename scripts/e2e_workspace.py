@@ -5715,6 +5715,75 @@ def verify_temperature_observations(page,lab,output,width):
     print(f'Temperature observations {width}: PASS; 12 source rows, diagnostic only, offline',flush=True)
 
 
+def verify_thermal_profiles(page,lab,output,width):
+    """Same-mass and same-volume scenarios, never an actual bearing temperature."""
+    import math
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    requested=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        lab.get_by_test_id('gl-mode-thermal-data').click()
+        p=lab.get_by_test_id('gl-thermal-library')
+        expect(p).to_be_visible()
+        expect(p.get_by_test_id('thermal-reference-temperature')).to_have_text('20 °C')
+        expect(p.get_by_test_id('thermal-work-mode')).to_have_text('60 °C')
+        expect(p.get_by_test_id('thermal-scope')).to_contain_text('не для всего подшипникового узла')
+        expect(p.get_by_test_id('thermal-source')).to_contain_text('10.1007/s40544-023-0818-7')
+        expect(p.get_by_test_id('thermal-count')).to_contain_text('2 из 2')
+        expect(p.get_by_test_id('thermal-pick-B1')).to_be_disabled()
+        def numeric(name,value):
+            el=p.get_by_test_id(name);expect(el).to_be_visible()
+            assert math.isclose(float(el.get_attribute('data-value')),value,rel_tol=1e-12,abs_tol=1e-12),(name,value)
+        def absent(name):expect(p.get_by_test_id(name)).to_have_attribute('data-value','')
+        numeric('thermal-rho-C4',863.9);numeric('thermal-cp-C4',1847)
+        numeric('thermal-capacity-C4',184.7);numeric('thermal-capacity-C7',199.7)
+        p.get_by_test_id('thermal-mode-volume').click()
+        expect(p.get_by_test_id('thermal-amount')).to_have_value('')
+        absent('thermal-capacity-C4');numeric('thermal-cp-C4',1847)
+        p.get_by_test_id('thermal-amount').fill('100')
+        numeric('thermal-mass-C4',86.39);numeric('thermal-capacity-C4',100*.8639*1.847)
+        numeric('thermal-capacity-C7',100*.8498*1.997)
+        p.get_by_test_id('thermal-pick-C7').click()
+        expect(p.get_by_test_id('thermal-result-C7')).to_have_count(0)
+        p.get_by_test_id('thermal-pick-B1').click()
+        numeric('thermal-capacity-B1',100*1.2109*2.245)
+        p.get_by_test_id('thermal-result-C4').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'thermal-profiles-{width}.png'))
+        p.get_by_test_id('thermal-comparison').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'thermal-comparison-{width}.png'))
+        p.get_by_test_id('thermal-amount').fill('100 ml')
+        absent('thermal-capacity-C4');absent('thermal-capacity-B1')
+        expect(p.get_by_test_id('thermal-amount')).to_have_attribute('aria-invalid','true')
+        expect(p.get_by_test_id('thermal-comparison')).to_have_count(0)
+        p.get_by_test_id('thermal-mode-mass').click()
+        expect(p.get_by_test_id('thermal-amount')).to_have_value('100')
+        numeric('thermal-capacity-C4',184.7);numeric('thermal-capacity-B1',224.5)
+        p.get_by_test_id('thermal-amount').fill('0')
+        numeric('thermal-capacity-C4',0)
+        p.get_by_test_id('thermal-pick-C4').click();p.get_by_test_id('thermal-pick-B1').click()
+        expect(p.get_by_test_id('thermal-count')).to_contain_text('0 из 2')
+        expect(p.get_by_test_id('thermal-result-C4')).to_have_count(0)
+        lab.get_by_test_id('gl-mode-temperature-data').click()
+        expect(lab.get_by_test_id('temperature-selected')).to_have_text('100 °C')
+        expect(lab.get_by_test_id('temperature-lower')).to_have_attribute('data-value','0.73')
+        lab.get_by_test_id('gl-mode-practical').click()
+        expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'thermal-profiles.json').write_text(json.dumps({'status':'success','viewport_width':width,'doi':'10.1007/s40544-023-0818-7','reference_C':20,'working_C':60,'C4_100g_J_K':184.7,'C4_100cm3_J_K':100*.8639*1.847,'B1_100cm3_J_K':100*1.2109*2.245,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Thermal profiles {width}: PASS; 10 reference samples, isolated portion capacity, offline',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5998,6 +6067,7 @@ def lab_ab_pass1(page,output,width,height):
     verify_practical_lab(page,lab,output,width)
     verify_published_profiles(page,lab,output,width)
     verify_temperature_observations(page,lab,output,width)
+    verify_thermal_profiles(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)

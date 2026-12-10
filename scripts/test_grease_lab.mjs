@@ -5,6 +5,7 @@ import api from '../apps/desktop/src/grease_lab/study_core.mjs';
 import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
 import {publication,publishedProfiles,publishedPoint,publishedCurve} from '../apps/desktop/src/grease_lab/published_profiles.mjs';
 import {temperatureSource,temperatureLevels,temperatureSamples,temperatureObservation,temperatureAudit} from '../apps/desktop/src/grease_lab/temperature_observations.mjs';
+import {thermalSource,thermalSamples,thermalPoint,thermalPortion} from '../apps/desktop/src/grease_lab/thermal_profiles.mjs';
 import {optionalDecimal,densityPoint,quantities,lineScreen,temperatureDifference} from '../apps/desktop/src/grease_lab/practical_screen.mjs';
 import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 import {planningProgress,planningPrimary} from '../apps/desktop/src/planning_progress.mjs';
@@ -231,4 +232,43 @@ test('multi-temperature published ranges remain separate from unverified fitted 
  }
  assert.equal(temperatureObservation('SKF LGHP 2',60),null);
  assert.ok(temperatureAudit(temperatureSource.id+':sample-2',-20).ratio_to_reported_lower>10);
+});
+
+test('published heat capacities at 20 C support only local grease portion arithmetic',()=>{
+ assert.equal(thermalSource.doi,'10.1007/s40544-023-0818-7');
+ assert.equal(thermalSource.license,'CC BY 4.0');assert.equal(thermalSource.uncertainty,null);
+ assert.equal(thermalSource.engine_eligible,false);assert.equal(thermalSource.temperature_C,20);
+ const expected=[
+ ['C1',2,16.1,240,.9357,.9780,2.106],['C2',2,10.6,240,.8126,.8691,1.948],['C3',2,13,48,.8299,.8734,2],
+ ['C4',2,9.5,240,.8639,.9124,1.847],['C5',2,9.7,240,.9481,.9789,2.206],['C6',2,22.8,240,.8609,.9024,2.063],
+ ['C7',2,19.6,240,.8498,.9441,1.997],['B1',null,null,null,1.2109,1.2318,2.245],['B2',null,null,null,.9643,.9849,2.012],['B3',null,null,null,.9205,.9414,2.144]];
+ assert.equal(thermalSamples.length,10);assert.ok(Object.isFrozen(thermalSamples));
+ for(const [sample,nlgi,pct,nu40,rho,rhoTheory,cp] of expected){
+  const id=thermalSource.id+':'+sample,p=thermalPoint(id,20);
+  assert.ok(Object.isFrozen(p));
+  assert.deepEqual([p.nlgi,p.thickener_pct,p.oil_nu40_mm2_s,p.rho_g_cm3,p.theoretical_rho_g_cm3,p.cp_J_g_K],[nlgi,pct,nu40,rho,rhoTheory,cp]);
+  near(p.rho_kg_m3,rho*1000);near(p.cp_J_kg_K,cp*1000);
+  for(const key of ['commercial_name','batch','uncertainty','conductivity_W_m_K','cp_temperature_model','heat_transfer_W_K'])assert.equal(p[key],null);
+  assert.equal(p.engine_eligible,false);assert.equal(p.production_approved,false);
+  for(const q of [0,12,100,1000,1e6]){
+   const m=thermalPortion(id,20,'mass',q),v=thermalPortion(id,20,'volume',q);
+   near(m.mass_g,q);near(m.volume_cm3,q/rho);near(m.capacity_J_K,q*cp);
+   near(v.volume_cm3,q);near(v.mass_g,q*rho);near(v.capacity_J_K,q*rho*cp);
+   near(v.volumetric_capacity_J_cm3_K,rho*cp);near(m.volumetric_capacity_J_cm3_K,rho*cp);
+   assert.equal(m.engine_eligible,false);assert.equal(v.production_approved,false);
+   assert.equal(v.scope,'grease_portion_local_heat_capacity');
+  }
+  for(const bad of [null,undefined,'100',-1,NaN,Infinity,1000001]){
+   const q=thermalPortion(id,20,'mass',bad);
+   assert.equal(q.capacity_J_K,null);assert.equal(q.volume_cm3,null);assert.equal(q.mass_g,null);
+   near(q.volumetric_capacity_J_cm3_K,rho*cp);
+  }
+  for(const T of [-20,19.99,20.01,25,60,100,null,'20']){
+   assert.equal(thermalPoint(id,T),null);assert.equal(thermalPortion(id,T,'mass',100),null);
+  }
+  assert.equal(thermalPortion(id,20,'dose',100),null);
+  assert.equal(publishedPoint(id,25,50),null);assert.equal(temperatureObservation(id,20),null);
+  assert.equal(thermalPoint(sample,20),null);
+ }
+ assert.equal(thermalPoint('Shell Gadus S2 V220 2',20),null);
 });

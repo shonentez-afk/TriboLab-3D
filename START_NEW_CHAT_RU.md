@@ -1,3 +1,9 @@
+## 10.12.2026 — 4D.2a AUTO_ACCEPTED; 4D.2b.1 кандидат
+
+[CI №204](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48506971144) 6/6 PASS на `14dc93a3fb84f1773f1282a6d8a684df4ac8b768`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48506971144/artifacts/16384939117). [Теплоёмкость исследованных смазок](docs/ENGINEER_LAB_THERMAL_PROFILES_RU.md): 10 записей Ahme et al. при 20 °C, теплоёмкость одинаковой массы/объёма, только отдельный оценочный экран. Новый кандидат требует full CI; многотемпературная реология, k, кинетика, 4F и физическая/научная приёмка OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4D.1 AUTO_ACCEPTED; 4D.2a кандидат
 
 [CI №203](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48501955068) 6/6 PASS на `ede2878ee6edb8ab5b03329c7eb24f20e0f16e70`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48501955068/artifacts/16383955174). 5 профилей при 25 °C работают офлайн, без записи в БД. [Температурные наблюдения](docs/ENGINEER_LAB_TEMPERATURE_RU.md): 12 строк Peng et al., 3 исследованные марки × 4 температуры; HB изолирован из-за расхождения с диапазонами табл.4. Только источник и сравнение наблюдений, не модель для L2. Новый кандидат требует full CI. 4D.2b — независимые многотемпературные наборы и тепловые свойства; CFD не начинать, main не менять, физический Radeon OPEN.
