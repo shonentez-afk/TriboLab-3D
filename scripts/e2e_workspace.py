@@ -5847,6 +5847,59 @@ def verify_rest_recovery(page,lab,output,width):
     print(f'Rest recovery {width}: PASS; zero-shear sensitivity, distinct 3ITT observations, offline',flush=True)
 
 
+
+def verify_property_readiness(page,lab,output,width):
+    """Read-only map for exact A/B snapshots and applied mode; no external data."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    requested=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        lab.get_by_test_id('gl-readiness-open').click()
+        p=lab.get_by_test_id('gl-property-readiness')
+        expect(p).to_be_visible()
+        def state(group,key,status):
+            expect(p.get_by_test_id('gl-ready-'+group+'-'+key)).to_have_attribute('data-state',status)
+        state('common','dm','ready')
+        state('common','tube-volume','input')
+        state('A','density','known')
+        expect(p.get_by_test_id('gl-ready-A-density')).to_contain_text('15 °C')
+        state('A','mass-volume','conditional')
+        state('B','density','missing')
+        state('B','mass-volume','missing')
+        expect(p.get_by_test_id('gl-ready-research-published')).to_contain_text('10.3390/fluids4010006')
+        expect(p.get_by_test_id('gl-ready-research-rest-recovery')).to_contain_text('10.1007/s11249-014-0390-4')
+        p.get_by_test_id('gl-ready-common').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'readiness-overview-{width}.png'))
+        p.get_by_test_id('gl-ready-B-mass-volume').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'readiness-B-{width}.png'))
+        p.get_by_test_id('gl-ready-research-published').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'readiness-research-{width}.png'))
+        rpm=lab.get_by_label('Обороты вала, об/мин',exact=True)
+        old=rpm.input_value()
+        rpm.fill('1200')
+        lab.get_by_test_id('gl-apply-mode').click()
+        state('common','nu1','ready')
+        state('B','mass-volume','missing')
+        rpm.fill(old)
+        lab.get_by_test_id('gl-apply-mode').click()
+        lab.get_by_test_id('gl-mode-practical').click()
+        expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'property-readiness.json').write_text(json.dumps({'status':'success','viewport_width':width,'A_density_reference_C':15,'B_density_missing':True,'independent_nu1':True,'research_not_transferred':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Property readiness {width}: PASS; independent A/B tasks, separate evidence, offline',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -6132,6 +6185,7 @@ def lab_ab_pass1(page,output,width,height):
     verify_temperature_observations(page,lab,output,width)
     verify_thermal_profiles(page,lab,output,width)
     verify_rest_recovery(page,lab,output,width)
+    verify_property_readiness(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)

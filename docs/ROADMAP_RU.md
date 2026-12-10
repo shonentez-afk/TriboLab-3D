@@ -1,3 +1,9 @@
+## 10.12.2026 — 4D.2b.2 / 4F.1 AUTO_ACCEPTED; 4E.2 кандидат
+
+[CI №206](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48517043869) 6/6 PASS на `ab03c647fea01e2c0c84da9d3cca1a212f1ab88a`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48517043869/artifacts/16391941400). Скачаны/проверены Windows source и native diagnostics ZIP; просмотрены реальные кадры 1366/390, условные кривые отдельно от неизменных 3ITT, рабочий backup и quick recovery равны. [Карта готовности свойств](ENGINEER_LAB_PROPERTY_READINESS_RU.md): read-only A/B, независимые задачи, источники и ограничения, научные данные отдельно. Новый кандидат требует full CI и визуальной приёмки. Физический Radeon OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4D.2b.1 AUTO_ACCEPTED; 4D.2b.2/4F.1 кандидат
 
 [CI №205](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48511980247) 6/6 PASS на `8fbd30fb978547d797cf793ea66beb19fa1fc2cb`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48511980247/artifacts/16388531620). [Остановка и восстановление структуры](ENGINEER_LAB_REST_RECOVERY_RU.md): реальные 3ITT-наблюдения при 28 °C отдельно от условной чувствительности существующей формулы L2 при отсутствии сдвига. Вводится только время остановки; три демонстрационных темпа не являются свойствами марки. Новый кандидат требует full CI. Теплопроводность, объёмное расширение, многотемпературная реология, постоянные связи, дальнейшие 4D/4E/4F/4G и физическая/научная приёмка OPEN. CFD не начинать, main не менять.
