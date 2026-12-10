@@ -5471,7 +5471,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(b.get_by_test_id('gl-kappa-B')).to_have_text('Не задано')
     practical=b.get_by_test_id('gl-practical-B')
     expect(practical).to_be_visible()
-    expect(practical.get_by_test_id('gl-practical-speed-B')).to_contain_text('126')
+    expect(practical.get_by_test_id('gl-practical-speed-B')).to_contain_text(re.compile(r'126[\s\u00a0\u202f]?000'))
     expect(practical.get_by_test_id('gl-practical-nu1-B')).to_be_visible()
     expect(practical.get_by_test_id('gl-practical-nu-B')).to_have_count(0)
     expect(practical.get_by_test_id('gl-practical-kappa-B')).to_have_count(0)
