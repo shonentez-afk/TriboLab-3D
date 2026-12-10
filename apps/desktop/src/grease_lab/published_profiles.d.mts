@@ -1,0 +1,6 @@
+export type PublishedProfile={readonly id:string;readonly label:string;readonly original:string;readonly nlgi:string;readonly base_oil:'mineral';readonly base_oil_dynamic_cP_40:number;readonly tau:number;readonly K:number;readonly n:number;readonly model:'HB';readonly temperature_C:25;readonly source_id:string;readonly commercial_name:null;readonly batch:null;readonly fit_uncertainty:null;readonly density:null;readonly beta:null;readonly tRec:null;readonly kBreak:null;readonly residual:null;readonly evidence:'published_fit';readonly production_approved:false};
+export type PublishedPoint={profile_id:string;temperature_C:number;gamma_s_1:number;stress_Pa:number;apparent_Pa_s:number;evidence:'published_fit';production_approved:false};
+export const publication:Readonly<{id:string;revision:string;authors:string;title:string;doi:string;url:string;published:string;locator:string;license:string;license_url:string;temperature_C:25;display_gamma_min_s_1:number;display_gamma_max_s_1:number;source_gamma_min_s_1:number;source_gamma_max_s_1:number;method:string;scope:'published_sample_fit_only';uncertainty:null}>;
+export const publishedProfiles:readonly PublishedProfile[];
+export function publishedPoint(id:string,temperature_C:number,gamma:number):PublishedPoint|null;
+export function publishedCurve(id:string,temperature_C:number):PublishedPoint[];

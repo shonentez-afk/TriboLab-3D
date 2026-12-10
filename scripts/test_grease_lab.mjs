@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import GP from '../apps/desktop/src/grease_lab/physics_solver.mjs';
 import api from '../apps/desktop/src/grease_lab/study_core.mjs';
 import * as L1 from '../apps/desktop/src/grease_lab/engineering.mjs';
+import {publication,publishedProfiles,publishedPoint,publishedCurve} from '../apps/desktop/src/grease_lab/published_profiles.mjs';
 import {optionalDecimal,densityPoint,quantities,lineScreen,temperatureDifference} from '../apps/desktop/src/grease_lab/practical_screen.mjs';
 import {catalogAssistedLocal} from '../apps/desktop/src/catalog_assistance.mjs';
 import {planningProgress,planningPrimary} from '../apps/desktop/src/planning_progress.mjs';
@@ -162,4 +163,38 @@ test('practical lab never guesses temperature, identity, density or missing meas
  assert.deepEqual(optionalDecimal('0',0,100),{value:0,issue:null});
  assert.deepEqual(optionalDecimal(' 1,25 ',0,100),{value:1.25,issue:null});
  for(const v of ['0x10','NaN','Infinity','12 bar','1e2','-1','101']){assert.equal(optionalDecimal(v,0,100).value,null);assert.ok(optionalDecimal(v,0,100).issue)}
+});
+
+test('published grease fits retain source values and never become a material identity',()=>{
+ assert.equal(publication.doi,'10.3390/fluids4010006');
+ assert.equal(publication.temperature_C,25);assert.equal(publication.license,'CC BY 4.0');
+ assert.equal(publication.uncertainty,null);assert.equal(publication.scope,'published_sample_fit_only');
+ const rows=[
+ ['al-complex','2',130,654,232,.28],
+ ['lithium','2',150,448,301,.35],
+ ['li-complex','2',160,626,105,.72],
+ ['ca-complex','1',150,543,40,.15],
+ ['polyurea','2',110,859,47,.20],
+ ];
+ assert.equal(publishedProfiles.length,5);assert.ok(Object.isFrozen(publishedProfiles));
+ for(const [suffix,grade,oil,tau,K,n] of rows){
+  const id=publication.id+':'+suffix,p=publishedProfiles.find(x=>x.id===id);
+  assert.ok(p&&Object.isFrozen(p));
+  assert.deepEqual([p.nlgi,p.base_oil_dynamic_cP_40,p.tau,p.K,p.n],[grade,oil,tau,K,n]);
+  for(const key of ['commercial_name','batch','fit_uncertainty','density','beta','tRec','kBreak','residual'])assert.equal(p[key],null);
+  assert.equal(p.production_approved,false);assert.equal(p.evidence,'published_fit');
+  for(const g of [10,20,50,100]){
+   const point=publishedPoint(id,25,g);
+   near(point.stress_Pa,tau+K*g**n);near(point.apparent_Pa_s,(tau+K*g**n)/g);
+   assert.equal(point.temperature_C,25);assert.equal(point.gamma_s_1,g);assert.equal(point.production_approved,false);
+  }
+  const curve=publishedCurve(id,25);assert.equal(curve.length,41);assert.equal(curve[0].gamma_s_1,10);assert.equal(curve.at(-1).gamma_s_1,100);
+  assert.ok(curve.every((v,i)=>i===0||v.stress_Pa>curve[i-1].stress_Pa&&v.apparent_Pa_s<curve[i-1].apparent_Pa_s));
+  for(const T of [null,24.9,40,70,'25'])assert.equal(publishedPoint(id,T,20),null);
+  for(const g of [null,0,9.999,100.001,Infinity,NaN,'20'])assert.equal(publishedPoint(id,25,g),null);
+  assert.deepEqual(publishedCurve(id,60),[]);
+ }
+ assert.equal(publishedPoint('Shell Gadus S2 V220 2',25,20),null);
+ assert.deepEqual(publishedCurve('SKF LGHP 2',25),[]);
+ assert.notEqual(publishedPoint(publication.id+':lithium',25,20).stress_Pa,publishedPoint(publication.id+':polyurea',25,20).stress_Pa);
 });

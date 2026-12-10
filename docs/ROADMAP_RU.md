@@ -1,3 +1,9 @@
+## 10.12.2026 — 4E.1/4C.3 AUTO_ACCEPTED; 4D.1 кандидат
+
+[CI №202](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48496327327) 6/6 PASS на `8e3d41cee2780af56c9c0ef588032867a4a10d77`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48496327327/artifacts/16380375637). Практические расчёты прошли автоматическую проверку. [Научные профили 4D.1](ENGINEER_LAB_PUBLISHED_PROFILES_RU.md): 5 опубликованных HB-профилей Delgado et al. при 25 °C, отдельный оценочный экран с ограниченным диапазоном, без привязки к марке, без изменения рабочих данных. Новый кандидат требует полного CI. 4D.2 — первичные многотемпературные наборы и физические свойства. Физический Radeon OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4C.2b.1 AUTO_ACCEPTED; 4E.1/4C.3 кандидат
 
 [CI №201](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48487209569) 6/6 PASS на `fecf00a934f3fa66f88f2b50293ffa131a3244d5`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48487209569/artifacts/16374037616). NKE и связанное планирование визуально проверены на 1366/390. [Практическая лаборатория](ENGINEER_LAB_PRACTICAL_RU.md): независимые задачи по доступным данным, точная температура указанной плотности из существующего каталога, исследовательские инструменты отдельно. Новый кандидат требует полного CI. 4B/4D/4E/4F/4G открыты, физический Radeon OPEN; CFD не начинать, main не менять.

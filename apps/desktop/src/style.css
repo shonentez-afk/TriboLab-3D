@@ -440,3 +440,20 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-practical-value small{font-size:12px;line-height:1.4}
 .gl-practical-value b{font-size:19px;color:#175b60;line-height:1.25}
 .gl-practical .gl-sample{min-width:0;overflow-wrap:anywhere}
+
+/* Published sample profiles: separate from working A/B and readable on 390 px. */
+.gl-published{display:grid;gap:12px;min-width:0}
+.gl-published h2,.gl-published h3{margin:0}
+.gl-published>p,.gl-published .gl-source>p{margin:5px 0}
+.gl-profile-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px;min-width:0}
+.gl-profile-choice{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;min-height:64px;white-space:normal;overflow-wrap:anywhere}
+.gl-profile-choice[aria-pressed=true]{border-color:#176c82;background:#e6f3f5;color:#164b58}
+.gl-profile-choice small{font-size:12px}
+.gl-published-result{min-width:0;overflow-wrap:anywhere}
+.gl-published-result .gl-practical-kpis{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.gl-published-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px;min-width:0}
+.gl-published-chart{border:1px solid #d5e0e5;border-radius:8px;padding:12px;min-width:0}
+.gl-published-chart svg{width:100%;height:auto;display:block;color:#435760}
+.gl-published-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px}
+.gl-published-legend span{display:inline-flex;align-items:center;gap:6px}
+.gl-published-legend i{display:inline-block;width:12px;height:4px;flex-shrink:0;border-radius:2px}

@@ -5602,6 +5602,67 @@ def verify_practical_lab(page,lab,output,width):
     print(f'Practical laboratory {width}: PASS; exact reference density, independent results',flush=True)
 
 
+def verify_published_profiles(page,lab,output,width):
+    """Published fits are offline samples, never the material in the working archive."""
+    import math
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    requested=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record)
+    page.context.set_offline(True)
+    try:
+        lab.get_by_test_id('gl-published-open').click()
+        p=lab.get_by_test_id('gl-published-library')
+        expect(p).to_be_visible()
+        expect(p.get_by_test_id('published-temperature')).to_have_text('25 °C')
+        expect(p.get_by_test_id('published-context')).to_contain_text('60 °C')
+        expect(p.get_by_test_id('published-scope')).to_contain_text('не характеристики выбранных смазок A/B')
+        expect(p.get_by_test_id('published-source')).to_contain_text('10.3390/fluids4010006')
+        expect(p.get_by_test_id('published-selected-count')).to_contain_text('2 из 2')
+        expect(p.get_by_test_id('published-pick-ca-complex')).to_be_disabled()
+        def numeric(id,expected):
+            el=p.get_by_test_id(id)
+            expect(el).to_be_visible()
+            assert math.isclose(float(el.get_attribute('data-value')),expected,rel_tol=1e-12),(id,expected)
+        numeric('published-stress-lithium',448+301*20**.35)
+        numeric('published-viscosity-polyurea',(859+47*20**.2)/20)
+        p.get_by_test_id('published-pick-polyurea').click()
+        expect(p.get_by_test_id('published-result-polyurea')).to_have_count(0)
+        p.get_by_test_id('published-pick-li-complex').click()
+        p.get_by_test_id('published-gamma-50').click()
+        numeric('published-stress-lithium',448+301*50**.35)
+        numeric('published-viscosity-li-complex',(626+105*50**.72)/50)
+        expect(p.get_by_test_id('published-gamma')).to_contain_text('50')
+        expect(p.locator('svg[role="img"]')).to_have_count(2)
+        p.get_by_test_id('published-result-lithium').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'published-profiles-{width}.png'))
+        p.locator('.gl-published-plots').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'published-curves-{width}.png'))
+        p.get_by_test_id('published-pick-lithium').click()
+        p.get_by_test_id('published-pick-li-complex').click()
+        expect(p.locator('svg[role="img"]')).to_have_count(0)
+        expect(p.get_by_test_id('published-selected-count')).to_contain_text('0 из 2')
+        p.get_by_test_id('published-pick-ca-complex').click()
+        numeric('published-stress-ca-complex',543+40*50**.15)
+        lab.get_by_test_id('gl-mode-practical').click()
+        expect(lab.get_by_test_id('gl-practical-tools')).to_be_visible()
+        expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False)
+        page.remove_listener('request',record)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'published-profiles.json').write_text(json.dumps({'status':'success','viewport_width':width,'doi':'10.3390/fluids4010006','temperature_C':25,'working_temperature_C':60,'offline':True,'requests':requested,'selection_and_curve':True,'backup_equal':True,'quick_recovery_equal':True,'work_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Published rheology profiles {width}: PASS; 25 C, offline, working DB unchanged',flush=True)
+
+
 def lab_ab_pass1(page,output,width,height):
     """Pass 1 only: independent, disposable working route, not a plant measurement."""
     assert_calculator_entry(page)
@@ -5883,6 +5944,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(rpm).to_have_value('');expect(temp).to_have_value('')
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
     verify_practical_lab(page,lab,output,width)
+    verify_published_profiles(page,lab,output,width)
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)
