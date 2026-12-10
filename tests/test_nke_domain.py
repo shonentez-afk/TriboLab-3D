@@ -120,3 +120,41 @@ def test_nke_hint_uses_same_classifier_and_readonly_rpc(tmp_path,designation,fam
 def test_nke_hint_rejects_bad_contract(bad):
     from tribolab.nke_domain import suggest_series
     with pytest.raises(ValueError):suggest_series(bad)
+
+def test_all_nke_rows_hint_and_existing_guard_agree():
+    from tribolab.nke_domain import ROWS, series_candidates, suggest_series, check_series
+    from tribolab.multicalc import Missing, Domain, require
+    # Explicit reference examples for every row of the unchanged table.
+    # These are basic designation shapes, not a declaration of OEM applicability.
+    examples={
+        'ball:160/60/62':'6205', 'ball:63':'6305', 'ball:64':'6405',
+        'angular:72 B':'7205 B', 'angular:73 B/32/33':'7305 B',
+        'angular:QJ2':'QJ205', 'angular:QJ3':'QJ305',
+        'self_aligning:12/22':'1205', 'self_aligning:13/23':'2305',
+        'cylindrical:N10/N2/N2E':'NU205', 'cylindrical:N3/N3E':'NJ305',
+        'cylindrical:N4':'NUP405', 'tapered:302/320/322':'30205',
+        'tapered:303/313':'31305', 'tapered:323':'32305',
+        'spherical:222':'22220 EK', 'spherical:223':'22320 E',
+    }
+    assert set(examples)==set(ROWS)
+    families=['ball','angular','self_aligning','cylindrical','spherical','tapered','needle','thrust']
+    for row,designation in examples.items():
+        family=row.split(':')[0]
+        for spelling in (designation, ' '+designation.lower()+' '):
+            assert series_candidates(spelling,family)==[row]
+            assert suggest_series({'designation':spelling,'family':family})['candidates']==[row]
+            for selected in examples:
+                if selected==row:
+                    assert check_series(spelling,family,selected,require,Missing)==row
+                else:
+                    with pytest.raises(Domain,match='выбранная строка таблицы 9.5 не соответствует обозначению'):
+                        check_series(spelling,family,selected,require,Missing)
+            for wrong_family in families:
+                if wrong_family==family:continue
+                assert not series_candidates(spelling,wrong_family)
+                with pytest.raises(Missing,match='точная серия обозначения не распознана'):
+                    check_series(spelling,wrong_family,row,require,Missing)
+    for designation in ('222200','222/500','Special 22220'):
+        assert suggest_series({'designation':designation,'family':'spherical'})['candidates']==[]
+        with pytest.raises(Missing,match='точная серия обозначения не распознана'):
+            check_series(designation,'spherical','spherical:222',require,Missing)
