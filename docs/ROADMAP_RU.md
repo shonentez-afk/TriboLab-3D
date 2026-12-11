@@ -1,3 +1,9 @@
+## 11.12.2026 — 4E.2 AUTO_ACCEPTED; 4E.2a кандидат
+
+[CI №207](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48521771360) 6/6 PASS на `2b6d18b9a3f788fb5cec2971873cb7a694161abe`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48521771360/artifacts/16395121733). Windows source QA (729 файлов) и native diagnostics (440) скачаны, CRC/SHA-256 совпали; шесть реальных кадров карты 1366/390 просмотрены. A/B и независимые расчёты, offline, неизменность рабочих записей подтверждены. [Карта готовности](ENGINEER_LAB_PROPERTY_READINESS_RU.md): кандидат 4E.2a — полноширинные пояснения на узком экране и отдельная installed-or-source регрессия карты на 1366/390; full CI и визуальная проверка ещё нужны. Физический Radeon OPEN, научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 10.12.2026 — 4D.2b.2 / 4F.1 AUTO_ACCEPTED; 4E.2 кандидат
 
 [CI №206](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48517043869) 6/6 PASS на `ab03c647fea01e2c0c84da9d3cca1a212f1ab88a`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48517043869/artifacts/16391941400). Скачаны/проверены Windows source и native diagnostics ZIP; просмотрены реальные кадры 1366/390, условные кривые отдельно от неизменных 3ITT, рабочий backup и quick recovery равны. [Карта готовности свойств](ENGINEER_LAB_PROPERTY_READINESS_RU.md): read-only A/B, независимые задачи, источники и ограничения, научные данные отдельно. Новый кандидат требует full CI и визуальной приёмки. Физический Radeon OPEN; CFD не начинать, main не менять.

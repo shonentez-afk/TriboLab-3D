@@ -4,7 +4,7 @@ import {readinessMap} from './property_readiness.mjs';
 import type {ReadinessRow,ReadinessState} from './property_readiness.mjs';
 const status:Record<ReadinessState,string>={known:'Есть в карточке',unverified:'Нет источника',ready:'Можно рассчитать',conditional:'Оценка по условиям',missing:'Не хватает данных',outside:'Вне диапазона',input:'Нужен обычный ввод'};
 function Rows({items,group}:{items:ReadinessRow[];group:string}){
- return <div className="gl-passport"><dl>{items.map(r=><div key={r.id} data-testid={'gl-ready-'+group+'-'+r.id} data-state={r.state}><dt><b>{r.label}</b><br/><small>{r.detail}</small></dt><dd><span className="tag">{status[r.state]}</span><br/>{r.value??'—'}</dd></div>)}</dl></div>;
+ return <div className="gl-passport gl-readiness-rows"><dl>{items.map(r=><div key={r.id} data-testid={'gl-ready-'+group+'-'+r.id} data-state={r.state}><dt><b>{r.label}</b></dt><dd className="gl-ready-value"><span className="tag">{status[r.state]}</span>{r.value!==null&&<span className="gl-ready-number">{r.value}</span>}</dd><dd className="gl-ready-detail">{r.detail}</dd></div>)}</dl></div>;
 }
 export function PropertyReadinessPanel({context,second,catalog,onGo}:{context:StudyContext;second:StudyContext['material']|null;catalog?:Catalog|null;onGo:(tab:'selection'|'practical')=>void}){
  const map=readinessMap(context,second,catalog);

@@ -481,3 +481,17 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-recovery details summary{cursor:pointer;font-weight:600;line-height:1.4}
 .gl-recovery details p{margin:8px 0 0;overflow-wrap:anywhere}
 .gl-recovery .gl-source{overflow-wrap:anywhere}
+
+/* Readiness only: keep explanations full width, with a compact result line.
+   Do not affect other passport panels, calculators or research forms. */
+.gl-readiness-rows dl>div{grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:4px 12px;padding:10px 6px;align-items:start}
+.gl-readiness-rows dt{min-width:0;overflow-wrap:anywhere}
+.gl-readiness-rows .gl-ready-value{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 8px;line-height:1.45;overflow-wrap:anywhere}
+.gl-readiness-rows .gl-ready-value .tag{max-width:100%;white-space:normal;line-height:1.35}
+.gl-readiness-rows .gl-ready-number{font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.gl-readiness-rows .gl-ready-detail{grid-column:1/-1;font-weight:400;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .gl-readiness-rows dl>div{grid-template-columns:minmax(0,1fr);gap:5px;padding:10px 6px}
+ .gl-readiness-rows .gl-ready-value{justify-content:flex-start}
+ .gl-readiness-rows .gl-ready-detail{font-size:13px}
+}

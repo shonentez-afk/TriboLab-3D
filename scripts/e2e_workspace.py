@@ -4461,6 +4461,7 @@ def grease_lab_acceptance(page,output):
         expect(lab.get_by_role('heading',name='B · SKF LGHP 2 — web 2026-12-01',exact=True)).to_be_visible()
     select_second_material()
     page.screenshot(path=str(output/'grease-l1.png'))
+    verify_readiness_installed_or_source(page,lab,output)
     verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -5848,6 +5849,88 @@ def verify_rest_recovery(page,lab,output,width):
 
 
 
+
+def verify_readiness_layout(panel,width):
+    """Measure actual CSS boxes, not just visibility or absence of a JS error."""
+    data=panel.evaluate("""el => ({
+        width:innerWidth, client:el.clientWidth, scroll:el.scrollWidth,
+        rows:[...el.querySelectorAll('.gl-readiness-rows dl>div')].map(row=>{
+            const r=row.getBoundingClientRect(),t=row.querySelector('dt').getBoundingClientRect(),
+                v=row.querySelector('.gl-ready-value').getBoundingClientRect(),
+                d=row.querySelector('.gl-ready-detail').getBoundingClientRect();
+            return {id:row.dataset.testid,rowWidth:r.width,detailWidth:d.width,
+                rowLeft:r.left,rowRight:r.right,detailLeft:d.left,detailRight:d.right,
+                titleLeft:t.left,titleBottom:t.bottom,valueLeft:v.left,valueTop:v.top,
+                valueBottom:v.bottom,detailTop:d.top};
+        })
+    })""")
+    assert data['width']==width,data
+    assert data['scroll']<=data['client']+1,data
+    assert len(data['rows'])>=30,data
+    for r in data['rows']:
+        assert r['detailWidth']>=r['rowWidth']-18,r
+        assert r['detailLeft']>=r['rowLeft']-1 and r['detailRight']<=r['rowRight']+1,r
+        assert r['rowLeft']>=-1 and r['rowRight']<=width+1,r
+        assert r['detailTop']>=max(r['titleBottom'],r['valueBottom'])-1,r
+        if width<=600:
+            assert abs(r['titleLeft']-r['valueLeft'])<=1 and abs(r['titleLeft']-r['detailLeft'])<=1,r
+            assert r['valueTop']>=r['titleBottom']-1,r
+    return {'width':width,'rows':len(data['rows']),'full_width_details':True,
+            'stacked':width<=600,'no_panel_overflow':True}
+
+
+def verify_readiness_installed_or_source(page,lab,output):
+    """The actual installed WebView2 gate uses the existing 1800 rpm / 70 C fixture."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    requested=[];layouts=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        for w,h in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            lab.get_by_test_id('gl-readiness-open').click()
+            p=lab.get_by_test_id('gl-property-readiness')
+            expect(p).to_be_visible()
+            def state(group,key,status):
+                expect(p.get_by_test_id('gl-ready-'+group+'-'+key)).to_have_attribute('data-state',status)
+            state('common','dm','ready')
+            state('common','nu1','ready')
+            state('A','density','known')
+            expect(p.get_by_test_id('gl-ready-A-density')).to_contain_text('15 °C')
+            state('A','mass-volume','conditional')
+            state('B','density','missing')
+            state('B','mass-volume','missing')
+            state('A','nu','conditional')
+            state('B','nu','conditional')
+            expect(p.get_by_test_id('gl-ready-research-published')).to_contain_text('10.3390/fluids4010006')
+            expect(p.get_by_test_id('gl-ready-research-rest-recovery')).to_contain_text('10.1007/s11249-014-0390-4')
+            layouts.append(verify_readiness_layout(p,w))
+            for anchor,suffix in [('gl-ready-common','overview'),('gl-ready-B-mass-volume','B'),('gl-ready-research-published','research')]:
+                p.get_by_test_id(anchor).scroll_into_view_if_needed()
+                page.screenshot(path=str(output/f'readiness-installed-or-source-{suffix}-{w}.png'))
+        lab.get_by_test_id('gl-mode-L1').click()
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+        page.set_viewport_size(saved)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'property-readiness-installed-or-source.json').write_text(json.dumps({
+        'status':'success','layout':layouts,'A_density_reference_C':15,
+        'B_density_missing':True,'independent_nu1':True,'offline':True,
+        'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
+        'working_material_equal':True
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Property readiness installed-or-source 1366/390: PASS; full-width details, exact A/B, unchanged DB',flush=True)
+
+
 def verify_property_readiness(page,lab,output,width):
     """Read-only map for exact A/B snapshots and applied mode; no external data."""
     before=teaching_readonly_rpc(page,'backup.export')
@@ -5873,6 +5956,7 @@ def verify_property_readiness(page,lab,output,width):
         state('B','mass-volume','missing')
         expect(p.get_by_test_id('gl-ready-research-published')).to_contain_text('10.3390/fluids4010006')
         expect(p.get_by_test_id('gl-ready-research-rest-recovery')).to_contain_text('10.1007/s11249-014-0390-4')
+        layout=verify_readiness_layout(p,width)
         p.get_by_test_id('gl-ready-common').scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'readiness-overview-{width}.png'))
         p.get_by_test_id('gl-ready-B-mass-volume').scroll_into_view_if_needed()
@@ -5896,7 +5980,7 @@ def verify_property_readiness(page,lab,output,width):
     assert not requested,requested
     assert teaching_readonly_rpc(page,'backup.export')==before
     assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
-    (output/'property-readiness.json').write_text(json.dumps({'status':'success','viewport_width':width,'A_density_reference_C':15,'B_density_missing':True,'independent_nu1':True,'research_not_transferred':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'property-readiness.json').write_text(json.dumps({'status':'success','viewport_width':width,'layout':layout,'A_density_reference_C':15,'B_density_missing':True,'independent_nu1':True,'research_not_transferred':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Property readiness {width}: PASS; independent A/B tasks, separate evidence, offline',flush=True)
 
 
