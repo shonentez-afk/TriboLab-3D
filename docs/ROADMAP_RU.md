@@ -1,3 +1,9 @@
+## 11.12.2026 — CI №214 AUTO_ACCEPTED (4C.2c.1); 4C.2c.2 GUI кандидат
+
+[CI №214](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48719375483) 6/6 PASS на `4c2f73eb500eb632906a204d3cb62614e0404dcf`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48719375483/artifacts/16489469656). 1463 Python tests Windows, 1460/3 skipped Linux; 68 RPC exact PASS. [Постоянные связи](ENGINEER_PLANNING_PERSISTENCE_RU.md): новый кандидат проверяет точные редакции живого узла и смазки, запоминает источник по отдельной кнопке, после reload перепроверяет и восстанавливает только по явной кнопке, ручной приоритет и необратимый отзыв. 4/4 локальных Node tests; source E2E 1366/390 добавлен, полный CI/визуальная приёмка ещё нужны. Native целевой restart, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4C.2c.1: исправление CI №213
 
 [CI №213](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48717221393): Linux dependency gate обнаружил отсутствие нового planning.preview в renderer routes. Исправлены api.ts и diagnostic HTTP adapter; точный паритет 68 RPC операций, локально 19/19 pytest (включая реальный HTTP и неизменность архивов). [Детали](ENGINEER_PLANNING_PERSISTENCE_RU.md). Новый full CI необходим. Последняя принятая сборка — [Windows ZIP №212](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660/artifacts/16488506595). UI постоянных связей, каталожная верификация, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.

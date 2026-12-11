@@ -5,6 +5,9 @@ import {planningPrimary} from './planning_progress.mjs';
 import {PlanningProgress} from './planning_progress_card';
 import {planAccepts,planSourceKey,makePlanFact,usablePlanFact,planFieldValue,sessionPlanContext} from './planning_handoff.mjs';
 import type {PlanFact,PlanKey} from './planning_handoff.mjs';
+import {catalogueFingerprints,makePlanningIntent,intentStillMatches,verifiedPlanningProposal,verifiedPlanningReplay} from './planning_persistence.mjs';
+import type {PlanningSnapshot,PlanningIntents,PlanningPreview,CatalogueFingerprints} from './planning_persistence.mjs';
+import {livePlanningEvidence} from './planning_catalogue_live';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {rpc} from './api';
 import {useDraftRecovery} from './draft_workspace';
@@ -58,7 +61,7 @@ function fitFromBearing(row:ReferenceRow|null):QuickFit{return {...unknownFit,co
 // Formula-only recovery is not a full report or an applicability approval.
 type QuickSavedResult={revision:string;shared:Values;params:Values;value:number;unit:string;context:string;step:boolean;reason?:string|null};
 const stableKey=(value:unknown)=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null;savedResults?:Record<string,QuickSavedResult>};
+type QuickDraft={version:1;id:string;shared:Values;local:Record<string,Values>;origins:Record<string,Record<string,string>>;greaseProfile:Grease|null;selectedBearing:ReferenceRow|null;selectedHousing:ReferenceRow|null;node:QuickNodeKind;housing:AssemblyFamily;manualName:string;housingName:string;axialWidth:number|null;marked:string[];fitConditions?:QuickFit|null;manualDgbb?:ManualDgbb|null;savedResults?:Record<string,QuickSavedResult>;planningIntents?:PlanningIntents|null};
 const fmt=(n:number|null|undefined)=>n==null?'—':decimal(n);
 const unit=engineeringUnit;
 const choices:Record<string,string>={
@@ -143,6 +146,28 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [planFacts,setPlanFacts]=useState<Record<string,PlanFact>>({});
  const [planLinks,setPlanLinks]=useState<Partial<Record<PlanKey,string>>>({});
  const [planNotice,setPlanNotice]=useState('');
+ const [remembered,setRemembered]=useState<PlanningIntents|null>(null);
+ const [catalogueHash,setCatalogueHash]=useState<{key:string;value:CatalogueFingerprints|null}|null>(null);
+ const [planningReply,setPlanningReply]=useState<{key:string;reply:PlanningPreview|null;error?:string}|null>(null);
+ const physicalContext=useMemo<PlanningSnapshot>(()=>({shared,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,fitConditions,manualDgbb}),[shared,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,fitConditions,manualDgbb]);
+ const liveEvidence=useMemo(()=>livePlanningEvidence(physicalContext,catalog,quickCadCatalog),[physicalContext,catalog]);
+ const catalogueKey=stableKey(liveEvidence);
+ const fingerprints=catalogueHash?.key===catalogueKey?catalogueHash.value:null;
+ useEffect(()=>{
+  let live=true;
+  if(!liveEvidence)return;
+  void catalogueFingerprints(liveEvidence).then(value=>{if(live)setCatalogueHash({key:catalogueKey,value})}).catch(()=>{if(live)setCatalogueHash({key:catalogueKey,value:null})});
+  return()=>{live=false};
+ },[catalogueKey]);
+ function removeRemembered(test:(mid:string,key:PlanKey)=>boolean){
+  setRemembered(old=>{
+   if(!old)return old;
+   const remove=(['dose','interval'] as const).filter(key=>old[key]&&test(old[key]!.mid,key));
+   if(!remove.length)return old;
+   const next={...old};for(const key of remove)delete next[key];
+   return next.dose||next.interval?next:null;
+  });
+ }
  const [nkeReply,setNkeReply]=useState<{key:string;hint:NkeHint|null;error?:string}|null>(null);
  const nkeDesignation=(selectedBearing?.designation??manualName).trim();
  const nkeFamily=typeof shared.family==='string'?shared.family:'';
@@ -180,11 +205,24 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  useEffect(()=>{if(pane==='compare'&&focusComparison.current){focusComparison.current=false;focusCompare()}},[pane]);
  function choosePane(next:QuickPane,target:'picker'|'source'='picker'){setPane(next);if(next==='method')setMethodJump(target);else setMethodJump(null);}
  useEffect(()=>{if(!flat||!active||pane!=='method'||!methodJump)return;const frame=requestAnimationFrame(()=>{reveal(methodJump==='source'?sourcePanelRef.current:methodPanelRef.current);setMethodJump(null)});return()=>cancelAnimationFrame(frame)},[flat,active,pane,methodJump]);
- const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults:Object.fromEntries(Object.entries(savedResults).filter(([mid])=>mid===id||marked.includes(mid)).map(([mid,r])=>[mid,sessionPlanContext(r.context)?{...r,reason:r.reason||'Перенос действовал в предыдущем сеансе; восстановите исходные расчёты и связь.'}:r]))}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults]);
+ const quickDraft=useMemo<QuickDraft>(()=>({version:1,id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,...(remembered?{planningIntents:remembered}:{}),savedResults:Object.fromEntries(Object.entries(savedResults).filter(([mid])=>mid===id||marked.includes(mid)).map(([mid,r])=>[mid,sessionPlanContext(r.context)?{...r,reason:r.reason||'Перенос действовал в предыдущем сеансе; восстановите исходные расчёты и связь.'}:r]))}),[id,shared,local,origins,greaseProfile,selectedBearing,selectedHousing,node,housing,manualName,housingName,axialWidth,marked,fitConditions,manualDgbb,savedResults,remembered]);
  const recovery=useDraftRecovery(quickDraft,connected,'quick.draft');
+ // Bind every asynchronous preview/replay to the exact acknowledged draft
+ // and live catalogue fingerprints. An older response cannot activate a link.
+ const previewSha=recovery.entry?.sha256??'';
+ const previewKey=connected&&recovery.ready&&recovery.state==='saved'&&!restoringResults&&remembered&&fingerprints&&previewSha&&specs.length&&methods.length?stableKey([previewSha,quickDraft,fingerprints]):'';
+ const latestPreview=useRef(previewKey);latestPreview.current=previewKey;
+ useEffect(()=>{
+  if(!previewKey)return;
+  let live=true;
+  void rpc<PlanningPreview>('quick.draft.planning.preview',{expected_sha256:previewSha,current:quickDraft}).then(reply=>{
+   if(live&&latestPreview.current===previewKey)setPlanningReply({key:previewKey,reply});
+  }).catch(e=>{if(live&&latestPreview.current===previewKey)setPlanningReply({key:previewKey,reply:null,error:String(e instanceof Error?e.message:e)})});
+  return()=>{live=false};
+ },[previewKey]);
  function restoreQuick(d:QuickDraft){
   setId(d.id);setShared(d.shared);setCatalogRestore(null);
-  setPlanFacts({});setPlanLinks({});setPlanNotice('');
+  setPlanFacts({});setPlanLinks({});setPlanNotice('');setRemembered(d.planningIntents??null);setPlanningReply(null);
   const restored=flat?stripStepInputs(d.local,d.origins):{local:d.local,origins:d.origins};
   setLocal(restored.local);setOrigins(restored.origins);
   // Old quick-draft snapshots remain readable; unverified references are no
@@ -256,6 +294,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   setResults(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!affected(mid))));
   setSavedResults(old=>Object.fromEntries(Object.entries(old).map(([mid,r])=>[mid,affected(mid)?{...r,reason}:r])));
   setPlanFacts(old=>Object.fromEntries(Object.entries(old).filter(([mid])=>!test(mid))));
+  removeRemembered(mid=>test(mid));
   if(retired.length){
    setPlanLinks(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!retired.includes(key as PlanKey))));
    setPlanNotice('Связь с исходным расчётом снята. '+reason);
@@ -266,10 +305,64 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   const fact=mid?currentPlanFact(mid):undefined;
   if(mid&&(!fact||fact.key!==key))return;
   if((planLinks[key]??null)===mid)return;
+  removeRemembered((_mid,k)=>k===key);
   invalidateQuick(target=>planAccepts(target,key)&&local[target]?.[key]==null,'Изменён источник планирования.');
   setPlanLinks(old=>{const next={...old};if(mid)next[key]=mid;else delete next[key];return next});
   setPlanNotice(mid?'Связь действует для пустых полей планирования в текущем сеансе.':'Связь снята; введите значение вручную или выберите другой источник.');
   setTransferAsk(false);
+ }
+ // Persistent intentions are deliberately narrower than session links.
+ // Context edits revoke the saved intention even while it is only a pending
+ // suggestion; a later return to the same numbers does not revive it.
+ const rememberedKey=stableKey(remembered);
+ const sourceStateKey=stableKey([physicalContext,local,origins,methods.map(m=>[m.id,m.revision,m.kind,m.basis,m.unit,m.source_url,m.source_location]),specs.map(sp=>[sp.id,sp.enabled])]);
+ useEffect(()=>{
+  if(!remembered||!recovery.ready||!catalog||!specs.length||!methods.length)return;
+  const retired=(['dose','interval'] as const).flatMap(key=>{
+   const intent=remembered[key];if(!intent)return [];
+   if(!liveEvidence||!intentStillMatches(intent,physicalContext,projected(intent.mid),origins[intent.mid]??{},cards.find(m=>m.id===intent.mid))||
+      fingerprints&&stableKey(fingerprints)!==stableKey(intent.catalogue))return [intent.mid];
+   return [];
+  });
+  if(retired.length){
+   invalidateQuick(mid=>retired.includes(mid),'Сохранённый источник изменён; требуется новый расчёт и выбор.');
+   setPlanNotice('Сохранённая связь отозвана: изменились исходные данные или точная редакция каталога.');
+  }
+ },[rememberedKey,sourceStateKey,catalogueKey,fingerprints,recovery.ready,!!catalog]);
+ function rememberCurrent(key:PlanKey){
+  const mid=planLinks[key],fact=mid?currentPlanFact(mid):undefined,m=mid?cards.find(x=>x.id===mid):undefined,r=mid?resultFor(mid):undefined;
+  if(!mid||!fact||!m||!r||!fingerprints||busy||!recovery.ready||recovery.state==='error')return;
+  const intent=makePlanningIntent(key,r,m,physicalContext,origins[mid]??{},fingerprints);
+  if(!intent||!intentStillMatches(intent,physicalContext,projected(mid),origins[mid]??{},m))return;
+  setRemembered(old=>({...old,version:1,[key]:intent}));
+  setPlanNotice('Источник будет сохранён в быстром черновике. После запуска потребуется повторная проверка и отдельное подтверждение связи.');
+ }
+ function proposalVerified(key:PlanKey){
+  const intent=remembered?.[key];
+  return !!intent&&!!previewKey&&planningReply?.key===previewKey&&verifiedPlanningProposal(planningReply.reply,previewSha,key,intent,fingerprints);
+ }
+ async function restorePlanLink(key:PlanKey){
+  const intent=remembered?.[key],m=intent?cards.find(x=>x.id===intent.mid):undefined,sp=intent?byId.get(intent.mid):undefined;
+  if(!intent||!m||!sp||!proposalVerified(key)||busy||restoringResults||!planAccepts(id,key)||local[id]?.[key]!=null)return;
+  const checkedKey=previewKey;
+  setBusy(true);setError('');setTransferAsk(false);
+  try{
+   // Recheck the acknowledged CAS row on explicit confirmation, not only
+   // the earlier displayed proposal. The existing write CAS remains active.
+   const fresh=await rpc<PlanningPreview>('quick.draft.planning.preview',{expected_sha256:previewSha,current:quickDraft});
+   if(latestPreview.current!==checkedKey)return;
+   if(!verifiedPlanningProposal(fresh,previewSha,key,intent,fingerprints))throw Error('Сохранённый источник больше не подтверждён.');
+   const r=await rpc<QuickResult>('method.quick.calculate',{id:intent.mid,shared:intent.shared,params:intent.params});
+   if(latestPreview.current!==checkedKey)return;
+   if(!verifiedPlanningReplay(r,m,intent))throw Error('Повторный расчёт источника не совпал.');
+   const fact=makePlanFact(r,m,sp.scope_info?.object,planContext,{bearing:(selectedBearing?.designation??manualName).trim(),grease:greaseProfile?.name.trim()??'',node,construction:fitConditions.construction,selectedConstruction:selectedBearing?.construction,serviceable:fitConditions.serviceable,route:fitConditions.route});
+   if(!fact||planFieldValue(byId.get(id),key,local[id]?.[key],fact)===null)throw Error('Источник не подходит к текущему полю.');
+   invalidateQuick(target=>planAccepts(target,key)&&local[target]?.[key]==null,'Источник восстановлен; выполните новый расчёт.');
+   setResults(old=>({...old,[intent.mid]:r}));
+   setSavedResults(old=>({...old,[intent.mid]:{revision:m.revision,shared:r.input.shared,params:r.input.params,value:intent.value,unit:intent.unit,context:contextFor(intent.mid),step:false}}));
+   setPlanFacts(old=>({...old,[intent.mid]:fact}));setPlanLinks(old=>({...old,[key]:intent.mid}));
+   setPlanNotice('Связь восстановлена после повторного расчёта. Ручные значения сохранены; для нового результата рассчитайте планирование.');
+  }catch(e){if(latestPreview.current===checkedKey){removeRemembered((_mid,k)=>k===key);setPlanNotice('Восстановление отклонено: '+String(e instanceof Error?e.message:e))}}finally{setBusy(false)}
  }
  function validQuick(r:QuickResult,mid:string){
   return r.scope==='formula_only'&&r.method_id===mid&&r.production_approved===false&&r.applicability_verified===false&&r.report_compatible===false;
@@ -511,11 +604,17 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <p>Одна обслуживаемая опора · обычное пополнение SKF. Выбирайте совместимые дозу и интервал одного режима. Расчёт не подтверждает технологию смазывания.</p>
   {(['dose','interval'] as const).filter(key=>planAccepts(id,key)).map(key=><div key={key} className="reference-detail" data-testid={'handoff-'+key}><b>{key==='dose'?'Доза пополнения':'Интервал пополнения'}</b>
    {availablePlanFacts.filter(f=>f.key===key).map(f=><div key={f.mid} className="actions"><button type="button" disabled={busy||planLinks[key]===f.mid} data-testid={'handoff-use-'+f.mid} onClick={()=>choosePlanFact(key,f.mid)}>{planLinks[key]===f.mid?'Связано: ':'Использовать: '}{f.name} · {fmt(f.value)} {unit(f.unit)}</button>{planLinks[key]===f.mid&&<button type="button" disabled={busy} data-testid={'handoff-clear-'+key} onClick={()=>choosePlanFact(key,null)}>Снять связь</button>}</div>)}
-   {!availablePlanFacts.some(f=>f.key===key)&&<small>Нет актуального результата. Сначала рассчитайте {key==='dose'?'SKF: пополнение сбоку / через кольцо':'интервал SKF'} при выбранных узле, смазке и режиме.</small>}
+   {planLinks[key]&&currentPlanFact(planLinks[key]!)&&!remembered?.[key]&&<div className="actions"><button type="button" data-testid={'handoff-remember-'+key} disabled={busy||!fingerprints||!recovery.ready||recovery.state==='error'} onClick={()=>rememberCurrent(key)}>Запомнить для следующего запуска</button>{!fingerprints&&<small>Постоянная связь требует однозначной точной карточки узла и смазки; обычная связь в сеансе доступна.</small>}</div>}
+   {remembered?.[key]&&<div className="notice" data-testid={'handoff-recovery-'+key} data-state={planLinks[key]===remembered[key]?.mid?'active':proposalVerified(key)?'verified':!previewKey||planningReply?.key!==previewKey?'checking':'unavailable'}>
+    <b>Сохранённый источник · {cards.find(m=>m.id===remembered[key]?.mid)?.name??remembered[key]?.mid}</b>
+    {planLinks[key]===remembered[key]?.mid?<small>Источник запомнен. После перезапуска связь не активируется автоматически.</small>:proposalVerified(key)?<><p>Повторный расчёт совпал: {fmt(remembered[key]?.value)} {unit(remembered[key]?.unit??'')}. Норма не утверждена.</p><button type="button" data-testid={'handoff-restore-'+key} disabled={busy||restoringResults||local[id]?.[key]!=null} onClick={()=>void restorePlanLink(key)}>Восстановить связь</button></>:<small>{planningReply?.key===previewKey&&planningReply?.error?'Не удалось проверить сохранённый источник.':!fingerprints?'Ожидается точная каталожная редакция.':!previewKey||planningReply?.key!==previewKey?'Проверка сохранённого источника…':'Источник не подтверждён; пересчитайте методику.'}</small>}
+    <button type="button" data-testid={'handoff-forget-'+key} disabled={busy} onClick={()=>{removeRemembered((_mid,k)=>k===key);setPlanNotice('Источник больше не запоминается между запусками.')}}>Не запоминать</button>
+   </div>}
+   {!availablePlanFacts.some(f=>f.key===key)&&!remembered?.[key]&&<small>Нет актуального результата. Сначала рассчитайте {key==='dose'?'SKF: пополнение сбоку / через кольцо':'интервал SKF'} при выбранных узле, смазке и режиме.</small>}
    {local[id]?.[key]!=null&&<small>Здесь уже введено значение вручную. Оно сохраняется; очистите поле, чтобы использовать связанный результат.</small>}
   </div>)}
   {planNotice&&<p role="status" data-testid="handoff-notice">{planNotice}</p>}
-  <small>Связи действуют в сеансе и подставляют только пустые поля. При изменении источника, узла, смазки или режима снимаются. После перезапуска нужно восстановить исходные расчёты.</small>
+  <small>Связи подставляют только пустые поля. Для точных каталожных карточек источник можно запомнить отдельно. После перезапуска он перепроверяется, но связь восстанавливается только по вашей кнопке. Изменение источника, узла, смазки или режима отзывает сохранённое намерение.</small>
  </section>;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
  if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;

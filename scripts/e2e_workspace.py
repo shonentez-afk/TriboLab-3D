@@ -5399,6 +5399,124 @@ def verify_independent_planning(page,q,output,width):
     print(f'Independent planning {width}: PASS; 4 methods',flush=True)
 
 
+
+def verify_persistent_planning_handoff(page,q,output,width):
+    """Exact catalogue sources, explicit restore, no promotion or automatic link."""
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    before=teaching_readonly_rpc(page,'backup.export')
+    assert before['ok']
+    def put(key,value,shared=False):
+        q.locator(('[data-simple-input="' if shared else '[data-simple-local="')+key+'"] input').fill(str(value))
+    def run(mid,value):
+        select.select_option(mid)
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+        if value is not None:expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
+    def saved():
+        expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+        response=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+        assert response['ok'] and response['result']['entry']
+        return response['result']['entry']
+    def reload_plan():
+        saved()
+        page.reload();assert_calculator_entry(page)
+        expect(select).to_have_value('PLAN-AUTO')
+    def verified(key):
+        expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_attribute('data-state','verified',timeout=45000)
+    def remember(key,mid):
+        q.get_by_test_id('handoff-use-'+mid).click()
+        button=q.get_by_test_id('handoff-remember-'+key)
+        expect(button).to_be_enabled(timeout=20000)
+        button.click()
+        expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_attribute('data-state','active')
+    def feed(expected):
+        expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','ready')
+        assert math.isclose(float(q.get_by_test_id('partial-value-feed').get_attribute('data-value')),expected,rel_tol=1e-12)
+    select.select_option('T-SKF')
+    put('base_interval',700);put('bf',2);put('environment_factor',1)
+    q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
+    run('T-SKF','700 ч');run('Q-SKF-SIDE','41,4 г')
+    select.select_option('PLAN-AUTO')
+    remember('dose','Q-SKF-SIDE');remember('interval','T-SKF')
+    run('PLAN-AUTO',None)
+    entry=saved();intents=entry['draft']['planningIntents']
+    assert intents['version']==1 and intents['dose']['value']==41.4 and intents['interval']['value']==700
+    assert intents['dose']['catalogue']==intents['interval']['catalogue']
+    assert all(re.fullmatch(r'[0-9a-f]{64}',v) for v in intents['dose']['catalogue'].values())
+    assert intents['dose']['context']['selectedBearing']['id'].startswith('quick-cad-bearing:')
+    assert 'objectRevision' not in intents['dose']['context']
+    assert entry['draft']['local']['PLAN-AUTO'].get('dose') is None
+    assert entry['draft']['local']['PLAN-AUTO'].get('interval') is None
+    assert entry['draft']['savedResults']['PLAN-AUTO']['reason'].startswith('Перенос действовал')
+    reload_plan()
+    verified('dose');verified('interval')
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    expect(q.locator('[data-simple-local="dose"] input')).to_have_value('')
+    expect(q.locator('[data-simple-local="interval"] input')).to_have_value('')
+    expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+    expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'planning-persistence-proposals-{width}.png'))
+    put('dose',30);verified('dose');verified('interval')
+    expect(q.get_by_test_id('handoff-restore-dose')).to_be_disabled()
+    q.get_by_test_id('handoff-restore-interval').click()
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
+    expect(q.locator('[data-simple-local="dose"] input')).to_have_value('30')
+    feed(30/700)
+    put('dose','');verified('dose')
+    q.get_by_test_id('handoff-restore-dose').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    feed(41.4/700)
+    expect(q.get_by_test_id('simple-result')).to_have_count(0)
+    expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'planning-persistence-restored-{width}.png'))
+    run('PLAN-AUTO',None)
+    expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+    # Revocation of an interval source does not retire the separate dose.
+    select.select_option('T-SKF');put('base_interval',800)
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    select.select_option('T-SKF');put('base_interval',700)
+    select.select_option('PLAN-AUTO')
+    remaining=saved()['draft']['planningIntents']
+    assert remaining['dose']['value']==41.4 and remaining.get('interval') is None
+    reload_plan();verified('dose')
+    expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    q.get_by_test_id('handoff-forget-dose').click()
+    assert not saved()['draft'].get('planningIntents')
+    reload_plan()
+    expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
+    expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+    # Common-context invalidation is sticky, even when the old T returns.
+    run('Q-SKF-SIDE','41,4 г')
+    select.select_option('PLAN-AUTO')
+    remember('dose','Q-SKF-SIDE');saved()
+    select.select_option('T-SKF');put('temperature_c',75,True)
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
+    select.select_option('T-SKF');put('temperature_c',70,True)
+    select.select_option('PLAN-AUTO')
+    assert not saved()['draft'].get('planningIntents')
+    reload_plan()
+    expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
+    expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    (output/'planning-persistence.json').write_text(json.dumps({
+        'status':'success','viewport_width':width,'scope':'conditional_explicit_recovery',
+        'catalogue_fingerprints':intents['dose']['catalogue'],'initial_intents_sha256':entry['sha256'],
+        'reloaded_without_active_links':True,'explicit_replay':True,'manual_priority':True,
+        'stale_result_requires_new_calculation':True,'interval_retired_independently':True,
+        'forget_persisted':True,'common_mode_revocation_no_revive':True,'archive_backup_equal':True,
+        'production_approved':False,'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Planning persistence {width}: PASS; exact revisions, explicit recovery, sticky revocation',flush=True)
+
+
 def verify_session_planning_handoff(page,q,output,width):
     """Reuse actual quick results; no initial fill, sealed life or stale source transfer."""
     import math
@@ -6273,6 +6391,7 @@ def lab_ab_pass1(page,output,width,height):
     lab.get_by_test_id('gl-back').click()
     verify_independent_planning(page,q,output,width)
     verify_session_planning_handoff(page,q,output,width)
+    verify_persistent_planning_handoff(page,q,output,width)
     verify_nke_hint(page,q,output,width)
     # The full source suite retains 89/11, Pen/L1/v6, and UX 6/11 separately.
     (output/'ab-actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
