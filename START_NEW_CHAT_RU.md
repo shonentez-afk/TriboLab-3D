@@ -1,3 +1,9 @@
+## 11.12.2026 — 4C.2c.1: исправление CI №213
+
+[CI №213](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48717221393): Linux dependency gate обнаружил отсутствие нового planning.preview в renderer routes. Исправлены api.ts и diagnostic HTTP adapter; точный паритет 68 RPC операций, локально 19/19 pytest (включая реальный HTTP и неизменность архивов). [Детали](docs/ENGINEER_PLANNING_PERSISTENCE_RU.md). Новый full CI необходим. Последняя принятая сборка — [Windows ZIP №212](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660/artifacts/16488506595). UI постоянных связей, каталожная верификация, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — адаптивность AUTO_ACCEPTED; 4C.2c.1 backend-кандидат
 
 [CI №212](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660) 6/6 PASS на `8a6fac56162f9dd6096737c22ef1074208feaaeb`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660/artifacts/16488506595). Три QA ZIP SHA/CRC (2054 записи), шесть GUI JSON source/native; проверено 66 строк двух таблиц семи методов на каждой ширине, просмотрены 16 действительных native PNG. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md). [4C.2c](docs/ENGINEER_PLANNING_PERSISTENCE_RU.md): опциональный блок намерений quick draft, read-only перепроверка через действующий калькулятор и CAS, 18/18 локальных Python tests на точном wheel №212. Полный новый CI нужен. Реальное сохранение/активация в UI, проверка живой каталожной редакции, отзыв после изменений, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.

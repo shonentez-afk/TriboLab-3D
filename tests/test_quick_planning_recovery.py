@@ -159,3 +159,51 @@ def test_ring_and_checked_interval(tmp_path):
     row=save(s,d);r=preview(s,row,d)
     assert [(r['checks'][k]['state'],r['checks'][k]['value']) for k in ('dose','interval')]==[('arithmetic_match',16.56),('arithmetic_match',1000)]
     assert r['catalogue_verified'] is False and r['links_activated'] is False
+
+
+def test_planning_preview_http_matches_stdio_and_preserves_state(tmp_path):
+    """The diagnostic browser route has the same read-only contract as native."""
+    from http.client import HTTPConnection
+    from threading import Thread
+    from tribolab.local_app import LocalServer
+    from tribolab.stand import ProjectStore
+    from tribolab.protocol import parse
+
+    native=DesktopService(tmp_path/'native')
+    d=with_intents(native,draft_for(native))
+    saved=save(native,d)
+    expected=preview(native,saved,d)
+    route='/api/quick-draft-planning-preview'
+    with LocalServer(ProjectStore(tmp_path/'http'/'projects.sqlite3')) as server:
+        t=Thread(target=server.serve_forever,daemon=True);t.start()
+        def request(path,data=None,headers=None):
+            c=HTTPConnection('127.0.0.1',server.server_port,timeout=10)
+            h={'X-Tribolab-Token':server.token,'Content-Type':'application/json'}
+            h.update(headers or {})
+            try:
+                c.request('GET' if data is None else 'POST',path,None if data is None else canonical(data),h)
+                r=c.getresponse()
+                return r.status,parse(r.read())
+            finally:c.close()
+        try:
+            status,archive=request('/api/backup-export',{});assert status==200
+            status,row=request('/api/quick-draft-recovery',dict(expected_sha256=None,draft=d))
+            assert status==200 and row['sha256']==saved['sha256']
+            payload=dict(expected_sha256=row['sha256'],current=d)
+            assert request(route,payload)==(200,expected)
+            assert request(route,payload,{'X-Tribolab-Token':'wrong'})[0]==403
+            assert request(route,payload,{'Origin':'https://example.invalid'})[0]==403
+            assert request(route,payload,{'Content-Type':'text/plain'})[0]==415
+            assert request(route)[0]==404
+            assert request(route,{**payload,'expected_sha256':'0'*64})[0]==400
+            assert request(route,{**payload,'activate':True})[0]==400
+            changed=deepcopy(d);changed['local']['T-SKF']['base_interval']=800
+            status,result=request(route,{**payload,'current':changed})
+            assert status==200 and result==preview(native,saved,changed)
+            assert result['checks']['dose']['state']=='arithmetic_match'
+            assert result['checks']['interval']['state']=='stale'
+            assert request('/api/quick-draft-recovery')==(200,{'entry':row})
+            assert request('/api/backup-export',{})==(200,archive)
+            assert request('/api/calculations')==(200,[])
+        finally:
+            server.shutdown();t.join(timeout=3)
