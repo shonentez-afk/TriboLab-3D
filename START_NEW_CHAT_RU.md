@@ -1,3 +1,9 @@
+## 11.12.2026 — 4G.1 кандидат: три целевых сценария
+
+Последняя принятая бинарная база — [CI №208](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738), 6/6 PASS на `e386ec5d795a087ad3b42fa3113d1c2862a9240f`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738/artifacts/16475607021). [4G.1](docs/ENGINEER_ACCEPTANCE_4G_RU.md): SNL с/без свободного объёма, закрытый подшипник без нагрузки, STLE без пиковой виброскорости — локальный PASS на извлечённом wheel №208 через реальный DesktopService JSON envelope. Независимые результаты и архивы сохранены, QA числа не OEM. Новый обязательный CI gate сохраняет engineer-4g.json в source Linux/Windows и native diagnostics (pre-build source). Полный новый CI ещё требуется. Целевой GUI-тест, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4E.2a AUTO_ACCEPTED; 4G промежуточный аудит
 
 [CI №208](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738) 6/6 PASS на `e386ec5d795a087ad3b42fa3113d1c2862a9240f`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738/artifacts/16475607021). Проверены SHA-256 и CRC Windows source (736 файлов) и native diagnostics (447); просмотрены 12 реальных кадров карты, включая именно установленный WebView2, 1366/390. Все 45 строк: пояснения полноширинные, нет горизонтального переполнения, A/B и рабочие записи неизменны, offline. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md) — промежуточное автоматическое покрытие и открытые вопросы, не полная приёмка. Физический Radeon, постоянные межсессионные связи, расширение источников и научная валидация OPEN. CFD не начинать, main не менять.

@@ -137,6 +137,8 @@ jobs:
         run: python -m compileall -q engine scripts tests
       - name: Python regression (mandatory)
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Engineering 4G missing-input cases (mandatory)
+        run: python scripts/check_engineer_4g_cases.py --output artifacts/engineer-4g.json
       - name: Method evidence (mandatory)
         run: python scripts/audit_method_evidence.py --output artifacts/method-evidence
       - name: Independent Pint dimensional audit (mandatory source gate)
@@ -233,6 +235,8 @@ jobs:
         run: python -m compileall -q engine scripts tests
       - name: Python regression (mandatory)
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Engineering 4G missing-input cases (mandatory)
+        run: python scripts/check_engineer_4g_cases.py --output artifacts/engineer-4g.json
       - name: Method evidence (mandatory)
         run: python scripts/audit_method_evidence.py --output artifacts/method-evidence
       - name: Generate icon
@@ -343,6 +347,7 @@ jobs:
             artifacts/pytest.xml
             artifacts/native-webview2/
             artifacts/native-engine.json
+            artifacts/engineer-4g.json
             artifacts/webview-driver.json
             artifacts/nsis-plugin.json
             artifacts/runtime-lock.json
