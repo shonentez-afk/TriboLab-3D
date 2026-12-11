@@ -1,3 +1,9 @@
+## 11.12.2026 — 4E.2a AUTO_ACCEPTED; 4G промежуточный аудит
+
+[CI №208](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738) 6/6 PASS на `e386ec5d795a087ad3b42fa3113d1c2862a9240f`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738/artifacts/16475607021). Проверены SHA-256 и CRC Windows source (736 файлов) и native diagnostics (447); просмотрены 12 реальных кадров карты, включая именно установленный WebView2, 1366/390. Все 45 строк: пояснения полноширинные, нет горизонтального переполнения, A/B и рабочие записи неизменны, offline. [Матрица 4G](ENGINEER_ACCEPTANCE_4G_RU.md) — промежуточное автоматическое покрытие и открытые вопросы, не полная приёмка. Физический Radeon, постоянные межсессионные связи, расширение источников и научная валидация OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4E.2 AUTO_ACCEPTED; 4E.2a кандидат
 
 [CI №207](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48521771360) 6/6 PASS на `2b6d18b9a3f788fb5cec2971873cb7a694161abe`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48521771360/artifacts/16395121733). Windows source QA (729 файлов) и native diagnostics (440) скачаны, CRC/SHA-256 совпали; шесть реальных кадров карты 1366/390 просмотрены. A/B и независимые расчёты, offline, неизменность рабочих записей подтверждены. [Карта готовности](ENGINEER_LAB_PROPERTY_READINESS_RU.md): кандидат 4E.2a — полноширинные пояснения на узком экране и отдельная installed-or-source регрессия карты на 1366/390; full CI и визуальная проверка ещё нужны. Физический Radeon OPEN, научная валидация OPEN; CFD не начинать, main не менять.
