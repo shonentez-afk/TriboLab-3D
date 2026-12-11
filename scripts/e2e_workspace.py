@@ -6279,6 +6279,178 @@ def lab_ab_pass1(page,output,width,height):
     (output/'ab-pass1.json').write_text(json.dumps({'status':'success','viewport':[width,height],'working_actions_A':count_A,'working_actions_AB':count_AB,'synthetic':True,'kappa_A':kappa_A,'kappa_B':kappa_B,'help':help_results,'external_requests_during_help':outside,'mode_explicit':True,'source_field_removed':True,'numeric_equivalence_no_dirty':True,'metadata_preserved_running_L2':True,'missing_nu100':True,'revisions_distinct':True,'B_compat_cleared':True,'L1_stale':True,'L1_archive_identity':True,'L2_confirm':True,'L2_draft_preserved':True,'source_unchanged':True},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Laboratory A/B pass1 {width}x{height}: PASS; A {count_A}; A/B {count_AB}',flush=True)
 
+
+def engineer_4g_quick_scenario(page,output,width,height):
+    """Actual default quick UI, on its own disposable DB. Formula-only results."""
+    assert_calculator_entry(page)
+    assert page.evaluate('innerWidth')==width and page.evaluate('innerHeight')==height
+    q=page.get_by_test_id('simple-calculator')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    before=teaching_readonly_rpc(page,'backup.export')
+    assert before['ok'],before
+    evidence={}
+    def field(key,shared=False):
+        return q.locator((' [data-simple-input="' if shared else ' [data-simple-local="').strip()+key+'"] input')
+    def put(key,value,shared=False):
+        field(key,shared).fill(str(value))
+    def choice(key,value):
+        q.locator('[data-simple-local="'+key+'"] select').select_option(value)
+    def calculate(status,value=None,unit=None,note=None):
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        result=q.get_by_test_id('simple-result')
+        expect(result).to_have_attribute('data-status',status,timeout=20000)
+        actual=result.get_by_test_id('simple-result-value')
+        if value is None:
+            expect(actual).to_have_text('—')
+            expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+            if note:expect(result).to_contain_text(note)
+        else:
+            expect(result).to_contain_text('Применимость к реальному узлу не подтверждена')
+            text=actual.inner_text()
+            assert unit and text.endswith(unit),(text,unit)
+            numeric=text[:-len(unit)].replace(' ','').replace('\u00a0','').replace('\u202f','').replace(',','.')
+            assert math.isclose(float(numeric),value,rel_tol=0,abs_tol=1e-6),(text,value)
+        return {'method':select.input_value(),'status':status,'shown':actual.inner_text(),'value':value}
+    def shot(name,anchor=None):
+        target=anchor if anchor is not None else q.get_by_test_id('simple-result')
+        target.scroll_into_view_if_needed()
+        box=target.bounding_box()
+        assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(name,box,width)
+        page.screenshot(path=str(output/(name+'.png')))
+    def clear_and_check(key):
+        put(key,'')
+        expect(q.get_by_test_id('simple-result')).to_have_count(0)
+        expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+    # Exact catalogue SNL selection does not authorize or insert free volumes.
+    select.select_option('Q-SKF-SIDE')
+    front=q.get_by_test_id('quick-node-picker')
+    front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
+    front.locator('[data-node-choice="SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100"]').click()
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('SNL 520-617')
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('22220 E')
+    calculator_pane(page,'grease')
+    g=q.get_by_test_id('quick-material')
+    g.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V100 2')
+    g.get_by_test_id('quick-grease-apply-return').click()
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V100 2')
+    evidence['snl_dose']=calculate('arithmetic',41.4,'г')
+    q.get_by_test_id('simple-compare-toggle').click()
+    select.select_option('Q-SKF-RING')
+    evidence['snl_ring_dose']=calculate('arithmetic',16.56,'г')
+    for mid,expected in [('Q-HOUSING-SIDE',144),('Q-HOUSING-RING',117)]:
+        select.select_option(mid)
+        expect(field('density',True)).to_have_value('0.9')
+        expect(field('bearing_volume')).to_have_value('')
+        expect(field('housing_volume')).to_have_value('')
+        expect(q.get_by_test_id('housing-capacity-card')).to_have_attribute('data-applied','false')
+        unknown=calculate('missing_input',note='Свободный объём подшипника')
+        shot(mid+'-unknown')
+        put('bearing_volume',100)
+        one=calculate('missing_input',note='Свободная полость корпуса')
+        put('housing_volume',150)
+        known=calculate('arithmetic',expected,'г')
+        shot(mid+'-synthetic')
+        clear_and_check('housing_volume')
+        missing_again=calculate('missing_input',note='Свободная полость корпуса')
+        evidence[mid]={'unknown':unknown,'one_volume':one,'synthetic':known,
+                       'cleared':missing_again,'volumes_cm3':[100,150],'density_g_cm3':.9,
+                       'scope':'manual_synthetic_not_oem_volume'}
+        select.select_option('Q-SKF-SIDE')
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+        expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    # STLE: a blank peak is not zero. Its missing input must not invalidate
+    # the independent SKF dose on exactly the same geometry/material.
+    select.select_option('T-STLE-CATEGORIES')
+    expect(field('bore_mm',True)).to_have_value('100')
+    expect(field('outer_mm',True)).to_have_value('180')
+    expect(q.locator('[data-simple-input="family"] select')).to_have_value('spherical')
+    put('rpm',900,True);put('housing_temp',60)
+    choice('dust','heavy_nonabrasive');choice('moisture','below80');choice('orientation','horizontal')
+    expect(field('peak_vibration')).to_have_value('')
+    stle={'unknown':calculate('missing_input',note='не RMS'),'explicit_peaks':[]}
+    shot('STLE-unknown')
+    for peak,value in [(0,808.8888888888889),(5.079,808.8888888888889),
+                       (5.08,485.3333333333333),(10.159,485.3333333333333),(10.16,242.66666666666666)]:
+        put('peak_vibration',peak)
+        stle['explicit_peaks'].append({'peak_mm_s':peak,**calculate('arithmetic',value,'ч')})
+        if peak==0:shot('STLE-explicit-zero')
+        if peak==5.08:shot('STLE-boundary')
+    q.get_by_test_id('simple-compare-toggle').click()
+    clear_and_check('peak_vibration')
+    stle['cleared']=calculate('missing_input',note='не RMS')
+    calculator_pane(page,'compare')
+    dose=q.locator('[data-testid="simple-compare-row"][data-method-id="Q-SKF-SIDE"]')
+    stale=q.locator('[data-testid="simple-compare-row"][data-method-id="T-STLE-CATEGORIES"]')
+    expect(dose).to_have_attribute('data-state','current')
+    expect(dose.get_by_test_id('simple-compare-value')).to_have_text('41,4 г')
+    expect(stale).to_have_attribute('data-state','stale')
+    expect(stale.get_by_test_id('simple-compare-value')).to_have_count(0)
+    shot('STLE-independent-dose',dose)
+    stle['independent_dose_current']=True;stle['cleared_comparison_stale']=True
+    evidence['stle']=stle
+    # Distinct synthetic sealed-bearing context. Do not select an open 6205
+    # from the catalogue or treat an arithmetic result as a sealed OEM proof.
+    calculator_pane(page,'node')
+    q.get_by_label('Объект смазывания',exact=True).select_option('bare')
+    manual=q.get_by_test_id('quick-manual')
+    manual.get_by_label('Обозначение для 3D',exact=True).fill('6205-2RS QA')
+    manual.get_by_label('Тип для 3D',exact=True).select_option('ball')
+    manual.get_by_label('3D: d, мм',exact=True).fill('25')
+    manual.get_by_label('3D: D, мм',exact=True).fill('52')
+    manual.get_by_label('3D: ширина, мм',exact=True).fill('15')
+    calculator_pane(page,'method')
+    picker=q.get_by_test_id('method-picker')
+    picker.get_by_label('Исполнение для подбора',exact=True).select_option('sealed')
+    picker.get_by_label('Обслуживаемость для подбора',exact=True).select_option('no')
+    picker.get_by_label('Поиск в калькуляторе',exact=True).fill('Q-SKF-SIDE')
+    picker.get_by_label('Группа подбора',exact=True).select_option('different')
+    wrong=picker.locator('[data-testid="method-fit-row"][data-method-id="Q-SKF-SIDE"]')
+    expect(wrong).to_have_attribute('data-fit','different')
+    expect(wrong).to_contain_text('Метод требует открытого исполнения')
+    shot('sealed-open-method-conflict',wrong)
+    calculator_pane(page,'calc')
+    closed={}
+    for mid,expected in [('L-NSK-GENERAL',22387.21138568338),
+                         ('L-NSK-WIDE',41209.751909733044),('L-JTEKT',17278.259805078626)]:
+        select.select_option(mid)
+        put('rpm',1800,True);put('temperature_c',70,True)
+        if mid.startswith('L-NSK'):put('nmax',10000)
+        expect(field('load_ratio')).to_have_value('')
+        note='P/C' if mid.startswith('L-NSK') else 'Pr/Cr'
+        unknown=calculate('missing_input',note=note)
+        shot(mid+'-unknown-load')
+        put('load_ratio',0)
+        zero=calculate('arithmetic',expected,'ч')
+        shot(mid+'-explicit-zero')
+        clear_and_check('load_ratio')
+        cleared=calculate('missing_input',note=note)
+        closed[mid]={'unknown':unknown,'explicit_zero':zero,'cleared':cleared}
+    select.select_option('L-NACHI')
+    put('nmax',10000);put('r_limit',1);put('temperature_limit',100)
+    closed['L-NACHI']=calculate('arithmetic',14876.473740795,'ч')
+    shot('NACHI-formula-only')
+    closed['open_method_conflict_in_picker']=True
+    evidence['closed']=closed
+    # Quick edits intentionally autosave. The production archives/catalog
+    # must stay byte-for-byte identical; never demand an unchanged draft
+    # from an editing scenario.
+    expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    saved=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert saved['ok'],saved
+    draft=saved['result']['entry']['draft']
+    assert draft['id']=='L-NACHI',draft['id']
+    for mid in ('L-NSK-GENERAL','L-NSK-WIDE','L-JTEKT'):
+        assert draft['local'][mid].get('load_ratio') is None,mid
+    assert draft['local']['T-STLE-CATEGORIES'].get('peak_vibration') is None
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    (output/'engineer-4g-ui.json').write_text(json.dumps({
+        'status':'success','viewport':[width,height],'scope':'quick_formula_only_synthetic_ui',
+        'archive_backup_equal':True,'quick_draft_saved':True,'missing_not_zero':True,
+        'production_approved':False,'physical_offline_amd_test':False,'checks':evidence
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'4G.2 quick GUI {width}x{height}: PASS; SNL/closed/STLE, missing not zero, unchanged archives',flush=True)
+
+
 def ux_six_fresh_databases(output,temp,env,scenario=ux_six_scenario,folder='ux-six'):
     for width,height in ((1366,768),(390,844)):
         target=output/folder/f'{width}x{height}'
@@ -6429,6 +6601,7 @@ def run(exe,output):
         if not exe:
             ux_six_fresh_databases(output,temp,env)
             ux_six_fresh_databases(output,temp,env,lab_ab_pass1,'lab-ab-pass1')
+            ux_six_fresh_databases(output,temp,env,engineer_4g_quick_scenario,'engineer-4g-ui')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)

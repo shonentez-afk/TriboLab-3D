@@ -1,3 +1,9 @@
+## 11.12.2026 — 4G.1 AUTO_ACCEPTED; 4G.2 quick GUI кандидат
+
+[CI №209](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48690322505) 6/6 PASS на `c8a08716ff836ae4cbd7d09cd47f34ac7812e40a`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48690322505/artifacts/16478196510). Все три извлечённых engineer-4g.json идентичны по содержанию, проверены SHA-256/CRC всех трёх QA ZIP; независимые результаты, отсутствующие поля, архивы подтверждены. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md): новый изолированный source GUI-кейс на 1366/390, quick formula-only, SNL/closed/STLE, отрицательные случаи и снятие устаревшего результата. Локальный Chromium блокирует loopback; GUI ещё не принят, требуется CI. Native целевой GUI, физический Radeon, постоянные связи и научная валидация OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4G.1 кандидат: три целевых сценария
 
 Последняя принятая бинарная база — [CI №208](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738), 6/6 PASS на `e386ec5d795a087ad3b42fa3113d1c2862a9240f`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48685440738/artifacts/16475607021). [4G.1](docs/ENGINEER_ACCEPTANCE_4G_RU.md): SNL с/без свободного объёма, закрытый подшипник без нагрузки, STLE без пиковой виброскорости — локальный PASS на извлечённом wheel №208 через реальный DesktopService JSON envelope. Независимые результаты и архивы сохранены, QA числа не OEM. Новый обязательный CI gate сохраняет engineer-4g.json в source Linux/Windows и native diagnostics (pre-build source). Полный новый CI ещё требуется. Целевой GUI-тест, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.
