@@ -1,3 +1,9 @@
+## 11.12.2026 — 4C.2c.2 source AUTO_ACCEPTED (CI №215); 4C.2c.3 кандидат
+
+[CI №215](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48735857504) 6/6 PASS на `2ac5be3116d03d0a7a4f2140335330e4d86d8a51`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48735857504/artifacts/16497428468). Три QA ZIP SHA/CRC (2066 записей); четыре source JSON постоянных связей совпадают при равной ширине, просмотрены четыре реальные Windows source PNG. [Постоянные связи](ENGINEER_PLANNING_PERSISTENCE_RU.md): явное восстановление, ручной приоритет, независимый/необратимый отзыв и неизменность архивов подтверждены после reload. Новый кандидат: исправлена компоновка карточек, добавлены геометрические проверки и шесть обязательных фактических запусков установленного EXE prepare/resume/final на 1366/390, на изолированном QA quick draft, WM_CLOSE и проверка SHA архива/исходного черновика. Новый full CI и native визуальная приёмка нужны; Radeon и научная валидация OPEN, CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — CI №214 AUTO_ACCEPTED (4C.2c.1); 4C.2c.2 GUI кандидат
 
 [CI №214](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48719375483) 6/6 PASS на `4c2f73eb500eb632906a204d3cb62614e0404dcf`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48719375483/artifacts/16489469656). 1463 Python tests Windows, 1460/3 skipped Linux; 68 RPC exact PASS. [Постоянные связи](ENGINEER_PLANNING_PERSISTENCE_RU.md): новый кандидат проверяет точные редакции живого узла и смазки, запоминает источник по отдельной кнопке, после reload перепроверяет и восстанавливает только по явной кнопке, ручной приоритет и необратимый отзыв. 4/4 локальных Node tests; source E2E 1366/390 добавлен, полный CI/визуальная приёмка ещё нужны. Native целевой restart, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.

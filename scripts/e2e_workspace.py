@@ -5400,11 +5400,36 @@ def verify_independent_planning(page,q,output,width):
 
 
 
-def verify_persistent_planning_handoff(page,q,output,width):
+def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     """Exact catalogue sources, explicit restore, no promotion or automatic link."""
     select=q.get_by_label('Методика калькулятора',exact=True)
     before=teaching_readonly_rpc(page,'backup.export')
     assert before['ok']
+    assert phase in ('source','prepare','resume','final')
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    if phase!='source':assert renderer=='installed_stdio'
+    def archive_digest(value):
+        return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')).hexdigest()
+    archive_sha=archive_digest(before)
+    def layout(state):
+        measurements={}
+        for key in ('dose','interval'):
+            card=q.get_by_test_id('handoff-recovery-'+key)
+            expect(card).to_have_attribute('data-state',state,timeout=45000)
+            data=card.evaluate("""el=>{
+                const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};
+                const title=el.querySelector(':scope > b'),detail=el.querySelector(':scope > .planning-recovery-detail'),actions=el.querySelector(':scope > .planning-recovery-actions');
+                return {width:innerWidth,box:rect(el),title:rect(title),detail:rect(detail),actions:rect(actions),
+                        client:el.clientWidth,scroll:el.scrollWidth,buttons:[...actions.querySelectorAll('button')].map(rect)};
+            }""")
+            assert data['width']==width and data['scroll']<=data['client']+1,data
+            assert data['box']['left']>=-1 and data['box']['right']<=width+1,data
+            for key2 in ('title','detail','actions'):
+                assert data[key2]['width']>0 and data[key2]['left']>=data['box']['left']-1 and data[key2]['right']<=data['box']['right']+1,data
+            assert data['detail']['top']>=data['title']['bottom']-1 and data['actions']['top']>=data['detail']['bottom']-1,data
+            assert all(b['left']>=data['box']['left']-1 and b['right']<=data['box']['right']+1 for b in data['buttons']),data
+            measurements[key]={'separate_title_detail_actions':True,'no_overflow':True,'buttons':len(data['buttons'])}
+        return measurements
     def put(key,value,shared=False):
         q.locator(('[data-simple-input="' if shared else '[data-simple-local="')+key+'"] input').fill(str(value))
     def run(mid,value):
@@ -5432,23 +5457,86 @@ def verify_persistent_planning_handoff(page,q,output,width):
     def feed(expected):
         expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','ready')
         assert math.isclose(float(q.get_by_test_id('partial-value-feed').get_attribute('data-value')),expected,rel_tol=1e-12)
-    select.select_option('T-SKF')
-    put('base_interval',700);put('bf',2);put('environment_factor',1)
-    q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
-    run('T-SKF','700 ч');run('Q-SKF-SIDE','41,4 г')
-    select.select_option('PLAN-AUTO')
-    remember('dose','Q-SKF-SIDE');remember('interval','T-SKF')
-    run('PLAN-AUTO',None)
-    entry=saved();intents=entry['draft']['planningIntents']
-    assert intents['version']==1 and intents['dose']['value']==41.4 and intents['interval']['value']==700
-    assert intents['dose']['catalogue']==intents['interval']['catalogue']
-    assert all(re.fullmatch(r'[0-9a-f]{64}',v) for v in intents['dose']['catalogue'].values())
-    assert intents['dose']['context']['selectedBearing']['id'].startswith('quick-cad-bearing:')
-    assert 'objectRevision' not in intents['dose']['context']
-    assert entry['draft']['local']['PLAN-AUTO'].get('dose') is None
-    assert entry['draft']['local']['PLAN-AUTO'].get('interval') is None
-    assert entry['draft']['savedResults']['PLAN-AUTO']['reason'].startswith('Перенос действовал')
-    reload_plan()
+    if phase=='final':
+        prepared=json.loads((output.parent/'prepare'/'planning-prepared.json').read_text(encoding='utf-8'))
+        resumed=json.loads((output.parent/'resume'/'planning-persistence.json').read_text(encoding='utf-8'))
+        assert resumed['status']=='success' and resumed['renderer_transport']=='installed_stdio' and resumed['actual_restart']
+        assert archive_sha==prepared['archive_sha256']==resumed['archive_sha256']
+        expect(select).to_have_value('PLAN-AUTO')
+        row=saved()
+        assert not row['draft'].get('planningIntents') and row['draft']['local']['PLAN-AUTO'].get('dose') is None and row['draft']['local']['PLAN-AUTO'].get('interval') is None
+        for key in ('dose','interval'):
+            expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_count(0)
+            expect(q.get_by_test_id('plan-linked-'+key)).to_have_count(0)
+            expect(q.locator('[data-simple-local="'+key+'"] input')).to_have_value('')
+        expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
+        expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+        assert teaching_readonly_rpc(page,'backup.export')==before
+        q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'planning-persistence-final-{width}.png'))
+        (output/'planning-final.json').write_text(json.dumps({
+            'status':'success','renderer_transport':renderer,'viewport_width':width,
+            'actual_restart':True,'forgotten_and_revoked_absent':True,'no_active_links':True,
+            'archive_sha256':archive_sha,'archive_backup_equal':True,'production_approved':False
+        },ensure_ascii=False,indent=2),encoding='utf-8')
+        return
+    if phase in ('source','prepare'):
+        if phase=='prepare':
+            # Fresh isolated QA quick draft: choose the same exact CAD+TDS
+            # as the accepted source scenario, with synthetic operating inputs.
+            expect(select).to_have_value('Q-SKF-SIDE')
+            expect(q.get_by_test_id('quick-node-current')).to_have_count(0)
+            front=q.get_by_test_id('quick-node-picker')
+            front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
+            front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click()
+            calculator_pane(page,'grease')
+            material=q.get_by_test_id('quick-material')
+            material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
+            material.get_by_test_id('quick-grease-apply-return').click()
+            select.select_option('T-SKF')
+            put('rpm',900,True);put('temperature_c',70,True)
+            select.select_option('PLAN-AUTO')
+            put('operating_hours',8000);put('cartridge',120);put('stroke',1.2)
+        select.select_option('T-SKF')
+        put('base_interval',700);put('bf',2);put('environment_factor',1)
+        q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
+        run('T-SKF','700 ч');run('Q-SKF-SIDE','41,4 г')
+        select.select_option('PLAN-AUTO')
+        remember('dose','Q-SKF-SIDE');remember('interval','T-SKF')
+        run('PLAN-AUTO',None)
+        entry=saved();intents=entry['draft']['planningIntents']
+        assert intents['version']==1 and intents['dose']['value']==41.4 and intents['interval']['value']==700
+        assert intents['dose']['catalogue']==intents['interval']['catalogue']
+        assert all(re.fullmatch(r'[0-9a-f]{64}',v) for v in intents['dose']['catalogue'].values())
+        assert intents['dose']['context']['selectedBearing']['id'].startswith('quick-cad-bearing:')
+        assert 'objectRevision' not in intents['dose']['context']
+        assert entry['draft']['local']['PLAN-AUTO'].get('dose') is None
+        assert entry['draft']['local']['PLAN-AUTO'].get('interval') is None
+        assert entry['draft']['savedResults']['PLAN-AUTO']['reason'].startswith('Перенос действовал')
+        initial_sha=entry['sha256']
+        prepared_layout=layout('active')
+        if phase=='prepare':
+            assert teaching_readonly_rpc(page,'backup.export')==before
+            q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
+            page.screenshot(path=str(output/f'planning-persistence-prepared-{width}.png'))
+            (output/'planning-prepared.json').write_text(json.dumps({
+                'status':'success','renderer_transport':renderer,'viewport_width':width,
+                'intents':intents,'entry_sha256':initial_sha,'archive_sha256':archive_sha,
+                'layout':prepared_layout,'archive_backup_equal':True,'production_approved':False
+            },ensure_ascii=False,indent=2),encoding='utf-8')
+            return
+        reload_plan()
+        reopened_sha=saved()['sha256']
+    else:
+        prepared=json.loads((output.parent/'prepare'/'planning-prepared.json').read_text(encoding='utf-8'))
+        assert prepared['status']=='success' and prepared['renderer_transport']==renderer and prepared['viewport_width']==width
+        assert archive_sha==prepared['archive_sha256']
+        expect(select).to_have_value('PLAN-AUTO')
+        entry=saved();intents=entry['draft']['planningIntents']
+        assert intents==prepared['intents']
+        assert entry['draft']['savedResults']['PLAN-AUTO']['reason'].startswith('Перенос действовал')
+        initial_sha=prepared['entry_sha256'];reopened_sha=entry['sha256']
+        prepared_layout=prepared['layout']
     verified('dose');verified('interval')
     expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
     expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
@@ -5456,6 +5544,7 @@ def verify_persistent_planning_handoff(page,q,output,width):
     expect(q.locator('[data-simple-local="interval"] input')).to_have_value('')
     expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
     expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    proposal_layout=layout('verified')
     q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'planning-persistence-proposals-{width}.png'))
     put('dose',30);verified('dose');verified('interval')
@@ -5470,6 +5559,7 @@ def verify_persistent_planning_handoff(page,q,output,width):
     feed(41.4/700)
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    restored_layout=layout('active')
     q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'planning-persistence-restored-{width}.png'))
     run('PLAN-AUTO',None)
@@ -5508,7 +5598,9 @@ def verify_persistent_planning_handoff(page,q,output,width):
     assert teaching_readonly_rpc(page,'backup.export')==before
     (output/'planning-persistence.json').write_text(json.dumps({
         'status':'success','viewport_width':width,'scope':'conditional_explicit_recovery',
-        'catalogue_fingerprints':intents['dose']['catalogue'],'initial_intents_sha256':entry['sha256'],
+        'catalogue_fingerprints':intents['dose']['catalogue'],'initial_intents_sha256':initial_sha,'reopened_sha256':reopened_sha,
+        'renderer_transport':renderer,'actual_restart':phase=='resume','archive_sha256':archive_sha,
+        'layout':{'prepared':prepared_layout,'proposals':proposal_layout,'restored':restored_layout},
         'reloaded_without_active_links':True,'explicit_replay':True,'manual_priority':True,
         'stale_result_requires_new_calculation':True,'interval_retired_independently':True,
         'forget_persisted':True,'common_mode_revocation_no_revive':True,'archive_backup_equal':True,

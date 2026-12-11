@@ -512,3 +512,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .calculator-flat .quick-evidence-table .quick-evidence-label{display:block;font-size:11px;font-weight:600;color:#526b80;margin-bottom:2px}
  .calculator-flat .quick-evidence-table .quick-evidence-value{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:break-word;word-break:normal}
 }
+
+/* Persistent planning evidence: title, explanation and actions must not run together. */
+.gl-source .planning-recovery-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px;min-width:0;overflow-wrap:anywhere}
+.gl-source .planning-recovery-card>b,.gl-source .planning-recovery-detail{display:block;min-width:0;max-width:100%;margin:0;line-height:1.45}
+.gl-source .planning-recovery-card>.planning-recovery-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin:0}
+.gl-source .planning-recovery-actions>button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
