@@ -4462,6 +4462,7 @@ def grease_lab_acceptance(page,output):
     select_second_material()
     page.screenshot(path=str(output/'grease-l1.png'))
     verify_readiness_installed_or_source(page,lab,output)
+    verify_conduction_installed_or_source(page,lab,output)
     verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -6212,6 +6213,125 @@ def verify_readiness_layout(panel,width):
             assert r['valueTop']>=r['titleBottom']-1,r
     return {'width':width,'rows':len(data['rows']),'full_width_details':True,
             'stacked':width<=600,'no_panel_overflow':True}
+
+
+
+def verify_conduction_installed_or_source(page,lab,output):
+    """Own-property stationary layer, no automatic A/B or archive promotion."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
+    saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    requested=[];layouts=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        for w,h in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            lab.get_by_test_id('gl-readiness-open').click()
+            lab.get_by_test_id('gl-conduction-open').click()
+            panel=lab.get_by_test_id('gl-conduction')
+            expect(panel).to_be_visible()
+            expect(panel).to_have_attribute('data-scope','ideal_stationary_layer_reference_arithmetic')
+            def put(key,value):
+                panel.get_by_test_id('conduction-input-'+key).fill(str(value))
+            def metric(key,value):
+                row=panel.get_by_test_id('conduction-row-'+key)
+                number=row.get_by_test_id('conduction-value-'+key)
+                if value is None:
+                    expect(row).to_have_attribute('data-state','unavailable')
+                    expect(number).to_have_text('—')
+                    expect(number).to_have_attribute('data-value','')
+                else:
+                    expect(row).to_have_attribute('data-state','ready')
+                    n=float(number.get_attribute('data-value'))
+                    assert math.isclose(n,value,rel_tol=1e-12,abs_tol=1e-12),(key,n,value)
+            def direction(value):
+                expect(panel.get_by_test_id('conduction-sketch')).to_have_attribute('data-direction',value)
+            def range_status(value):
+                expect(panel.get_by_test_id('conduction-range')).to_have_attribute('data-state',value)
+            def shot(anchor,name):
+                el=panel.get_by_test_id(anchor)
+                el.scroll_into_view_if_needed()
+                box=el.bounding_box()
+                assert box and box['x']>=-1 and box['x']+box['width']<=w+1,(anchor,box,w)
+                page.screenshot(path=str(output/f'conduction-{name}-{w}.png'))
+            panel.get_by_test_id('conduction-clear').click()
+            expect(panel.get_by_test_id('conduction-input-k')).to_be_disabled()
+            expect(panel.get_by_test_id('conduction-demo-notice')).to_have_count(0)
+            for key in ('volume','delta','capacity-volume','diffusivity','resistance-area','resistance','conductance','flux','power'):metric(key,None)
+            # Geometry is independent of every property and source.
+            put('L',2);put('A',10);put('T1',50);put('T2',30)
+            metric('volume',2);metric('delta',20);metric('power',None);direction('unknown')
+            panel.get_by_test_id('conduction-demo').click()
+            expect(panel.get_by_test_id('conduction-demo-notice')).to_be_visible()
+            range_status('ready');direction('forward')
+            for key,value in [('capacity-volume',1800000),('diffusivity',1/9),('resistance-area',.01),('resistance',10),('conductance',.1),('flux',2000),('power',2)]:metric(key,value)
+            shot('conduction-sketch','forward')
+            shot('conduction-row-diffusivity','properties')
+            put('cp','')
+            metric('diffusivity',None);metric('capacity-volume',None);metric('power',2)
+            put('cp',2000);put('k','')
+            metric('capacity-volume',1800000);metric('resistance',None);metric('power',None)
+            put('k','0,2');put('A','')
+            metric('volume',None);metric('resistance',None);metric('flux',2000);metric('power',None)
+            put('A',10);put('Tmin','')
+            range_status('missing');metric('resistance',10);metric('power',None);direction('unknown')
+            put('Tmin',60);put('Tmax',20)
+            range_status('invalid');metric('power',None);metric('diffusivity',1/9)
+            put('Tmin',20);put('Tmax',60);put('T1',61)
+            range_status('outside');metric('delta',31);metric('power',None);metric('resistance',10)
+            shot('conduction-range','outside')
+            put('T1',40);put('T2',40)
+            range_status('ready');metric('delta',0);metric('flux',0);metric('power',0);direction('zero')
+            put('T1',30);put('T2',50)
+            metric('power',-2);direction('reverse')
+            shot('conduction-sketch','reverse')
+            panel.get_by_test_id('conduction-material').fill('QA another sample')
+            for key in ('Tref','k','rho','cp','Tmin','Tmax'):
+                expect(panel.get_by_test_id('conduction-input-'+key)).to_have_value('')
+            metric('volume',2);metric('delta',-20);metric('power',None)
+            panel.get_by_test_id('conduction-demo').click()
+            panel.get_by_test_id('conduction-source').fill('QA different source')
+            for key in ('Tref','k','rho','cp','Tmin','Tmax'):
+                expect(panel.get_by_test_id('conduction-input-'+key)).to_have_value('')
+            metric('volume',2);metric('delta',20);metric('power',None)
+            panel.get_by_test_id('conduction-demo').click()
+            layout=panel.evaluate("""el=>{
+                const box=el.getBoundingClientRect();
+                return {width:innerWidth,left:box.left,right:box.right,client:el.clientWidth,scroll:el.scrollWidth,
+                    rows:[...el.querySelectorAll('[data-testid^="conduction-row-"]')].map(r=>{const b=r.getBoundingClientRect();return {left:b.left,right:b.right,client:r.clientWidth,scroll:r.scrollWidth}})};
+            }""")
+            assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+            assert len(layout['rows'])==9 and all(r['left']>=-1 and r['right']<=w+1 and r['scroll']<=r['client']+1 for r in layout['rows']),layout
+            layouts.append({'viewport':[w,h],'rows':9,'no_overflow':True})
+            panel.get_by_test_id('conduction-clear').click()
+            metric('power',None);metric('volume',None);direction('unknown')
+        lab.get_by_test_id('gl-mode-L1').click()
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+        assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record)
+        page.set_viewport_size(saved)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'conduction-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':layouts,'synthetic_demo':True,
+        'volume_cm3':2,'diffusivity_mm2_s':1/9,'resistance_K_W':10,'flux_W_m2':2000,'power_W':2,
+        'zero_W':0,'reverse_W':-2,'missing_inputs_independent':True,'temperature_range_guard':True,
+        'identity_change_clears_properties':True,'source_change_clears_properties':True,
+        'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
+        'working_material_equal':True,'manual_report_count_equal':True,
+        'engine_eligible':False,'production_approved':False,'report_compatible':False,
+        'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Conduction installed-or-source 1366/390: PASS; independent properties, signed flow, no archive or A/B transfer',flush=True)
 
 
 def verify_readiness_installed_or_source(page,lab,output):

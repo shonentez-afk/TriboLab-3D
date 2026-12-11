@@ -61,7 +61,7 @@ jobs:
       - name: Persistent planning catalogue and replay contract tests
         run: node --test scripts/test_planning_persistence.mjs
       - name: Grease laboratory analytical and conservative solver tests
-        run: node --test scripts/test_grease_lab.mjs scripts/test_grease_cycle.mjs scripts/test_penetrometer.mjs scripts/test_measurement_csv.mjs scripts/test_lab_help_assets.mjs scripts/test_input_navigation.mjs scripts/test_teaching_demo.mjs
+        run: node --test scripts/test_grease_lab.mjs scripts/test_conduction_screen.mjs scripts/test_grease_cycle.mjs scripts/test_penetrometer.mjs scripts/test_measurement_csv.mjs scripts/test_lab_help_assets.mjs scripts/test_input_navigation.mjs scripts/test_teaching_demo.mjs
       - name: Align Tauri lock with explicitly pinned package versions
         working-directory: apps/desktop
         shell: bash

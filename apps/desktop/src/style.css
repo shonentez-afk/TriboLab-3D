@@ -522,3 +522,13 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 /* Keep empty/manual planning messages distinct from the slot title. */
 .gl-source .planning-handoff-slot> b,.gl-source .planning-handoff-slot>small{display:block;min-width:0;line-height:1.45;overflow-wrap:anywhere}
 .gl-source .planning-handoff-slot>small{margin-top:5px}
+
+/* Read-only thermal layer; keep field groups readable at 390 px. */
+.gl-conduction{min-width:0;overflow-wrap:anywhere}
+.gl-conduction .gl-practical-task{margin-top:12px}
+.gl-conduction .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.gl-conduction .field,.gl-conduction .field>input,.gl-conduction .field>textarea{min-width:0;max-width:100%}
+.gl-conduction-figure{max-width:460px;margin:12px auto;padding:10px;background:#f3f7f8;border:1px solid #d5e0e5;border-radius:8px}
+.gl-conduction-figure svg{display:block;width:100%;height:auto}
+.gl-conduction-temperatures{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:8px 0}
+.gl-conduction-figure figcaption{font-size:12px;line-height:1.45}

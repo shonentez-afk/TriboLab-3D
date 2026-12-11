@@ -1,3 +1,9 @@
+## 11.12.2026 — 4C.2c.5 AUTO_ACCEPTED (CI №218); 4D.3a теплопередача кандидат
+
+[CI №218](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48753173482) 6/6 PASS на `cac3ad4d8e26cbf5312b4af881a983e0c589d963`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48753173482/artifacts/16507567720). Три QA ZIP SHA/CRC (2320 записей); 6 реальных EXE запусков альтернативной пары SKF, archive/quick draft unchanged, 14 native PNG просмотрены. [Постоянные связи](docs/ENGINEER_PLANNING_PERSISTENCE_RU.md): ring/checked приняты, 4C.2c SKF-проход закрыт в заявленном объёме. [Теплопередача слоя](docs/ENGINEER_LAB_CONDUCTION_RU.md): новый отдельный исследовательский расчёт по своим данным, никаких присвоенных каталожных k/cp, независимые результаты и защита диапазона, 5/5 локальных Node tests; full CI/GUI ещё нужны. Физический Radeon, первичные TDS/OEM и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4C.2c.4 AUTO_ACCEPTED (CI №217); 4C.2c.5 кандидат
 
 [CI №217](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48746242050) 6/6 PASS на `b7a1e5c9e72b11f96ec47db1ad4c7f05390b1451`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48746242050/artifacts/16503157297). Три QA ZIP SHA/CRC (2180 записей), шесть planning-consumers.json совпадают по результатам, 6 native PNG просмотрены. Все четыре потребителя приняты с парой Q-SKF-SIDE/T-SKF; реальные 6 EXE запусков и архивы PASS. [Постоянные связи](docs/ENGINEER_PLANNING_PERSISTENCE_RU.md): альтернативная пара Q-SKF-RING/T-SKF-CHECKED — добавлен отдельный source/native E2E 1366/390, 6 дополнительных EXE запусков, проверка missing C/P, ручного приоритета, отзыва при C/P даже при равном числе, несовместимого маршрута и финального restart без возрождения. Локальная арифметика wheel №217 подтверждена; новый GUI/native тест ещё не выполнен, требуется полный CI. Radeon/научная валидация OPEN; CFD не начинать, main не менять.
