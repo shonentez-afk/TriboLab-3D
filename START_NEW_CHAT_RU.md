@@ -1,3 +1,9 @@
+## 11.12.2026 — 4G.2 source AUTO_ACCEPTED; 4G.2a installed WebView2 кандидат
+
+[CI №210](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48694939824) 6/6 PASS на `bcb50170e0801fc1b9c055987b6355d529d27c19`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48694939824/artifacts/16479908137). Три QA ZIP проверены по SHA-256/CRC (1994 файла); четыре GUI JSON подтверждают SNL/closed/STLE на обеих ширинах Linux/Windows, просмотрены 32 реальные Windows source PNG. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md): следующий проход — тот же сценарий в двух отдельных запусках установленного WebView2, изоляция только QA quick draft на hosted runner, восстановление с SHA-256, архивы не меняются. Full CI и реальные native кадры ещё обязательны. Физический Radeon, постоянные связи и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4G.1 AUTO_ACCEPTED; 4G.2 quick GUI кандидат
 
 [CI №209](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48690322505) 6/6 PASS на `c8a08716ff836ae4cbd7d09cd47f34ac7812e40a`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48690322505/artifacts/16478196510). Все три извлечённых engineer-4g.json идентичны по содержанию, проверены SHA-256/CRC всех трёх QA ZIP; независимые результаты, отсутствующие поля, архивы подтверждены. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md): новый изолированный source GUI-кейс на 1366/390, quick formula-only, SNL/closed/STLE, отрицательные случаи и снятие устаревшего результата. Локальный Chromium блокирует loopback; GUI ещё не принят, требуется CI. Native целевой GUI, физический Radeon, постоянные связи и научная валидация OPEN. CFD не начинать, main не менять.

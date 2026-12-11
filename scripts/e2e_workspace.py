@@ -6445,6 +6445,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
     assert teaching_readonly_rpc(page,'backup.export')==before
     (output/'engineer-4g-ui.json').write_text(json.dumps({
         'status':'success','viewport':[width,height],'scope':'quick_formula_only_synthetic_ui',
+        'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
         'archive_backup_equal':True,'quick_draft_saved':True,'missing_not_zero':True,
         'production_approved':False,'physical_offline_amd_test':False,'checks':evidence
     },ensure_ascii=False,indent=2),encoding='utf-8')

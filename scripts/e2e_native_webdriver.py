@@ -8,6 +8,7 @@ scenario runs over that WebView2 CDP endpoint. No external browser fallback.
 """
 import argparse
 import ctypes
+import hashlib
 from contextlib import contextmanager
 import json
 import os
@@ -26,7 +27,8 @@ from playwright.sync_api import sync_playwright,expect
 from native_process_inventory import installed_processes
 from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
                            verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance,
-                           prepare_p2_comparison,verify_p2_comparison,verify_grease_backup_restart)
+                           prepare_p2_comparison,verify_p2_comparison,verify_grease_backup_restart,
+                           engineer_4g_quick_scenario)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -148,7 +150,77 @@ def evidence_for_port(port,output):
     assert listeners and webviews and all(x['LocalAddress'] in ('127.0.0.1','::1') for x in listeners),data
     assert {x['OwningProcess'] for x in listeners}<={x['ProcessId'] for x in webviews},data
 
-def attach(exe,driver,output,profile,full):
+
+@contextmanager
+def isolated_quick_draft(exe,output):
+    """Only on the disposable hosted CI runner, after a graceful app exit.
+
+    Preserve the existing QA draft and any SQLite companion files. Do not
+    move or copy any project, archive, material or laboratory databases.
+    A failure leaves the held files available on the runner; no deletion
+    or replacement of a live SQLite database is attempted.
+    """
+    if os.name!='nt' or os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
+        raise RuntimeError('Quick draft isolation is hosted Windows CI-only')
+    if not exe.is_relative_to(Path(os.environ['RUNNER_TEMP']).resolve()) or exe.name.lower()!='tribolab3d.exe':
+        raise RuntimeError('Only the CI installed TriboLab executable is permitted')
+    assert not processes(exe),'Cannot isolate a live database'
+    root=Path.home()/'.tribolab3d'
+    assert root.is_dir() and not root.is_symlink() and not root.is_junction(),root
+    assert (root/'projects.sqlite3').is_file() and (root/'projects-engineering.sqlite3').is_file(),root
+    names=('quick-drafts.sqlite3','quick-drafts.sqlite3-wal','quick-drafts.sqlite3-shm','quick-drafts.sqlite3-journal')
+    def present():
+        files=[]
+        for name in names:
+            p=root/name
+            assert not p.is_symlink() and not p.is_junction(),p
+            if p.exists():
+                assert p.is_file(),p
+                files.append(p)
+        return files
+    def hashes(files):
+        return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+    existing=present()
+    assert any(p.name==names[0] for p in existing),'Existing QA quick draft not found'
+    before=hashes(existing)
+    # Same volume and parent as the data folder; rename rather than copy.
+    # No automatic recursive deletion: on restoration failure keep the hold.
+    hold=Path(tempfile.mkdtemp(prefix='tribolab-ci-4g-',dir=root.parent))
+    original=hold/'original';temporary=hold/'scenario'
+    original.mkdir();temporary.mkdir();output.mkdir(parents=True,exist_ok=True)
+    moved=[];isolated=False;completed=False;test_hashes={}
+    try:
+        for p in existing:
+            p.rename(original/p.name)
+            moved.append(p.name)
+        assert not present()
+        isolated=True
+        yield
+        completed=True
+    finally:
+        # Never touch the files while the installed sidecar is running.
+        wait_exit(exe)
+        if isolated:
+            fresh=present()
+            test_hashes=hashes(fresh)
+            for p in fresh:p.rename(temporary/p.name)
+        for name in moved:
+            target=root/name
+            assert not target.exists() and not target.is_symlink(),target
+            (original/name).rename(target)
+        after=hashes(present())
+        assert before==after,('Original QA quick draft not restored',hold,before,after)
+        if completed:assert names[0] in test_hashes,'Scenario did not create an isolated quick draft'
+        (output/'quick-draft-isolation.json').write_text(json.dumps({
+            'status':'success' if completed else 'scenario_failed',
+            'hosted_ci_only':True,'fresh_quick_draft':isolated,
+            'original_before':before,'original_after':after,
+            'scenario_files':test_hashes,'original_restored':True,
+            'archive_files_moved':False
+        },ensure_ascii=False,indent=2),encoding='utf-8')
+
+
+def attach(exe,driver,output,profile,full,viewport=None):
     output.mkdir(parents=True,exist_ok=True)
     port=free_port();child=None;d=None
     with machine_policy(exe,port,output), (output/'process.log').open('wb') as log:
@@ -185,7 +257,7 @@ def attach(exe,driver,output,profile,full):
                 ctx=browser.contexts[0];page=ctx.pages[0] if ctx.pages else ctx.wait_for_event('page',timeout=20000)
                 expect(page.get_by_role('status')).to_contain_text('stdio',timeout=45000)
                 # Same full UI test as source; actual installed WebView2 is the target.
-                page.set_viewport_size({'width':1440,'height':1000})
+                page.set_viewport_size(viewport or {'width':1440,'height':1000})
                 try:
                     # Both genuine process launches must start in the normal
                     # calculator. Legacy transfer is exercised only via QA hash.
@@ -193,6 +265,15 @@ def attach(exe,driver,output,profile,full):
                     page.screenshot(path=str(output/'normal-entry.png'))
                     if full=='comparison':
                         verify_p2_comparison(page,output)
+                    elif full=='engineer-4g-ui':
+                        assert viewport is not None
+                        assert page.evaluate("'__TAURI_INTERNALS__' in window")
+                        q=page.get_by_test_id('simple-calculator')
+                        expect(q.get_by_label('Методика калькулятора',exact=True)).to_have_value('Q-SKF-SIDE')
+                        expect(q.get_by_test_id('quick-node-current')).to_have_count(0)
+                        engineer_4g_quick_scenario(page,output,viewport['width'],viewport['height'])
+                        evidence=json.loads((output/'engineer-4g-ui.json').read_text(encoding='utf-8'))
+                        assert evidence['renderer_transport']=='installed_stdio' and evidence['archive_backup_equal'],evidence
                     elif full=='grease-persistence':
                         verify_grease_backup_restart(page,output,output.parent/'comparison-restart')
                     elif full:
@@ -267,7 +348,15 @@ def main(exe,driver,output):
         attach(exe,driver,output/'restart',tmp/'profile-restart',False)
         attach(exe,driver,output/'comparison-restart',tmp/'profile-comparison', 'comparison')
         attach(exe,driver,output/'grease-restart',tmp/'profile-grease-restart','grease-persistence')
-    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
+        # Preserve the already-proven archive/restart state. Run identical
+        # GUI cases in two independent quick drafts on the installed EXE.
+        for width,height in ((1366,768),(390,844)):
+            label=f'{width}x{height}'
+            target=output/'engineer-4g-ui'/label
+            with isolated_quick_draft(exe,target):
+                attach(exe,driver,target,tmp/('profile-engineer-4g-'+label),'engineer-4g-ui',
+                       viewport={'width':width,'height':height})
+    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--driver',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
