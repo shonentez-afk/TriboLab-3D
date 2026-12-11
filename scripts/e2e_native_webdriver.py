@@ -28,7 +28,7 @@ from native_process_inventory import installed_processes
 from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
                            verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance,
                            prepare_p2_comparison,verify_p2_comparison,verify_grease_backup_restart,
-                           engineer_4g_quick_scenario,verify_persistent_planning_handoff)
+                           engineer_4g_quick_scenario,verify_persistent_planning_handoff,alternative_planning_scenario)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -278,6 +278,9 @@ def attach(exe,driver,output,profile,full,viewport=None):
                         assert viewport is not None
                         q=page.get_by_test_id('simple-calculator')
                         verify_persistent_planning_handoff(page,q,output,viewport['width'],full.removeprefix('planning-'))
+                    elif full in ('planning-alt-prepare','planning-alt-resume','planning-alt-final'):
+                        assert viewport is not None
+                        alternative_planning_scenario(page,output,viewport['width'],viewport['height'],full.removeprefix('planning-alt-'))
                     elif full=='grease-persistence':
                         verify_grease_backup_restart(page,output,output.parent/'comparison-restart')
                     elif full:
@@ -406,7 +409,51 @@ def main(exe,driver,output):
                 'all_planning_consumers':True,'empty_slot_title_separate':True,
                 'physical_offline_amd_test':False
             },ensure_ascii=False,indent=2),encoding='utf-8')
-    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'planning_persistence_installed':True,'planning_persistence_viewports':[[1366,768],[390,844]],'planning_persistence_process_launches':6,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
+        # Independent alternative SKF pair: keep the previous accepted
+        # side/manual scenario intact. Only the hosted QA quick draft is
+        # isolated, and all three real process launches share that draft.
+        for width,height in ((1366,768),(390,844)):
+            label=f'{width}x{height}'
+            target=output/'planning-alternative'/label
+            with isolated_quick_draft(exe,target):
+                launch_evidence={}
+                for phase in ('prepare','resume','final'):
+                    folder=target/phase
+                    assert not processes(exe)
+                    attach(exe,driver,folder,tmp/('profile-planning-alt-'+label+'-'+phase),'planning-alt-'+phase,
+                           viewport={'width':width,'height':height})
+                    assert not processes(exe)
+                    close=json.loads((folder/'normal-exit.json').read_text(encoding='utf-8'))
+                    policy=json.loads((folder/'policy-restored.json').read_text(encoding='utf-8'))
+                    request=json.loads((folder/'close-request.json').read_text(encoding='utf-8'))
+                    assert close['host_exit']==0 and close['worker_exit_codes'] and all(v==0 for v in close['worker_exit_codes'].values())
+                    assert close['sidecar_remaining'] is False and policy['restored'] is True and request['message']=='WM_CLOSE'
+                    launch_evidence[phase]={'pid':request['pid'],'close':close,'policy_restored':True}
+                prepared=json.loads((target/'prepare'/'alternative-prepared.json').read_text(encoding='utf-8'))
+                restored=json.loads((target/'resume'/'alternative-resumed.json').read_text(encoding='utf-8'))
+                final=json.loads((target/'final'/'alternative-final.json').read_text(encoding='utf-8'))
+                assert all(x['status']=='success' and x['renderer_transport']=='installed_stdio' and x['archive_backup_equal'] and x['production_approved'] is False for x in (prepared,restored,final))
+                assert prepared['archive_sha256']==restored['archive_sha256']==final['archive_sha256']
+                assert prepared['entry_sha256']==restored['initial_entry_sha256']
+                assert prepared['intents']['dose']['mid']=='Q-SKF-RING' and prepared['intents']['interval']['mid']=='T-SKF-CHECKED'
+                assert prepared['missing_load_blocked']
+                assert all(restored[key] for key in ('actual_restart','exact_intents_after_restart','explicit_replay',
+                    'manual_priority','load_revokes_interval_only','load_restore_does_not_revive','route_revokes_both',
+                    'incompatible_ring_formula_not_linkable','return_to_ring_no_revive','passport_transfer_absent'))
+                assert final['actual_restart'] and final['revoked_intents_absent']
+            isolation=json.loads((target/'quick-draft-isolation.json').read_text(encoding='utf-8'))
+            assert isolation['status']=='success' and isolation['original_restored'] and not isolation['archive_files_moved']
+            assert isolation['original_before']==isolation['original_after']
+            (target/'native-alternative-restart.json').write_text(json.dumps({
+                'status':'success','viewport':[width,height],'actual_process_launches':3,
+                'same_isolated_quick_draft':True,'fresh_webview_profiles':True,'launches':launch_evidence,
+                'source_ids':['Q-SKF-RING','T-SKF-CHECKED'],
+                'archive_sha256':prepared['archive_sha256'],'archive_backup_equal':True,
+                'original_quick_draft_restored':True,'explicit_recovery':True,
+                'load_revokes_interval_only':True,'incompatible_route_rejected':True,
+                'revoked_intents_absent_after_restart':True,'physical_offline_amd_test':False
+            },ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'planning_persistence_installed':True,'planning_persistence_viewports':[[1366,768],[390,844]],'planning_persistence_process_launches':6,'planning_alternative_installed':True,'planning_alternative_process_launches':6,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--driver',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()

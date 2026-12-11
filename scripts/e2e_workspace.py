@@ -6833,6 +6833,231 @@ def engineer_4g_quick_scenario(page,output,width,height):
     print(f'4G.2 quick GUI {width}x{height}: PASS; SNL/closed/STLE, missing not zero, unchanged archives',flush=True)
 
 
+
+def alternative_planning_scenario(page,output,width,height,phase='source'):
+    """Exact ring/checked SKF pair; synthetic inputs, no manufacturing approval.
+
+    Source runs use reload; installed runs use three separate EXE/worker
+    launches on the same isolated quick draft. No modification of archives.
+    """
+    assert phase in ('source','prepare','resume','final')
+    assert_calculator_entry(page)
+    assert page.evaluate('innerWidth')==width and page.evaluate('innerHeight')==height
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    if phase!='source':assert renderer=='installed_stdio'
+    q=page.get_by_test_id('simple-calculator')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    before=teaching_readonly_rpc(page,'backup.export')
+    assert before['ok']
+    archive_sha=hashlib.sha256(json.dumps(before,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')).hexdigest()
+    def saved():
+        expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+        response=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+        assert response['ok'] and response['result']['entry']
+        return response['result']['entry']
+    def write(name,data):
+        (output/name).write_text(json.dumps({
+            'status':'success','viewport':[width,height],'renderer_transport':renderer,
+            'archive_sha256':archive_sha,'production_approved':False,**data
+        },ensure_ascii=False,indent=2),encoding='utf-8')
+    def read(stage,name):
+        folder=output if phase=='source' else output.parent/stage
+        data=json.loads((folder/name).read_text(encoding='utf-8'))
+        assert data['status']=='success' and data['renderer_transport']==renderer
+        assert data['viewport']==[width,height] and data['archive_sha256']==archive_sha
+        return data
+    def reload_plan():
+        saved();page.reload();assert_calculator_entry(page)
+        expect(select).to_have_value('PLAN-AUTO')
+    def field(key,shared=False):
+        return q.locator(('[data-simple-input="' if shared else '[data-simple-local="')+key+'"] input')
+    def put(key,value,shared=False):
+        field(key,shared).fill(str(value))
+    def choice(key,value):
+        q.locator('[data-simple-local="'+key+'"] select').select_option(value)
+    def run(mid,status,value=None,unit=None):
+        select.select_option(mid)
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        result=q.get_by_test_id('simple-result')
+        expect(result).to_have_attribute('data-status',status,timeout=20000)
+        shown=result.get_by_test_id('simple-result-value')
+        if value is None:
+            expect(shown).to_have_text('—')
+            expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+        else:
+            assert unit is not None
+            value_text=shown.inner_text()
+            assert value_text.endswith(unit),(mid,value_text,unit)
+            numeric=re.sub(r'\s','',value_text[:-len(unit)]).replace(',','.')
+            assert math.isclose(float(numeric),value,rel_tol=0,abs_tol=1e-6),(mid,value_text,value)
+        return result
+    def route(value,prepare=False):
+        calculator_pane(page,'method')
+        picker=q.get_by_test_id('method-picker')
+        if prepare:
+            picker.get_by_label('Исполнение для подбора',exact=True).select_option('open')
+            picker.get_by_label('Обслуживаемость для подбора',exact=True).select_option('yes')
+        control=picker.get_by_label('Путь подачи для подбора',exact=True)
+        control.select_option(value)
+        expect(control).to_have_value(value)
+        calculator_pane(page,'calc')
+    def remember(key,mid):
+        q.get_by_test_id('handoff-use-'+mid).click()
+        button=q.get_by_test_id('handoff-remember-'+key)
+        expect(button).to_be_enabled(timeout=20000);button.click()
+        expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_attribute('data-state','active')
+    def verified(key):
+        expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_attribute('data-state','verified',timeout=45000)
+    def restore(key,shown):
+        verified(key)
+        q.get_by_test_id('handoff-restore-'+key).click()
+        expect(q.get_by_test_id('plan-linked-'+key)).to_contain_text(shown)
+    def feed(value):
+        card=q.get_by_test_id('partial-card-feed')
+        if value is None:
+            expect(card).to_have_attribute('data-state','unavailable')
+        else:
+            expect(card).to_have_attribute('data-state','ready')
+            actual=q.get_by_test_id('partial-value-feed').get_attribute('data-value')
+            assert math.isclose(float(actual),value,rel_tol=1e-12),(actual,value)
+    def shot(name,anchor='planning-handoff'):
+        el=q.get_by_test_id(anchor);el.scroll_into_view_if_needed()
+        box=el.bounding_box()
+        assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(name,box,width)
+        page.screenshot(path=str(output/(name+'.png')))
+    def empty():
+        for key in ('dose','interval'):
+            expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_count(0)
+            expect(q.get_by_test_id('plan-linked-'+key)).to_have_count(0)
+            expect(field(key)).to_have_value('')
+        feed(None)
+        assert not saved()['draft'].get('planningIntents')
+    def pair():
+        d=saved()['draft'];intents=d['planningIntents']
+        assert intents['version']==1 and intents['dose']['mid']=='Q-SKF-RING' and intents['interval']['mid']=='T-SKF-CHECKED'
+        assert intents['dose']['basis']=='open:ring' and intents['interval']['basis']=='T-SKF-CHECKED'
+        assert intents['dose']['value']==16.56 and intents['interval']['value']==1000
+        assert intents['dose']['catalogue']==intents['interval']['catalogue']
+        assert all(re.fullmatch(r'[0-9a-f]{64}',v) for v in intents['dose']['catalogue'].values())
+        for key in ('dose','interval'):
+            ctx=intents[key]['context']
+            assert ctx['selectedBearing']['id']=='quick-cad-bearing:SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90'
+            assert ctx['greaseProfile']['name']=='Shell Gadus S2 V220 2'
+            assert ctx['fitConditions']['route']=='ring' and ctx['fitConditions']['serviceable']=='yes'
+            assert ctx['shared']['rpm']==500 and ctx['shared']['temperature_c']==70
+            assert 'objectRevision' not in ctx
+            assert d['local']['PLAN-AUTO'].get(key) is None
+        return intents
+    if phase in ('source','prepare'):
+        expect(select).to_have_value('Q-SKF-SIDE')
+        expect(q.get_by_test_id('quick-node-current')).to_have_count(0)
+        front=q.get_by_test_id('quick-node-picker')
+        front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
+        front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click()
+        calculator_pane(page,'grease')
+        material=q.get_by_test_id('quick-material')
+        material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
+        material.get_by_test_id('quick-grease-apply-return').click()
+        route('ring',prepare=True)
+        select.select_option('T-SKF-CHECKED')
+        put('rpm',500,True);put('temperature_c',70,True)
+        for key,value in [('nmax',3000),('base_interval',1000),('environment_factor',1)]:put(key,value)
+        for key,value in [('row','srb_213_222_238_239'),('ring_rotation','inner'),
+                          ('orientation','horizontal'),('cold_extension','no'),('cage_reduction','no')]:choice(key,value)
+        expect(field('c_p')).to_have_value('')
+        run('T-SKF-CHECKED','missing_input')
+        shot('alternative-missing-load','simple-result')
+        put('c_p',15)
+        run('T-SKF-CHECKED','arithmetic',1000,'ч')
+        run('Q-SKF-RING','arithmetic',16.56,'г')
+        select.select_option('PLAN-AUTO')
+        for key,value in [('operating_hours',8000),('cartridge',120),('stroke',1.2)]:put(key,value)
+        expect(field('dose')).to_have_value('');expect(field('interval')).to_have_value('')
+        remember('dose','Q-SKF-RING');remember('interval','T-SKF-CHECKED')
+        feed(16.56/1000)
+        run('PLAN-AUTO','arithmetic',16.56/1000,'г/ч')
+        expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+        intents=pair()
+        entry=saved()
+        shot('alternative-prepared')
+        assert teaching_readonly_rpc(page,'backup.export')==before
+        write('alternative-prepared.json',{'intents':intents,'entry_sha256':entry['sha256'],
+              'missing_load_blocked':True,'archive_backup_equal':True})
+        if phase=='prepare':return
+        reload_plan()
+    if phase in ('source','resume'):
+        prepared=read('prepare','alternative-prepared.json')
+        expect(select).to_have_value('PLAN-AUTO')
+        assert pair()==prepared['intents']
+        for key in ('dose','interval'):
+            verified(key)
+            expect(q.get_by_test_id('plan-linked-'+key)).to_have_count(0)
+            expect(field(key)).to_have_value('')
+        feed(None);expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+        shot('alternative-proposals')
+        # Manual interval must not be overwritten. Restore dose separately.
+        put('interval',900);verified('interval')
+        expect(q.get_by_test_id('handoff-restore-interval')).to_be_disabled()
+        restore('dose','16,56')
+        expect(field('interval')).to_have_value('900');feed(16.56/900)
+        put('interval','');restore('interval','1 000');feed(16.56/1000)
+        expect(q.get_by_test_id('simple-result')).to_have_count(0)
+        shot('alternative-restored')
+        run('PLAN-AUTO','arithmetic',16.56/1000,'г/ч')
+        expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+        d=saved()['draft'];snap=d['savedResults']['PLAN-AUTO']
+        assert snap['reason'].startswith('Перенос действовал')
+        assert math.isclose(snap['value'],16.56/1000,rel_tol=1e-12)
+        assert {x['key']:x['mid'] for x in json.loads(snap['context'])[-1]['sessionPlanning']}=={'dose':'Q-SKF-RING','interval':'T-SKF-CHECKED'}
+        assert d['local']['PLAN-AUTO'].get('dose') is None and d['local']['PLAN-AUTO'].get('interval') is None
+        # Change only a local load input. The separate ring dose remains.
+        select.select_option('T-SKF-CHECKED');put('c_p',14)
+        select.select_option('PLAN-AUTO')
+        expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+        expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+        expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('16,56')
+        feed(None);shot('alternative-load-revoked')
+        select.select_option('T-SKF-CHECKED');put('c_p',15)
+        select.select_option('PLAN-AUTO')
+        remaining=saved()['draft']['planningIntents']
+        assert remaining['dose']['mid']=='Q-SKF-RING' and remaining.get('interval') is None
+        reload_plan()
+        verified('dose')
+        expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+        restore('dose','16,56')
+        run('T-SKF-CHECKED','arithmetic',1000,'ч')
+        select.select_option('PLAN-AUTO');remember('interval','T-SKF-CHECKED')
+        pair();feed(16.56/1000)
+        # Shared route change invalidates both. Formula-only ring arithmetic
+        # can still be displayed, but must never become a linked source.
+        route('side')
+        empty()
+        run('Q-SKF-RING','arithmetic',16.56,'г')
+        select.select_option('PLAN-AUTO')
+        expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
+        empty();shot('alternative-incompatible-route')
+        route('ring');empty()
+        assert teaching_readonly_rpc(page,'backup.export')==before
+        write('alternative-resumed.json',{'initial_entry_sha256':prepared['entry_sha256'],
+              'actual_restart':phase=='resume','exact_intents_after_restart':True,'explicit_replay':True,
+              'manual_priority':True,'load_revokes_interval_only':True,'load_restore_does_not_revive':True,
+              'route_revokes_both':True,'incompatible_ring_formula_not_linkable':True,
+              'return_to_ring_no_revive':True,'archive_backup_equal':True,
+              'passport_transfer_absent':True})
+        if phase=='resume':return
+        reload_plan()
+    if phase in ('source','final'):
+        resumed=read('resume','alternative-resumed.json')
+        assert resumed['exact_intents_after_restart'] and resumed['return_to_ring_no_revive']
+        expect(select).to_have_value('PLAN-AUTO')
+        empty();expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+        shot('alternative-final')
+        assert teaching_readonly_rpc(page,'backup.export')==before
+        write('alternative-final.json',{'actual_restart':phase=='final',
+              'revoked_intents_absent':True,'archive_backup_equal':True})
+        print(f'Alternative SKF planning {width}: PASS; ring/checked, explicit recovery, load and route revocation',flush=True)
+
+
 def ux_six_fresh_databases(output,temp,env,scenario=ux_six_scenario,folder='ux-six'):
     for width,height in ((1366,768),(390,844)):
         target=output/folder/f'{width}x{height}'
@@ -6984,6 +7209,7 @@ def run(exe,output):
             ux_six_fresh_databases(output,temp,env)
             ux_six_fresh_databases(output,temp,env,lab_ab_pass1,'lab-ab-pass1')
             ux_six_fresh_databases(output,temp,env,engineer_4g_quick_scenario,'engineer-4g-ui')
+            ux_six_fresh_databases(output,temp,env,alternative_planning_scenario,'planning-alternative')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();run(a.exe,a.output)
