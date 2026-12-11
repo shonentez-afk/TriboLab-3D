@@ -1,3 +1,9 @@
+## 11.12.2026 — адаптивность AUTO_ACCEPTED; 4C.2c.1 backend-кандидат
+
+[CI №212](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660) 6/6 PASS на `8a6fac56162f9dd6096737c22ef1074208feaaeb`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48712868660/artifacts/16488506595). Три QA ZIP SHA/CRC (2054 записи), шесть GUI JSON source/native; проверено 66 строк двух таблиц семи методов на каждой ширине, просмотрены 16 действительных native PNG. [Матрица 4G](ENGINEER_ACCEPTANCE_4G_RU.md). [4C.2c](ENGINEER_PLANNING_PERSISTENCE_RU.md): опциональный блок намерений quick draft, read-only перепроверка через действующий калькулятор и CAS, 18/18 локальных Python tests на точном wheel №212. Полный новый CI нужен. Реальное сохранение/активация в UI, проверка живой каталожной редакции, отзыв после изменений, физический Radeon и научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4G.2a AUTO_ACCEPTED; читаемость таблиц кандидат; план 4C.2c
 
 [CI №211](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48699622761) 6/6 PASS на `33b6ae9e6f28eb3c181d2d686b21ba411c15a2a0`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48699622761/artifacts/16481409390). Три QA ZIP SHA/CRC (2054 файла), шесть GUI JSON source/native совпадают при той же ширине, 34 native PNG просмотрены. Два реальных запуска установленного WebView2 1366/390, штатный выход и восстановление тестового quick draft с точным SHA подтверждены. [Матрица 4G](ENGINEER_ACCEPTANCE_4G_RU.md): новый кандидат — узкие таблицы исходных величин/источников, full CI и кадры ещё нужны. [План постоянных связей 4C.2c](ENGINEER_PLANNING_PERSISTENCE_RU.md): явное восстановление только после повторной проверки источника; реализация ещё не начата. Физический Radeon, научная валидация OPEN; CFD не начинать, main не менять.
