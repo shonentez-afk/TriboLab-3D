@@ -495,3 +495,20 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .gl-readiness-rows .gl-ready-value{justify-content:flex-start}
  .gl-readiness-rows .gl-ready-detail{font-size:13px}
 }
+
+/* Readable input evidence in the default calculator only. The existing
+   table stays semantic and unchanged in wide/legacy views. On small
+   screens, every field has a full-width value and its own source. */
+.quick-evidence-label{display:none}
+@media(max-width:600px){
+ .calculator-flat .quick-evidence-wrap{position:relative;overflow:visible}
+ .calculator-flat table.quick-evidence-table{display:block;width:100%;min-width:0;max-width:100%;font-size:13px;border:1px solid #d5e0e5;border-radius:6px;overflow:hidden}
+ .calculator-flat .quick-evidence-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .calculator-flat .quick-evidence-table tbody{display:block;width:100%}
+ .calculator-flat .quick-evidence-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 10px;min-width:0;border-bottom:1px solid #dce5ed}
+ .calculator-flat .quick-evidence-table tbody tr:last-child{border-bottom:0}
+ .calculator-flat .quick-evidence-table tbody td,.calculator-flat .quick-evidence-table tbody td:first-child{display:block;min-width:0;width:100%;max-width:100%;padding:0;border:0;text-align:left;overflow-wrap:break-word;word-break:normal;line-height:1.45}
+ .calculator-flat .quick-evidence-table tbody td:first-child{font-weight:650;color:#234957}
+ .calculator-flat .quick-evidence-table .quick-evidence-label{display:block;font-size:11px;font-weight:600;color:#526b80;margin-bottom:2px}
+ .calculator-flat .quick-evidence-table .quick-evidence-value{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:break-word;word-break:normal}
+}

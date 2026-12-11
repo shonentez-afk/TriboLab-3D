@@ -6280,6 +6280,46 @@ def lab_ab_pass1(page,output,width,height):
     print(f'Laboratory A/B pass1 {width}x{height}: PASS; A {count_A}; A/B {count_AB}',flush=True)
 
 
+
+def verify_quick_evidence_tables(q,width):
+    """The two exact tables retain semantic rows and readable field groups."""
+    measured={}
+    for testid in ('quick-input-table','guide-fields'):
+        table=q.get_by_test_id(testid)
+        expect(table).to_be_visible()
+        data=table.evaluate("""el=>{
+          const rect=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};
+          const box=rect(el),wrap=el.parentElement;
+          return {width:innerWidth,display:getComputedStyle(el).display,box,
+            wrapClient:wrap.clientWidth,wrapScroll:wrap.scrollWidth,
+            rows:[...el.tBodies[0].rows].map(r=>({box:rect(r),display:getComputedStyle(r).display,
+              cells:[...r.cells].map(c=>({box:rect(c),client:c.clientWidth,scroll:c.scrollWidth,
+                label:c.querySelector('.quick-evidence-label')?getComputedStyle(c.querySelector('.quick-evidence-label')).display:null,
+                text:c.textContent.trim()}))}))};
+        }""")
+        assert data['width']==width and data['rows'],data
+        assert data['wrapScroll']<=data['wrapClient']+1,data
+        assert data['box']['left']>=-1 and data['box']['right']<=width+1,data
+        assert data['display']==('block' if width<=600 else 'table'),data
+        for row in data['rows']:
+            assert len(row['cells'])==3,row
+            cells=row['cells']
+            assert all(c['text'] and c['scroll']<=c['client']+1 for c in cells),row
+            if width<=600:
+                assert row['display']=='grid',row
+                assert all(c['box']['width']>=row['box']['width']-22 for c in cells),row
+                assert abs(cells[0]['box']['left']-cells[1]['box']['left'])<=1,row
+                assert abs(cells[1]['box']['left']-cells[2]['box']['left'])<=1,row
+                assert cells[1]['box']['top']>=cells[0]['box']['bottom']-1 and cells[2]['box']['top']>=cells[1]['box']['bottom']-1,row
+                assert all(c['label']=='block' for c in cells[1:]),row
+            else:
+                assert row['display']=='table-row',row
+                assert all(c['label']=='none' for c in cells[1:]),row
+        measured[testid]={'rows':len(data['rows']),'layout':'stacked' if width<=600 else 'table',
+                          'full_width_cells':width<=600,'no_overflow':True}
+    return measured
+
+
 def engineer_4g_quick_scenario(page,output,width,height):
     """Actual default quick UI, on its own disposable DB. Formula-only results."""
     assert_calculator_entry(page)
@@ -6288,7 +6328,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
     select=q.get_by_label('Методика калькулятора',exact=True)
     before=teaching_readonly_rpc(page,'backup.export')
     assert before['ok'],before
-    evidence={}
+    evidence={};evidence_layout={}
     def field(key,shared=False):
         return q.locator((' [data-simple-input="' if shared else ' [data-simple-local="').strip()+key+'"] input')
     def put(key,value,shared=False):
@@ -6349,6 +6389,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
         one=calculate('missing_input',note='Свободная полость корпуса')
         put('housing_volume',150)
         known=calculate('arithmetic',expected,'г')
+        evidence_layout[mid]=verify_quick_evidence_tables(q,width)
         shot(mid+'-synthetic')
         clear_and_check('housing_volume')
         missing_again=calculate('missing_input',note='Свободная полость корпуса')
@@ -6374,7 +6415,9 @@ def engineer_4g_quick_scenario(page,output,width,height):
         put('peak_vibration',peak)
         stle['explicit_peaks'].append({'peak_mm_s':peak,**calculate('arithmetic',value,'ч')})
         if peak==0:shot('STLE-explicit-zero')
-        if peak==5.08:shot('STLE-boundary')
+        if peak==5.08:
+            evidence_layout['STLE']=verify_quick_evidence_tables(q,width)
+            shot('STLE-boundary')
     q.get_by_test_id('simple-compare-toggle').click()
     clear_and_check('peak_vibration')
     stle['cleared']=calculate('missing_input',note='не RMS')
@@ -6421,6 +6464,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
         shot(mid+'-unknown-load')
         put('load_ratio',0)
         zero=calculate('arithmetic',expected,'ч')
+        evidence_layout[mid]=verify_quick_evidence_tables(q,width)
         shot(mid+'-explicit-zero')
         clear_and_check('load_ratio')
         cleared=calculate('missing_input',note=note)
@@ -6428,6 +6472,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
     select.select_option('L-NACHI')
     put('nmax',10000);put('r_limit',1);put('temperature_limit',100)
     closed['L-NACHI']=calculate('arithmetic',14876.473740795,'ч')
+    evidence_layout['L-NACHI']=verify_quick_evidence_tables(q,width)
     shot('NACHI-formula-only')
     closed['open_method_conflict_in_picker']=True
     evidence['closed']=closed
@@ -6447,7 +6492,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
         'status':'success','viewport':[width,height],'scope':'quick_formula_only_synthetic_ui',
         'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
         'archive_backup_equal':True,'quick_draft_saved':True,'missing_not_zero':True,
-        'production_approved':False,'physical_offline_amd_test':False,'checks':evidence
+        'production_approved':False,'physical_offline_amd_test':False,'checks':evidence,'evidence_layout':evidence_layout
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'4G.2 quick GUI {width}x{height}: PASS; SNL/closed/STLE, missing not zero, unchanged archives',flush=True)
 

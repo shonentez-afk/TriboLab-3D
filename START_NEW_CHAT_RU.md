@@ -1,3 +1,9 @@
+## 11.12.2026 — 4G.2a AUTO_ACCEPTED; читаемость таблиц кандидат; план 4C.2c
+
+[CI №211](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48699622761) 6/6 PASS на `33b6ae9e6f28eb3c181d2d686b21ba411c15a2a0`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48699622761/artifacts/16481409390). Три QA ZIP SHA/CRC (2054 файла), шесть GUI JSON source/native совпадают при той же ширине, 34 native PNG просмотрены. Два реальных запуска установленного WebView2 1366/390, штатный выход и восстановление тестового quick draft с точным SHA подтверждены. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md): новый кандидат — узкие таблицы исходных величин/источников, full CI и кадры ещё нужны. [План постоянных связей 4C.2c](docs/ENGINEER_PLANNING_PERSISTENCE_RU.md): явное восстановление только после повторной проверки источника; реализация ещё не начата. Физический Radeon, научная валидация OPEN; CFD не начинать, main не менять.
+
+---
+
 ## 11.12.2026 — 4G.2 source AUTO_ACCEPTED; 4G.2a installed WebView2 кандидат
 
 [CI №210](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48694939824) 6/6 PASS на `bcb50170e0801fc1b9c055987b6355d529d27c19`, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48694939824/artifacts/16479908137). Три QA ZIP проверены по SHA-256/CRC (1994 файла); четыре GUI JSON подтверждают SNL/closed/STLE на обеих ширинах Linux/Windows, просмотрены 32 реальные Windows source PNG. [Матрица 4G](docs/ENGINEER_ACCEPTANCE_4G_RU.md): следующий проход — тот же сценарий в двух отдельных запусках установленного WebView2, изоляция только QA quick draft на hosted runner, восстановление с SHA-256, архивы не меняются. Full CI и реальные native кадры ещё обязательны. Физический Radeon, постоянные связи и научная валидация OPEN; CFD не начинать, main не менять.
