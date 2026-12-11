@@ -518,3 +518,7 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-source .planning-recovery-card>b,.gl-source .planning-recovery-detail{display:block;min-width:0;max-width:100%;margin:0;line-height:1.45}
 .gl-source .planning-recovery-card>.planning-recovery-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin:0}
 .gl-source .planning-recovery-actions>button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+
+/* Keep empty/manual planning messages distinct from the slot title. */
+.gl-source .planning-handoff-slot> b,.gl-source .planning-handoff-slot>small{display:block;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+.gl-source .planning-handoff-slot>small{margin-top:5px}

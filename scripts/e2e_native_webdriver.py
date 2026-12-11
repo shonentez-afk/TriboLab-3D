@@ -383,12 +383,17 @@ def main(exe,driver,output):
                 prepared=json.loads((target/'prepare'/'planning-prepared.json').read_text(encoding='utf-8'))
                 restored=json.loads((target/'resume'/'planning-persistence.json').read_text(encoding='utf-8'))
                 final=json.loads((target/'final'/'planning-final.json').read_text(encoding='utf-8'))
+                consumers=json.loads((target/'resume'/'planning-consumers.json').read_text(encoding='utf-8'))
                 assert all(x['status']=='success' and x['renderer_transport']=='installed_stdio' and x['archive_backup_equal'] for x in (prepared,restored,final))
                 assert prepared['archive_sha256']==restored['archive_sha256']==final['archive_sha256']
                 assert prepared['entry_sha256']==restored['initial_intents_sha256']
                 assert restored['actual_restart'] and restored['reloaded_without_active_links'] and restored['explicit_replay']
                 assert restored['manual_priority'] and restored['interval_retired_independently'] and restored['forget_persisted'] and restored['common_mode_revocation_no_revive']
-                assert final['actual_restart'] and final['forgotten_and_revoked_absent']
+                assert final['actual_restart'] and final['forgotten_and_revoked_absent'] and final['empty_slot_title_separate']
+                assert restored['all_planning_consumers'] and consumers['status']=='success' and consumers['renderer_transport']=='installed_stdio'
+                assert consumers['archive_backup_equal'] and consumers['other_planning_results_not_sources'] and consumers['production_approved'] is False
+                assert set(consumers['checks'])=={'PLAN-FEED-DAILY','PLAN-WORK','PLAN-STROKE'}
+                assert all(x['status']=='success' and x['explicit_after_reload'] and x['passport_transfer_absent'] for x in consumers['checks'].values())
             isolation=json.loads((target/'quick-draft-isolation.json').read_text(encoding='utf-8'))
             assert isolation['status']=='success' and isolation['original_restored'] and not isolation['archive_files_moved']
             assert isolation['original_before']==isolation['original_after']
@@ -398,6 +403,7 @@ def main(exe,driver,output):
                 'archive_sha256':prepared['archive_sha256'],'archive_backup_equal':True,
                 'intents_exact_after_restart':True,'original_quick_draft_restored':True,
                 'explicit_recovery':True,'manual_priority':True,'revoked_sources_absent_after_restart':True,
+                'all_planning_consumers':True,'empty_slot_title_separate':True,
                 'physical_offline_amd_test':False
             },ensure_ascii=False,indent=2),encoding='utf-8')
     (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'planning_persistence_installed':True,'planning_persistence_viewports':[[1366,768],[390,844]],'planning_persistence_process_launches':6,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')

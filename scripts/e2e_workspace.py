@@ -5471,12 +5471,18 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
             expect(q.locator('[data-simple-local="'+key+'"] input')).to_have_value('')
         expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
         expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
+        for key in ('dose','interval'):
+            slot=q.get_by_test_id('handoff-'+key)
+            empty=slot.get_by_test_id('handoff-empty-'+key)
+            expect(empty).to_be_visible()
+            boxes=slot.evaluate("""el=>{const title=el.querySelector(':scope > b').getBoundingClientRect(), message=el.querySelector(':scope > small').getBoundingClientRect();return {titleBottom:title.bottom,messageTop:message.top,client:el.clientWidth,scroll:el.scrollWidth}}""")
+            assert boxes['messageTop']>=boxes['titleBottom']-1 and boxes['scroll']<=boxes['client']+1,boxes
         assert teaching_readonly_rpc(page,'backup.export')==before
         q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'planning-persistence-final-{width}.png'))
         (output/'planning-final.json').write_text(json.dumps({
             'status':'success','renderer_transport':renderer,'viewport_width':width,
-            'actual_restart':True,'forgotten_and_revoked_absent':True,'no_active_links':True,
+            'actual_restart':True,'forgotten_and_revoked_absent':True,'no_active_links':True,'empty_slot_title_separate':True,
             'archive_sha256':archive_sha,'archive_backup_equal':True,'production_approved':False
         },ensure_ascii=False,indent=2),encoding='utf-8')
         return
@@ -5564,6 +5570,124 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     page.screenshot(path=str(output/f'planning-persistence-restored-{width}.png'))
     run('PLAN-AUTO',None)
     expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+    # Cover all other consumers directly from saved proposals, not merely
+    # switching between methods with already-active links. Each starts a new
+    # renderer session. The installed gate still has the real three EXE launches.
+    consumer_checks={}
+    def reload_consumer(mid):
+        saved()
+        page.reload();assert_calculator_entry(page)
+        expect(select).to_have_value(mid)
+    def metric(key,value):
+        card=q.get_by_test_id('partial-card-'+key)
+        if value is None:
+            expect(card).to_have_attribute('data-state','unavailable')
+            expect(card.get_by_test_id('partial-value-'+key)).to_have_text('—')
+        else:
+            expect(card).to_have_attribute('data-state','ready')
+            actual=card.get_by_test_id('partial-value-'+key).get_attribute('data-value')
+            assert math.isclose(float(actual),value,rel_tol=1e-12,abs_tol=1e-12),(key,actual,value)
+    def consumer_snapshot(mid,expected,expected_unit,keys,metrics):
+        # Actual full method.quick.calculate, with linked inputs still absent
+        # from manual storage and an explicitly stale-on-restart snapshot.
+        run(mid,None)
+        expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+        row=saved()['draft'];snap=row['savedResults'][mid]
+        assert math.isclose(snap['value'],expected,rel_tol=1e-12) and snap['unit']==expected_unit,snap
+        assert snap['reason'].startswith('Перенос действовал'),snap
+        links=json.loads(snap['context'])[-1]['sessionPlanning']
+        actual={x['key']:x['mid'] for x in links}
+        expected_links={key:('Q-SKF-SIDE' if key=='dose' else 'T-SKF') for key in keys}
+        assert actual==expected_links,(mid,links)
+        for key in keys:
+            assert row['local'][mid].get(key) is None,(mid,key)
+            assert math.isclose(snap['params'][key],41.4 if key=='dose' else 700,rel_tol=1e-12),snap
+        assert row['planningIntents']['dose']['catalogue']==intents['dose']['catalogue']
+        consumer_checks[mid]={'status':'success','explicit_after_reload':True,'manual_fields_empty':True,
+                              'source_ids':actual,'value':snap['value'],'unit':snap['unit'],
+                              'metrics':metrics,'passport_transfer_absent':True}
+        q.get_by_test_id('partial-planning').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'planning-consumer-{mid}-{width}.png'))
+
+    # Daily feed: independent manual value blocks the corresponding restore.
+    reload_plan()
+    select.select_option('PLAN-FEED-DAILY')
+    for key,value in [('dose',30),('interval',''),('hours_day',16),('cartridge',120),('operating_hours',8000)]:put(key,value)
+    reload_consumer('PLAN-FEED-DAILY')
+    verified('dose');verified('interval')
+    expect(q.get_by_test_id('handoff-restore-dose')).to_be_disabled()
+    expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
+    metric('feed',None)
+    q.get_by_test_id('handoff-restore-interval').click()
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
+    expect(q.locator('[data-simple-local="dose"] input')).to_have_value('30')
+    metric('daily',30/700*16)
+    put('dose','');verified('dose')
+    q.get_by_test_id('handoff-restore-dose').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    daily=41.4/700*16
+    metric('daily',daily);metric('cartridge_days',120/daily);metric('annual',41.4/700*8000)
+    consumer_snapshot('PLAN-FEED-DAILY',41.4/700,'g/h',('dose','interval'),
+                      {'daily_g':daily,'cartridge_days':120/daily,'annual_g':41.4/700*8000})
+    consumer_checks['PLAN-FEED-DAILY']['manual_priority']=True
+
+    # Work schedule: interval yields days and PPR independently of the dose.
+    reload_consumer('PLAN-FEED-DAILY')
+    select.select_option('PLAN-WORK')
+    for key,value in [('dose',''),('interval',''),('hours_day',16),('annual_hours',5600),('supports',2),('ppr_days',14)]:put(key,value)
+    reload_consumer('PLAN-WORK')
+    verified('interval');verified('dose')
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    metric('days',None)
+    q.get_by_test_id('handoff-restore-interval').click()
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
+    metric('days',43.75);metric('ppr_cycles',3);metric('ppr_days',42);metric('operations',8);metric('annual',None)
+    verified('dose')
+    q.get_by_test_id('handoff-restore-dose').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    metric('annual',662.4)
+    consumer_snapshot('PLAN-WORK',700,'h',('dose','interval'),
+                      {'calendar_days':43.75,'ppr_cycles':3,'ppr_days':42,'operations':8,'annual_g':662.4})
+    consumer_checks['PLAN-WORK']['calendar_without_dose']=True
+
+    # Stroke calibration: only dose is accepted. No interval field/restore
+    # is rendered, and calibration itself is independent of the dose.
+    reload_consumer('PLAN-WORK')
+    select.select_option('PLAN-STROKE')
+    for key,value in [('before',42),('after',54),('strokes',10),('dose',''),('tolerance',.7)]:put(key,value)
+    reload_consumer('PLAN-STROKE')
+    verified('dose')
+    expect(q.get_by_test_id('handoff-interval')).to_have_count(0)
+    expect(q.get_by_test_id('handoff-restore-interval')).to_have_count(0)
+    expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+    metric('calibration',1.2);metric('strokes',None)
+    q.get_by_test_id('handoff-restore-dose').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    metric('strokes',34.5);metric('floor_strokes',34);metric('ceil_strokes',35)
+    consumer_snapshot('PLAN-STROKE',34.5,'1',('dose',),
+                      {'calibration_g':1.2,'strokes':34.5,'floor':34,'ceil':35})
+    consumer_checks['PLAN-STROKE']['interval_not_accepted']=True
+
+    # Reconnect the interval on PLAN-AUTO before the existing independent
+    # revocation scenario. PLAN-WORK's interval-kind output must not become
+    # a source of another planning input.
+    select.select_option('PLAN-AUTO')
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    expect(q.get_by_test_id('handoff-use-PLAN-WORK')).to_have_count(0)
+    expect(q.get_by_test_id('handoff-use-PLAN-FEED-DAILY')).to_have_count(0)
+    expect(q.get_by_test_id('handoff-use-PLAN-STROKE')).to_have_count(0)
+    verified('interval')
+    q.get_by_test_id('handoff-restore-interval').click()
+    expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
+    feed(41.4/700)
+    run('PLAN-AUTO',None)
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    (output/'planning-consumers.json').write_text(json.dumps({
+        'status':'success','viewport_width':width,'renderer_transport':renderer,
+        'checks':consumer_checks,'other_planning_results_not_sources':True,
+        'archive_backup_equal':True,'production_approved':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Planning consumers {width}: PASS; daily, work, stroke explicit replay',flush=True)
     # Revocation of an interval source does not retire the separate dose.
     select.select_option('T-SKF');put('base_interval',800)
     select.select_option('PLAN-AUTO')
@@ -5601,6 +5725,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
         'catalogue_fingerprints':intents['dose']['catalogue'],'initial_intents_sha256':initial_sha,'reopened_sha256':reopened_sha,
         'renderer_transport':renderer,'actual_restart':phase=='resume','archive_sha256':archive_sha,
         'layout':{'prepared':prepared_layout,'proposals':proposal_layout,'restored':restored_layout},
+        'all_planning_consumers':True,
         'reloaded_without_active_links':True,'explicit_replay':True,'manual_priority':True,
         'stale_result_requires_new_calculation':True,'interval_retired_independently':True,
         'forget_persisted':True,'common_mode_revocation_no_revive':True,'archive_backup_equal':True,

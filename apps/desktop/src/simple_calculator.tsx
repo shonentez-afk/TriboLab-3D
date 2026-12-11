@@ -602,7 +602,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const handoff=primaryPlan&&<section className="gl-source" data-testid="planning-handoff">
   <h3>Взять из расчётов этого узла</h3>
   <p>Одна обслуживаемая опора · обычное пополнение SKF. Выбирайте совместимые дозу и интервал одного режима. Расчёт не подтверждает технологию смазывания.</p>
-  {(['dose','interval'] as const).filter(key=>planAccepts(id,key)).map(key=><div key={key} className="reference-detail" data-testid={'handoff-'+key}><b>{key==='dose'?'Доза пополнения':'Интервал пополнения'}</b>
+  {(['dose','interval'] as const).filter(key=>planAccepts(id,key)).map(key=><div key={key} className="reference-detail planning-handoff-slot" data-testid={'handoff-'+key}><b>{key==='dose'?'Доза пополнения':'Интервал пополнения'}</b>
    {availablePlanFacts.filter(f=>f.key===key).map(f=><div key={f.mid} className="actions"><button type="button" disabled={busy||planLinks[key]===f.mid} data-testid={'handoff-use-'+f.mid} onClick={()=>choosePlanFact(key,f.mid)}>{planLinks[key]===f.mid?'Связано: ':'Использовать: '}{f.name} · {fmt(f.value)} {unit(f.unit)}</button>{planLinks[key]===f.mid&&<button type="button" disabled={busy} data-testid={'handoff-clear-'+key} onClick={()=>choosePlanFact(key,null)}>Снять связь</button>}</div>)}
    {planLinks[key]&&currentPlanFact(planLinks[key]!)&&!remembered?.[key]&&<div className="actions"><button type="button" data-testid={'handoff-remember-'+key} disabled={busy||!fingerprints||!recovery.ready||recovery.state==='error'} onClick={()=>rememberCurrent(key)}>Запомнить для следующего запуска</button>{!fingerprints&&<small>Постоянная связь требует однозначной точной карточки узла и смазки; обычная связь в сеансе доступна.</small>}</div>}
    {remembered?.[key]&&<div className="notice planning-recovery-card" data-testid={'handoff-recovery-'+key} data-state={planLinks[key]===remembered[key]?.mid?'active':proposalVerified(key)?'verified':!previewKey||planningReply?.key!==previewKey?'checking':'unavailable'}>
@@ -611,7 +611,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     <div className="actions planning-recovery-actions">{planLinks[key]!==remembered[key]?.mid&&proposalVerified(key)&&<button type="button" data-testid={'handoff-restore-'+key} disabled={busy||restoringResults||local[id]?.[key]!=null} onClick={()=>void restorePlanLink(key)}>Восстановить связь</button>}
     <button type="button" data-testid={'handoff-forget-'+key} disabled={busy} onClick={()=>{removeRemembered((_mid,k)=>k===key);setPlanNotice('Источник больше не запоминается между запусками.')}}>Не запоминать</button></div>
    </div>}
-   {!availablePlanFacts.some(f=>f.key===key)&&!remembered?.[key]&&<small>Нет актуального результата. Сначала рассчитайте {key==='dose'?'SKF: пополнение сбоку / через кольцо':'интервал SKF'} при выбранных узле, смазке и режиме.</small>}
+   {!availablePlanFacts.some(f=>f.key===key)&&!remembered?.[key]&&<small data-testid={'handoff-empty-'+key}>Нет актуального результата. Сначала рассчитайте {key==='dose'?'SKF: пополнение сбоку / через кольцо':'интервал SKF'} при выбранных узле, смазке и режиме.</small>}
    {local[id]?.[key]!=null&&<small>Здесь уже введено значение вручную. Оно сохраняется; очистите поле, чтобы использовать связанный результат.</small>}
   </div>)}
   {planNotice&&<p role="status" data-testid="handoff-notice">{planNotice}</p>}
