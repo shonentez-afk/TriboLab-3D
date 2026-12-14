@@ -1,4 +1,28 @@
-# 4D.4 — опубликованные наблюдения термического старения (кандидат)
+# 4D.4 — опубликованные наблюдения термического старения (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `4289acb9acb7ee351d3514f4302c37326f89bd0d`, [CI №228](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49227815620) — 6/6 SUCCESS. Node lab 113/113; Windows source и installed WebView2 1463 PASS, Linux 1460 PASS/3 skipped. [Windows ZIP №228](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49227815620/artifacts/16725755045), 383338670 байт, SHA-256 по GitHub `9b0c80c800934fa25b38dcc058fad61ed9b91896e67137895ad36edc72707e0f` (бинарный ZIP отдельно не скачивался).
+
+| QA ZIP | Записей | Проверенный локально SHA-256, CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49227815620/artifacts/16724357890) | 869 | `b27de18913fb5f7e3414ddbcd47905f49956ea8c2b1876dac68842978f1e393f` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49227815620/artifacts/16724642220) | 869 | `80905009d422116eb68aa8d19fd1f6c254f27a8e68c9850059fa05a7ebe88a13` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49227815620/artifacts/16725795206) | 754 | `bd058a17bfb552c30e0720950024ed6208cbac96de298ee96675d8eab0973275` |
+
+Три aging-observations-installed-or-source.json: success, 1366x768 и 390x844, no_overflow=true, exact_values_checked=60 на каждой ширине, signed_relative_changes=true, prior_thermal_mode_independent=true, 3 образца, 4 срока, 5 показателей, PU/E G′ 46.46/151.8/46.06/53.06 кПа; no_interpolation=true, life_prediction=false. Offline, requests=[], backup_equal/quick_recovery_equal/working_material_equal/manual_report_count_equal=true; engine_eligible/production_approved/report_compatible/physical_offline_amd_test=false. Также проверены 15 соседних JSON conduction, temperature-curves, own3itt, recovery-fit, recovery-repeat, все success и неизменность рабочих данных. Planning persistence и Alternative SKF PASS в трёх средах.
+
+Просмотрены 18 фактических PNG (3 состояния, 2 ширины, 3 среды), в том числе абсолютный и относительный график и карточки PU/E. На 390 вертикальная прокрутка и мелкие, различимые подписи шкалы, горизонтального переполнения не обнаружено; на 1366 график занимает часть ширины, карточки трёх составов сопоставимы. Визуальные кадры именно G′, остальные свойства подтверждены E2E, не отдельными снимками. Пакет TriboLab_4D4_CI228_evidence.zip (38 файлов, 1289036 байт, CRC OK, SHA-256 `ad3f679eec1ab945d463dafffb674d7a573bcc96603be92158226286627307af`; локальная выгрузка, не релизный артефакт) содержит 18 PNG, 18 JSON, manifest, README; хеши извлечённых файлов проверены.
+
+### Повторная сверка источников
+
+14.12.2026 повторно получена структурированная индексированная [страница 8 рукописи](https://ris.utwente.nl/ws/portalfiles/portal/504676494/trib-25-1200.pdf#page=8): таблица 3 совпадает с 60 записанными значениями и единицами. Таблица 2 содержит характеристики тех же трёх исследованных составов: плотность **базового масла** при 15 °C, ν40 и ν100, температура каплепадения, маслоотделение в процентах при 40 °C за 7 суток (DIN 51817). Это не плотность самой смазки и не d_b в мм. Оригинальные PDF через прямое открытие, screenshot и альтернативную загрузку недоступны. [Первичная публикация](https://research.utwente.nl/en/publications/on-the-thermal-degradation-of-lubricant-grease-experiments/) и [магистерская работа Dokter 2024](https://essay.utwente.nl/essays/98637) подтверждают по аннотациям условия/типы образцов, но полные PDF недоступны. Статус текста сохраняется text_verified_visual_pending; не объявлять page_reviewed. Не извлечены точные условия измерения отдельных свойств или исходные ряды. В следующем проходе добавить контекст таблицы 2 отдельно от выдержки, без автоматического переноса.
+
+Граница приёмки: автоматизированная арифметика, интерфейс и изоляция; не научная валидация. Физический Radeon, реальные свойства A/B и оригиналы OPEN. Формулы, CAD, каталожные записи, схемы Pen/L1/v6, main сохранены, CFD не начат.
+
+---
+
+## История кандидата
 
 14.12.2026. Принятая база [CI №227](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889) 6/6 PASS, [Windows ZIP №227](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889/artifacts/16720682652), [4F.4](ENGINEER_LAB_RECOVERY_REPEAT_RU.md). После сверки 4A/4B/4D/4G выбран проход по реальным табличным наблюдениям вместо очередной синтетической кинетической модели. Полный CI и визуальная проверка нового экрана требуются. Физический Radeon, первичные данные A/B и научная валидация OPEN.
 
