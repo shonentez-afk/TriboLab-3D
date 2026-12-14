@@ -541,3 +541,12 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-curve-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;min-width:0}
 .gl-temperature-curves .gl-conduction-figure{margin:8px 0}
 .gl-temperature-curves .confirm{overflow-wrap:anywhere;white-space:normal}
+
+/* 4F.2: own 3ITT points remain separate from L2 and readable on narrow displays. */
+.gl-3itt{min-width:0;overflow-wrap:anywhere}
+.gl-3itt .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.gl-3itt .field,.gl-3itt textarea{min-width:0;max-width:100%;box-sizing:border-box}
+.gl-3itt .confirm{white-space:normal;overflow-wrap:anywhere}
+.gl-3itt-chart{min-width:0;max-width:640px;margin:12px 0}
+.gl-3itt-series{min-width:0;max-height:460px;overflow:auto;padding-right:4px}
+.gl-3itt-series .gl-practical-kpis{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}

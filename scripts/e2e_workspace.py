@@ -4464,6 +4464,7 @@ def grease_lab_acceptance(page,output):
     verify_readiness_installed_or_source(page,lab,output)
     verify_conduction_installed_or_source(page,lab,output)
     verify_temperature_curves_installed_or_source(page,lab,output)
+    verify_own_3itt_installed_or_source(page,lab,output)
     verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -6522,6 +6523,115 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
         'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print('Temperature curves installed-or-source 1366/390: PASS; piecewise integrals, independent data, no extrapolation',flush=True)
+
+
+def verify_own_3itt_installed_or_source(page,lab,output):
+    """Own experiment, explicit normalization and independent published observations."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
+    saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    requested=[];layouts=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        for w,h in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            lab.get_by_test_id('gl-mode-rest-recovery').click()
+            lab.get_by_test_id('rest-mode-observations').click()
+            old=lab.get_by_test_id('gl-rest-recovery')
+            expect(old).to_be_visible()
+            old.get_by_test_id('rest-duration').fill('30')
+            published=old.get_by_test_id('mining-3itt-observations')
+            expect(published.get_by_test_id('mining-3itt-L1')).to_have_text('Полное к 19 мин')
+            for key,val in [('L2','39.7'),('S1','13.1'),('S2','10.9')]:
+                expect(published.get_by_test_id('mining-3itt-'+key)).to_have_attribute('data-value',val)
+            published.scroll_into_view_if_needed()
+            page.screenshot(path=str(output/f'own3itt-published-{w}.png'))
+            lab.get_by_test_id('rest-mode-own').click()
+            p=lab.get_by_test_id('gl-own-3itt')
+            expect(p).to_be_visible()
+            expect(p).to_have_attribute('data-scope','declared_3itt_observation_arithmetic')
+            def put(key,value):p.get_by_test_id('own3itt-input-'+key).fill(str(value))
+            def metric(key,value):
+                el=p.get_by_test_id('own3itt-value-'+key)
+                if value is None:expect(el).to_have_attribute('data-value','')
+                else:assert math.isclose(float(el.get_attribute('data-value')),value,rel_tol=1e-12,abs_tol=1e-12)
+            def state(key,value):expect(p.get_by_test_id('own3itt-'+key)).to_have_attribute('data-state',value)
+            def shot(key,name):
+                el=p.get_by_test_id(key)
+                el.scroll_into_view_if_needed()
+                box=el.bounding_box()
+                assert box and box['x']>=-1 and box['x']+box['width']<=w+1,(key,box)
+                page.screenshot(path=str(output/f'own3itt-{name}-{w}.png'))
+            confirm=p.get_by_test_id('own3itt-confirm')
+            p.get_by_test_id('own3itt-clear').click()
+            expect(p.get_by_test_id('own3itt-data')).to_be_disabled()
+            expect(p.get_by_test_id('own3itt-demo-notice')).to_have_count(0)
+            state('parse','empty');metric('last-recovered',None)
+            p.get_by_test_id('own3itt-demo').click()
+            expect(p.get_by_test_id('own3itt-demo-notice')).to_be_visible()
+            state('parse','ready');state('deficit','ready')
+            metric('loss',80);metric('last-time',60);metric('last-recovered',112.5);metric('last-initial',110);metric('last-tan',.2)
+            metric('1-recovered',25);metric('1-initial',40);metric('2-recovered',50)
+            shot('own3itt-raw-plot','raw');shot('own3itt-normal-plot','normalized');shot('own3itt-metric-last-recovered','results')
+            put('g1',1000)
+            expect(confirm).not_to_be_checked()
+            metric('last-recovered',None);metric('last-initial',None)
+            confirm.check();state('deficit','zero_mismatch')
+            metric('last-recovered',None);metric('last-initial',110);metric('last-tan',.2)
+            shot('own3itt-deficit','mismatch')
+            put('g1',10000);confirm.check();state('deficit','no_deficit')
+            metric('last-recovered',None);metric('last-initial',110)
+            put('g1','');confirm.check();state('deficit','baseline_missing');metric('last-recovered',None)
+            p.get_by_test_id('own3itt-demo').click()
+            p.get_by_test_id('own3itt-data').fill('0;2000;1000\n0;3000;1500')
+            state('parse','invalid');expect(p.get_by_test_id('own3itt-series')).to_have_count(0)
+            metric('last-recovered',None)
+            p.get_by_test_id('own3itt-data').fill('0\t2e3\t\n2,5\t1000\t')
+            state('parse','ready');confirm.check()
+            metric('last-time',2.5);metric('last-recovered',-12.5);metric('last-initial',10);metric('last-tan',None)
+            p.get_by_test_id('own3itt-demo').click()
+            lab.get_by_test_id('rest-mode-observations').click()
+            expect(old.get_by_test_id('rest-duration')).to_have_value('30')
+            lab.get_by_test_id('rest-mode-own').click();metric('last-recovered',112.5)
+            layout=p.evaluate("""el=>{const b=el.getBoundingClientRect();return {width:innerWidth,left:b.left,right:b.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-practical-value,.gl-3itt-chart,.gl-curve-point,.gl-3itt-series')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
+            assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+            assert len(layout['items'])>=20 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+            layouts.append({'viewport':[w,h],'no_overflow':True})
+            p.get_by_test_id('own3itt-material').fill('QA another sample')
+            expect(p.get_by_test_id('own3itt-data')).to_have_value('')
+            expect(p.get_by_test_id('own3itt-input-g0')).to_have_value('')
+            expect(confirm).not_to_be_checked();metric('last-recovered',None)
+            p.get_by_test_id('own3itt-demo').click()
+            p.get_by_test_id('own3itt-source').fill('QA another protocol')
+            expect(p.get_by_test_id('own3itt-data')).to_have_value('');metric('last-initial',None)
+            p.get_by_test_id('own3itt-clear').click()
+            lab.get_by_test_id('rest-mode-observations').click()
+            old.get_by_test_id('rest-duration').fill('60')
+        lab.get_by_test_id('gl-mode-L1').click()
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+        assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record);page.set_viewport_size(saved)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'own3itt-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':layouts,'synthetic_demo':True,
+        'recovered_pct':112.5,'initial_pct':110,'negative_recovered_pct':-12.5,'tan_delta':.2,
+        'strict_parser':True,'baseline_guard':True,'confirmation_reset':True,'identity_reset':True,
+        'no_model_fit':True,'old_mode_independent':True,'published_observations':{'L1_full_at_min':19,'L2_pct':39.7,'S1_pct':13.1,'S2_pct':10.9},
+        'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
+        'working_material_equal':True,'manual_report_count_equal':True,'engine_eligible':False,
+        'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Own 3ITT installed-or-source 1366/390: PASS; distinct normalization, guarded data, no L2 transfer',flush=True)
 
 
 def verify_readiness_installed_or_source(page,lab,output):

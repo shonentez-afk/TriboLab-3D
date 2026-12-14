@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {Own3ittPanel,MiningRecoveryObservations} from './own_3itt_panel';
 import {recoveryPresets as presets,recoveryAt,recoveryCurve,recoveryStudy as study,recoveryObservations,recoverySourceAudit} from './rest_recovery.mjs';
 import {optionalDecimal} from './practical_screen.mjs';
 const colors=['#176c82','#a15d23','#7658a1'];
@@ -16,7 +17,7 @@ function RestPlot({minutes}:{minutes:number}){
  </svg><div className="gl-published-legend">{presets.map((p,i)=><span key={p.id}><i style={{background:colors[i]}}/>{p.label}</span>)}</div>
  </div>
 }
-export function RestRecoveryPanel({workingTemperature}:{workingTemperature:number|null}){
+function RestSensitivityPanel({workingTemperature}:{workingTemperature:number|null}){
  const [raw,setRaw]=useState('60');
  const input=optionalDecimal(raw,0,1440),minutes=input.value;
  const audit=recoverySourceAudit();
@@ -44,6 +45,12 @@ export function RestRecoveryPanel({workingTemperature}:{workingTemperature:numbe
  <p>{study.authors}. {study.citation}. {study.locator}. <a href={study.url} target="_blank" rel="noreferrer">DOI: {study.doi}</a>.</p>
  <p>Другой опыт (J. Bonta, J. T. Pham, 2025, <a href="https://doi.org/10.1115/1.4067661" target="_blank" rel="noreferrer">DOI: 10.1115/1.4067661</a>) показывает, что отношение восстановленного G′ к исходному G′ у отдельных образцов может даже превышать 100 %. Это другой показатель; ограниченная 0–1 модель структуры его не описывает напрямую. Исходные ряды для калибровки не получены.</p>
  </div>
+ <MiningRecoveryObservations/>
  <small>Локальный оценочный экран. Не изменяет рабочие материалы A/B, черновик, архивы, расчётный паспорт и существующий опыт L2.</small>
  </section>
+}
+
+export function RestRecoveryPanel({workingTemperature}:{workingTemperature:number|null}){
+ const [mode,setMode]=useState<'observations'|'own'>('observations');
+ return <div data-testid="gl-rest-modes"><div className="actions gl-curve-mode" aria-label="Режим восстановления"><button type="button" aria-pressed={mode==='observations'} data-testid="rest-mode-observations" onClick={()=>setMode('observations')}>Оценка остановки и исследования</button><button type="button" aria-pressed={mode==='own'} data-testid="rest-mode-own" onClick={()=>setMode('own')}>Свой протокол 3ITT</button></div><div hidden={mode!=='observations'}><RestSensitivityPanel workingTemperature={workingTemperature}/></div><div hidden={mode!=='own'}><Own3ittPanel/></div></div>
 }

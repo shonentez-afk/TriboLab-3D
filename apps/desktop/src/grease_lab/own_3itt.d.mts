@@ -1,0 +1,14 @@
+export type TrialKey='T'|'frequency'|'strain'|'shear'|'duration'|'g0'|'g1';
+export type TrialInput=Partial<Record<TrialKey,number|null>>&{material?:string;source?:string;confirmed?:boolean;text?:string};
+export type TrialPoint={minutes:number;storage:number;loss:number|null};
+export type TrialRow=TrialPoint&{recovered_pct:number|null;initial_pct:number|null;tan_delta:number|null};
+export type ParseResult={status:'ready'|'invalid'|'empty';rows:TrialPoint[];error:string|null;line:number|null};
+export type TrialResult={scope:'declared_3itt_observation_arithmetic';engine_eligible:false;production_approved:false;report_compatible:false;identified:boolean;conditions:boolean;comparable:boolean;deficit_state:'metadata_missing'|'baseline_missing'|'no_deficit'|'zero_mismatch'|'ready';parse_status:ParseResult['status'];error:string|null;line:number|null;rows:TrialRow[];initial_loss_pct:number|null};
+export const trialFields:Readonly<Record<TrialKey,{label:string;min:number;max:number}>>;
+export const max3ittPoints:number;
+export const max3ittChars:number;
+export const own3ittDemo:Readonly<Required<TrialInput>>;
+export function parse3itt(text:string):ParseResult;
+export function analyse3itt(input?:TrialInput):TrialResult;
+export const miningRecoveryStudy:Readonly<{doi:string;url:string;citation:string;title:string;license:string;locator:string;temperature_C:number;frequency_Hz:number;strain_pct:number;shear_rate_s_1:number;load_min:number;recovery_min:number;replicates:number;observation_kind:string;raw_available:false;engine_eligible:false}>;
+export const miningRecoveryObservations:readonly Readonly<{id:string;material:string;condition:string;minutes:number;recovery_pct:number|null;reported_full:boolean;engine_eligible:false}>[];
