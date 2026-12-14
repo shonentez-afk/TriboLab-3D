@@ -1,4 +1,22 @@
-# 4F.2 — свои измерения 3ITT и новые опубликованные наблюдения (кандидат)
+# 4F.2 — свои измерения 3ITT и новые опубликованные наблюдения (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `1ed9c308d5d793a1c66995eef607914a86e5180a`, [CI №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400) — 6/6 SUCCESS. Node lab 98/98, включая 4 новых теста. [Windows ZIP №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16713462089), 383336835 байт, SHA-256 по GitHub `15e31ceede52ec567ed33697e8065a6e406fb36a2d0ca475cd3ee5ffb505badb` (бинарный ZIP отдельно не скачивался).
+
+| QA ZIP | Записей | Проверенный локально SHA-256, CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16712392335) | 848 | `390b9b8824d6e2bfb7a5db399c25ed39483df6c3bde4383ceb816637c55f5ec9` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16711824512) | 848 | `7bbf1071505a5aeda70138220626c69f1d15df3d502a5e8ab089db4b77d766b8` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16712963093) | 733 | `80e6204d6e0cae79e1b5a84073071ffee3b932bb59938cbbe04b705a2d7c091d` |
+
+Три `own3itt-installed-or-source.json`: success, 1366x768 и 390x844, no_overflow=true, synthetic_demo=true, recovered_pct=112.5, initial_pct=110, negative_recovered_pct=-12.5, tan_delta=.2, strict_parser/baseline_guard/confirmation_reset/identity_reset/no_model_fit/old_mode_independent=true, опубликованные наблюдения L1 полный к 19 мин (не число в 60 мин), L2=39.7%, S1=13.1%, S2=10.9%. Offline, requests=[], backup_equal/quick_recovery_equal/working_material_equal/manual_report_count_equal=true; engine_eligible/production_approved/report_compatible/physical_offline_amd_test=false. Также проверены все три прежних conduction и temperature-curves JSON: status success, архивы равны, сетевых запросов нет. Просмотрены 30 PNG (5 состояний на 2 ширинах в 3 средах), извлечённые изображения и JSON побайтно сверены с ZIP. На 390 px подписи осей графиков небольшие, требуется вертикальная прокрутка; переполнения и потери результатов не обнаружены. Пакет доказательств: TriboLab_4F2_CI223_evidence.zip, 46 файлов, 4189897 байт (локальная выгрузка, не релизный артефакт).
+
+Граница приёмки: автоматизированная арифметика наблюдений, не проверенная физическая модель смазки. Научные исходные кривые, калибровка, независимые повторные опыты и физический Radeon OPEN. Формулы, CAD, каталожные записи, схемы Pen/L1/v6, main сохранены; CFD не начат.
+
+---
+
+## История кандидата
 
 14.12.2026. Принятая бинарная база [CI №222](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073) 6/6 PASS, [Windows ZIP №222](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073/artifacts/16711485476), [приёмка 4D.3b](ENGINEER_LAB_TEMPERATURE_CURVES_RU.md). Новый кандидат требует full CI и визуальной проверки, Radeon/научная валидация OPEN.
 
