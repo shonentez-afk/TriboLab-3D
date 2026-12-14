@@ -1,3 +1,9 @@
+## 14.12.2026 — 4F.4 исправление CI №225
+
+[CI №225](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49209949252) 3/6: все три GUI остановились на неверном assert RMSE >0.1 п.п. Изменение +900 Па меняет знак остатка, но RMSE только 5.9599537219→5.9433648430; это подтверждено фактическим native failure.html. Вместо порога независимый Python oracle для обеих моделей, всех точек, RMSE/MAE/bias, signed residual и неизменных A/τ; новый Node regression +900/−900. Формулы, UI, таймауты не менялись. [Подробности](docs/ENGINEER_LAB_RECOVERY_REPEAT_RU.md). 6/6 изолированных групп тестов PASS, новый full CI нужен. Последняя принятая бинарная база [№224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714983696). Реальные повторные ряды, Radeon и научная валидация OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 14.12.2026 — 4F.4 кандидат после принятого CI №224
 
 Принятая база [CI №224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878) 6/6, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714983696). Новый кандидат: общие шкалы графиков 4F.3, отдельный повтор 3ITT с собственным дефицитом и совпадающими заявленными условиями, проверка неизменных A/τ, RMSE/MAE/bias без переподбора, guards протокола и диапазона. [4F.4](docs/ENGINEER_LAB_RECOVERY_REPEAT_RU.md). 5 групп изолированных тестов PASS, обязательные Node/GUI/native тесты добавлены, full CI ещё нужен. Реальные повторные ряды, научная валидация, Radeon OPEN. CFD не начинать, main не менять.

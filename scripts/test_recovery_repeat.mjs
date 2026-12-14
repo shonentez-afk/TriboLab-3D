@@ -46,3 +46,31 @@ test('common scales include 100, signed points, residual zero and all extremes',
  const a=scale([{points}]),b=scale([{points}],true);assert.ok(a.lo<=-20&&a.hi>=130);assert.ok(b.lo<=-135&&b.hi>=135);assert.equal(b.lo,-b.hi);
  assert.ok(a.ticks.length<=8&&b.ticks.length===5);assert.equal(scale([],true).hi,1);
 });
+
+test('CI225 regression: a sign flip can leave RMSE almost unchanged; verify exact signed errors',()=>{
+ const original=run(primary,demo,fit);
+ const lastChanged=delta=>{
+  const lines=demo.text.split('\n'),[t,g]=lines.at(-1).split(';');
+  lines[lines.length-1]=t+';'+(Number(g)+delta);
+  return run(primary,{...demo,text:lines.join('\n')},fit);
+ };
+ for(const [delta,expected] of [
+  [900,{fixed:[12.301636270476054,8.791064658349656,-6.82447721662736],free:[5.943364843010704,5.691631510788375,-4.044711115167119]}],
+  [-900,{fixed:[19.08916585596029,12.12439799168299,-10.157810549960693],free:[8.30974394379136,7.378044448500453,-7.378044448500453]}]
+ ]){
+  const edited=lastChanged(delta);assert.equal(edited.status,'ready');
+  for(const m of edited.models){
+   const before=original.models.find(x=>x.id===m.id),reference=fit.models.find(x=>x.id===m.id);
+   assert.equal(m.amplitude_pct,reference.amplitude_pct);assert.equal(m.tau_min,reference.tau_min);
+   const [rmse,mae,bias]=expected[m.id];near(m.rmse_pp,rmse);near(m.mae_pp,mae);near(m.bias_pp,bias);
+   near(m.points.at(-1).residual_pp-before.points.at(-1).residual_pp,delta/90);
+   near(m.bias_pp-before.bias_pp,delta/90/6);
+   for(let i=0;i<m.points.length-1;i++)assert.deepEqual(m.points[i],before.points[i]);
+   for(let i=0;i<m.points.length;i++)assert.equal(m.points[i].predicted_pct,before.points[i].predicted_pct);
+   if(m.id==='free'&&delta===900){
+    assert.ok(before.points.at(-1).residual_pp<0&&m.points.at(-1).residual_pp>0);
+    assert.ok(Math.abs(m.rmse_pp-before.rmse_pp)<.1);
+   }
+  }
+ }
+});

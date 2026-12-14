@@ -6553,7 +6553,47 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
         for model in ('fixed','free'):
             for key in ('A','tau'):
                 assert repeat.get_by_test_id('repeat-value-'+model+'-'+key).get_attribute('data-value')==fit.get_by_test_id('fit-value-'+model+'-'+key).get_attribute('data-value')
+    def independent_errors():
+        # An independent Python oracle: calculate signed residuals directly
+        # from the pasted G' measurements, each repeat's own baseline and the
+        # already-fitted parameters. Do not compare to an arbitrary change threshold.
+        raw=repeat.get_by_test_id('repeat-data').input_value().splitlines()
+        assert raw[0]=='t_min;G_storage_Pa',raw[0]
+        rows=[tuple(map(float,line.split(';'))) for line in raw[1:]]
+        g0=float(repeat.get_by_test_id('repeat-input-g0').input_value())
+        g1=float(repeat.get_by_test_id('repeat-input-g1').input_value())
+        assert len(rows)==7 and rows[0]==(0.0,g1) and g0>g1,rows
+        results=repeat.get_by_test_id('repeat-results')
+        expect(results).to_be_visible()
+        details=results.locator('details')
+        expect(details).to_have_count(1)
+        if details.get_attribute('open') is None:
+            details.locator('summary').click()
+        metrics={}
+        for model in ('fixed','free'):
+            A=float(fit.get_by_test_id('fit-value-'+model+'-A').get_attribute('data-value'))
+            tau=float(fit.get_by_test_id('fit-value-'+model+'-tau').get_attribute('data-value'))
+            residuals=[]
+            for i,(minutes,g) in enumerate(rows[1:]):
+                observed=100*(g-g1)/(g0-g1)
+                predicted=A*(-math.expm1(-minutes/tau))
+                residual=observed-predicted
+                residuals.append(residual)
+                assert math.isclose(value(model+'-pred-'+str(i)),predicted,rel_tol=1e-11,abs_tol=1e-8),(model,i,'prediction')
+                assert math.isclose(value(model+'-err-'+str(i)),residual,rel_tol=1e-11,abs_tol=1e-8),(model,i,'residual')
+            n=len(residuals)
+            expected={'rmse':math.sqrt(sum(v*v for v in residuals)/n),
+                      'mae':sum(abs(v) for v in residuals)/n,
+                      'bias':sum(residuals)/n}
+            for key,number in expected.items():
+                actual=value(model+'-'+key)
+                assert math.isclose(actual,number,rel_tol=1e-11,abs_tol=1e-8),(model,key,actual,number)
+            metrics[model]={**expected,'last_residual':residuals[-1]}
+        details.locator('summary').click()
+        frozen()
+        return metrics
     frozen()
+    original_errors=independent_errors()
     for key in ('repeat-model-free','repeat-comparison-plot','repeat-residual-plot'):
         el=repeat.get_by_test_id(key)
         el.scroll_into_view_if_needed()
@@ -6572,7 +6612,17 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
     expect(confirm).not_to_be_checked()
     expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
     confirm.check();state('ready');run.click();frozen()
-    assert abs(value('free-rmse')-5.959953721933566)>0.1
+    edited_errors=independent_errors()
+    # +900 Pa is +10 percentage points of the repeat's 9000 Pa deficit.
+    # The free model's last residual crosses zero, so RMSE changes by only
+    # about 0.01659 pp. Verify the signed change, not its arbitrary magnitude.
+    assert original_errors['free']['last_residual']<0<edited_errors['free']['last_residual']
+    for model in ('fixed','free'):
+        assert math.isclose(edited_errors[model]['last_residual']-original_errors[model]['last_residual'],10.0,abs_tol=1e-8)
+        assert math.isclose(edited_errors[model]['bias']-original_errors[model]['bias'],10.0/6,abs_tol=1e-8)
+    assert math.isclose(value('free-rmse'),5.943364843010704,abs_tol=1e-7)
+    assert math.isclose(value('fixed-rmse'),12.301636270476054,abs_tol=1e-7)
+    print(f'Repeat {w}: independent signed-residual oracle PASS; original={original_errors}; edited={edited_errors}',flush=True)
     repeat.get_by_test_id('repeat-input-T').fill('41')
     expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
     state('conditions_mismatch')
@@ -6589,7 +6639,7 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
     state('same_source');expect(data).to_have_value('')
     repeat.get_by_test_id('repeat-clear').click();state('identity_missing')
     repeat.get_by_test_id('repeat-open').click()
-    return {'width':w,'no_overflow':True,'shared_scales':True,'frozen_parameters':True,'separate_baselines':True,'edit_invalidates':True,'conditions_guard':True,'outside_guard':True,'duplicate_guard':True,'source_guard':True}
+    return {'width':w,'no_overflow':True,'shared_scales':True,'frozen_parameters':True,'separate_baselines':True,'edit_invalidates':True,'conditions_guard':True,'outside_guard':True,'duplicate_guard':True,'source_guard':True,'independent_error_oracle':True,'signed_residual_flip':True,'original_errors':original_errors,'edited_errors':edited_errors}
 
 
 def verify_recovery_fit_points(page,p,output,w):
