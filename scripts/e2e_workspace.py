@@ -789,6 +789,91 @@ def simple_calculator_acceptance(page,output):
     page.get_by_role('button',name='Новый расчёт',exact=True).click()
     page.get_by_role('button',name='Проекты',exact=True).click()
 
+def assert_archived_grease(page):
+    # Playwright's disabled matcher does not classify the fieldset itself as
+    # a disabled control. Check the native flag AND every descendant control.
+    expect(page.locator('fieldset.workspace:not([disabled])')).to_have_count(1)
+    editor=page.locator('fieldset.draft-editor')
+    expect(editor).to_have_count(1)
+    expect(editor).to_have_attribute('disabled','')
+    assert editor.evaluate('(el)=>el.disabled && el.matches(":disabled")')
+    controls=editor.locator('input,select,textarea,button')
+    count=controls.count()
+    assert count>0,'Missing archived grease controls'
+    expect(editor.locator('input:disabled,select:disabled,textarea:disabled,button:disabled')).to_have_count(count)
+    # Check real actions/fields with Playwright, not only CSS or a screenshot.
+    for label in ('Поиск смазки','Марка','NLGI','Плотность, г/см³','Обороты, об/мин','Рабочая T, °C','Та же заводская смазка','Материал применим к модели'):
+        expect(editor.get_by_label(label,exact=True)).to_be_disabled()
+    for name in ('Очистить карточку смазки','Редактировать материал как ревизию'):
+        expect(editor.get_by_role('button',name=name,exact=True)).to_be_disabled()
+    choices=editor.get_by_test_id('grease-picker-option')
+    assert choices.count()>0,'Missing catalog choices in archived grease editor'
+    expect(choices.first).to_be_disabled()
+    copy=page.get_by_test_id('snapshot-view').get_by_role('button',name='Копировать в черновик',exact=True)
+    expect(copy).to_be_visible()
+    expect(copy).to_be_enabled()
+    return count
+
+
+def exercise_archive_grease_copy(page,output,original):
+    # Run against an actual saved passport in the disposable QA database.
+    # This is deliberately before the later explicit legacy-to-draft copy.
+    viewport=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    checks=[]
+    for width,height in [(1366,768),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        tab=page.locator('[data-work-tab="grease"]')
+        tab.press('Enter') if width<=520 else tab.click()
+        expect(tab).to_have_attribute('aria-current','page')
+        count=assert_archived_grease(page)
+        editor=page.locator('fieldset.draft-editor')
+        expect(editor.get_by_label('Марка',exact=True)).to_have_value(original['input']['grease']['name'])
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=str(output/f'pass3-archive-grease-{width}.png'))
+        page.get_by_test_id('snapshot-view').get_by_role('button',name='Копировать в черновик',exact=True).click()
+        expect(page.get_by_test_id('snapshot-view')).to_have_count(0)
+        expect(editor).not_to_have_attribute('disabled','')
+        expect(page.locator('fieldset.workspace:not([disabled])')).to_have_count(1)
+        for label in ('Поиск смазки','Марка','NLGI','Плотность, г/см³','Обороты, об/мин','Рабочая T, °C','Та же заводская смазка','Материал применим к модели'):
+            expect(editor.get_by_label(label,exact=True)).to_be_enabled()
+        for name in ('Очистить карточку смазки','Редактировать материал как ревизию'):
+            expect(editor.get_by_role('button',name=name,exact=True)).to_be_enabled()
+        expect(editor.get_by_test_id('grease-picker-option').first).to_be_enabled()
+        name=f'QA archive grease copy {width}'
+        editor.get_by_label('Марка',exact=True).fill(name)
+        editor.get_by_label('NLGI',exact=True).select_option('3')
+        editor.get_by_label('Обороты, об/мин',exact=True).fill('777')
+        editor.get_by_label('Рабочая T, °C',exact=True).fill('81')
+        # Navigate away and back to verify these are actual draft updates,
+        # not transient values typed into an uncontrolled DOM input.
+        page.set_viewport_size(viewport)
+        work_tab(page,'calc')
+        work_tab(page,'grease')
+        expect(editor.get_by_label('Марка',exact=True)).to_have_value(name)
+        expect(editor.get_by_label('NLGI',exact=True)).to_have_value('3')
+        expect(editor.get_by_label('Обороты, об/мин',exact=True)).to_have_value('777')
+        expect(editor.get_by_label('Рабочая T, °C',exact=True)).to_have_value('81')
+        page.set_viewport_size(dict(width=width,height=height))
+        editor.get_by_label('Марка',exact=True).scroll_into_view_if_needed()
+        page.screenshot(path=str(output/f'pass3-copy-grease-{width}.png'))
+        page.set_viewport_size(viewport)
+        # Reopen by the original digest from the database, not a fixture
+        # import which could conceal an accidental change to the archive.
+        page.get_by_role('button',name='Архив расчётов',exact=True).click()
+        expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
+        row=page.locator('.archive').filter(has_text=original['sha256'][:16])
+        expect(row.first).to_be_visible()
+        row.first.get_by_role('button',name='Открыть паспорт',exact=True).click()
+        expect(page.get_by_test_id('snapshot-view')).to_be_visible()
+        with page.expect_download() as exported:
+            page.get_by_role('button',name='Экспорт JSON',exact=True).click()
+        reopened=output/f'pass3-archive-grease-{width}-reopened.json'
+        exported.value.save_as(str(reopened))
+        assert json.loads(reopened.read_text(encoding='utf-8'))==original,('Archive changed after copy edits',width)
+        checks.append(dict(width=width,disabled_native_controls=count,copy_editable=True,archive_equal=True,sha256=original['sha256']))
+    (output/'pass3-archive-grease.json').write_text(json.dumps(dict(status='success',checks=checks,physical_offline_amd_test=False),ensure_ascii=False,indent=2),encoding='utf-8')
+
+
 def scenario(page,output):
     assert page.evaluate('location.hash')=='#qa-legacy', 'Legacy scenario requires explicit QA entry'
     page.set_default_timeout(20000)
@@ -1151,6 +1236,7 @@ def scenario(page,output):
     path=output/'report.json';dl.value.save_as(str(path));payload=json.loads(path.read_text(encoding='utf-8'));assert payload['approved'] is False
     assert payload==compared,'Original saved passport changed after working width edit and recalculation'
     page.screenshot(path=str(output/'p2-final-original-reopened.png'))
+    exercise_archive_grease_copy(page,output,compared)
     page.get_by_role('button',name='Архив расчётов',exact=True).click()
     expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
     # set_input_files bypasses the enabled actionability check. Wait for the archive load.
@@ -2830,7 +2916,8 @@ def scenario(page,output):
                 expect(page.get_by_test_id('history-context')).to_have_count(0)
                 expect(page.get_by_test_id('snapshot-view').get_by_role('button',name='Копировать в черновик',exact=True)).to_be_visible()
                 if id=='calc':expect(page.get_by_role('button',name='Посмотреть узел',exact=True)).to_be_visible()
-                if id=='grease':expect(page.locator('fieldset.draft-editor')).to_be_disabled()
+                if id=='grease':
+                    layout_checks[-1]['archived_grease_disabled_controls']=assert_archived_grease(page)
             if id=='roadmap':
                 expect(page.get_by_test_id('roadmap-available')).to_contain_text('физическая лаборатория')
                 expect(page.get_by_test_id('roadmap-available')).to_contain_text('Полноценная CFD-симуляция не реализована')
