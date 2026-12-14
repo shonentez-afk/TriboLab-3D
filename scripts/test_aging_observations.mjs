@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {agingSource as s,agingSamples as samples,agingMetrics as metrics,agingDays,agingPoint,agingComparison as compare} from '../apps/desktop/src/grease_lab/aging_observations.mjs';
+import {agingSource as s,agingSamples as samples,agingMetrics as metrics,agingDays,agingPoint,agingComparison as compare,agingSpecificationSource as specSource,agingSpecificationFields as specFields,agingSpecifications as specs,agingSpecification as spec} from '../apps/desktop/src/grease_lab/aging_observations.mjs';
 test('aging observations preserve all 60 tabulated values and source conditions',()=>{
  assert.deepEqual(agingDays,[0,10,20,30]);assert.equal(samples.length,3);assert.equal(metrics.length,5);
  const actual=samples.map(p=>p.rows.map(r=>[r.bleed,r.heat,r.storage,r.strain,r.yield]));
@@ -40,4 +40,19 @@ test('aging data are immutable observations, not life model or operational prope
  }
  assert.equal(s.raw_available,false);assert.equal(s.uncertainty,null);assert.equal(s.engine_eligible,false);
  assert.ok(Object.isFrozen(samples));assert.ok(Object.isFrozen(samples[0].rows));assert.ok(Object.isFrozen(samples[0].rows[0]));assert.equal(JSON.stringify(samples),snapshot);
+});
+
+test('Table 2 specifications retain all 15 values, exact sample identity and test basis',()=>{
+ assert.deepEqual(specs.map(p=>specFields.map(f=>p.values[f.id])),[[900,99.9,10,191,2.1],[910,41.9,7.5,180,4.9],[960,70,9.4,270,.5]]);
+ assert.deepEqual(specFields.map(f=>[f.id,f.basis,f.unit,f.method]),[
+ ['oil_density','base_oil','кг/м³','ASTM D4052'],['oil_nu40','base_oil','мм²/с','ASTM D445'],['oil_nu100','base_oil','мм²/с','ASTM D445'],['dropping_point','grease','°C','IP 396'],['oil_separation','grease_test','%','DIN 51817']]);
+ assert.equal(specSource.doi,s.doi);assert.match(specSource.locator,/Table 2/);assert.equal(specSource.transcription_status,'text_verified_visual_pending');
+ for(const [i,p] of specs.entries()){
+  assert.equal(p.id,samples[i].id);assert.equal(p.sample,samples[i].sample);assert.equal(p.nlgi,samples[i].nlgi);assert.equal(p.source_id,specSource.id);
+  assert.equal(spec(p.id),p);assert.ok(Object.isFrozen(p));assert.ok(Object.isFrozen(p.values));
+  for(const key of ['grease_density_kg_m3','service_temperature_limit_C','oil_separation_rate','commercial_name','batch'])assert.equal(p[key],null);
+  for(const key of ['engine_eligible','production_approved','report_compatible'])assert.equal(p[key],false);
+  assert.equal(spec(p.sample),null);assert.equal(agingPoint(p.id,0).bleed,samples[i].rows[0].bleed);
+ }
+ assert.equal(spec('SKF LGHP 2'),null);assert.equal(spec('unknown'),null);assert.ok(Object.isFrozen(specs));assert.ok(Object.isFrozen(specFields));assert.ok(Object.isFrozen(specSource));
 });

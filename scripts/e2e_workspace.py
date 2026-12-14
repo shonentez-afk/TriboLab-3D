@@ -6607,11 +6607,36 @@ def verify_aging_observations_installed_or_source(page,lab,output):
             assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
             assert len(layout['items'])>=21 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
             assert checked==60
+            toggle=panel.get_by_test_id('aging-specifications-toggle')
+            expect(toggle).to_have_attribute('aria-expanded','false')
+            toggle.click()
+            specifications=panel.get_by_test_id('aging-specifications-content')
+            expect(specifications).to_have_attribute('data-scope','published_research_specifications')
+            expect(specifications.get_by_test_id('aging-specifications-guard')).to_contain_text('Каплепадение не является предельной рабочей температурой')
+            expect(specifications.get_by_test_id('aging-specifications-guard')).to_contain_text('не равно показателю dᵦ (мм)')
+            expect(specifications.get_by_test_id('aging-specification-source')).to_contain_text('Table 2')
+            expected_specs=[[900,99.9,10,191,2.1],[910,41.9,7.5,180,4.9],[960,70,9.4,270,.5]]
+            fields=[('oil_density','base_oil','ASTM D4052'),('oil_nu40','base_oil','ASTM D445'),('oil_nu100','base_oil','ASTM D445'),('dropping_point','grease','IP 396'),('oil_separation','grease_test','DIN 51817')]
+            spec_checked=0
+            for i,series in enumerate(expected_specs):
+                for j,(key,basis,standard) in enumerate(fields):
+                    expect(specifications.get_by_test_id(f'aging-spec-field-{i}-{key}')).to_have_attribute('data-basis',basis)
+                    expect(specifications.get_by_test_id(f'aging-spec-field-{i}-{key}')).to_contain_text(standard)
+                    assert math.isclose(number(f'spec-value-{i}-{key}'),series[j],rel_tol=0,abs_tol=1e-10)
+                    spec_checked+=1
+                shot(specifications.get_by_test_id(f'aging-spec-card-{i}'),f'spec-{i}')
+            bounds=specifications.evaluate("""el=>[...el.querySelectorAll('.gl-aging-spec-card,.gl-practical-value')].map(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,client:e.clientWidth,scroll:e.scrollWidth}})""")
+            assert len(bounds)==18 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in bounds),bounds
+            assert spec_checked==15
+            expect(plot).to_have_attribute('data-mode','relative')
+            assert math.isclose(number('value-2-10'),151.8,abs_tol=1e-10)
+            toggle.click()
+            expect(specifications).to_have_count(0)
             lab.get_by_test_id('thermal-library-capacity').click()
             expect(original).to_be_visible()
             expect(original.get_by_test_id('thermal-amount')).to_have_value(old_amount)
             expect(original.get_by_test_id('thermal-mode-mass')).to_have_attribute('aria-pressed',old_mass)
-            layouts.append({'viewport':[w,h],'no_overflow':True,'exact_values_checked':checked,'signed_relative_changes':True,'prior_thermal_mode_independent':True})
+            layouts.append({'viewport':[w,h],'no_overflow':True,'exact_values_checked':checked,'signed_relative_changes':True,'prior_thermal_mode_independent':True,'specification_values_checked':spec_checked,'specifications_separate_basis':True})
         lab.get_by_test_id('gl-mode-L1').click()
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
@@ -6625,12 +6650,12 @@ def verify_aging_observations_installed_or_source(page,lab,output):
         'status':'success','renderer_transport':renderer,'layouts':layouts,'doi':'10.1115/1.4069430',
         'experiment_doi':'10.1115/1.4068738','oven_temperature_C':130,'measurement_temperature_C':None,
         'transcription_status':'text_verified_visual_pending','sample_count':3,'age_days':[0,10,20,30],
-        'property_count':5,'tabulated_values':60,'no_interpolation':True,'life_prediction':False,
+        'property_count':5,'tabulated_values':60,'specification_values':15,'no_interpolation':True,'life_prediction':False,
         'pu_e_storage_kPa':[46.46,151.8,46.06,53.06],'offline':True,'requests':requested,
         'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True,'manual_report_count_equal':True,
         'engine_eligible':False,'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
-    print('Aging observations installed-or-source 1366/390: PASS; 60 table values, signed changes, no life model',flush=True)
+    print('Aging observations installed-or-source 1366/390: PASS; 60 table values, 15 specifications, signed changes, no life model',flush=True)
 
 
 def verify_recovery_repeat_points(page,p,fit,output,w):

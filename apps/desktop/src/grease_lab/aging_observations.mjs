@@ -69,3 +69,36 @@ export function agingComparison(metric){
   samples:Object.freeze(samples),engine_eligible:false,production_approved:false,report_compatible:false,
   interpolation:false,life_prediction:false});
 }
+
+// 4D.4a: Table 2 describes the same named research formulations.
+// Separate from Table 3 ages and from all commercial material records.
+export const agingSpecificationSource=Object.freeze({
+ id:'dokter-osara-2026-table2',doi:agingSource.doi,
+ locator:'Table 2, p.8 (accepted author manuscript)',
+ transcription_status:agingSource.transcription_status,
+ engine_eligible:false,production_approved:false,report_compatible:false
+});
+export const agingSpecificationFields=Object.freeze([
+ {id:'oil_density',label:'Плотность базового масла при 15 °C',unit:'кг/м³',method:'ASTM D4052',basis:'base_oil'},
+ {id:'oil_nu40',label:'Кинематическая вязкость при 40 °C',unit:'мм²/с',method:'ASTM D445',basis:'base_oil'},
+ {id:'oil_nu100',label:'Кинематическая вязкость при 100 °C',unit:'мм²/с',method:'ASTM D445',basis:'base_oil'},
+ {id:'dropping_point',label:'Температура каплепадения',unit:'°C',method:'IP 396',basis:'grease'},
+ {id:'oil_separation',label:'Маслоотделение при 40 °C, 7 суток',unit:'%',method:'DIN 51817',basis:'grease_test'}
+].map(x=>Object.freeze(x)));
+const specifications=[
+ ['Li/M',900,99.9,10,191,2.1],
+ ['Li/SS',910,41.9,7.5,180,4.9],
+ ['PU/E',960,70,9.4,270,.5]
+];
+export const agingSpecifications=Object.freeze(specifications.map(([sample,oil_density,oil_nu40,oil_nu100,dropping_point,oil_separation])=>{
+ const p=agingSamples.find(x=>x.sample===sample);
+ if(!p)throw new Error('Unmatched research sample');
+ return Object.freeze({id:p.id,sample:p.sample,label:p.label,nlgi:p.nlgi,
+  source_id:agingSpecificationSource.id,values:Object.freeze({oil_density,oil_nu40,oil_nu100,dropping_point,oil_separation}),
+  grease_density_kg_m3:null,service_temperature_limit_C:null,
+  oil_separation_rate:null,commercial_name:null,batch:null,
+  engine_eligible:false,production_approved:false,report_compatible:false});
+}));
+export function agingSpecification(id){
+ return agingSpecifications.find(p=>p.id===id)??null;
+}

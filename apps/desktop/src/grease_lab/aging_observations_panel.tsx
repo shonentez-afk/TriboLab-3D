@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {agingSource as source,agingMetrics,agingComparison,agingDays} from './aging_observations.mjs';
+import {agingSource as source,agingMetrics,agingComparison,agingDays,agingSpecificationSource,agingSpecificationFields,agingSpecifications} from './aging_observations.mjs';
 import type {AgingMetricId,AgingComparison} from './aging_observations.mjs';
 const colors=['#176c82','#a15d23','#7658a1'];
 const fmt=(n:number,digits=4)=>n.toLocaleString('ru-RU',{maximumFractionDigits:digits});
@@ -28,6 +28,19 @@ function Plot({comparison,relative}:{comparison:AgingComparison;relative:boolean
  <figcaption className="muted">Одинаковая шкала для всех образцов. Только четыре опубликованные точки; линии интерполяции и прогноз отсутствуют.</figcaption>
  </figure>
 }
+function Specifications(){
+ const [open,setOpen]=useState(false);
+ return <div className="gl-practical-task gl-aging-specifications" data-testid="aging-specifications">
+ <h3>3. Исходные характеристики этих составов</h3>
+ <p>Таблица 2 той же публикации. Плотность и кинематическая вязкость относятся к базовому маслу; каплепадение и маслоотделение — отдельные испытания смазки. Это не новые результаты выдержки при 130 °C.</p>
+ <button type="button" aria-expanded={open} data-testid="aging-specifications-toggle" onClick={()=>setOpen(v=>!v)}>{open?'Скрыть характеристики':'Показать характеристики трёх составов'}</button>
+ {open&&<div data-testid="aging-specifications-content" data-scope="published_research_specifications">
+ <p className="notice" data-testid="aging-specifications-guard">Плотность базового масла не равна измеренной плотности смазки. Каплепадение не является предельной рабочей температурой. Маслоотделение DIN 51817 (% за 7 суток при 40 °C) не равно показателю dᵦ (мм) и не задаёт скорость выделения масла в узле. Не переносить в A/B, L2, рабочий калькулятор или каталог.</p>
+ <div className="gl-aging-samples">{agingSpecifications.map((p,i)=><article className="gl-sample gl-aging-sample gl-aging-spec-card" key={p.id} data-testid={'aging-spec-card-'+i}><h4>{p.sample} · {p.label}</h4><p className="muted">NLGI {fmt(p.nlgi)} · исследовательский состав</p>
+ <div className="gl-aging-spec-fields">{agingSpecificationFields.map(f=><div className="gl-practical-value" key={f.id} data-testid={'aging-spec-field-'+i+'-'+f.id} data-basis={f.basis}><small>{f.label}</small><b data-testid={'aging-spec-value-'+i+'-'+f.id} data-value={String(p.values[f.id])}>{fmt(p.values[f.id])} {f.unit}</b><small>{f.method}</small></div>)}</div></article>)}</div>
+ <small data-testid="aging-specification-source">{agingSpecificationSource.locator}. DOI: {agingSpecificationSource.doi}. Текстовая сверка выполнена; визуальная сверка страницы оригинала пока не выполнена. Неопределённость не указана.</small>
+ </div>}</div>
+}
 export function AgingObservationsPanel({workingTemperature}:{workingTemperature:number|null}){
  const [metric,setMetric]=useState<AgingMetricId>('storage'),[relative,setRelative]=useState(false);
  const comparison=agingComparison(metric)!;
@@ -42,6 +55,7 @@ export function AgingObservationsPanel({workingTemperature}:{workingTemperature:
  <div className="gl-practical-kpis">{p.rows.map(row=><div className="gl-practical-value" key={row.day} data-testid={'aging-row-'+i+'-'+row.day}><small>{row.day===0?'Свежий образец':row.day+' суток'}</small><b data-testid={'aging-value-'+i+'-'+row.day} data-value={String(row.value)}>{fmt(row.value)} {comparison.metric.unit}</b><small data-testid={'aging-change-'+i+'-'+row.day} data-value={String(row.change_pct)}>{signed(row.change_pct)} к свежему</small></div>)}</div>
  <p className="gl-source" data-testid={'aging-pattern-'+i} data-state={p.nonmonotonic?'nonmonotonic':'no_reversal'}>{p.nonmonotonic?'Знак изменения между соседними измеренными сроками меняется.':'Разворота тренда в четырёх табличных точках нет.'} Это описание ряда, а не модель старения.</p>
  </article>)}</div></div>
+ <Specifications/>
  <div className="gl-source" data-testid="aging-source"><h3>Происхождение данных</h3><p>{source.authors}. {source.title}. {source.publication}. {source.locator}.</p><p><a href={source.url} target="_blank" rel="noreferrer">DOI: {source.doi}</a> · <a href={source.repository_url} target="_blank" rel="noreferrer">Репозиторий University of Twente</a> · <a href={source.license_url} target="_blank" rel="noreferrer">{source.license}</a></p><p>Таблица воспроизводит измерения из <a href={source.experiment_url} target="_blank" rel="noreferrer">{source.experiment_doi}</a>. Русские подписи и представление адаптированы; исходные рисунки не используются. Погрешности и первичные ряды не извлечены. Не используем эти данные для расчёта L2, назначения норм, автоматического выбора марки, k(T), cp(T), плотности или коэффициента объёмного расширения.</p></div>
  </section>
 }

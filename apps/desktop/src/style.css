@@ -570,3 +570,11 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-aging-samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px;min-width:0}
 .gl-aging-sample{min-width:0;overflow-wrap:anywhere}
 .gl-aging-sample .gl-practical-kpis{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))}
+
+/* 4D.4a: test provenance stays next to each value, no narrow tables. */
+.gl-aging-specifications{min-width:0;overflow-wrap:anywhere}
+.gl-aging-specifications button{white-space:normal;max-width:100%}
+.gl-aging-spec-card{min-width:0}
+.gl-aging-spec-card h4{margin:0 0 8px}
+.gl-aging-spec-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;min-width:0}
+.gl-aging-spec-fields .gl-practical-value{min-width:0;overflow-wrap:anywhere}

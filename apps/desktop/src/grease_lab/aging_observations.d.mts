@@ -11,3 +11,11 @@ export const agingMetrics:readonly AgingMetric[];
 export const agingSamples:readonly AgingSample[];
 export function agingPoint(id:string,day:number):AgingRow|null;
 export function agingComparison(metric:AgingMetricId):AgingComparison|null;
+
+export type AgingSpecFieldId='oil_density'|'oil_nu40'|'oil_nu100'|'dropping_point'|'oil_separation';
+export type AgingSpecField=Readonly<{id:AgingSpecFieldId;label:string;unit:string;method:string;basis:'base_oil'|'grease'|'grease_test'}>;
+export type AgingSpec=Readonly<{id:string;sample:string;label:string;nlgi:number;source_id:string;values:Readonly<Record<AgingSpecFieldId,number>>;grease_density_kg_m3:null;service_temperature_limit_C:null;oil_separation_rate:null;commercial_name:null;batch:null;engine_eligible:false;production_approved:false;report_compatible:false}>;
+export const agingSpecificationSource:Readonly<{id:string;doi:string;locator:string;transcription_status:'text_verified_visual_pending';engine_eligible:false;production_approved:false;report_compatible:false}>;
+export const agingSpecificationFields:readonly AgingSpecField[];
+export const agingSpecifications:readonly AgingSpec[];
+export function agingSpecification(id:string):AgingSpec|null;
