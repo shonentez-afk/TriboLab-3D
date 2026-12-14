@@ -6547,8 +6547,6 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
     expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
     run.click()
     expect(repeat.get_by_test_id('repeat-results')).to_have_attribute('data-scope','declared_repeat_recovery_diagnostic')
-    assert math.isclose(value('free-rmse'),5.959953721933566,abs_tol=1e-7)
-    assert math.isclose(value('fixed-rmse'),15.53050505737207,abs_tol=1e-7)
     def frozen():
         for model in ('fixed','free'):
             for key in ('A','tau'):
@@ -6594,6 +6592,7 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
         return metrics
     frozen()
     original_errors=independent_errors()
+    assert math.isclose(original_errors['free']['rmse'],5.959953721933566,abs_tol=1e-6)
     for key in ('repeat-model-free','repeat-comparison-plot','repeat-residual-plot'):
         el=repeat.get_by_test_id(key)
         el.scroll_into_view_if_needed()
@@ -6620,8 +6619,8 @@ def verify_recovery_repeat_points(page,p,fit,output,w):
     for model in ('fixed','free'):
         assert math.isclose(edited_errors[model]['last_residual']-original_errors[model]['last_residual'],10.0,abs_tol=1e-8)
         assert math.isclose(edited_errors[model]['bias']-original_errors[model]['bias'],10.0/6,abs_tol=1e-8)
-    assert math.isclose(value('free-rmse'),5.943364843010704,abs_tol=1e-7)
-    assert math.isclose(value('fixed-rmse'),12.301636270476054,abs_tol=1e-7)
+    assert math.isclose(edited_errors['free']['rmse'],5.943364843010704,abs_tol=1e-6)
+    assert math.isclose(edited_errors['free']['rmse']-original_errors['free']['rmse'],-0.016588878922862,abs_tol=1e-6)
     print(f'Repeat {w}: independent signed-residual oracle PASS; original={original_errors}; edited={edited_errors}',flush=True)
     repeat.get_by_test_id('repeat-input-T').fill('41')
     expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
@@ -6819,7 +6818,7 @@ def verify_own_3itt_installed_or_source(page,lab,output):
     print('Recovery fit installed-or-source 1366/390: PASS; explicit fit, held-out points, no L2 transfer',flush=True)
     (output/'recovery-repeat-installed-or-source.json').write_text(json.dumps({
         'status':'success','renderer_transport':renderer,'layouts':[x['repeat'] for x in fit_layouts],
-        'synthetic_demo':True,'repeat_points':6,'free_rmse_pp':5.959953721933566,'fixed_rmse_pp':15.53050505737207,
+        'synthetic_demo':True,'repeat_points':6,'free_rmse_pp':fit_layouts[0]['repeat']['original_errors']['free']['rmse'],'fixed_rmse_pp':fit_layouts[0]['repeat']['original_errors']['fixed']['rmse'],
         'no_refit':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
         'working_material_equal':True,'manual_report_count_equal':True,'engine_eligible':False,
         'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False

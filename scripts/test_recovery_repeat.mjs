@@ -48,28 +48,43 @@ test('common scales include 100, signed points, residual zero and all extremes',
 });
 
 test('CI225 regression: a sign flip can leave RMSE almost unchanged; verify exact signed errors',()=>{
+ // The nonlinear optimizer's last bits can differ between JS engines.
+ // Compute an independent oracle from the declared rows and frozen A/tau;
+ // never compare a fixed model's metrics against another runtime's optimum.
  const original=run(primary,demo,fit);
  const lastChanged=delta=>{
   const lines=demo.text.split('\n'),[t,g]=lines.at(-1).split(';');
   lines[lines.length-1]=t+';'+(Number(g)+delta);
-  return run(primary,{...demo,text:lines.join('\n')},fit);
+  return {...demo,text:lines.join('\n')};
  };
- for(const [delta,expected] of [
-  [900,{fixed:[12.301636270476054,8.791064658349656,-6.82447721662736],free:[5.943364843010704,5.691631510788375,-4.044711115167119]}],
-  [-900,{fixed:[19.08916585596029,12.12439799168299,-10.157810549960693],free:[8.30974394379136,7.378044448500453,-7.378044448500453]}]
- ]){
-  const edited=lastChanged(delta);assert.equal(edited.status,'ready');
+ for(const delta of [900,-900]){
+  const input=lastChanged(delta),edited=run(primary,input,fit);
+  const rows=input.text.split('\n').slice(2).map(line=>line.split(';').map(Number));
+  assert.equal(edited.status,'ready');assert.equal(rows.length,6);
   for(const m of edited.models){
    const before=original.models.find(x=>x.id===m.id),reference=fit.models.find(x=>x.id===m.id);
    assert.equal(m.amplitude_pct,reference.amplitude_pct);assert.equal(m.tau_min,reference.tau_min);
-   const [rmse,mae,bias]=expected[m.id];near(m.rmse_pp,rmse);near(m.mae_pp,mae);near(m.bias_pp,bias);
-   near(m.points.at(-1).residual_pp-before.points.at(-1).residual_pp,delta/90);
-   near(m.bias_pp-before.bias_pp,delta/90/6);
+   const errors=rows.map(([t,g],i)=>{
+    const predicted=reference.amplitude_pct*(1-Math.exp(-t/reference.tau_min));
+    const observed=100*(g-input.g1)/(input.g0-input.g1);
+    const residual=observed-predicted;
+    near(m.points[i].observed_pct,observed,1e-8);near(m.points[i].predicted_pct,predicted,1e-8);near(m.points[i].residual_pp,residual,1e-8);
+    return residual;
+   });
+   near(m.rmse_pp,Math.sqrt(errors.reduce((s,v)=>s+v*v,0)/errors.length),1e-8);
+   near(m.mae_pp,errors.reduce((s,v)=>s+Math.abs(v),0)/errors.length,1e-8);
+   near(m.bias_pp,errors.reduce((s,v)=>s+v,0)/errors.length,1e-8);
+   near(m.points.at(-1).residual_pp-before.points.at(-1).residual_pp,delta/90,1e-8);
+   near(m.bias_pp-before.bias_pp,delta/90/6,1e-8);
    for(let i=0;i<m.points.length-1;i++)assert.deepEqual(m.points[i],before.points[i]);
    for(let i=0;i<m.points.length;i++)assert.equal(m.points[i].predicted_pct,before.points[i].predicted_pct);
-   if(m.id==='free'&&delta===900){
-    assert.ok(before.points.at(-1).residual_pp<0&&m.points.at(-1).residual_pp>0);
-    assert.ok(Math.abs(m.rmse_pp-before.rmse_pp)<.1);
+   if(m.id==='free'){
+    // Exact synthetic generating parameters, with a tolerance for fit convergence.
+    near(m.rmse_pp,delta===900?5.943364843010704:8.30974394379136,1e-6);
+    if(delta===900){
+     assert.ok(before.points.at(-1).residual_pp<0&&m.points.at(-1).residual_pp>0);
+     near(m.rmse_pp-before.rmse_pp,-0.016588878922862,1e-6);
+    }
    }
   }
  }
