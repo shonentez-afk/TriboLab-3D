@@ -1,4 +1,20 @@
-# 4F.3 — диагностика модели восстановления измеренного G′ (кандидат)
+# 4F.3 — диагностика модели восстановления измеренного G′ (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `2d83f2b90af465fc675af964f13cf7833f9017d7`, [CI №224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878) — 6/6 SUCCESS. Node lab 103/103, Windows source и installed WebView2 1463 PASS, Linux 1460 PASS/3 skipped. [Windows ZIP №224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714983696), 383332628 байт, SHA-256 по GitHub `90a1a34acc297d6690e04efa0625ccff432ed7c118035fc8ceca2e87a6dfd97a` (бинарный ZIP отдельно не скачивался).
+
+| QA ZIP | Записей | Проверенный локально SHA-256, CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714693342) | 855 | `a747f43ac6ab4616ade41b89eb7f690cdb61d0ab7c6405d9ad4ad2e738ed691a` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714074133) | 855 | `46f4d1e42898f0de7a61d8dc7c58297d09d3c6190d7c7cd93bdeaa15cd22cb2e` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714574585) | 740 | `b36ca34aca3d13539f646e51eff79f0c544c341b965f0540dc0acf914be7ffab` |
+
+Три recovery-fit-installed-or-source.json: success, 1366/390, exact_demo, holdout_unchanged_parameters, flat_refused, edit_invalidates, no_overflow=true. Контрольные A=70%, τ=15 мин, 6/2 точки. Offline, requests=[], backup_equal/quick_recovery_equal/working_material_equal/manual_report_count_equal=true; engine_eligible/production_approved/report_compatible/physical_offline_amd_test=false. Проверены также 9 соседних протоколов 3ITT/conduction/temperature-curves; success, backup/quick recovery равны. Логи planning persistence/alternative SKF PASS во всех средах. Просмотрены 18 фактических PNG (3 состояния, 2 ширины, 3 среды), сверены SHA извлечённых файлов, составлен пакет TriboLab_4F3_CI224_evidence.zip (37 файлов, 2743919 байт, CRC OK). На desktop видны обе модели и RMSE 24.9096/≈0 п.п.; на 390 вертикальная прокрутка штатная, подписи осей малы. Разные масштабы двух моделей затрудняют визуальное сравнение; это замечание к представлению, не ошибка арифметики. Исправить в следующем проходе. Научная валидация не выполнена: поздние точки того же опыта не являются независимым повторным экспериментом. Следующий шаг — проверка замороженных параметров по повторному опыту при совпадающих заявленных условиях, без переподбора/экстраполяции. Реальные данные, физический Radeon OPEN; существующий solver, формулы, CAD, каталожные записи, схемы Pen/L1/v6, main сохранены, CFD не начат.
+
+---
+
+## История кандидата
 
 14.12.2026. Принятая бинарная база [CI №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400) 6/6 PASS, [Windows ZIP №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16713462089), [приёмка 4F.2](ENGINEER_LAB_OWN_3ITT_RU.md). Новый кандидат требует full CI и визуальной проверки. Научные исходные кривые, независимые испытания, физический Radeon OPEN.
 
