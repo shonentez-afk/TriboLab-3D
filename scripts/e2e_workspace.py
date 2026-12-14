@@ -877,7 +877,9 @@ def scenario(page,output):
     expect(page.get_by_role('button',name='Учебный пример 22220',exact=True)).to_be_disabled()
     page.get_by_text('Подтверждаю замену текущего черновика и открытого результата',exact=False).click()
     page.get_by_role('button',name='Учебный пример 22220',exact=True).click()
-    expect(page.get_by_text('Инженерный мультикалькулятор',exact=True)).to_be_visible()
+    # The mobile navigation deliberately repeats the current page title.
+    # Assert the unique visible H1, not arbitrary matching DOM text.
+    expect(page.get_by_role('heading',name='Инженерный мультикалькулятор',level=1,exact=True)).to_be_visible()
     expect(page.locator('fieldset.workspace')).to_be_enabled(timeout=30000)
     expect(page.get_by_test_id('selected-methods').locator('.method')).to_have_count(4)
     expect(page.get_by_test_id('method-form-check')).to_contain_text('Незаполненных полей: 2')
@@ -2837,7 +2839,11 @@ def scenario(page,output):
                 expect(page.get_by_test_id('development-roadmap')).to_contain_text('P3 не начат')
                 expect(page.get_by_test_id('development-roadmap').get_by_role('button')).to_have_count(1)
             if width==390:
-                expect(page.get_by_role('button',name='Меню разделов',exact=True)).to_have_attribute('aria-expanded','false')
+                mobile=page.get_by_role('button',name='Меню разделов',exact=True)
+                expect(mobile).to_have_attribute('aria-expanded','false')
+                if id in ('node','grease','calc','compare','stand','scenarios'):
+                    expect(mobile).to_contain_text(heading)
+                    expect(page.get_by_role('heading',name=heading,level=1,exact=True)).to_be_visible()
             if id=='stand':
                 page.get_by_role('button',name='Учебный стенд подачи',exact=True).click()
                 expect(page.locator('[data-dose=side]')).to_contain_text('41,4')
