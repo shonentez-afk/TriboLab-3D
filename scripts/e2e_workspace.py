@@ -463,8 +463,11 @@ def simple_calculator_acceptance(page,output):
     grease.get_by_label('Карточка смазки в калькуляторе').select_option(label='Shell Gadus S2 V220 2 · Встроенная карточка')
     expect(q.locator('[data-simple-input="density"] input')).to_have_value('1')
     expect(grease.get_by_test_id('gadus-evidence')).to_contain_text('15 °C')
+    expect(grease.get_by_test_id('quick-material-active')).to_contain_text('Shell Gadus S2 V220 2')
     calc('3 г')
     grease.get_by_label('Поиск смазки в калькуляторе').fill('Gadus S2 V220AC 1,5')
+    expect(grease.get_by_test_id('quick-material-active')).to_contain_text('Shell Gadus S2 V220 2')
+    expect(q.locator('[data-simple-input="density"] input')).to_have_value('1')
     grease.get_by_label('Карточка смазки в калькуляторе').select_option(label='Shell Gadus S2 V220AC 1.5 · Встроенная карточка')
     expect(q.locator('[data-simple-input="density"] input')).to_have_value('')
     expect(grease.get_by_test_id('quick-grease-selected')).to_contain_text('1.5 (по маркировке / источнику)')
@@ -2820,7 +2823,15 @@ def scenario(page,output):
             layout_checks.append(dict(page=id,**metrics))
             if width in (1366,390) and id in ('home','node','grease','calc','compare','stand','scenarios','sources','project','roadmap'):
                 page.screenshot(path=str(output/f'ux7-{width}-{id}.png'),full_page=False)
+            if id in ('node','grease','calc'):
+                expect(page.get_by_test_id('snapshot-view')).to_be_visible()
+                expect(page.get_by_test_id('history-context')).to_have_count(0)
+                expect(page.get_by_test_id('snapshot-view').get_by_role('button',name='Копировать в черновик',exact=True)).to_be_visible()
+                if id=='calc':expect(page.get_by_role('button',name='Посмотреть узел',exact=True)).to_be_visible()
+                if id=='grease':expect(page.locator('fieldset.draft-editor')).to_be_disabled()
             if id=='roadmap':
+                expect(page.get_by_test_id('roadmap-available')).to_contain_text('физическая лаборатория')
+                expect(page.get_by_test_id('roadmap-available')).to_contain_text('Полноценная CFD-симуляция не реализована')
                 expect(page.get_by_test_id('future-phase')).to_have_count(4)
                 assert [p.get_attribute('data-phase') for p in page.get_by_test_id('future-phase').all()]==['P3','P4','P5','P6']
                 expect(page.get_by_test_id('development-roadmap')).to_contain_text('P3 не начат')
@@ -3754,6 +3765,8 @@ def prepare_p2_comparison(page,output):
     search.fill('NO-MATCH-TRIBOLAB-QA')
     expect(g.get_by_test_id('quick-grease-no-match')).to_contain_text('Совпадений нет')
     expect(g.get_by_test_id('quick-grease-selected')).to_contain_text('Shell Gadus S2 V220 2')
+    expect(g.get_by_test_id('quick-material-active')).to_contain_text('Применена: Shell Gadus S2 V220 2')
+    expect(g.get_by_label('Карточка смазки в калькуляторе').locator('option[value=""]')).to_have_text('Выбрать другую карточку…')
     page.screenshot(path=str(output/'p2-grease-no-match.png'))
     calculator_pane(page,'calc')
     select.select_option('Q-SKF-SIDE')
@@ -7096,6 +7109,22 @@ def lab_ab_pass1(page,output,width,height):
     expect(lab.get_by_test_id('gl-host-context')).to_contain_text('100 × 180 × 46')
     expect(lab.get_by_test_id('gl-card-A')).to_contain_text('Смазка из калькулятора')
     expect(lab.get_by_test_id('gl-card-A')).to_contain_text('Фактическая заправка пока не подтверждена')
+    # Long source text remains available verbatim; disclosure cannot change A.
+    provenance=lab.get_by_test_id('gl-card-A').get_by_test_id('material-source-details')
+    expect(provenance).to_have_count(1)
+    expect(provenance.get_by_test_id('material-source-full')).not_to_be_visible()
+    source_text=provenance.get_by_test_id('material-source-full').text_content()
+    assert source_text and len(source_text.strip())>160,source_text
+    before=lab.get_by_test_id('gl-host-context').inner_text()
+    provenance.locator('summary').click()
+    expect(provenance.get_by_test_id('material-source-full')).to_be_visible()
+    assert provenance.get_by_test_id('material-source-full').text_content()==source_text
+    assert lab.get_by_test_id('gl-host-context').inner_text()==before
+    provenance.scroll_into_view_if_needed()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
+    page.screenshot(path=str(output/f'final-ux-material-source-{width}.png'))
+    provenance.locator('summary').click()
+    expect(provenance.get_by_test_id('material-source-full')).not_to_be_visible()
     rpm=lab.get_by_label('Обороты вала, об/мин',exact=True)
     temp=lab.get_by_label('Рабочая температура узла, °C',exact=True)
     expect(lab.get_by_label('Источник режима / место замера',exact=True)).to_have_count(0)

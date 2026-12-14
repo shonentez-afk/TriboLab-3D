@@ -578,3 +578,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-aging-spec-card h4{margin:0 0 8px}
 .gl-aging-spec-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;min-width:0}
 .gl-aging-spec-fields .gl-practical-value{min-width:0;overflow-wrap:anywhere}
+
+/* Final UX: preserve exact source strings without flooding working cards. */
+.material-source-details{min-width:0;max-width:100%;margin:7px 0;overflow-wrap:anywhere;border:1px solid #d5dfe6;border-radius:6px;padding:8px 10px;background:#f8fafc}
+.material-source-details summary{cursor:pointer;color:#185d69;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.material-source-details[open] summary{margin-bottom:6px}
+.material-source-text{min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
