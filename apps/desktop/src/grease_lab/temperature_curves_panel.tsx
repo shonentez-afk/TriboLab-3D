@@ -18,7 +18,7 @@ const metricText:Record<CurveMetric,[string,string,string]>={capacity_volume:['�
 
 function CurvePlot({kind,series,query,T,interpolate}:{kind:CurveKey;series:CurveSeries;query:CurveValue;T:number|null;interpolate:boolean}){
  const p=series.points;
- if(!p.length)return <p className="muted">{status[series.state]}</p>;
+ if(!p.length)return <p className="muted">{series.state==='ready'?'Нет точек для графика':status[series.state]}</p>;
  const x0=p[0].T,x1=p.at(-1)!.T,min=Math.min(...p.map(v=>v.value)),max=Math.max(...p.map(v=>v.value));
  const x=(t:number)=>38+(x1===x0 ? .5 : (t-x0)/(x1-x0))*224;
  const y=(v:number)=>16+(max===min ? .5 : (max-v)/(max-min))*82;
