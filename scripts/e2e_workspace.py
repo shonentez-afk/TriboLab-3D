@@ -6525,6 +6525,73 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
     print('Temperature curves installed-or-source 1366/390: PASS; piecewise integrals, independent data, no extrapolation',flush=True)
 
 
+def verify_recovery_repeat_points(page,p,fit,output,w):
+    """Reuse the fitted parameters, separate sample and source, no extrapolation."""
+    for suffix in ('plot','residual'):
+        fixed=fit.get_by_test_id('fit-fixed-'+suffix)
+        free=fit.get_by_test_id('fit-free-'+suffix)
+        for key in ('data-y-min','data-y-max','data-x-max'):
+            assert fixed.get_attribute(key)==free.get_attribute(key),(suffix,key)
+        if suffix=='residual':
+            assert float(fixed.get_attribute('data-y-min'))==-float(fixed.get_attribute('data-y-max'))
+    repeat=fit.get_by_test_id('gl-recovery-repeat')
+    repeat.get_by_test_id('repeat-open').click()
+    run=repeat.get_by_test_id('repeat-run')
+    expect(run).to_be_disabled()
+    def state(s):expect(repeat.get_by_test_id('repeat-status')).to_have_attribute('data-state',s)
+    def value(key):return float(repeat.get_by_test_id('repeat-value-'+key).get_attribute('data-value'))
+    state('identity_missing')
+    repeat.get_by_test_id('repeat-demo').click()
+    expect(repeat.get_by_test_id('repeat-demo-notice')).to_be_visible()
+    state('ready')
+    expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
+    run.click()
+    expect(repeat.get_by_test_id('repeat-results')).to_have_attribute('data-scope','declared_repeat_recovery_diagnostic')
+    assert math.isclose(value('free-rmse'),5.959953721933566,abs_tol=1e-7)
+    assert math.isclose(value('fixed-rmse'),15.53050505737207,abs_tol=1e-7)
+    def frozen():
+        for model in ('fixed','free'):
+            for key in ('A','tau'):
+                assert repeat.get_by_test_id('repeat-value-'+model+'-'+key).get_attribute('data-value')==fit.get_by_test_id('fit-value-'+model+'-'+key).get_attribute('data-value')
+    frozen()
+    for key in ('repeat-model-free','repeat-comparison-plot','repeat-residual-plot'):
+        el=repeat.get_by_test_id(key)
+        el.scroll_into_view_if_needed()
+        box=el.bounding_box()
+        assert box and box['x']>=-1 and box['x']+box['width']<=w+1,(key,box)
+        page.screenshot(path=str(output/f'recovery-{key}-{w}.png'))
+    layout=repeat.evaluate("""el=>{const b=el.getBoundingClientRect();return {width:innerWidth,left:b.left,right:b.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-fit-model,.gl-practical-value,figure')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
+    assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+    assert len(layout['items'])>=14 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+    confirm=repeat.get_by_test_id('repeat-confirm')
+    data=repeat.get_by_test_id('repeat-data')
+    lines=data.input_value().splitlines()
+    t,g=lines[-1].split(';')
+    lines[-1]=t+';'+str(float(g)+900)
+    data.fill('\n'.join(lines))
+    expect(confirm).not_to_be_checked()
+    expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
+    confirm.check();state('ready');run.click();frozen()
+    assert abs(value('free-rmse')-5.959953721933566)>0.1
+    repeat.get_by_test_id('repeat-input-T').fill('41')
+    expect(repeat.get_by_test_id('repeat-results')).to_have_count(0)
+    state('conditions_mismatch')
+    expect(run).to_be_disabled()
+    repeat.get_by_test_id('repeat-demo').click()
+    data.fill(data.input_value()+'\n121;9000');confirm.check();state('outside')
+    expect(run).to_be_disabled()
+    repeat.get_by_test_id('repeat-demo').click()
+    repeat.get_by_test_id('repeat-input-g0').fill(p.get_by_test_id('own3itt-input-g0').input_value())
+    repeat.get_by_test_id('repeat-input-g1').fill(p.get_by_test_id('own3itt-input-g1').input_value())
+    data.fill(p.get_by_test_id('own3itt-data').input_value());confirm.check();state('duplicate')
+    expect(run).to_be_disabled()
+    repeat.get_by_test_id('repeat-source').fill(p.get_by_test_id('own3itt-source').input_value())
+    state('same_source');expect(data).to_have_value('')
+    repeat.get_by_test_id('repeat-clear').click();state('identity_missing')
+    repeat.get_by_test_id('repeat-open').click()
+    return {'width':w,'no_overflow':True,'shared_scales':True,'frozen_parameters':True,'separate_baselines':True,'edit_invalidates':True,'conditions_guard':True,'outside_guard':True,'duplicate_guard':True,'source_guard':True}
+
+
 def verify_recovery_fit_points(page,p,output,w):
     """The existing 3ITT offline test owns database isolation and viewport."""
     fit=p.get_by_test_id('gl-recovery-fit')
@@ -6560,12 +6627,14 @@ def verify_recovery_fit_points(page,p,output,w):
     layout=fit.evaluate("""el=>{const b=el.getBoundingClientRect();return {width:innerWidth,left:b.left,right:b.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-fit-model,.gl-practical-value,figure')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
     assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
     assert len(layout['items'])>=14 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+    repeat_evidence=verify_recovery_repeat_points(page,p,fit,output,w)
     data=p.get_by_test_id('own3itt-data')
     lines=data.input_value().splitlines()
     t,g=lines[-1].split(';')
     lines[-1]=t+';'+str(float(g)+2000)
     data.fill('\n'.join(lines))
     expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    expect(fit.get_by_test_id('gl-recovery-repeat')).to_have_count(0)
     expect(run).to_be_disabled()
     p.get_by_test_id('own3itt-confirm').check()
     expect(fit.get_by_test_id('fit-results')).to_have_count(0)
@@ -6579,7 +6648,7 @@ def verify_recovery_fit_points(page,p,output,w):
     expect(fit.get_by_test_id('fit-value-free-tau')).to_have_count(0)
     p.get_by_test_id('own3itt-clear').click()
     expect(fit.get_by_test_id('fit-results')).to_have_count(0)
-    return {'width':w,'no_overflow':True,'exact_demo':True,'holdout_unchanged_parameters':True,'flat_refused':True,'edit_invalidates':True}
+    return {'width':w,'no_overflow':True,'exact_demo':True,'holdout_unchanged_parameters':True,'flat_refused':True,'edit_invalidates':True,'repeat':repeat_evidence}
 
 
 def verify_own_3itt_installed_or_source(page,lab,output):
@@ -6698,6 +6767,14 @@ def verify_own_3itt_installed_or_source(page,lab,output):
         'working_material_equal':True,'manual_report_count_equal':True,'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print('Recovery fit installed-or-source 1366/390: PASS; explicit fit, held-out points, no L2 transfer',flush=True)
+    (output/'recovery-repeat-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':[x['repeat'] for x in fit_layouts],
+        'synthetic_demo':True,'repeat_points':6,'free_rmse_pp':5.959953721933566,'fixed_rmse_pp':15.53050505737207,
+        'no_refit':True,'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
+        'working_material_equal':True,'manual_report_count_equal':True,'engine_eligible':False,
+        'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Recovery repeat installed-or-source 1366/390: PASS; frozen parameters and matched conditions',flush=True)
 
 
 def verify_readiness_installed_or_source(page,lab,output):

@@ -40,7 +40,8 @@ export function Own3ittPanel(){
  const identified=!!material.trim()&&!!source.trim();
  const keys=Object.keys(trialFields) as TrialKey[];
  const inputs=Object.fromEntries(keys.map(k=>[k,optionalDecimal(raw[k],trialFields[k].min,trialFields[k].max).value])) as Partial<Record<TrialKey,number|null>>;
- const result=analyse3itt({material,source,...inputs,text,confirmed});
+ const trialInput={material,source,...inputs,text,confirmed};
+ const result=analyse3itt(trialInput);
  const last=result.rows.at(-1);
  const [fitRevision,setFitRevision]=useState(0);
  const invalidateFit=()=>setFitRevision(n=>n+1);
@@ -73,6 +74,6 @@ export function Own3ittPanel(){
  <Scatter title="Две нормировки восстановления" id="own3itt-normal-plot" unit="%" reference={100} series={[seriesFrom(result.rows,'recovered_pct','Dᵣ','#176c82'),seriesFrom(result.rows,'initial_pct','G′/G′₀','#7658a1')]}/>
  {result.rows.length>0&&<div className="gl-3itt-series" data-testid="own3itt-series" aria-label="Введённые точки и расчётные показатели">{result.rows.map((row,i)=><div className="gl-curve-point" data-testid={'own3itt-row-'+i} key={row.minutes}><b>{fmt(row.minutes)} мин</b><div className="gl-practical-kpis">{metric(i+'-g','G′',row.storage,'Па')}{metric(i+'-loss','G″',row.loss,'Па')}{metric(i+'-recovered','Dᵣ',row.recovered_pct,'%')}{metric(i+'-initial','G′/G′₀',row.initial_pct,'%')}{metric(i+'-tan','tan δ',row.tan_delta,'')}</div></div>)}</div>}
  <p className="muted">Этот блок показывает только наблюдения, без сглаживания и автоматического подбора. Отдельная диагностика ниже запускается явно. Данные не сохраняются в расчётных архивах.</p></div>
- <RecoveryFitPanel key={fitRevision} trial={result}/>
+ <RecoveryFitPanel key={fitRevision} trial={result} primary={trialInput}/>
  </section>
 }

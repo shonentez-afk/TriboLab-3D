@@ -1,0 +1,14 @@
+import type {TrialInput} from './own_3itt.mjs';
+import type {FitResult} from './recovery_fit.mjs';
+export type RepeatInput=TrialInput&{independent?:boolean};
+export type RepeatStatus='no_model'|'fit_mismatch'|'identity_missing'|'material_mismatch'|'same_source'|'synthetic_mismatch'|'conditions_mismatch'|'unconfirmed'|'invalid_trial'|'points'|'baseline'|'numeric'|'duplicate'|'outside'|'ready';
+export type RepeatPoint={minutes:number;observed_pct:number;predicted_pct:number;residual_pp:number};
+export type RepeatModel={id:'fixed'|'free';tau_min:number;amplitude_pct:number;rmse_pp:number;mae_pp:number;bias_pp:number;points:RepeatPoint[]};
+export type RepeatResult={scope:'declared_repeat_recovery_diagnostic';engine_eligible:false;production_approved:false;report_compatible:false;status:RepeatStatus;synthetic:boolean;count:number;range_max_min:number|null;models:RepeatModel[]};
+export type RecoveryScale={lo:number;hi:number;ticks:number[];maxT:number};
+export const repeatConditionKeys:readonly ('T'|'frequency'|'strain'|'shear'|'duration')[];
+export const repeatDemo:Readonly<Required<RepeatInput>>;
+export function repeatDemoAllowed(primary:TrialInput):boolean;
+export function repeatEligibility(primary:TrialInput,repeat:RepeatInput,fit:FitResult):RepeatStatus;
+export function evaluateRecoveryRepeat(primary:TrialInput,repeat:RepeatInput,fit:FitResult):RepeatResult;
+export function sharedRecoveryScale(models:readonly {points:readonly RepeatPoint[]}[],residual?:boolean):RecoveryScale;
