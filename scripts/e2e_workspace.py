@@ -6525,6 +6525,63 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
     print('Temperature curves installed-or-source 1366/390: PASS; piecewise integrals, independent data, no extrapolation',flush=True)
 
 
+def verify_recovery_fit_points(page,p,output,w):
+    """The existing 3ITT offline test owns database isolation and viewport."""
+    fit=p.get_by_test_id('gl-recovery-fit')
+    run=fit.get_by_test_id('fit-run')
+    expect(run).to_be_disabled()
+    p.get_by_test_id('own3itt-demo').click()
+    expect(fit).to_have_attribute('data-state','points')
+    expect(run).to_be_disabled()
+    expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    p.get_by_test_id('own3itt-fit-demo').click()
+    expect(p.get_by_test_id('own3itt-demo-notice')).to_be_visible()
+    expect(fit).to_have_attribute('data-state','ready')
+    expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    run.click()
+    expect(fit.get_by_test_id('fit-results')).to_have_attribute('data-scope','observed_modulus_kinetics_diagnostic')
+    expect(fit.get_by_test_id('fit-split')).to_contain_text('Подбор: 6 точек')
+    expect(fit.get_by_test_id('fit-split')).to_contain_text('Проверка: 2')
+    def number(key):
+        return float(fit.get_by_test_id('fit-value-'+key).get_attribute('data-value'))
+    for mode in ('fixed','free'):
+        expect(fit.get_by_test_id('fit-model-'+mode)).to_have_attribute('data-state','estimated')
+    assert math.isclose(number('free-tau'),15,abs_tol=1e-6)
+    assert math.isclose(number('free-A'),70,abs_tol=1e-6)
+    assert number('free-check')<1e-6
+    assert number('fixed-check')>20
+    tau=number('free-tau')
+    for key in ('fit-model-free','fit-fixed-residual','fit-free-plot'):
+        el=fit.get_by_test_id(key)
+        el.scroll_into_view_if_needed()
+        box=el.bounding_box()
+        assert box and box['x']>=-1 and box['x']+box['width']<=w+1,(key,box)
+        page.screenshot(path=str(output/f'recovery-{key}-{w}.png'))
+    layout=fit.evaluate("""el=>{const b=el.getBoundingClientRect();return {width:innerWidth,left:b.left,right:b.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-fit-model,.gl-practical-value,figure')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
+    assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+    assert len(layout['items'])>=14 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+    data=p.get_by_test_id('own3itt-data')
+    lines=data.input_value().splitlines()
+    t,g=lines[-1].split(';')
+    lines[-1]=t+';'+str(float(g)+2000)
+    data.fill('\n'.join(lines))
+    expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    expect(run).to_be_disabled()
+    p.get_by_test_id('own3itt-confirm').check()
+    expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    run.click()
+    assert number('free-tau')==tau
+    assert number('free-check')>15
+    data.fill('\n'.join(str(i)+';2000' for i in range(9)))
+    p.get_by_test_id('own3itt-confirm').check()
+    run.click()
+    expect(fit.get_by_test_id('fit-model-free')).not_to_have_attribute('data-state','estimated')
+    expect(fit.get_by_test_id('fit-value-free-tau')).to_have_count(0)
+    p.get_by_test_id('own3itt-clear').click()
+    expect(fit.get_by_test_id('fit-results')).to_have_count(0)
+    return {'width':w,'no_overflow':True,'exact_demo':True,'holdout_unchanged_parameters':True,'flat_refused':True,'edit_invalidates':True}
+
+
 def verify_own_3itt_installed_or_source(page,lab,output):
     """Own experiment, explicit normalization and independent published observations."""
     before=teaching_readonly_rpc(page,'backup.export')
@@ -6535,7 +6592,7 @@ def verify_own_3itt_installed_or_source(page,lab,output):
     manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
     saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
     renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
-    requested=[];layouts=[]
+    requested=[];layouts=[];fit_layouts=[]
     def record(req):requested.append(req.url)
     page.on('request',record);page.context.set_offline(True)
     try:
@@ -6610,6 +6667,7 @@ def verify_own_3itt_installed_or_source(page,lab,output):
             p.get_by_test_id('own3itt-demo').click()
             p.get_by_test_id('own3itt-source').fill('QA another protocol')
             expect(p.get_by_test_id('own3itt-data')).to_have_value('');metric('last-initial',None)
+            fit_layouts.append(verify_recovery_fit_points(page,p,output,w))
             p.get_by_test_id('own3itt-clear').click()
             lab.get_by_test_id('rest-mode-observations').click()
             old.get_by_test_id('rest-duration').fill('60')
@@ -6632,6 +6690,14 @@ def verify_own_3itt_installed_or_source(page,lab,output):
         'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print('Own 3ITT installed-or-source 1366/390: PASS; distinct normalization, guarded data, no L2 transfer',flush=True)
+    (output/'recovery-fit-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':fit_layouts,'synthetic_demo':True,
+        'amplitude_pct':70,'tau_min':15,'holdout_count':2,'training_count':6,
+        'engine_eligible':False,'production_approved':False,'report_compatible':False,
+        'offline':True,'requests':requested,'backup_equal':True,'quick_recovery_equal':True,
+        'working_material_equal':True,'manual_report_count_equal':True,'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Recovery fit installed-or-source 1366/390: PASS; explicit fit, held-out points, no L2 transfer',flush=True)
 
 
 def verify_readiness_installed_or_source(page,lab,output):

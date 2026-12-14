@@ -1,3 +1,9 @@
+## 14.12.2026 — 4F.3 кандидат после принятого CI №223
+
+Принятая база [CI №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400) 6/6, [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16713462089). Кандидат: диагностика двух моделей Dᵣ(t) по собственному 3ITT, подгонка по ранним точкам, проверка поздних, остатки/RMSE, численный guard, без калибровки L2. [4F.3](ENGINEER_LAB_RECOVERY_FIT_RU.md). 5 групп изолированных тестов PASS, обязательные Node/GUI/native тесты добавлены, full CI ещё нужен. Исходные ряды реальных экспериментов, научная валидация, Radeon OPEN. CFD не начинать, main не менять.
+
+---
+
 ## 14.12.2026 — 4F.2 AUTO_ACCEPTED (CI №223, только заявленный объём)
 
 [CI №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400) 6/6 PASS на коде `1ed9c308d5d793a1c66995eef607914a86e5180a`, [Windows ZIP №223](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49199474400/artifacts/16713462089) — принятая бинарная база. Node lab 98/98. Три QA ZIP скачаны, SHA-256 и CRC проверены (2429 записей), 30 фактических PNG просмотрены. Три own3itt-installed-or-source.json подтверждают source Windows/Linux и installed_stdio, 1366/390, Dᵣ=112.5%, G′/G′₀=110%, tan δ=.2, отрицательный Dᵣ=-12.5%, строгий parser, независимые показатели, сброс подтверждения/идентичности, отдельность прежнего режима, offline/no requests, неизменность backup/quick recovery/A-B/L1. Соседние conduction и temperature-curves PASS. [Протокол 4F.2](ENGINEER_LAB_OWN_3ITT_RU.md). На узком экране нужна вертикальная прокрутка, подписи графиков мелкие, но различимы. Не калибровали L2; первичные экспериментальные ряды, научная валидация, физический Radeon и OEM OPEN. CFD не начинать, main не менять.

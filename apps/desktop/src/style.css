@@ -550,3 +550,10 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-3itt-chart{min-width:0;max-width:640px;margin:12px 0}
 .gl-3itt-series{min-width:0;max-height:460px;overflow:auto;padding-right:4px}
 .gl-3itt-series .gl-practical-kpis{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+
+/* 4F.3: separate measured and modeled values without wide tables. */
+.gl-fit-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:10px;min-width:0}
+.gl-fit-model,.gl-recovery-fit{min-width:0;overflow-wrap:anywhere}
+.gl-fit-model figure{margin:12px 0;min-width:0;max-width:100%;box-sizing:border-box}
+.gl-fit-model svg{display:block;width:100%;height:auto}
+.gl-fit-model h4{margin:0 0 8px}
