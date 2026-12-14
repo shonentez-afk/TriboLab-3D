@@ -4,6 +4,7 @@ import {densityPoint} from './practical_screen.mjs';
 import {publication,publishedProfiles} from './published_profiles.mjs';
 import {temperatureSource,temperatureLevels,temperatureSamples} from './temperature_observations.mjs';
 import {thermalSource,thermalSamples} from './thermal_profiles.mjs';
+import {agingSource,agingSamples,agingDays} from './aging_observations.mjs';
 import {recoveryStudy,recoveryObservations} from './rest_recovery.mjs';
 
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -84,7 +85,7 @@ export const researchReadiness=Object.freeze([
  {id:'pipe',label:'Расход и давление пуска',available:'Геометрия трубки доступна отдельно',scope:'Нужны реология точной смазки при T и сдвиге, фактический перепад, геометрия; имеющаяся HB-модель — идеальная прямая труба.',source:'Исследовательский расчёт подачи'},
  {id:'ehl',label:'Толщина плёнки и λ',available:'Не выводятся из κ',scope:'Нужны параметры отдельного контакта, скорость вовлечения масла, давление–вязкость, упругость, кривизна, нагрузка и шероховатость; существующая корреляция для полностью заполненного контакта.',source:'Hamrock–Dowson / исследовательский EHL'},
  {id:'L2',label:'Поведение смазки L2',available:'Только исследовательский опыт',scope:'Два HB-набора при разных T для каждой смазки, ρ20, β, tRec, kBreak, остаточная доля, геометрия слоя и условия движения/подачи; не переносить из других образцов. Модель цилиндрического слоя, не весь подшипник.',source:'Существующий solver L2 / данные своего опыта'},
- {id:'aging',label:'Маслоотделение, окисление, совместимость',available:'Не определяются из названия марки',scope:'Нужны сопоставимые данные испытаний материала/смеси и режим эксплуатации, либо заключение OEM/производителя. Не прогнозировать ресурс по одной пенетрации.',source:'TDS/OEM и исследовательские протоколы'}
+ {id:'aging',label:'Маслоотделение, термическое старение, окисление, совместимость',available:agingSamples.length*agingDays.length+' опубликованных строк выдержки при '+agingSource.oven_temperature_C+' °C; A/B не установлены',scope:'Теплофизика и старение → Термическое старение: наблюдения трёх составов, не прогноз ресурса. Для конкретного материала/смеси нужны сопоставимые испытания, условия эксплуатации и OEM. Не переносить лабораторные дни в периодичность.',source:agingSource.doi+' (таблица 3; визуальная сверка страницы открыта), TDS/OEM'}
 ]);
 
 export function readinessMap(context,second,catalog){

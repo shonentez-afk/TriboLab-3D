@@ -4464,6 +4464,7 @@ def grease_lab_acceptance(page,output):
     verify_readiness_installed_or_source(page,lab,output)
     verify_conduction_installed_or_source(page,lab,output)
     verify_temperature_curves_installed_or_source(page,lab,output)
+    verify_aging_observations_installed_or_source(page,lab,output)
     verify_own_3itt_installed_or_source(page,lab,output)
     verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
@@ -6523,6 +6524,113 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
         'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print('Temperature curves installed-or-source 1366/390: PASS; piecewise integrals, independent data, no extrapolation',flush=True)
+
+
+def verify_aging_observations_installed_or_source(page,lab,output):
+    """Published oven-aging table, not a life prediction or working material."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
+    saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    requested=[];layouts=[]
+    def record(req):requested.append(req.url)
+    # Independent transcription of the published numeric table, in display order.
+    expected={
+      'storage':[[57.48,58.38,51.61,55.43],[55.07,61.84,82.92,86.05],[46.46,151.8,46.06,53.06]],
+      'yield':[[51.59,48.86,65.55,69.16],[53.07,164.8,172.2,147],[45.9,283,214.6,287.6]],
+      'heat':[[1684,2222,1885,1814],[2658,2051,2290,2071],[2429,2035,1954,1658]],
+      'bleed':[[30.72,30.22,30.96,30.22],[35.73,34.21,34.97,35.47],[22.98,22.98,23.48,25.48]],
+      'strain':[[1.372,1.567,2.248,1.409],[.6501,.6639,.6479,.5871],[1.043,.5765,.6348,.863]]
+    }
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        for w,h in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            lab.get_by_test_id('gl-mode-thermal-data').click()
+            lab.get_by_test_id('thermal-library-capacity').click()
+            original=lab.get_by_test_id('gl-thermal-library')
+            expect(original).to_be_visible()
+            old_amount=original.get_by_test_id('thermal-amount').input_value()
+            old_mass=original.get_by_test_id('thermal-mode-mass').get_attribute('aria-pressed')
+            lab.get_by_test_id('thermal-library-aging').click()
+            panel=lab.get_by_test_id('gl-aging-observations')
+            expect(panel).to_be_visible()
+            expect(panel).to_have_attribute('data-scope','published_oven_aging_observations')
+            expect(panel.get_by_test_id('aging-oven-temperature')).to_have_text('130 °C')
+            expect(panel.get_by_test_id('aging-conditions')).to_contain_text('визуальная сверка страницы оригинала пока не выполнена')
+            assert panel.get_by_test_id('aging-work-mode').inner_text()!='130 °C'
+            expect(panel.get_by_test_id('aging-source')).to_contain_text('10.1115/1.4069430')
+            expect(panel.get_by_test_id('aging-source')).to_contain_text('10.1115/1.4068738')
+            plot=panel.get_by_test_id('aging-plot')
+            def number(key):
+                return float(panel.get_by_test_id('aging-'+key).get_attribute('data-value'))
+            def shot(el,name):
+                el.scroll_into_view_if_needed()
+                box=el.bounding_box()
+                assert box and box['x']>=-1 and box['x']+box['width']<=w+1,(name,box)
+                page.screenshot(path=str(output/f'aging-{name}-{w}.png'))
+            panel.get_by_test_id('aging-mode-absolute').click()
+            checked=0
+            for key,rows in expected.items():
+                panel.get_by_test_id('aging-property-'+key).click()
+                expect(panel.get_by_test_id('aging-property-'+key)).to_have_attribute('aria-pressed','true')
+                expect(panel.locator('[data-testid^="aging-row-"]')).to_have_count(12)
+                for i,series in enumerate(rows):
+                    for j,day in enumerate([0,10,20,30]):
+                        assert math.isclose(number('value-'+str(i)+'-'+str(day)),series[j],rel_tol=0,abs_tol=1e-10),(key,i,day)
+                        assert math.isclose(number('change-'+str(i)+'-'+str(day)),100*(series[j]-series[0])/series[0],rel_tol=1e-12,abs_tol=1e-10),(key,i,day)
+                        checked+=1
+                expect(plot).to_have_attribute('data-mode','absolute')
+                assert float(plot.get_attribute('data-y-min'))<=min(v for row in rows for v in row)
+                assert float(plot.get_attribute('data-y-max'))>=max(v for row in rows for v in row)
+                if key=='storage':
+                    expect(panel.get_by_test_id('aging-pattern-2')).to_have_attribute('data-state','nonmonotonic')
+                    expect(panel.get_by_test_id('aging-pattern-1')).to_have_attribute('data-state','no_reversal')
+                    shot(plot,'storage-absolute')
+                if key=='strain':
+                    expect(panel.get_by_test_id('aging-property-note')).to_contain_text('Не коэффициент объёмного расширения')
+                if key=='bleed':
+                    expect(panel.get_by_test_id('aging-property-note')).to_contain_text('не массовый процент')
+            panel.get_by_test_id('aging-property-storage').click()
+            panel.get_by_test_id('aging-mode-relative').click()
+            expect(plot).to_have_attribute('data-mode','relative')
+            assert float(plot.get_attribute('data-y-min'))<0
+            assert float(plot.get_attribute('data-y-max'))>=226.732673267
+            assert number('change-2-10')>200 and number('change-2-20')<0
+            shot(plot,'storage-relative')
+            shot(panel.get_by_test_id('aging-sample-2'),'pu-e')
+            layout=panel.evaluate("""el=>{const b=el.getBoundingClientRect();return {width:innerWidth,left:b.left,right:b.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-aging-sample,.gl-practical-value,figure,.gl-profile-choice')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
+            assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+            assert len(layout['items'])>=21 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+            assert checked==60
+            lab.get_by_test_id('thermal-library-capacity').click()
+            expect(original).to_be_visible()
+            expect(original.get_by_test_id('thermal-amount')).to_have_value(old_amount)
+            expect(original.get_by_test_id('thermal-mode-mass')).to_have_attribute('aria-pressed',old_mass)
+            layouts.append({'viewport':[w,h],'no_overflow':True,'exact_values_checked':checked,'signed_relative_changes':True,'prior_thermal_mode_independent':True})
+        lab.get_by_test_id('gl-mode-L1').click()
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+        assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record);page.set_viewport_size(saved)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'aging-observations-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':layouts,'doi':'10.1115/1.4069430',
+        'experiment_doi':'10.1115/1.4068738','oven_temperature_C':130,'measurement_temperature_C':None,
+        'transcription_status':'text_verified_visual_pending','sample_count':3,'age_days':[0,10,20,30],
+        'property_count':5,'tabulated_values':60,'no_interpolation':True,'life_prediction':False,
+        'pu_e_storage_kPa':[46.46,151.8,46.06,53.06],'offline':True,'requests':requested,
+        'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True,'manual_report_count_equal':True,
+        'engine_eligible':False,'production_approved':False,'report_compatible':False,'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Aging observations installed-or-source 1366/390: PASS; 60 table values, signed changes, no life model',flush=True)
 
 
 def verify_recovery_repeat_points(page,p,fit,output,w):

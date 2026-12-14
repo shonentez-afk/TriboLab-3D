@@ -1,0 +1,13 @@
+export type AgingMetricId='yield'|'storage'|'heat'|'bleed'|'strain';
+export type AgingMetric={id:AgingMetricId;label:string;symbol:string;unit:string;note:string};
+export type AgingRow=Readonly<Record<AgingMetricId,number>&{day:number;oven_temperature_C:130;measurement_temperature_C:null;uncertainty:null}>;
+export type AgingSample=Readonly<{id:string;sample:string;label:string;nlgi:number;commercial_name:null;batch:null;source_id:string;engine_eligible:false;production_approved:false;rows:readonly AgingRow[]}>;
+export type AgingPoint=Readonly<{day:number;value:number;change_pct:number}>;
+export type AgingSeries=Readonly<{id:string;sample:string;label:string;nlgi:number;rows:readonly AgingPoint[];nonmonotonic:boolean}>;
+export type AgingComparison=Readonly<{scope:'published_oven_aging_observations';metric:AgingMetric;samples:readonly AgingSeries[];engine_eligible:false;production_approved:false;report_compatible:false;interpolation:false;life_prediction:false}>;
+export const agingSource:Readonly<{id:string;revision:string;authors:string;title:string;publication:string;doi:string;url:string;repository_url:string;manuscript_url:string;experiment_doi:string;experiment_url:string;locator:string;license:string;license_url:string;oven_temperature_C:130;environment:string;measurement_temperature_C:null;uncertainty:null;raw_available:false;transcription_status:'text_verified_visual_pending';engine_eligible:false}>;
+export const agingDays:readonly number[];
+export const agingMetrics:readonly AgingMetric[];
+export const agingSamples:readonly AgingSample[];
+export function agingPoint(id:string,day:number):AgingRow|null;
+export function agingComparison(metric:AgingMetricId):AgingComparison|null;

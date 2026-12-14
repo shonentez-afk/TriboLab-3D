@@ -563,3 +563,10 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-recovery-repeat .gl-published-chart{margin:10px 0;min-width:0;max-width:100%;box-sizing:border-box}
 .gl-recovery-repeat svg{display:block;width:100%;height:auto}
 .gl-recovery-repeat .gl-fit-models{margin-top:10px}
+
+/* 4D.4: keep all five properties and measured ages readable without horizontal tables. */
+.gl-aging{min-width:0;overflow-wrap:anywhere}
+.gl-aging-chart{margin:12px 0;max-width:680px;min-width:0;box-sizing:border-box}
+.gl-aging-samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px;min-width:0}
+.gl-aging-sample{min-width:0;overflow-wrap:anywhere}
+.gl-aging-sample .gl-practical-kpis{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))}

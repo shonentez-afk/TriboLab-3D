@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {AgingObservationsPanel} from './aging_observations_panel';
 import {thermalSource as source,thermalSamples as samples,thermalPortion} from './thermal_profiles.mjs';
 import type {ThermalSample,ThermalPortion} from './thermal_profiles.mjs';
 import {optionalDecimal} from './practical_screen.mjs';
@@ -22,7 +23,7 @@ function Result({p,result}:{p:ThermalSample;result:ThermalPortion}){
  </div><small>Плотность из экспериментального столбца таблицы 4, не расчётная плотность смеси ({fmt(p.theoretical_rho_g_cm3*1000)} кг/м³). Погрешность не указана.</small>
  </article>
 }
-export function ThermalProfilesPanel({workingTemperature}:{workingTemperature:number|null}){
+function HeatCapacityPanel({workingTemperature}:{workingTemperature:number|null}){
  const [chosen,setChosen]=useState<string[]>([prefix+'C4',prefix+'C7']);
  const [kind,setKind]=useState<Kind>('mass'),[raw,setRaw]=useState<Record<Kind,string>>({mass:'100',volume:''});
  const input=optionalDecimal(raw[kind],0,1e6);
@@ -42,4 +43,10 @@ export function ThermalProfilesPanel({workingTemperature}:{workingTemperature:nu
  {maximum>0&&<div className="gl-source" data-testid="thermal-comparison"><h3>Сравнение теплоёмкости одинаковой {kind==='mass'?'массы':'вместимости'}</h3>{rows.map(({p,result})=><div key={p.id} className="gl-thermal-bar-row"><span>{p.sample}</span><div className="gl-thermal-bar-track"><div className="gl-thermal-bar" style={{width:100*(result.capacity_J_K??0)/maximum+'%'}}/></div><b>{fmt(result.capacity_J_K,2)} Дж/К</b></div>)}</div>}</>:<p className="muted">Выберите хотя бы один образец.</p>}
  <div className="gl-source" data-testid="thermal-source"><h3>Происхождение данных и смысл результата</h3><p>{source.authors}. {source.title}. {source.publication}. {source.locator}.</p><p><a href={source.url} target="_blank" rel="noreferrer">DOI: {source.doi}</a> · <a href={source.license_url} target="_blank" rel="noreferrer">{source.license}</a></p><p>C = m·c; при известном объёме m = ρV. Теплоёмкость в Дж/К характеризует изменение тепловой энергии на малое изменение температуры около 20 °C. Это не прогноз конечного нагрева. Для него требуются тепловыделение, теплопередача, теплоёмкости деталей и свойства при рабочей температуре. Не используем эти образцы как паспорт марки и не подбираем по NLGI.</p></div>
  </section>
+}
+
+// A separate reference library, not shared material inputs or a new solver.
+export function ThermalProfilesPanel({workingTemperature}:{workingTemperature:number|null}){
+ const [mode,setMode]=useState<'capacity'|'aging'>('capacity');
+ return <div data-testid="gl-thermal-modes"><div className="actions gl-curve-mode" aria-label="Раздел теплофизики"><button type="button" aria-pressed={mode==='capacity'} data-testid="thermal-library-capacity" onClick={()=>setMode('capacity')}>Теплоёмкость порции</button><button type="button" aria-pressed={mode==='aging'} data-testid="thermal-library-aging" onClick={()=>setMode('aging')}>Термическое старение</button></div><div hidden={mode!=='capacity'}><HeatCapacityPanel workingTemperature={workingTemperature}/></div><div hidden={mode!=='aging'}><AgingObservationsPanel workingTemperature={workingTemperature}/></div></div>
 }
