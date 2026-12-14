@@ -7260,16 +7260,40 @@ def lab_ab_pass1(page,output,width,height):
     expect(provenance.get_by_test_id('material-source-full')).not_to_be_visible()
     source_text=provenance.get_by_test_id('material-source-full').text_content()
     assert source_text and len(source_text.strip())>160,source_text
-    before=lab.get_by_test_id('gl-host-context').inner_text()
+    # The disclosure is inside gl-host-context. inner_text() necessarily
+    # changes when its previously hidden source becomes visible. Compare the
+    # complete DOM text and the actual live control state instead, as well as
+    # the independent passport and computed kappa display.
+    host_context=lab.get_by_test_id('gl-host-context')
+    def disclosure_state():
+        return dict(host=host_context.evaluate("""el => ({
+          text:el.textContent,
+          controls:[...el.querySelectorAll('input,select,textarea,button')].map(c=>({
+            tag:c.tagName,type:c.type,value:c.value,checked:c.checked??null,
+            disabled:c.disabled,ariaPressed:c.getAttribute('aria-pressed'),
+            ariaInvalid:c.getAttribute('aria-invalid')
+          }))
+        })"""),passport_A=lab.get_by_test_id('gl-passport-A').text_content(),
+            kappa_A=lab.get_by_test_id('gl-kappa-A').text_content())
+    before=disclosure_state()
+    expect(provenance).not_to_have_attribute('open','')
     provenance.locator('summary').click()
+    expect(provenance).to_have_attribute('open','')
     expect(provenance.get_by_test_id('material-source-full')).to_be_visible()
     assert provenance.get_by_test_id('material-source-full').text_content()==source_text
-    assert lab.get_by_test_id('gl-host-context').inner_text()==before
+    opened=disclosure_state()
+    assert opened==before,('Material disclosure changed host data or controls',before,opened)
     provenance.scroll_into_view_if_needed()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
     page.screenshot(path=str(output/f'final-ux-material-source-{width}.png'))
     provenance.locator('summary').click()
+    expect(provenance).not_to_have_attribute('open','')
     expect(provenance.get_by_test_id('material-source-full')).not_to_be_visible()
+    closed=disclosure_state()
+    assert closed==before,('Closing material disclosure changed host data or controls',before,closed)
+    (output/'pass3-lab-material-source.json').write_text(json.dumps(dict(status='success',width=width,
+        before=before,opened=opened,closed=closed,source_text=source_text,
+        passport_equal=True,control_state_equal=True),ensure_ascii=False,indent=2),encoding='utf-8')
     rpm=lab.get_by_label('Обороты вала, об/мин',exact=True)
     temp=lab.get_by_label('Рабочая температура узла, °C',exact=True)
     expect(lab.get_by_label('Источник режима / место замера',exact=True)).to_have_count(0)
