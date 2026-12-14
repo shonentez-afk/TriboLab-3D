@@ -1,0 +1,14 @@
+export type CurveKey='k'|'cp'|'rho';
+export type CurveFieldKey=CurveKey|'T'|'Tq'|'T1'|'T2'|'L'|'A'|'mass';
+export type CurveRow=Partial<Record<CurveKey|'T',number|null>>;
+export type CurveInput=Partial<Record<'Tq'|'T1'|'T2'|'L'|'A'|'mass',number|null>>&{material?:string;source?:string;interpolate?:boolean;rows?:readonly CurveRow[]};
+export type CurveKind='point'|'interpolated'|'unidentified'|'missing'|'invalid'|'duplicate'|'temperature_missing'|'outside'|'interpolation_disabled'|'integrated'|'zero';
+export type CurveValue={value:number|null;kind:CurveKind};
+export type CurveSeries={state:'ready'|'unidentified'|'missing'|'invalid'|'duplicate';points:{T:number;value:number}[]};
+export type CurveMetric='capacity_volume'|'diffusivity'|'portion_volume'|'delta'|'effective_k'|'flux'|'power'|'specific_energy'|'energy';
+export type CurveResult={scope:'declared_temperature_curve_arithmetic';engine_eligible:false;production_approved:false;report_compatible:false;reference_ready:boolean;interpolate:boolean;series:Record<CurveKey,CurveSeries>;query:Record<CurveKey,CurveValue>;kIntegral:CurveValue;cpIntegral:CurveValue;metrics:Record<CurveMetric,number|null>};
+export const curveKeys:readonly CurveKey[];
+export const curveMaxRows:number;
+export const curveFields:Readonly<Record<CurveFieldKey,{label:string;min:number;max:number}>>;
+export const temperatureCurveDemo:Readonly<Required<CurveInput>>;
+export function temperatureCurves(input?:CurveInput):CurveResult;

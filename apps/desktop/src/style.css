@@ -532,3 +532,12 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .gl-conduction-figure svg{display:block;width:100%;height:auto}
 .gl-conduction-temperatures{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:8px 0}
 .gl-conduction-figure figcaption{font-size:12px;line-height:1.45}
+
+/* 4D.3b: independent temperature curves, no horizontal table scroll. */
+.gl-curve-mode{margin:8px 0;flex-wrap:wrap}
+.gl-curve-mode button{white-space:normal;max-width:100%}
+.gl-curve-point{min-width:0;border:1px solid #d5e0e5;border-radius:8px;padding:10px;margin:8px 0}
+.gl-curve-point .sectionhead{flex-wrap:wrap;gap:8px}
+.gl-curve-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;min-width:0}
+.gl-temperature-curves .gl-conduction-figure{margin:8px 0}
+.gl-temperature-curves .confirm{overflow-wrap:anywhere;white-space:normal}

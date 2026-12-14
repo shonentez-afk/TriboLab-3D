@@ -4463,6 +4463,7 @@ def grease_lab_acceptance(page,output):
     page.screenshot(path=str(output/'grease-l1.png'))
     verify_readiness_installed_or_source(page,lab,output)
     verify_conduction_installed_or_source(page,lab,output)
+    verify_temperature_curves_installed_or_source(page,lab,output)
     verify_measurement_imports(page,lab,output,'installed-or-source')
     # Complete cycle using the same actual application, with required sources.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
@@ -6411,6 +6412,116 @@ def verify_conduction_installed_or_source(page,lab,output):
         'physical_offline_amd_test':False
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print('Conduction installed-or-source 1366/390: PASS; independent properties, signed flow, no archive or A/B transfer',flush=True)
+
+
+def verify_temperature_curves_installed_or_source(page,lab,output):
+    """Own-temperature points; source and installed, offline and isolated."""
+    before=teaching_readonly_rpc(page,'backup.export')
+    draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+    assert before['ok'] and draft['ok']
+    host=lab.get_by_test_id('gl-host-context').inner_text()
+    material=lab.get_by_test_id('gl-selected-B').inner_text()
+    manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
+    saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    renderer='installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http'
+    requested=[];layouts=[]
+    def record(req):requested.append(req.url)
+    page.on('request',record);page.context.set_offline(True)
+    try:
+        for w,h in [(1366,768),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            lab.get_by_test_id('gl-readiness-open').click()
+            lab.get_by_test_id('gl-conduction-open').click()
+            lab.get_by_test_id('conduction-mode-constant').click()
+            constant=lab.get_by_test_id('gl-conduction')
+            constant.get_by_test_id('conduction-clear').click()
+            constant.get_by_test_id('conduction-input-L').fill('7')
+            lab.get_by_test_id('conduction-mode-curves').click()
+            panel=lab.get_by_test_id('gl-temperature-curves')
+            expect(panel).to_be_visible()
+            expect(panel).to_have_attribute('data-scope','declared_temperature_curve_arithmetic')
+            def put(key,value):panel.get_by_test_id('curve-input-'+key).fill(str(value))
+            def point(i,key,value):panel.get_by_test_id(f'curve-point-{i}-{key}').fill(str(value))
+            def query(key,value,kind):
+                expect(panel.get_by_test_id('curve-query-'+key)).to_have_attribute('data-state',kind)
+                el=panel.get_by_test_id('curve-query-value-'+key)
+                if value is None:expect(el).to_have_attribute('data-value','')
+                else:assert math.isclose(float(el.get_attribute('data-value')),value,rel_tol=1e-12,abs_tol=1e-12)
+            def metric(key,value):
+                expect(panel.get_by_test_id('curve-metric-'+key)).to_have_attribute('data-state','unavailable' if value is None else 'ready')
+                el=panel.get_by_test_id('curve-value-'+key)
+                if value is None:expect(el).to_have_attribute('data-value','')
+                else:assert math.isclose(float(el.get_attribute('data-value')),value,rel_tol=1e-12,abs_tol=1e-12)
+            def shot(key,name):
+                el=panel.get_by_test_id(key)
+                el.scroll_into_view_if_needed()
+                b=el.bounding_box()
+                assert b and b['x']>=-1 and b['x']+b['width']<=w+1,(key,b)
+                page.screenshot(path=str(output/f'curves-{name}-{w}.png'))
+            panel.get_by_test_id('curve-clear').click()
+            expect(panel.get_by_test_id('curve-point-0-k')).to_be_disabled()
+            expect(panel.get_by_test_id('curve-demo-notice')).to_have_count(0)
+            for key in ('k','cp','rho'):query(key,None,'unidentified')
+            for key in ('power','energy','diffusivity'):metric(key,None)
+            shot('curve-material','empty')
+            panel.get_by_test_id('curve-demo').click()
+            expect(panel.get_by_test_id('curve-demo-notice')).to_be_visible()
+            query('k',.3,'interpolated');query('cp',2200,'interpolated');query('rho',880,'interpolated')
+            metric('capacity_volume',1936000);metric('diffusivity',300000/1936000)
+            metric('power',2.125);metric('flux',2125);metric('effective_k',.2125);metric('energy',4050)
+            shot('curve-plot-k','properties');shot('curve-metric-power','flow');shot('curve-metric-energy','energy')
+            put('Tq',40);query('k',.2,'point')
+            panel.get_by_test_id('curve-interpolate').uncheck()
+            query('k',.2,'point');metric('power',None);metric('energy',None)
+            put('Tq',50);query('k',None,'interpolation_disabled')
+            panel.get_by_test_id('curve-interpolate').check()
+            put('T1',61);metric('power',None);metric('energy',None);query('k',.3,'interpolated')
+            shot('curve-k-range','outside')
+            put('T1',30);put('T2',50);metric('power',-2.125);metric('energy',-4050)
+            put('T1',40);put('T2',40);metric('power',0);metric('energy',0);metric('effective_k',None)
+            put('T1',50);put('T2',30)
+            for i in range(3):point(i,'cp','')
+            metric('power',2.125);metric('energy',None);metric('diffusivity',None)
+            panel.get_by_test_id('curve-demo').click()
+            panel.get_by_test_id('curve-add').click();point(3,'T',40);point(3,'k','0,3')
+            query('k',None,'duplicate');metric('power',None);metric('energy',4050)
+            panel.get_by_test_id('curve-remove-3').click();metric('power',2.125)
+            lab.get_by_test_id('conduction-mode-constant').click()
+            expect(constant.get_by_test_id('conduction-input-L')).to_have_value('7')
+            lab.get_by_test_id('conduction-mode-curves').click();metric('power',2.125)
+            layout=panel.evaluate("""el=>{const box=el.getBoundingClientRect();return {width:innerWidth,left:box.left,right:box.right,client:el.clientWidth,scroll:el.scrollWidth,items:[...el.querySelectorAll('.gl-curve-point,.gl-practical-value,.gl-conduction-figure')].map(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,client:e.clientWidth,scroll:e.scrollWidth}})}}""")
+            assert layout['width']==w and layout['left']>=-1 and layout['right']<=w+1 and layout['scroll']<=layout['client']+1,layout
+            assert len(layout['items'])>=12 and all(i['left']>=-1 and i['right']<=w+1 and i['scroll']<=i['client']+1 for i in layout['items']),layout
+            layouts.append({'viewport':[w,h],'no_overflow':True})
+            panel.get_by_test_id('curve-material').fill('QA another sample')
+            expect(panel.get_by_test_id('curve-point-0-k')).to_have_value('')
+            expect(panel.get_by_test_id('curve-interpolate')).not_to_be_checked()
+            metric('power',None);metric('delta',20)
+            panel.get_by_test_id('curve-demo').click()
+            panel.get_by_test_id('curve-source').fill('QA other source')
+            metric('power',None);metric('energy',None)
+            panel.get_by_test_id('curve-clear').click()
+            lab.get_by_test_id('conduction-mode-constant').click()
+            constant.get_by_test_id('conduction-clear').click()
+        lab.get_by_test_id('gl-mode-L1').click()
+        assert lab.get_by_test_id('gl-host-context').inner_text()==host
+        assert lab.get_by_test_id('gl-selected-B').inner_text()==material
+        assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
+    finally:
+        page.context.set_offline(False);page.remove_listener('request',record);page.set_viewport_size(saved)
+    assert not requested,requested
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    assert teaching_readonly_rpc(page,'quick.draft.recovery.get')==draft
+    (output/'temperature-curves-installed-or-source.json').write_text(json.dumps({
+        'status':'success','renderer_transport':renderer,'layouts':layouts,'synthetic_demo':True,
+        'power_W':2.125,'energy_J':4050,'reverse_and_zero':True,'exact_vs_interpolated':True,
+        'no_extrapolation':True,'independent_properties':True,'duplicate_rejected':True,
+        'identity_reset':True,'constant_mode_independent':True,'offline':True,'requests':requested,
+        'backup_equal':True,'quick_recovery_equal':True,'working_material_equal':True,
+        'manual_report_count_equal':True,'engine_eligible':False,'production_approved':False,'report_compatible':False,
+        'physical_offline_amd_test':False
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Temperature curves installed-or-source 1366/390: PASS; piecewise integrals, independent data, no extrapolation',flush=True)
 
 
 def verify_readiness_installed_or_source(page,lab,output):

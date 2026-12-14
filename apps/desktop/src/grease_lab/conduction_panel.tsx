@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {TemperatureCurvesPanel} from './temperature_curves_panel';
 import {optionalDecimal} from './practical_screen.mjs';
 import {conductionFields,conductionDemo,conductionScreen} from './conduction_screen.mjs';
 import type {ConductionFieldKey,ConductionInput,ConductionMetric} from './conduction_screen.mjs';
@@ -30,7 +31,7 @@ function LayerSketch({flux,T1,T2,L}:{flux:number|null;T1:number|null;T2:number|n
  <figcaption>{direction}. Толщина: {L===null?'не задана':fmt(L)+' мм'}. Схема не в масштабе, не температурное поле подшипника.</figcaption>
  </figure>
 }
-export function ConductionPanel(){
+function ConstantConductionPanel(){
  const [raw,setRaw]=useState<Raw>(blank),[material,setMaterial]=useState(''),[source,setSource]=useState('');
  const identified=!!material.trim()&&!!source.trim();
  const parsed=Object.fromEntries((Object.keys(conductionFields) as ConductionFieldKey[]).map(k=>[k,optionalDecimal(raw[k],conductionFields[k].min,conductionFields[k].max)])) as Record<ConductionFieldKey,ReturnType<typeof optionalDecimal>>;
@@ -75,4 +76,10 @@ export function ConductionPanel(){
  {metrics(['delta','flux','power'])}<p>Положительное значение — поток 1 → 2; отрицательное — 2 → 1. Явно одинаковые температуры дают ноль. Пустое поле не означает ноль.</p></div>
  <p className="muted">Формулы Фурье для плоского слоя и a = k/(ρcₚ), с переводом размеров в СИ. Указанные диапазоны ввода — численные ограничения экрана, не физические пределы смазки. Значения не сохраняются в расчётных архивах.</p>
  </section>
+}
+
+// Keep the two independent session inputs while switching. No copying.
+export function ConductionPanel(){
+ const [mode,setMode]=useState<'constant'|'curves'>('constant');
+ return <div data-testid="gl-conduction-modes"><div className="actions gl-curve-mode" aria-label="Режим теплопередачи"><button type="button" data-testid="conduction-mode-constant" aria-pressed={mode==='constant'} onClick={()=>setMode('constant')}>Постоянное k</button><button type="button" data-testid="conduction-mode-curves" aria-pressed={mode==='curves'} onClick={()=>setMode('curves')}>Свойства от температуры</button></div><div hidden={mode!=='constant'}><ConstantConductionPanel/></div><div hidden={mode!=='curves'}><TemperatureCurvesPanel/></div></div>
 }
