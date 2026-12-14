@@ -1,4 +1,25 @@
-# 4D.3a — теплопередача через неподвижный слой смазки (кандидат)
+# 4D.3a — теплопередача через неподвижный слой смазки (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `fb7af95c1795c69e6f71ee8903c8a43540beb83b`, [CI №220](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773) — все 6 jobs SUCCESS. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773/artifacts/16708967382), 383334526 байт, SHA-256 по GitHub `c6dddee71bff47e4ce89f95f5d90d754e5c5051d4157be888c7c942c37191957` (бинарный ZIP в этой приёмке отдельно не скачивался). Windows source 1463 PASS; Linux 1460 PASS, 3 skipped. Новый базовый бинарный релиз — №220; №219 не рекомендовать.
+
+| Проверенный QA ZIP | Записей | SHA-256 (проверен локально), CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773/artifacts/16708254596) | 826 | `79261a151e322bd5c25ebc285f1189f2d3f5065da5a9c66d873773e5ed01dab8` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773/artifacts/16708443083) | 826 | `a0d94539077804e1778c9fbc6b2c5b4a8a05a6c4a659cf6f9ed0bfc82ea36dff` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773/artifacts/16708603432) | 711 | `21952d44ebbcdfbb5f59eb577627255bebabdd034af1fb3badec10a11d8e6f3f` |
+
+- В обоих source ZIP по двум ширинам проверены `artifacts/p2-browser/lab-ab-pass1/{1366x768,390x844}/quick-startup-recovery.json`: 4/4 протокола success, transient_specs_retry, persistent_specs_visible_retry, draft_read_visible_retry, replay_failure_is_stale, manual_values_preserved, revoked_intents_absent, archive_backup_equal = true. Введённые 30 г и 800 ч сохраняются; результат 0,0375 г/ч. Проверены 6 скриншотов Windows source (ошибки чтения черновика и списка методик, восстановление на обеих ширинах). Отказ списка методик теперь не скрывается за ожиданием; исходный триггер случайного сбоя №219 не подтверждён, fault injection — отдельная детерминированная проверка, не точное воспроизведение неизвестного сетевого отказа.
+- В native ZIP `artifacts/native-webview2/planning-persistence/{1366x768,390x844}/final/planning-final.json` и `planning-alternative/{1366x768,390x844}/final/alternative-final.json`: 4/4 success, actual_restart=true, архив неизменен, забытые/отозванные намерения не возвращаются; обе пары SKF. Инъекция HTTP-ошибок относится только к source, не к native stdio.
+- Три `conduction-installed-or-source.json`: source Windows/Linux и installed_stdio, каждый подтверждает 1366x768 и 390x844, 9 результатов без overflow, синтетический пример, 2 см³, 0,111111 мм²/с, 10 К/Вт, 2000 Вт/м², +2/0/−2 Вт, независимость отсутствующих полей, guard температур, очистку свойств при смене образца/источника, offline без запросов, неизменность backup/quick recovery/материала/числа L1-отчётов. Просмотрены все 8 PNG теплопередачи из native ZIP; на узком экране нужна обычная вертикальная прокрутка, горизонтального переполнения не обнаружено. Учебная модель не является нагревом подшипника, не передаётся в расчётное ядро или производственный паспорт.
+- Кодовое исправление №220 ограничено `api.ts`, `draft_workspace.tsx`, `simple_calculator.tsx`, `e2e_workspace.py`. Формулы, CAD, каталожные записи, схемы Pen/L1/v6 не менялись. Таймаут существующего E2E не увеличивался. Ни одно рабочее хранилище не использовалось.
+
+**Граница приёмки:** AUTO_ACCEPTED только для указанной реализации и автоматизированных сценариев. Физическая проверка AMD Radeon/clean offline на ПК пользователя, измеренные свойства одного реального материала и научная валидация остаются OPEN. Данные не считать утверждённой нормой. CFD не начинать; main не менять. Следующий исследовательский проход 4B/4D — подтверждённые k(T), cp(T), плотность и структурная кинетика одного материала с прослеживаемым источником, диапазоном, условиями испытаний, лицензией; никаких автоматических присвоений каталожным маркам.
+
+---
+
+## История кандидата от 11.12.2026
 
 11.12.2026. Принятая бинарная база — [CI №218](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/48753173482), 6/6 PASS на `cac3ad4d8e26cbf5312b4af881a983e0c589d963`. 4C.2c.5 принята после проверки всех трёх QA ZIP; физический Radeon и научная валидация OPEN.
 
