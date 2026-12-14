@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {rpc} from './api';
+import {rpc,quickStartupRead} from './api';
 import {LocalTransportError,writeRecovery} from './draft_recovery_write';
 import type {CalcInput} from './types';
 import {operations} from './workspace_ux';
@@ -26,7 +26,7 @@ export function useDraftRecovery<T extends object=DraftPayload>(candidate:T|null
     if(writing.current)throw Error('Дождитесь завершения записи черновика');
     paused.current=true;setReady(false);setState('loading');setError('');
     try{
-      const data=await rpc<{entry:DraftEntry<T>|null}>(namespace+'.recovery.get');
+      const data=await (namespace==='quick.draft'?quickStartupRead<{entry:DraftEntry<T>|null}>('quick.draft.recovery.get'):rpc<{entry:DraftEntry<T>|null}>(namespace+'.recovery.get'));
       const row=data.entry;
       base.current=row?.sha256??null;ack.current=row?JSON.stringify(row.draft):null;pending.current=null;uncertain.current=null;
       // Hydrate the editable form before enabling the write effect, including

@@ -9,7 +9,7 @@ import {catalogueFingerprints,makePlanningIntent,intentStillMatches,verifiedPlan
 import type {PlanningSnapshot,PlanningIntents,PlanningPreview,CatalogueFingerprints} from './planning_persistence.mjs';
 import {livePlanningEvidence} from './planning_catalogue_live';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {rpc} from './api';
+import {rpc,quickStartupRead} from './api';
 import {useDraftRecovery} from './draft_workspace';
 import {LocaleNumber,nkeLabel} from './focused_method';
 import {kind,basisLabel,statuses} from './result_labels';
@@ -130,7 +130,7 @@ type QuickPane=typeof quickTabs[number][0];
 export function SimpleCalculator({methods,catalog,active,connected,hasDraft=false,onTransfer,onLab,onOpenStand,onSaveReference,onGreaseLab,returnRequest=0,flat=false}:{methods:Method[];onSaveReference:SaveQuickReference;active:boolean;catalog?:Catalog|null;connected:boolean;hasDraft?:boolean;onTransfer?:(m:Method,shared:Values,local:Values,context?:QuickTransferContext)=>void;onLab?:()=>void;onOpenStand?:(snapshot:QuickStandSnapshot)=>void;returnRequest?:number;onGreaseLab?:(host:HostCalcInput,revision:string)=>void;flat?:boolean}){
  const [pane,setPane]=useState<QuickPane>('calc');
  const focusComparison=useRef(false);
- const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
+ const [specs,setSpecs]=useState<QuickSpec[]>([]),[loadError,setLoadError]=useState(''),[specsAttempt,setSpecsAttempt]=useState(0),[id,setId]=useState('Q-SKF-SIDE'),[search,setSearch]=useState('');
  const [shared,setShared]=useState<Values>({}),[local,setLocal]=useState<Record<string,Values>>({});
  const [greaseProfile,setGreaseProfile]=useState<Grease|null>(null);
  const [results,setResults]=useState<Record<string,QuickResult>>({}),[marked,setMarked]=useState<string[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transferAsk,setTransferAsk]=useState(false);
@@ -234,7 +234,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   setFitConditions(d.fitConditions??fitFromBearing(d.selectedBearing));setManualDgbb(d.manualDgbb??blankManualDgbb);
  }
  useEffect(()=>{if(connected)void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{});},[connected]);
- useEffect(()=>{if(!connected)return;let live=true;void rpc<QuickSpec[]>('method.quick.specs').then(s=>{if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e))});return()=>{live=false}},[connected]);
+ useEffect(()=>{if(!connected)return;let live=true;setLoadError('');void quickStartupRead<QuickSpec[]>('method.quick.specs').then(s=>{if(!Array.isArray(s)||!s.length)throw Error('Пустой список методик');if(live)setSpecs(s)}).catch(e=>{if(live)setLoadError(String(e instanceof Error?e.message:e))});return()=>{live=false}},[connected,specsAttempt]);
  const byId=useMemo(()=>new Map(specs.map(s=>[s.id,s])),[specs]);
  const cards=useMemo(()=>methods.filter(m=>byId.get(m.id)?.enabled),[methods,byId]);
  const method=cards.find(m=>m.id===id),spec=byId.get(id);
@@ -379,7 +379,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     const reason=mismatch(mid,saved);
     if(reason){updated[mid]={...saved,reason};continue}
     try{
-     const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,shared:saved.shared,params:saved.params});
+     const r=await quickStartupRead<QuickResult>('method.quick.calculate',{id:mid,shared:saved.shared,params:saved.params});
      if(!validQuick(r,mid)||r.status!=='arithmetic'||r.value!==saved.value||r.unit!==saved.unit||stableKey(r.input)!==stableKey({shared:saved.shared,params:saved.params}))throw Error('Контрольный результат не совпадает с сохранённым.');
      restored[mid]=r;
     }catch(e){updated[mid]={...saved,reason:'Восстановление не подтверждено: '+String(e instanceof Error?e.message:e)}}
@@ -618,7 +618,11 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   <small>Связи подставляют только пустые поля. Для точных каталожных карточек источник можно запомнить отдельно. После перезапуска он перепроверяется, но связь восстанавливается только по вашей кнопке. Изменение источника, узла, смазки или режима отзывает сохранённое намерение.</small>
  </section>;
  const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={shared[f.key]??null} onChange={v=>changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
- if(!connected||recovery.state==='loading'||restoringResults)return <section className="panel" data-testid="simple-calculator"><p>Подключение и проверка сохранённого быстрого черновика…</p></section>;
+ // Do not hide startup failures behind the saved-result gate. A failed
+ // recovery read must not enable an empty draft or overwrite the saved row.
+ if(connected&&!recovery.ready&&recovery.state==='error')return <section className="panel" data-testid="simple-calculator"><div role="alert" data-testid="quick-startup-recovery-error"><b>Не удалось прочитать сохранённый быстрый черновик</b><p>{recovery.error}. Сохранённые данные не заменены. Повторите чтение.</p><button type="button" data-testid="quick-startup-retry-recovery" onClick={()=>void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}>Повторить загрузку черновика</button></div></section>;
+ if(connected&&loadError)return <section className="panel" data-testid="simple-calculator"><div role="alert" data-testid="quick-startup-specs-error"><b>Не удалось загрузить методики калькулятора</b><p>{loadError}. Ввод из сохранённого черновика не сброшен; результаты ещё не подтверждены.</p><button type="button" data-testid="quick-startup-retry-specs" onClick={()=>{setLoadError('');setSpecsAttempt(n=>n+1)}}>Повторить загрузку методик</button></div></section>;
+ if(!connected||recovery.state==='loading'||!specs.length||restoringResults)return <section className="panel" data-testid="simple-calculator"><p data-testid="quick-startup-stage" data-stage={!connected?'connecting':recovery.state==='loading'?'draft':!specs.length?'specs':'replay'}>Подключение и проверка сохранённого быстрого черновика…</p></section>;
  const materialCard=<QuickMaterial catalog={catalog} value={material} temperature={dimension('temperature_c')} manualDensity={dimension('density')} disabled={busy||!connected} onApply={applyGrease} onSave={onSaveReference} onApplyAndReturn={flat?g=>{applyGrease(g);choosePane('calc')}:undefined}/>;
  const volumeTools=<>
    {bearingVolumeKey&&!separateWidth&&<BearingVolumeAssistant key={id+':'+objectRevision} bearing={selectedBearing} geometry={{bore_mm:typeof shared.bore_mm==='number'?shared.bore_mm:null,outer_mm:typeof shared.outer_mm==='number'?shared.outer_mm:null,width_mm:typeof shared.width_mm==='number'?shared.width_mm:null}} onApply={(v,source)=>applyVolume(bearingVolumeKey,v,source)} onInvalidate={()=>invalidateVolume(bearingVolumeKey)}/>}

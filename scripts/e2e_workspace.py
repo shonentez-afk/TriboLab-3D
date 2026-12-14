@@ -5720,6 +5720,85 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     reload_plan()
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
     expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
+    if phase=='source':
+        # Reproduce the permanent wait path deterministically on the real
+        # source renderer, with a saved manual result after sticky revocation.
+        put('dose',30);put('interval',800);run('PLAN-AUTO',None)
+        original=saved()
+        assert not original['draft'].get('planningIntents')
+        assert original['draft']['savedResults']['PLAN-AUTO'].get('reason') is None
+        def manual_and_revoked():
+            expect(select).to_have_value('PLAN-AUTO')
+            expect(q.locator('[data-simple-local="dose"] input')).to_have_value('30')
+            expect(q.locator('[data-simple-local="interval"] input')).to_have_value('800')
+            for key in ('dose','interval'):
+                expect(q.get_by_test_id('handoff-recovery-'+key)).to_have_count(0)
+                expect(q.get_by_test_id('plan-linked-'+key)).to_have_count(0)
+            row=saved()['draft']
+            assert not row.get('planningIntents') and row['local']['PLAN-AUTO']['dose']==30 and row['local']['PLAN-AUTO']['interval']==800
+        # First connection loss must be retried on the read-only specs call.
+        attempts=[]
+        def drop_first(route):
+            attempts.append(route.request.method)
+            if len(attempts)==1:route.abort('failed')
+            else:route.continue_()
+        page.route('**/api/quick-specs',drop_first)
+        try:
+            page.reload();assert_calculator_entry(page);manual_and_revoked()
+            assert attempts==['POST','POST'],attempts
+        finally:page.unroute('**/api/quick-specs',drop_first)
+        # A real HTTP application error must NOT be retried automatically.
+        # The old UI was stuck behind restoringResults, hiding loadError.
+        failures=[]
+        def fail_specs(route):
+            failures.append(route.request.method)
+            route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':'QA: specs unavailable'}))
+        page.route('**/api/quick-specs',fail_specs)
+        try:
+            page.reload()
+            expect(q.get_by_test_id('quick-startup-specs-error')).to_be_visible(timeout=20000)
+            expect(select).to_have_count(0)
+            assert failures==['POST'],failures
+            # Read-only verification of the committed manual values while
+            # the retry screen is visible; never seed/replace an empty draft.
+            observed=teaching_readonly_rpc(page,'quick.draft.recovery.get')
+            assert observed['ok'] and observed['result']['entry']['sha256']==original['sha256']
+            page.screenshot(path=str(output/f'quick-startup-specs-error-{width}.png'))
+        finally:page.unroute('**/api/quick-specs',fail_specs)
+        q.get_by_test_id('quick-startup-retry-specs').click()
+        assert_calculator_entry(page);manual_and_revoked()
+        # The actual saved row must also survive a failed startup draft GET.
+        def fail_draft(route):
+            if route.request.method=='GET':
+                route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':'QA: quick draft unavailable'}))
+            else:route.continue_()
+        page.route('**/api/quick-draft-recovery',fail_draft)
+        try:
+            page.reload()
+            expect(q.get_by_test_id('quick-startup-recovery-error')).to_be_visible(timeout=20000)
+            expect(select).to_have_count(0)
+            page.screenshot(path=str(output/f'quick-startup-draft-error-{width}.png'))
+        finally:page.unroute('**/api/quick-draft-recovery',fail_draft)
+        q.get_by_test_id('quick-startup-retry-recovery').click()
+        assert_calculator_entry(page);manual_and_revoked()
+        # A failed verification of a saved formula result is stale, never
+        # silently trusted, but its manual fields remain editable.
+        def fail_replay(route):
+            route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':'QA: replay unavailable'}))
+        page.route('**/api/quick-calculate',fail_replay)
+        try:
+            page.reload();assert_calculator_entry(page);manual_and_revoked()
+            expect(q.get_by_test_id('simple-result')).to_have_count(0)
+            expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+        finally:page.unroute('**/api/quick-calculate',fail_replay)
+        run('PLAN-AUTO',None);manual_and_revoked()
+        page.screenshot(path=str(output/f'quick-startup-recovered-{width}.png'))
+        (output/'quick-startup-recovery.json').write_text(json.dumps({
+            'status':'success','viewport_width':width,'transient_specs_retry':True,
+            'persistent_specs_visible_retry':True,'draft_read_visible_retry':True,
+            'replay_failure_is_stale':True,'manual_values_preserved':True,
+            'revoked_intents_absent':True,'archive_backup_equal':teaching_readonly_rpc(page,'backup.export')==before
+        },ensure_ascii=False,indent=2),encoding='utf-8')
     assert teaching_readonly_rpc(page,'backup.export')==before
     (output/'planning-persistence.json').write_text(json.dumps({
         'status':'success','viewport_width':width,'scope':'conditional_explicit_recovery',
@@ -7196,9 +7275,30 @@ def ux_six_fresh_databases(output,temp,env,scenario=ux_six_scenario,folder='ux-s
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(headless=True,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
                     page=browser.new_page(viewport={'width':width,'height':height},accept_downloads=True)
+                    # Keep only path/method/status and timing; no payloads,
+                    # token, headers or query strings. Track pending requests.
+                    from collections import deque
+                    from urllib.parse import urlsplit
+                    events=deque(maxlen=200)
+                    pending={}
+                    def begin(req):
+                        path=urlsplit(req.url).path
+                        if path.startswith('/api/'):pending[req]={'method':req.method,'path':path,'start':time.monotonic()}
+                    def finish(req,kind,status=None):
+                        row=pending.pop(req,None)
+                        if row is not None:
+                            row['elapsed_ms']=round((time.monotonic()-row.pop('start'))*1000)
+                            row['event']=kind;row['status']=status
+                            events.append(row)
+                    page.on('request',begin)
+                    page.on('response',lambda res:finish(res.request,'response',res.status))
+                    page.on('requestfailed',lambda req:finish(req,'failed',req.failure))
                     page.goto(f'http://127.0.0.1:{port}/workspace/')
                     try:scenario(page,target,width,height)
                     except Exception:
+                        (target/'startup-request-trace.json').write_text(json.dumps({
+                            'recent':list(events),'pending':[{**{k:v for k,v in row.items() if k!='start'},'elapsed_ms':round((time.monotonic()-row['start'])*1000)} for row in pending.values()]
+                        },ensure_ascii=False,indent=2),encoding='utf-8')
                         capture_failure(page,target);raise
                     finally:browser.close()
             finally:
