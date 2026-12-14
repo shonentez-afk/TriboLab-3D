@@ -1,4 +1,22 @@
-# 4D.3b — температурные точки теплофизических свойств (кандидат)
+# 4D.3b — температурные точки теплофизических свойств (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `694ffbcd1a5ff8c7172cbb1aff2d93a8d198d751`, [CI №222](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073) — 6/6 SUCCESS. [Windows ZIP №222](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073/artifacts/16711485476), 383306070 байт, SHA-256 по GitHub `8ee084213b70941ea287e7479aea704dc330279e30295059b09d0acd68528688` (бинарный ZIP отдельно не скачивался). Node lab 94/94, Windows source и installed WebView2 1463 PASS, Linux 1460 PASS/3 skipped.
+
+| QA ZIP | Записей | Проверенный локально SHA-256, CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073/artifacts/16709903466) | 837 | `0331000a71f4cc7d0b6f81477b5eaaa5118ef9f407ac5e50820ff7f0eef165f9` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073/artifacts/16710582443) | 837 | `7a826d43c19205e81391fb64112530bc5fd1ac16536db277e565ed16452ceeae` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49194969073/artifacts/16711212171) | 722 | `ec7c48ef4d425dc5315098d98c491260aae155d3bda3e4b3e68b86b0c655fb4a` |
+
+Три `temperature-curves-installed-or-source.json` подтверждают два viewport 1366x768 и 390x844, синтетические данные, 2.125 Вт и 4050 Дж, смену знака и ноль, exact/interpolated, no extrapolation, независимость свойств, отклонение повторов T, сброс идентичности, независимость постоянного k, offline и ноль запросов, точное равенство backup/quick recovery/материала B/числа ручных L1-отчётов. Флаги engine_eligible/production_approved/report_compatible/physical_offline_amd_test = false. Соседние conduction и planning persistence/alternative SKF также PASS во всех средах. Просмотрены 30 фактических PNG curves-{empty,energy,flow,outside,properties}-{1366,390}. Горизонтального переполнения не видно; вертикальная прокрутка на узком экране штатная. Вариант native на 390 показывает KPI одной колонкой, source — двумя; оба читаемы. Числовой диапазон Y дан под графиком, а не по делениям оси; улучшение шкалы и раздельных температур для двух задач можно рассмотреть отдельно. Детальные кадры ввода каждой температурной строки не снимались, эти действия подтверждены E2E.
+
+Приёмка автоматизированная, не научная. Реальные многотемпературные свойства одного образца и физический ПК AMD Radeon/clean offline остаются OPEN; автоматизированный offline не подменяет физическую проверку. Существующий solver/формулы, CAD, каталожные записи, схемы Pen/L1/v6, main сохранены. CFD не начат. Следующий отдельный этап — свои измерения 3ITT (4F.2).
+
+---
+
+## История кандидата
 
 14.12.2026. Принятая база — [CI №220](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773), 6/6 PASS, [Windows ZIP №220](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49190856773/artifacts/16708967382). 4D.3a AUTO_ACCEPTED в заявленном объёме. Новый кандидат требует full CI и фактических PNG 1366/390. Radeon OPEN.
 
