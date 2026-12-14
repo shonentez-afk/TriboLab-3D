@@ -1,4 +1,26 @@
-# 4F.4 — сопоставление модели с отдельным повтором 3ITT (кандидат)
+# 4F.4 — сопоставление модели с отдельным повтором 3ITT (AUTO_ACCEPTED)
+
+## Приёмка 14.12.2026
+
+Код `f00db1cb70177c611294ed27be075cf98a1b17be`, [CI №227](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889) — 6/6 SUCCESS. Node lab 109/109; Windows source и installed WebView2 1463 PASS, Linux 1460 PASS/3 skipped. [Windows ZIP №227](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889/artifacts/16720682652), 383330460 байт, SHA-256 по GitHub `bd89d075ba7cc589745b65218e11a878c73d2d416ba0758050a81fd9ed4dbfad` (бинарный ZIP отдельно не скачивался).
+
+| QA ZIP | Записей | Проверенный локально SHA-256, CRC OK |
+|---|---:|---|
+| [Windows source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889/artifacts/16721405464) | 862 | `92ab6dc2fa4205bfe067952ab8714a55cc37163a3ceeca2edda2d88444f4cd4d` |
+| [Linux source](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889/artifacts/16719803306) | 862 | `4e1926a9e62ee7e9188b4a9c180579d81d38e59c769f69405327541e14d77085` |
+| [Native WebView2](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49218200889/artifacts/16721505853) | 747 | `b789020b30740050bfa2ef96624b67cdfeca8defbb7a33d5d3fbcb1252876cfd` |
+
+Три recovery-repeat-installed-or-source.json: success, 1366/390, no_overflow/shared_scales/frozen_parameters/separate_baselines/edit_invalidates/conditions_guard/outside_guard/duplicate_guard/source_guard/independent_error_oracle/signed_residual_flip=true. Проверены все 15 JSON (повтор, подбор, собственный 3ITT, температурные кривые, теплопередача). Offline, requests=[], backup_equal/quick_recovery_equal/working_material_equal/manual_report_count_equal=true; engine_eligible/production_approved/report_compatible/physical_offline_amd_test=false. Planning persistence и Alternative SKF PASS в трёх средах.
+
+Контроль повтора: free RMSE 5.9599537219 → 5.9433648430 п.п., последний остаток −5.0592388131 → +4.9407611869; A/τ неизменны. Fixed RMSE 15.5305050574 → 12.3016362705 в native, 15.5305050050 → 12.3016362112 в source. Все остатки, RMSE/MAE/bias проверены независимым пересчётом из фактически найденных параметров, точный сдвиг +10 п.п. последнего остатка и +10/6 bias. Различие последних разрядов fixed между движками не является ошибкой формулы. Регрессия №225/226 PASS.
+
+Локально SHA/CRC трёх исходных ZIP проверены; 51 извлечённый файл побайтно сверен с оригиналом и manifest.json. Просмотрены 36 фактических PNG (6 состояний, 2 ширины, 3 среды), в том числе повтор и общие шкалы. На 1366 модели сопоставимы; на 390 нужна вертикальная прокрутка, подписи осей мелкие, но различимы. Горизонтального переполнения не обнаружено. Снимки отдельных экранов ввода и всех отрицательных сценариев не создавались, их проверяет E2E. Пакет доказательств TriboLab_4F4_CI227_evidence.zip (58 файлов, 3692483 байт, CRC OK, локальная выгрузка, не релизный артефакт).
+
+Граница приёмки: только автоматизированная арифметика, интерфейс и изоляция. Учебный повтор синтетический; научная валидация на реальных смазках, первичные экспериментальные ряды и физический Radeon OPEN. Формулы, CAD, каталожные записи, схемы Pen/L1/v6, main сохранены, CFD не начат.
+
+---
+
+## История кандидата
 
 14.12.2026. Принятая бинарная база [CI №224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878), 6/6 PASS, [Windows ZIP №224](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49205694878/artifacts/16714983696), [приёмка 4F.3](ENGINEER_LAB_RECOVERY_FIT_RU.md). Новая функция требует полного CI и визуальной приёмки. Независимые реальные ряды, научная валидация и Radeon OPEN.
 
