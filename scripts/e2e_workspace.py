@@ -2987,6 +2987,20 @@ def prepare_quick_restart(page,output):
     expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
     page.screenshot(path=str(output/'quick-incomplete-saved.png'))
 
+def assert_flat_calculator_sections(q):
+    # Main workflow sections must remain flat, including those in hidden tabs.
+    # Only the two explicit, text-only bibliography disclosures are allowed.
+    allowed=('[data-testid="quick-material"] [data-testid="quick-grease-selected"] '
+             'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"])')
+    expect(q.locator('details:not('+allowed+')')).to_have_count(0)
+    for tid,title in [('material-source-details','Источник и редакция'),('material-source-section','Источники и условия Shell')]:
+        block=q.get_by_test_id(tid)
+        assert block.count()<=1,('Duplicate material source disclosure',tid)
+        if block.count():
+            expect(block.locator('summary')).to_have_text(title)
+            expect(block.locator('input,select,textarea,button,[contenteditable="true"]')).to_have_count(0)
+
+
 def calculator_pane(page,key):
     q=page.get_by_test_id('simple-calculator')
     nav=q.get_by_test_id('quick-tabs')
@@ -2994,7 +3008,7 @@ def calculator_pane(page,key):
     expect(nav.locator('[data-quick-tab="'+key+'"]')).to_have_attribute('aria-pressed','true')
     expect(q.locator('[data-quick-pane="'+key+'"]')).to_be_visible()
     assert q.locator('[data-quick-pane]:visible').count()==1
-    expect(q.locator('details')).to_have_count(0)
+    assert_flat_calculator_sections(q)
 
 def verify_quick_restart(page,output):
     q=page.get_by_test_id('simple-calculator')
@@ -3041,7 +3055,7 @@ def assert_calculator_entry(page):
     expect(q.locator('.simple-advanced')).to_have_count(0)
     expect(q.get_by_test_id('quick-tabs').get_by_role('button')).to_have_count(6)
     expect(q.get_by_test_id('quick-tabs').locator('[data-quick-tab="calc"]')).to_have_attribute('aria-pressed','true')
-    expect(q.locator('details')).to_have_count(0)
+    assert_flat_calculator_sections(q)
     expect(page.get_by_role('button',name='Перенести введённые данные',exact=True)).to_have_count(0)
 
 def enter_legacy_qa(page):
@@ -3855,12 +3869,50 @@ def prepare_p2_comparison(page,output):
     search=g.get_by_label('Поиск смазки в калькуляторе')
     search.fill('Shell Gadus S2 V220 2')
     g.get_by_label('Карточка смазки в калькуляторе').select_option(label='Shell Gadus S2 V220 2 · Встроенная карточка')
+    selected=g.get_by_test_id('quick-grease-selected')
+    provenance=selected.get_by_test_id('material-source-details')
+    shell=selected.get_by_test_id('material-source-section')
+    expect(provenance).to_have_count(1)
+    expect(shell).to_have_count(1)
+    full=provenance.get_by_test_id('material-source-full')
+    shell_note=shell.locator('p.reference-source')
+    shell_links=shell.locator('small.reference-source')
+    source_text=full.text_content()
+    note_text=shell_note.text_content()
+    links=shell_links.all_text_contents()
+    assert source_text and len(source_text.strip())>160 and note_text and links
     search.fill('NO-MATCH-TRIBOLAB-QA')
     expect(g.get_by_test_id('quick-grease-no-match')).to_contain_text('Совпадений нет')
     expect(g.get_by_test_id('quick-grease-selected')).to_contain_text('Shell Gadus S2 V220 2')
     expect(g.get_by_test_id('quick-material-active')).to_contain_text('Применена: Shell Gadus S2 V220 2')
     expect(g.get_by_label('Карточка смазки в калькуляторе').locator('option[value=""]')).to_have_text('Выбрать другую карточку…')
     page.screenshot(path=str(output/'p2-grease-no-match.png'))
+    # A long source is an intentional exception to the flat UI, not an
+    # accordion hiding a working input. Confirm both exact texts are
+    # accessible on wide/narrow screens and that opening them changes no material.
+    old_viewport=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
+    disclosure_checks=[]
+    for width,height in [(1366,768),(390,844)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        assert_flat_calculator_sections(q)
+        for block,body,stem in [(provenance,full,'source'),(shell,shell_note,'shell')]:
+            expect(block).not_to_have_attribute('open','')
+            expect(body).not_to_be_visible()
+            block.locator('summary').click()
+            expect(block).to_have_attribute('open','')
+            expect(body).to_be_visible()
+            assert full.text_content()==source_text
+            assert shell_note.text_content()==note_text and shell_links.all_text_contents()==links
+            expect(g.get_by_test_id('quick-material-active')).to_contain_text('Применена: Shell Gadus S2 V220 2')
+            if stem=='shell':expect(shell_links.first).to_be_visible()
+            block.locator('summary').scroll_into_view_if_needed()
+            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth+2')
+            page.screenshot(path=str(output/f'pass3-quick-{stem}-{width}.png'))
+            block.locator('summary').click()
+            expect(body).not_to_be_visible()
+        disclosure_checks.append(dict(width=width,full_source_unchanged=True,shell_sources_unchanged=True,material_unchanged=True))
+    page.set_viewport_size(old_viewport)
+    (output/'pass3-quick-material-source.json').write_text(json.dumps(dict(status='success',checks=disclosure_checks),ensure_ascii=False,indent=2),encoding='utf-8')
     calculator_pane(page,'calc')
     select.select_option('Q-SKF-SIDE')
     front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
