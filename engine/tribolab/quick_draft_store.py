@@ -224,7 +224,10 @@ def check_planning_intent(intent,current):
     request=dict(shared=shared,params=params)
     if not _same_json(request,dict(shared=intent.shared,params=intent.params)) or not _same_json(current.origins.get(intent.mid,{}),intent.origins):
         return unavailable('stale','source_inputs_or_origins_changed')
-    try:result=calculate_quick(dict(id=intent.mid,**request))
+    exact=bool(bearing and bearing.manufacturer.strip() and bearing.source_url.strip() and bearing.source_locator.strip())
+    limits=[v for v in (bearing.grease_limit_rpm,bearing.mechanical_limit_rpm) if v is not None and 0<v<=1e7] if exact else []
+    physical=dict(node=context.node,designation=bearing.designation if bearing else context.manualName,family=context.shared.get('family') or '',construction=fit.construction,base_oil=grease.base_oil,metal_cage={'yes':True,'no':False}.get(fit.metalCage),speed_limit=min(limits) if limits else None)
+    try:result=calculate_quick(dict(id=intent.mid,context=physical,**request))
     except (ValueError,TypeError,OverflowError):return unavailable('missing','recalculation_rejected')
     if result.get('status')!='arithmetic':return unavailable('missing','recalculation_unavailable')
     if (result.get('method_id')!=intent.mid or result.get('scope')!='formula_only' or

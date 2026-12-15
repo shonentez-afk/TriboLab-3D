@@ -13,9 +13,10 @@ import {rpc,quickStartupRead} from './api';
 import {useDraftRecovery} from './draft_workspace';
 import {LocaleNumber,nkeLabel} from './focused_method';
 import {kind,basisLabel,statuses} from './result_labels';
-import type {FieldSpec,Method,Param,Catalog,MethodScope,ReferenceRow,ReferenceQuantity} from './types';
+import type {FieldSpec,Method,Param,Catalog,MethodScope,ReferenceRow,ReferenceQuantity,FillBalance} from './types';
 import {ReferenceLookup,BearingVolumeAssistant} from './reference_lookup';
 import {QuickScene,nodeLabels} from './quick_scene';
+import {generalFill,zoneMode,shownFillFields,switchFillParams,isCavitySpecificField} from './fill_scope';
 import type {QuickNodeKind} from './quick_scene';
 import type {QuickCadContext,QuickCadChoice} from './cad_exact_identity';
 import {quickCadCatalog} from './quick_catalog_cad';
@@ -52,7 +53,7 @@ export type QuickStandSnapshot={scene:Omit<Parameters<typeof QuickScene>[0],'act
 type QuickField=FieldSpec&{optional?:boolean;when?:'hot';option_labels?:Record<string,string>};
 type QuickSpec=GuideSpec;
 type NkeHint={status:'matched'|'ambiguous'|'unrecognized';candidates:string[];designation:string;family:string;scope:'designation_hint_only';applicability_verified:false;production_approved:false};
-export type QuickResult={method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
+export type QuickResult={fill_balance?:FillBalance;method_id:string;scope:'formula_only';status:string;value:number|null;kind:string;basis:string;unit:string;formula:string;notes:string[];trace:Record<string,unknown>[];conditions:string[];source_location:string;source_url:string|null;review:string;production_approved:false;applicability_verified:false;report_compatible:false;input:{shared:Record<string,Param>;params:Record<string,Param>};mass_equivalent_g?:number;planning?:Record<string,number|boolean>};
 type Values=Record<string,Param>;
 type QuickFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
 type CatalogRestore={kind:'cad'|'kit';key:string;revision:string;label:string};
@@ -260,6 +261,22 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   return v;
  }
  const params=effectiveLocal(id);
+ const detailedZones=zoneMode(id,params);
+ function engineeringContext(mid:string){
+  if(!flat)return undefined; // Legacy QA keeps the explicit formula-only contract.
+  const positive=(v:unknown,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=max?v:null;
+  const designation=(selectedBearing?.designation??manualName).slice(0,100);
+  const family=typeof shared.family==='string'?shared.family:'';
+  const d=positive(shared.bore_mm,5000),D=positive(shared.outer_mm,6000),B=positive(shared.width_mm??axialWidth,3000);
+  const a=selectedHousing?.user_assembly,b=a?.bearing_ref;
+  const same=!!b&&b.designation===designation&&b.family===family&&b.bore_mm===d&&b.outer_mm===D&&b.width_mm===B&&a?.origin!=='unknown'&&!!a?.reference?.trim();
+  const exact=!!selectedBearing?.manufacturer?.trim()&&!!selectedBearing?.source_url?.trim()&&!!selectedBearing?.source_locator?.trim();
+  const limits=exact?[selectedBearing?.grease_limit_rpm,selectedBearing?.mechanical_limit_rpm].map(v=>positive(v,1e7)).filter((v):v is number=>v!=null):[];
+  return {node,designation,housing_designation:(selectedHousing?.designation??housingName).slice(0,100),family,construction:fitConditions.construction,bore_mm:d,outer_mm:D,width_mm:B,
+   base_oil:(greaseProfile?.base_oil?.trim()||String(shared.base_oil??'')).slice(0,150),
+   metal_cage:fitConditions.metalCage==='yes'?true:fitConditions.metalCage==='no'?false:null,
+   bearing_capacity:same?positive(a?.bearing_volume,1e8):null,speed_limit:limits.length?Math.min(...limits):null};
+ }
  function projected(mid:string){
   const sp=byId.get(mid);
   return sp?{shared:Object.fromEntries(visibleShared(sp,shared).map(f=>[f.key,shared[f.key]??null])),params:effectiveLocal(mid)}:null;
@@ -268,6 +285,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   const base=[node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
    shared.bore_mm??null,shared.outer_mm??null,shared.width_mm??null,shared.family??null,
    greaseProfile?.name??null,greaseProfile?.reference??null,origins[mid]??{}];
+  if(flat&&cards.find(m=>m.id===mid)?.revision==='p2-0.2.0-dev6')base.push({engineering:engineeringContext(mid)} as never);
   const links=linkedPlanKeys(mid);
   return stableKey(links.length?[...base,{sessionPlanning:links}]:base);
  }
@@ -352,7 +370,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    const fresh=await rpc<PlanningPreview>('quick.draft.planning.preview',{expected_sha256:previewSha,current:quickDraft});
    if(latestPreview.current!==checkedKey)return;
    if(!verifiedPlanningProposal(fresh,previewSha,key,intent,fingerprints))throw Error('Сохранённый источник больше не подтверждён.');
-   const r=await rpc<QuickResult>('method.quick.calculate',{id:intent.mid,shared:intent.shared,params:intent.params});
+   const r=await rpc<QuickResult>('method.quick.calculate',{id:intent.mid,shared:intent.shared,params:intent.params,context:engineeringContext(intent.mid)});
    if(latestPreview.current!==checkedKey)return;
    if(!verifiedPlanningReplay(r,m,intent))throw Error('Повторный расчёт источника не совпал.');
    const fact=makePlanFact(r,m,sp.scope_info?.object,planContext,{bearing:(selectedBearing?.designation??manualName).trim(),grease:greaseProfile?.name.trim()??'',node,construction:fitConditions.construction,selectedConstruction:selectedBearing?.construction,serviceable:fitConditions.serviceable,route:fitConditions.route});
@@ -379,7 +397,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     const reason=mismatch(mid,saved);
     if(reason){updated[mid]={...saved,reason};continue}
     try{
-     const r=await quickStartupRead<QuickResult>('method.quick.calculate',{id:mid,shared:saved.shared,params:saved.params});
+     const r=await quickStartupRead<QuickResult>('method.quick.calculate',{id:mid,shared:saved.shared,params:saved.params,context:engineeringContext(mid)});
      if(!validQuick(r,mid)||r.status!=='arithmetic'||r.value!==saved.value||r.unit!==saved.unit||stableKey(r.input)!==stableKey({shared:saved.shared,params:saved.params}))throw Error('Контрольный результат не совпадает с сохранённым.');
      restored[mid]=r;
     }catch(e){updated[mid]={...saved,reason:'Восстановление не подтверждено: '+String(e instanceof Error?e.message:e)}}
@@ -408,7 +426,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   // A geometry change is a new physical context, even for formula-only cards
   // with no dimensions (e.g. a manually supplied free volume). Retain general
   // choices, but not old specimen-specific volumes, catalogue facts or readings.
-  const obsolete=(mid:string,k:string)=>!!byId.get(mid)?.scope_info?.volume_inputs?.[k]||['mass_kg','nmax','n_limit','series','row','k_space','base_interval','fb','f10','life','l10','gpf','c','c_p','c0_p','inner_width','value','additional_mass'].includes(k)||!!origins[mid]?.[k];
+  const obsolete=(mid:string,k:string)=>isCavitySpecificField(k)||!!byId.get(mid)?.scope_info?.volume_inputs?.[k]||['mass_kg','nmax','n_limit','series','row','k_space','base_interval','fb','f10','life','l10','gpf','c','c_p','c0_p','inner_width','value','additional_mass'].includes(k)||!!origins[mid]?.[k];
   setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>!obsolete(mid,k)))])));
   setOrigins({});invalidateQuick(()=>true,'Изменились подшипник или его геометрия.');
  }
@@ -454,7 +472,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  function clearHousing(){
   setCatalogRestore(null);clearStepValues();
-  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));invalidateQuick(()=>true,'Изменилась комплектация корпуса.');setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&k!=='additional_mass'&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
+  setSelectedHousing(null);setHousingName('');setObjectRevision(n=>n+1);setFitConditions(old=>({...old,route:'unknown',serviceable:'unknown'}));invalidateQuick(()=>true,'Изменилась комплектация корпуса.');setLocal(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([k])=>byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='housing'&&byId.get(mid)?.scope_info?.volume_inputs?.[k]!=='seal'&&!isCavitySpecificField(k)&&!(origins[mid]?.[k]?.startsWith('Корпус: '))))])));setOrigins(old=>Object.fromEntries(Object.entries(old).map(([mid,v])=>[mid,Object.fromEntries(Object.entries(v).filter(([,v])=>!v.startsWith('Корпус: ')))])));
  }
  function chooseNode(value:QuickNodeKind){if(value===node)return;clearHousing();setNode(value);setHousing(value==='insert'?'pillow':value==='split'?'split':'unknown');setError('');setTransferAsk(false)}
  function applyStandalone(row:ReferenceRow){if(!spec||busy)return;clearHousing();setNode('bare');setHousing('bare');applyBearing(row)}
@@ -485,6 +503,19 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   setFitConditions(next);
  }
  function choose(mid:string){setId(mid);setError('');setTransferAsk(false);if(flat)setPane('calc')}
+ function selectFillMode(mid:string,mode:'aggregate'|'zones'){
+  if(busy||!generalFill(mid))return;
+  setLocal(old=>({...old,[mid]:switchFillParams(old[mid]??{},mode)}));
+  setOrigins(old=>({...old,[mid]:Object.fromEntries(Object.entries(old[mid]??{}).filter(([k])=>!isCavitySpecificField(k)||k==='bearing_volume'))}));
+  invalidateQuick(x=>x===mid,'Изменён способ учёта свободных полостей; необходим пересчёт.');choose(mid);
+ }
+ function capacityConflict(r:QuickResult){
+  if(r.value==null||!['initial_mass','initial_volume'].includes(r.kind)||byId.get(r.method_id)?.scope_info?.object!=='bearing')return '';
+  const rho=r.input.shared.density??shared.density;
+  const volume=r.unit==='cm3'?r.value:r.unit==='g'&&typeof rho==='number'&&rho>0?r.value/rho:null;
+  if(volume==null)return '';
+  return ['Q-SKF-VOL','Q-NTN-VOL'].flatMap(mid=>{const cap=resultFor(mid);return cap?.status==='arithmetic'&&cap.value!=null&&volume>cap.value+1e-8?['Противоречие оценок: заправка '+fmt(volume)+' см³ > '+fmt(cap.value)+' см³ ('+mid+'). Сверить одну полость и источник; не назначать норму.']:[]}).join(' ');
+ }
  async function calculate(mid=id){
    const m=cards.find(x=>x.id===mid),sp=byId.get(mid),request=projected(mid);
    if(!m||!sp?.enabled||!request||!connected||busy)return;
@@ -493,7 +524,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    setBusy(true);setError('');setTransferAsk(false);
    invalidateQuick(x=>x===mid,'Требуется пересчёт.');
    try{
-    const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,...request});
+    const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,...request,context:engineeringContext(mid)});
     if(!validQuick(r,mid))throw Error('Неверный формат ответа');
     setResults(old=>({...old,[mid]:r}));
     if(r.status==='arithmetic'&&r.value!=null){
@@ -518,10 +549,14 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    context.bearing={designation:(row?.designation??manualName).slice(0,100),family,bore_mm:num('bore_mm'),outer_mm:num('outer_mm'),width_mm:family==='tapered'||family==='thrust'?axialWidth:num('width_mm'),width_kind:family==='tapered'?'T':family==='thrust'?'H':'B',reference:row?[row.source_url,row.source_locator,'точное исполнение и условия проверить.'].filter(Boolean).join(' · ').slice(0,1000):'Ручной ввод; точное исполнение и источник проверить.'};
   }
   if(node!=='bare'&&(selectedHousing||housingName.trim()))context.assembly={family:node==='multi'||node==='machine'?'unknown':housing,designation:(selectedHousing?.designation??housingName).slice(0,100),reference:selectedHousing?[selectedHousing.source_url,selectedHousing.source_locator,'посадка и маршрут не подтверждены.'].filter(Boolean).join(' · ').slice(0,1000):'Ручной ввод; геометрия и монтаж не подтверждены.',origin:'unknown'};
+  if(context.assembly&&context.bearing&&result?.fill_balance?.detailed&&result.fill_balance.status==='complete_balance'&&typeof params.zones_reference==='string'){
+   const b=context.bearing,ref=bearingReference({...ownBearing,...b});
+   if(ref)context.assembly={...context.assembly,bearing_ref:ref,origin:'assumed',reference:('Перенесённый баланс: '+params.zones_reference).slice(0,1000),...Object.fromEntries(result.fill_balance.zones.map(z=>[z.id==='bearing_internal'?'bearing_volume':z.id+'_volume',z.capacity_cm3]))};
+  }
   onTransfer?.(method,input,source?{...params,equipment:source,reading_ref:source}:params,context)
  }
  const bearingVolumeKey=Object.entries(spec?.scope_info?.volume_inputs??{}).find(([,v])=>v==='bearing')?.[0];
- const housingVolumeKey=Object.entries(spec?.scope_info?.volume_inputs??{}).find(([,v])=>v==='housing')?.[0];
+ const housingVolumeKey=detailedZones?undefined:Object.entries(spec?.scope_info?.volume_inputs??{}).find(([,v])=>v==='housing')?.[0];
  const separateWidth=shared.family==='tapered'||shared.family==='thrust';
  const previewValues=separateWidth?{...shared,width_mm:axialWidth}:shared;
  const dimension=(k:string)=>typeof shared[k]==='number'?shared[k] as number:null;
@@ -663,7 +698,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
     {result.planning&&<QuickSection title={<>Дополнительные результаты</>}><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></QuickSection>}
 </>:null;
- const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные операции и способы подачи не усредняются.</p><div className="simple-compare-list">{marked.map(mid=>{const r=resultFor(mid),saved=savedResults[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small data-testid="simple-compare-substitution">{substitution(r)??[...Object.entries(r.input.shared),...Object.entries(r.input.params)].filter(([,v])=>v!=null).map(([k,v])=>`${traceLabels[k]??k}: ${typeof v==='number'?fmt(v):String(v)}`).join(' · ')}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small></>:<><small>Требуется пересчёт{saved?': '+(mismatch(mid,saved)||'результат не подтверждён.'):' — сохранён только выбор методики.'}</small>{saved&&!saved.step&&<small>Устаревший результат: {fmt(saved.value)} {unit(saved.unit)} (не использовать)</small>}<button type="button" disabled={busy||!byId.get(mid)?.enabled} aria-label={'Пересчитать '+mid} onClick={()=>void calculate(mid)}>Пересчитать</button>{error&&<small className="field-error">{error}</small>}</>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
+ const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные объекты, операции, единицы и способы подачи не усредняются. Полная заправка узла, заправка подшипника и добавляемая порция — разные величины.</p><div className="simple-compare-list">{marked.map(mid=>{const r=resultFor(mid),saved=savedResults[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small data-testid="simple-compare-substitution">{substitution(r)??[...Object.entries(r.input.shared),...Object.entries(r.input.params)].filter(([,v])=>v!=null).map(([k,v])=>`${traceLabels[k]??k}: ${typeof v==='number'?fmt(v):String(v)}`).join(' · ')}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small>{r.fill_balance&&<small>{r.fill_balance.status==='complete_balance'?'Баланс всех заданных зон':'Неполный баланс: не весь узел'}</small>}{capacityConflict(r)&&<small className="notice">{capacityConflict(r)}</small>}</>:<><small>Требуется пересчёт{saved?': '+(mismatch(mid,saved)||'результат не подтверждён.'):' — сохранён только выбор методики.'}</small>{saved&&!saved.step&&<small>Устаревший результат: {fmt(saved.value)} {unit(saved.unit)} (не использовать)</small>}<button type="button" disabled={busy||!byId.get(mid)?.enabled} aria-label={'Пересчитать '+mid} onClick={()=>void calculate(mid)}>Пересчитать</button>{error&&<small className="field-error">{error}</small>}</>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
  return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat':'')} data-testid="simple-calculator">
  <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
  <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>
@@ -677,6 +712,9 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   {loadError&&<p className="notice">Калькулятор недоступен: {loadError}</p>}
   {method&&spec&&<><p className="simple-formula" data-testid="simple-formula">{method.formula}</p>
    {spec.scope_info&&<p className="method-scope" data-testid="method-scope"><b>{spec.scope_info.label}</b> · {spec.scope_info.description}</p>}
+   {flat&&node!=='bare'&&spec.scope_info?.object==='bearing'&&['initial_mass','initial_volume'].includes(method.kind)&&<div className="notice" data-testid="partial-node-scope"><b>Только подшипник, не весь узел</b><p>Для полной заправки учитывайте полости корпуса и уплотнений без двойного счёта.</p><button type="button" disabled={busy} onClick={()=>selectFillMode(id==='Q-RENEW'?'Q-RENEW-ASSEMBLY':'Q-ASSEMBLY-FILL','zones')}>Рассчитать узел целиком по зонам</button></div>}
+   {flat&&generalFill(id)&&<div className="notice" data-testid="fill-mode" data-mode={detailedZones?'zones':'aggregate'}><b>Первичная заправка / замена всего узла</b><p>Выберите суммарные поля или отдельные полости. Ноль — только подтверждённое отсутствие. Неизвестный объём не заменяется нулём.</p><div className="actions"><button type="button" disabled={busy} aria-pressed={detailedZones} onClick={()=>selectFillMode(id,'zones')}>Раздельные зоны</button><button type="button" disabled={busy} aria-pressed={!detailedZones} onClick={()=>selectFillMode(id,'aggregate')}>Суммарные полости</button></div><small>Смена режима очищает несовместимые поля. Объёмы из каталога — оценка; левую и правую стороны не делим автоматически.</small></div>}
+   {flat&&['L-NSK-GENERAL','L-NSK-WIDE'].includes(id)&&<div className="notice" data-testid="nsk-oil-guard"><b>Базовое масло должно соответствовать модели NSK</b><p>Требуется {id==='L-NSK-GENERAL'?'минеральная':'синтетическая'} основа. Выбрано: {greaseProfile?.base_oil||shared.base_oil||'не задано'}.</p>{greaseProfile?.base_oil?.trim()?<button type="button" onClick={()=>choosePane('grease')}>Проверить выбранную смазку</button>:<label className="field"><span>Подтверждённое базовое масло по TDS</span><select aria-label="Базовое масло для NSK" value={String(shared.base_oil??'')} onChange={e=>changeShared('base_oil',e.target.value||null)}><option value="">Не задано</option><option>Минеральное</option><option>Синтетическое</option></select></label>}</div>}
    {flat&&needsSourceChart(id)&&<button type="button" className="quick-text-link" data-testid="open-method-source" onClick={()=>choosePane('method','source')}>Оригинальный график методики →</button>}
    {flat?<>{(bearingVolumeKey&&!separateWidth||housingVolumeKey)&&<button type="button" className="quick-text-link" onClick={()=>choosePane('node')}>Определить свободный объём в разделе «Узел»</button>}</>:volumeTools}
    {Object.values(origins[id]??{}).length>0&&<div className="reference-applied" data-testid="reference-applied"><small>Источник подставленных значений</small>{[...new Set(Object.values(origins[id]??{}))].map(v=><p key={v}>{v}</p>)}</div>}
@@ -684,7 +722,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {nkeHelp}
    <form onSubmit={e=>{e.preventDefault();void calculate()}}><fieldset disabled={busy} className="simple-fields">
     {mainFields.map(sharedField)}
-    {spec.local.filter(f=>!primaryPlan||primaryPlan.includes(f.key)).map(localField)}
+    {shownFillFields(id,spec.local,params,!flat).filter(f=>!primaryPlan||primaryPlan.includes(f.key)).map(localField)}
    </fieldset>
    {primaryPlan&&<><PlanningProgress spec={spec} params={params}/><h3>Дополнительные показатели</h3><p className="muted">Заполняйте по наличию данных. Эти поля не препятствуют расчёту независимых показателей выше. Для прежнего полного расчёта нужны все поля методики.</p><fieldset disabled={busy} className="simple-fields">{spec.local.filter(f=>!primaryPlan.includes(f.key)).map(localField)}</fieldset></>}
    {selectedNKE&&<p className="simple-coefficients" data-testid="simple-nke-coefficients">Таблица 9.5: a = {fmt(selectedNKE[0])}; b = {fmt(selectedNKE[1])}</p>}
@@ -695,6 +733,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {result&&<section ref={resultRef} tabIndex={-1} aria-label="Результат текущего расчёта" className="simple-result" data-testid="simple-result" data-status={result.status} aria-live="polite">
     <small data-testid="simple-result-status">{result.status==='arithmetic'?'Расчёт по формуле · актуален':statuses[result.status]??result.status}</small>
     <strong data-testid="simple-result-value">{fmt(result.value)} {result.value!==null?unit(result.unit):''}</strong>
+    {result.status==='arithmetic'&&result.notes.slice(1).map((note,i)=><p key={i} className="muted" data-testid="engineering-result-note">{note}</p>)}{result.status==='arithmetic'&&capacityConflict(result)&&<p className="notice" data-testid="capacity-conflict">{capacityConflict(result)}</p>}
     {result.status==='arithmetic'?<>{substitution(result)&&<p className="simple-substitution" data-testid="simple-substitution">{substitution(result)}</p>}<div className="simple-result-actions"><button type="button" data-testid="simple-compare-toggle" aria-label="Сравнить результат" aria-pressed={marked.includes(id)} onClick={()=>setMarked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{marked.includes(id)?'В сравнении · убрать':'В сравнение'}</button>{onOpenStand&&<button type="button" data-testid="quick-open-stand" onClick={openResultStand}>Открыть на 3D-стенде</button>}{flat&&onTransfer&&linkedPlanKeys(id).length===0&&<button type="button" onClick={()=>hasDraft?setTransferAsk(true):transfer()}>В полный расчёт и паспорт</button>}{linkedPlanKeys(id).length>0&&<small>Связанный расчёт действует в сеансе. Для полного паспорта подтвердите исходные значения и их источники отдельно.</small>}{marked.length>0&&<button type="button" className="simple-go-compare" onClick={goComparison}>К сравнению ({marked.length})</button>}</div>{flat?<>{pane==='calc'&&<ActualInputs result={result} spec={spec} originFor={originFor}/>}</>:<ActualInputs result={result} spec={spec}/>}<p>Применимость к реальному узлу не подтверждена.</p>{result.mass_equivalent_g!=null&&<p>Эквивалент массы: {fmt(result.mass_equivalent_g)} г</p>}
     
     {!flat&&analysisTools}

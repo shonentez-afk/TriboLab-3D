@@ -12,7 +12,7 @@ export function matchesOperation(m:Method,operation:string):boolean{
   return operations[operation]?.kinds.includes(m.kind)??false;
 }
 export function fieldIssue(f:FieldSpec,value:unknown):'missing'|'invalid'|null{
-  if(value==null||value==='')return 'missing';
+  if(value==null||value==='')return f.optional?null:'missing';
   if(f.type==='number')return typeof value!=='number'||!Number.isFinite(value)||(f.min!=null&&value<f.min)||(f.max!=null&&value>f.max)?'invalid':null;
   if(f.type==='choice')return typeof value!=='string'||!f.options?.includes(value)?'invalid':null;
   return typeof value!=='string'||!value.trim()||Array.from(value).length>1000?'invalid':null;

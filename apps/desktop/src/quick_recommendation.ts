@@ -3,6 +3,7 @@ import type {GuideSpec} from './method_guide';
 import type {AssemblyFamily,Method,Param,ReferenceRow} from './types';
 import type {QuickNodeKind} from './quick_scene';
 import {fieldIssue,matchesOperation} from './calc_workspace';
+import {shownFillFields,generalFill} from './fill_scope';
 export type Construction='unknown'|'open'|'sealed'|'shielded';
 export type Route='unknown'|'side'|'ring'|'other';
 export type FitContext={node:QuickNodeKind;housing:AssemblyFamily;family:string;construction:Construction;serviceable:'unknown'|'yes'|'no';route:Route;metalCage:'unknown'|'yes'|'no';operation:string;housingRow:ReferenceRow|null;shared:Record<string,Param>;local:Record<string,Param>};
@@ -26,6 +27,8 @@ export function assessMethod(m:Method,s:GuideSpec|undefined,c:FitContext):Fit{
   if(c.node==='bare'||c.node==='split')different.push('Метод именно вставного / корпусного подшипника.');
   else if(c.node!=='insert')clarify.push('Нужно точное исполнение вставного узла.');
  }
+ if(housed&&scope?.object==='bearing'&&['initial_mass','initial_volume'].includes(m.kind))clarify.push('Частичный расчёт: только подшипник. Для всей заправки выберите общую заправку узла.');
+ if(c.node==='multi'&&scope?.object==='assembly')different.push('Нужны раздельные опоры и полости; одна опора не равна всему узлу.');
  if(c.node==='insert'&&scope?.object==='bearing')clarify.push('Для обычной формулы подтвердить применимость к вставке, ширину и схему смазывания.');
  if(c.node==='multi'&&scope?.object==='bearing')clarify.push('Расчёт на одну опору; не суммировать разные опоры.');
  if(scope?.mounting==='exact_equipment')clarify.push('Нужна точная норма производителя для исполнения, точки и операции.');
@@ -66,7 +69,7 @@ export function assessMethod(m:Method,s:GuideSpec|undefined,c:FitContext):Fit{
   if(typeof series==='string'&&c.family&&series.split(':')[0]!==c.family)different.push('Строка NKE не соответствует выбранному типу.');
   if(!series)clarify.push('Выбрать точную строку таблицы NKE.');
  }
- const missing=[...s.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof c.shared.temperature_c==='number'&&c.shared.temperature_c>70)).map(f=>({f,v:c.shared[f.key]})),...s.local.filter(f=>!(f.type==='number'&&f.min===f.max)).map(f=>({f,v:c.local[f.key]}))].filter(({f,v})=>!!fieldIssue(f,v)).length;
+ const missing=[...s.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof c.shared.temperature_c==='number'&&c.shared.temperature_c>70)).map(f=>({f,v:c.shared[f.key]})),...shownFillFields(m.id,s.local,c.local).filter(f=>!(f.type==='number'&&f.min===f.max)).map(f=>({f:generalFill(m.id)?{...f,optional:false}:f,v:c.local[f.key]}))].filter(({f,v})=>!!fieldIssue(f,v)).length;
  if(missing)clarify.push('Заполнить / уточнить расчётные поля: '+missing+'.');
  // Conditions remain visible even for a candidate. No proof checkbox is written.
  return {state:different.length?'different':clarify.length?'clarify':'candidate',reasons:[...new Set(different.length?different:clarify)],missing,unverified:s.conditions};

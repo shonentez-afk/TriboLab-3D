@@ -4,6 +4,7 @@ import {LocaleNumber} from './focused_method';
 import {greaseQuantity,greaseZone} from './quick_grease_quantity';
 import type {QuantityResult} from './quick_grease_quantity';
 import {impossibleBearingFill} from './sensitivity_model';
+import {FillBalancePanel} from './fill_balance_panel';
 import {OpenDgbbView} from './open_dgbb_view';
 import type {OpenDgbbModel} from './open_dgbb_match';
 import type {Method,Param} from './types';
@@ -21,6 +22,7 @@ export function explicitFill(r:ResultLike|undefined){
  // never fill for a sealed or oil model, never infer from a mesh.
  if(r?.status!=='arithmetic'||r.value==null||r.kind!=='initial_mass')return {bearing:null,housing:null};
  const p=r.input.params;
+ if(r.fill_balance?.detailed){const z=r.fill_balance.zones,b=z.find(x=>x.id==='bearing_internal'),l=z.find(x=>x.id==='housing_left'),h=z.find(x=>x.id==='housing_right');return {bearing:pct(b?.fraction_percent),housing:l&&h&&l.fraction_percent===h.fraction_percent?pct(l.fraction_percent):null};}
  if(['Q-FILL','Q-RENEW','Q-NSK-INIT','Q-SNR-FILL','Q-NACHI-FILL','Q-JTEKT-FILL','Q-JTEKT-FILL-LOW'].includes(r.method_id))return {bearing:pct(p.fraction),housing:null};
  if(['Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'].includes(r.method_id))return {bearing:pct(p.bearing_fraction),housing:pct(p.housing_fraction)};
  if(['Q-HOUSING-SIDE','Q-HOUSING-RING','Q-SNL-LOW','Q-SNV-FILL','Q-SNCD-FILL'].includes(r.method_id))return {bearing:100,housing:r.method_id==='Q-HOUSING-SIDE'?40:r.method_id==='Q-HOUSING-RING'?20:pct(p.housing_fraction)};
@@ -43,8 +45,9 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  const dgbb=node==='bare'&&(!!dgbbModel||options.length===0);
  const quantity=greaseQuantity(result,density);
  const bearingGrease=greaseZone(bearingVolume,f.bearing);
- const housingGrease=greaseZone(result?.input.params.housing_volume,f.housing);
- const fractions=compact&&!stepCavity&&cadContext.construction==='open'&&quantity?.kind==='grease'&&!quantity.retainedUnknown?{bearing:bearingGrease!=null&&Number(bearingVolume)>0?f.bearing:null,housing:housingGrease!=null&&Number(result?.input.params.housing_volume)>0&&node==='split'?f.housing:null}:undefined;
+ const housingVolume=result?.fill_balance?.detailed?result.fill_balance.zones.filter(z=>z.id==='housing_left'||z.id==='housing_right').reduce((n,z)=>n+(z.capacity_cm3??0),0):result?.input.params.housing_volume;
+ const housingGrease=greaseZone(housingVolume,f.housing);
+ const fractions=compact&&!stepCavity&&cadContext.construction==='open'&&quantity?.kind==='grease'&&!quantity.retainedUnknown?{bearing:bearingGrease!=null&&Number(bearingVolume)>0?f.bearing:null,housing:housingGrease!=null&&Number(housingVolume)>0&&node==='split'?f.housing:null}:undefined;
  const zone=(label:string,percent:number,volume:number|null,capacity:unknown)=>{
   const cap=typeof capacity==='number'&&Number.isFinite(capacity)&&capacity>=0&&volume!=null?capacity:null;
   return <div className="quick-grease-zone" data-testid="quick-fill-zone" data-zone={label} data-capacity-cm3={cap??''} data-filled-cm3={volume??''} data-unfilled-cm3={cap!=null&&volume!=null?Math.max(0,cap-volume):''}>
@@ -64,7 +67,9 @@ export function QuickScene({active,values,node,method,result,dgbbModel,cadContex
  {densityEditable&&onDensity&&<LocaleNumber label="Плотность для объёма, г/см³" min={.01000001} max={10} value={density} onChange={onDensity}/>}
  {quantity.retainedUnknown?<small data-testid="quick-retained-unknown">Это добавляемая порция. Остаток смазки и фактическое заполнение узла неизвестны.</small>:<small>Расчётное количество, не измеренный остаток в узле.</small>}
  {f.bearing!=null&&zone('Подшипник',f.bearing,bearingGrease,bearingVolume)}
- {f.housing!=null&&zone('Корпус',f.housing,housingGrease,result?.input.params.housing_volume)}
+ {f.housing!=null&&zone('Корпус',f.housing,housingGrease,housingVolume)}
+ {result?.fill_balance&&<FillBalancePanel balance={result.fill_balance}/>}
+ {result?.fill_balance?.detailed&&<small>Точная численная ведомость включает уплотнения; для неодинаковых долей слева/справа общий цвет корпуса не показывается. Условное 3D не моделирует течение.</small>}
  {(f.bearing!=null||f.housing!=null)&&<small>Цветная шкала — доля известной или заданной свободной полости. В поддерживаемом 3D-разрезе доступна условная схема заполнения.</small>}
  </>}
  </section>}

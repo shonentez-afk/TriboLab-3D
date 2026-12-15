@@ -1,5 +1,5 @@
-import type {Param} from './types';
-export type QuantityResult={status:string;value:number|null;kind:string;unit:string;method_id:string;input:{params:Record<string,Param>;shared:Record<string,Param>}};
+import type {Param,FillBalance} from './types';
+export type QuantityResult={fill_balance?:FillBalance;status:string;value:number|null;kind:string;unit:string;method_id:string;input:{params:Record<string,Param>;shared:Record<string,Param>}};
 const amountKinds=new Set(['relube_mass','relube_volume','initial_mass','initial_volume','factory_fill_mass','seal_fill_mass']);
 const positiveDensity=(x:unknown):number|null=>typeof x==='number'&&Number.isFinite(x)&&x>.01&&x<=10?x:null;
 export function greaseQuantity(r:QuantityResult|undefined,selectedDensity:unknown){
