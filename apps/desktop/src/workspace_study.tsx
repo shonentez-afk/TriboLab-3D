@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {rpc} from './api';
 import type {Report} from './types';
+import {studyAccess} from './report_revision_policy';
 type Axis='rpm'|'temperature_c'|'housing_temp';
 const axes:Record<string,Axis[]>={'T-NKE-LIFE':['rpm'],'T-NKE-INITIAL':['rpm','temperature_c'],'T-STLE-CATEGORIES':['rpm','housing_temp'],'L-NSK-GENERAL':['rpm','temperature_c'],'L-NSK-WIDE':['rpm','temperature_c'],'L-NACHI':['rpm','temperature_c'],'L-JTEKT':['rpm','temperature_c']};
 const names:Record<Axis,string>={rpm:'Частота вращения, об/мин',temperature_c:'Температура подшипника, °C',housing_temp:'Температура корпуса STLE, °C'};
@@ -30,14 +31,15 @@ export function StudyPanel({report,download,saved,onSweep,onCalendar}:Props){
  const [mid,setMid]=useState(sweep?.method_id??eligible[0]?.method_id??''),[axis,setAxis]=useState<Axis>(sweep?.axis??'rpm'),[start,setStart]=useState(sweep?String(sweep.points[0].x):''),[end,setEnd]=useState(sweep?String(sweep.points[sweep.points.length-1].x):''),[count,setCount]=useState(sweep?String(sweep.points.length):'7'),[confirmed,setConfirmed]=useState(!!sweep);
  const [date,setDate]=useState(cal?.last_service_date??''),[horizon,setHorizon]=useState(cal?String(cal.horizon_days):'365'),[mode,setMode]=useState(cal?.mode??'interval'),[calendarConfirmed,setCalendarConfirmed]=useState(!!cal);
  const [busy,setBusy]=useState(false),[err,setErr]=useState('');
- const current=report.revision==='p2-0.2.0-dev5',replayable=report.revision==='p2-0.2.0-dev4'||current,work=report.results.some(r=>r.method_id==='PLAN-WORK'&&r.status==='conditional'&&r.value!==null);
+ const {current,replayable}=studyAccess(report.revision);
+ const work=report.results.some(r=>r.method_id==='PLAN-WORK'&&r.status==='conditional'&&r.value!==null);
  async function execute(fn:()=>Promise<void>){if(busy)return;setBusy(true);setErr('');try{await fn()}catch(e){setErr(String(e instanceof Error?e.message:e))}finally{setBusy(false)}}
  function save(v:Sweep|Calendar,name:string){download(name+'-'+v.sha256.slice(0,12)+'.json',JSON.stringify(v,null,2),'application/json')}
  async function openStudy(file:File,wanted:'sweep'|'calendar'){await execute(async()=>{if(file.size>768*1024)throw Error('Файл исследования превышает 768 КиБ');const v=await rpc<Sweep|Calendar>('study.import',{report,raw:await file.text()});if(wanted==='sweep'&&'points' in v){setMid(v.method_id);setAxis(v.axis);setStart(String(v.points[0].x));setEnd(String(v.points[v.points.length-1].x));setCount(String(v.points.length));setConfirmed(true);setSweep(v)}else if(wanted==='calendar'&&'events' in v){setDate(v.last_service_date);setHorizon(String(v.horizon_days));setMode(v.mode);setCalendarConfirmed(true);setCal(v)}else throw Error('Выбран другой тип исследования')})}
  const clearSweep=()=>{setSweep(null);setConfirmed(false)};
  const clearCalendar=()=>{setCal(null);setCalendarConfirmed(false)};
  return <div className="study-panel"><h3>Инженерные исследования и планирование</h3>
- {!current&&<p className="note">Исторический паспорт открыт без изменения. Для нового исследования отдельно выполните расчёт актуальной ревизии. Существующие исследования dev4 можно проверить и открыть без перехода на новые правила.</p>}{replayable&&<>
+ {!current&&<p className="note">Исторический паспорт открыт без изменения. Для нового исследования отдельно выполните расчёт актуальной ревизии. Существующие исследования поддерживаемых исторических ревизий можно проверить и открыть без перехода на новые правила.</p>}{replayable&&<>
  <p className="muted">Исследования привязаны к SHA-256 исходного паспорта. Для импорта сначала откройте именно этот паспорт; числа и контрольная сумма сверяются ядром. Ручные номограммы и OEM-таблицы исключены из автоматического перебора. Смена условий не подтверждает применимость источника.</p>
  {err&&<p className="notice" role="alert">{err}</p>}
  {eligible.length>0&&<fieldset disabled={busy} className="study-block">

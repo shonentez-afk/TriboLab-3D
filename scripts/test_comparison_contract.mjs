@@ -9,6 +9,16 @@ const {outputFiles}=await build({entryPoints:[resolve(root,'apps/desktop/src/com
 const {collectComparison,invalidateComparison,comparisonRows}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 const evidence=JSON.parse(readFileSync(process.argv[2],'utf8')),contract=JSON.parse(readFileSync(resolve(root,'apps/desktop/src/comparison_dependencies.json'),'utf8'));
 assert.equal(evidence.cases.length,100);assert.equal(evidence.manual_fields,379);
+// Study UI and comparison use the same audited report revision. Test this
+// before packaging, not only after reaching the full browser scenario.
+const revisionBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/report_revision_policy.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {currentReportRevision,studyAccess}=await import('data:text/javascript;base64,'+Buffer.from(revisionBundle.outputFiles[0].text).toString('base64'));
+assert.equal(currentReportRevision,contract.report_revision);
+assert.equal(currentReportRevision,evidence.dev6_pilots[0].report.revision);
+assert.deepEqual(studyAccess(currentReportRevision),{current:true,replayable:true});
+for(const revision of contract.historical_study_revisions)assert.deepEqual(studyAccess(revision),{current:false,replayable:true});
+for(const revision of ['p2-0.2.0-dev3','unknown',''])assert.deepEqual(studyAccess(revision),{current:false,replayable:false});
+console.log('Study revision access: current create/import; historical import only; unknown blocked');
 const clone=structuredClone;
 let active=0,blocked=0,checks=0,manual=0;
 for(const c of evidence.cases){

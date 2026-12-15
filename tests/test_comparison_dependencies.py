@@ -4,7 +4,7 @@ from hashlib import sha1
 import json
 from pathlib import Path
 import pytest
-from tribolab.assembly import ASSEMBLY_REV, Assembly
+from tribolab.assembly import ASSEMBLY_REV, ASSEMBLY_REVISIONS, Assembly
 from tribolab.multicalc import METHODS, DEV5_METHODS, BEARINGS, GREASES, MultiInput, make_report, verify_report
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -25,6 +25,7 @@ FILL_PARAMS={
 def test_contract_source_revision_and_registry_coverage():
     assert CONTRACT['schema']==1 and CONTRACT['fallback']=='full_context'
     assert CONTRACT['report_revision']==ASSEMBLY_REV
+    assert tuple(CONTRACT['historical_study_revisions'])+(CONTRACT['report_revision'],)==ASSEMBLY_REVISIONS
     assert len(METHODS)==100
     assert sum(c['review']=='blocked_source' for c in METHODS.values())==11
     assert set(CONTRACT['pilots'])==set(PARAMS)|set(FILL_PARAMS)

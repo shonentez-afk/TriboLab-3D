@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import pytest
 from tribolab.multicalc import BEARINGS,GREASES,MultiInput,make_report,verify_report
-from tribolab.workspace import SweepRequest,CalendarRequest,sweep,calendar
+from tribolab.workspace import SweepRequest,CalendarRequest,StudyImport,sweep,calendar,import_study
+from tribolab.assembly import ASSEMBLY_REV, ASSEMBLY_REVISIONS
 from tribolab.desktop import DesktopService
 from tribolab.protocol import canonical
 
@@ -117,3 +118,25 @@ def test_xlsx_verified_numeric_text_and_historical(tmp_path):
     assert svc.dispatch('report.xlsx',old)['report_sha256']==old['sha256']
     bad=deepcopy(r);bad['results'][0]['value']=123
     with pytest.raises(ValueError):svc.dispatch('report.xlsx',bad)
+
+@pytest.mark.parametrize('revision',ASSEMBLY_REVISIONS)
+def test_study_access_current_and_historical_roundtrip(revision):
+    # Every supported revision must reproduce its original studies. Only the
+    # actual current revision may generate a new study, never an old passport.
+    nke=report('T-NKE-LIFE',{'series':'spherical:222'})
+    base=make_report(MultiInput.model_validate(nke['input']),revision)
+    plan=make_report(MultiInput.model_validate(report('PLAN-WORK',PLAN)['input']),revision)
+    before=deepcopy((base,plan))
+    req=request(base);calreq=plan_request(plan)
+    current=revision==ASSEMBLY_REV
+    st=sweep(req,replay=not current);cal=calendar(calreq,replay=not current)
+    assert [pt['x'] for pt in st['points']]==[250,500,750,1000]
+    assert [pt['report']['results'][0]['value'] for pt in st['points']]==[7300,3300,1966.6666666666665,1300]
+    assert all(verify_report(pt['report'])==pt['report'] for pt in st['points'])
+    assert cal['total_g']==96
+    assert import_study(StudyImport(report=base,raw=json.dumps(st)))==st
+    assert import_study(StudyImport(report=plan,raw=json.dumps(cal)))==cal
+    if not current:
+        with pytest.raises(ValueError):sweep(req)
+        with pytest.raises(ValueError):calendar(calreq)
+    assert (base,plan)==before

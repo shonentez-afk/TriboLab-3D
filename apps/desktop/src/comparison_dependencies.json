@@ -1285,5 +1285,9 @@
       ]
     },
     "context": "Additional physical guards in engineering_validation and fill_balance; existing sparse formula-input categories and historical DEV5 probes do not establish equivalence for these new guards. Any own input, material, bearing or assembly change invalidates current evidence. Only reviewed rpm/temperature arithmetic pilots remain."
-  }
+  },
+  "historical_study_revisions": [
+    "p2-0.2.0-dev4",
+    "p2-0.2.0-dev5"
+  ]
 }
