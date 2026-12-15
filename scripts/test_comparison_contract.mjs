@@ -58,6 +58,38 @@ for(const c of evidence.cases){
  assert.equal(JSON.stringify(r),serial,id+' original report immutable');
 }
 assert.equal(active,89);assert.equal(blocked,11);assert.equal(manual,379);
+// The historical DEV5 audit remains exhaustive. Exercise every added DEV6
+// parameter against a real current passport, including optional presence.
+assert.equal(evidence.dev6_new_manual_fields,23);
+assert.equal(evidence.total_registry_fields,402);
+let added=0;
+for(const c of evidence.dev6_cases){
+ const {card,report:r}=c,id=card.id,original=r.input;
+ const cache=collectComparison({},r,[card]);
+ const rows=(input,cc)=>comparisonRows([id],cc,input,[card],null);
+ assert.equal(rows(original,cache)[0].state,'current',id+' DEV6');
+ for(const f of c.manual_fields){
+  added++;
+  for(const probe of [...f.probes,{remove:true}]){
+   const next=clone(original);
+   if(probe.remove)delete next.methods[0].params[f.field.key];else next.methods[0].params[f.field.key]=probe.value;
+   const invalid=invalidateComparison(cache,next);
+   assert.equal(rows(next,invalid)[0].state,'stale',id+' DEV6 '+f.field.key);
+   assert.equal(rows(next,invalid)[0].result,undefined);
+   assert.equal(rows(original,invalidateComparison(invalid,original))[0].state,'stale');
+  }
+ }
+}
+assert.equal(added,23);
+assert.equal(evidence.dev6_pilots.length,8);
+for(const {card,report:r} of evidence.dev6_pilots){
+ const id=card.id,original=r.input,cache=collectComparison({},r,[card]),next=clone(original);
+ next.rpm+=1;
+ const row=comparisonRows([id],invalidateComparison(cache,next),next,[card],null)[0];
+ assert.equal(row.state,'arithmetic',id+' current DEV6 RPM pilot');
+ assert.deepEqual(row.result,r.results[0]);
+}
+console.log('DEV6: all 23 additional fields invalidate own evidence; current RPM pilots retained');
 // New presentation projection, using the same actual registry / engine cases.
 // The projection must never make hidden fields into a new scientific exemption.
 const projected=await build({entryPoints:[resolve(root,'apps/desktop/src/method_input_projection.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});

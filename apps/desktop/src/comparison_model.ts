@@ -50,9 +50,10 @@ const contextLabels:Record<string,string>={bearing:'Подшипник / исп�
 type ContextMatch={state:'current'|'arithmetic'|'stale';reason:string};
 function validRpm(v:unknown){return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e7;}
 function auditedArithmeticPilot(e:ComparisonEvidence,id:string){
- const pilot=contracts.pilots[id as keyof typeof contracts.pilots];
+ const registry=e.report.revision===contracts.report_revision?contracts.pilots:e.report.revision===contracts.historical.report_revision?contracts.historical.pilots:null;
+ const pilot=registry?.[id as keyof typeof contracts.pilots];
  const r=e.report.results.find(x=>x.method_id===id);
- return !!pilot&&contracts.report_revision===e.report.revision&&e.method.id===id&&
+ return !!pilot&&e.method.id===id&&
   e.method.revision===pilot.revision&&e.method.kind===pilot.kind&&e.method.review===pilot.review&&
   contracts.rpm_audit.categories.not_read.includes(id)&&sameValue(e.method.needs,pilot.needs)&&sameValue(pilot.ignored,['rpm'])&&
   !!r&&r.status==='conditional'&&r.value!==null&&Number.isFinite(r.value);

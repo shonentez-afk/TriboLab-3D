@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import pytest
 from tribolab.assembly import ASSEMBLY_REV, Assembly
-from tribolab.multicalc import METHODS, BEARINGS, GREASES, MultiInput, make_report, verify_report
+from tribolab.multicalc import METHODS, DEV5_METHODS, BEARINGS, GREASES, MultiInput, make_report, verify_report
 
 ROOT=Path(__file__).resolve().parents[1]
 CONTRACT=json.loads((ROOT/'apps/desktop/src/comparison_dependencies.json').read_text(encoding='utf-8'))
@@ -51,6 +51,9 @@ def test_contract_source_revision_and_registry_coverage():
         for k in ('revision','kind','review','needs','handler'):
             assert c[k]==pilot[k],(mid,k,c[k],pilot[k])
         assert c['review']=='analytical'
+        historical=CONTRACT['historical']['pilots'][mid]
+        for k in ('revision','kind','review','needs','handler'):
+            assert DEV5_METHODS[mid][k]==historical[k],(mid,k)
 
 def sample(mid,family='bare',rpm=500):
     return dict(bearing=deepcopy(BEARINGS[0]),grease=deepcopy(GREASES[0]),

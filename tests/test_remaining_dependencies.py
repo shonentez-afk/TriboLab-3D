@@ -7,7 +7,7 @@ from copy import deepcopy
 from math import isfinite
 import pytest
 from tribolab.assembly import (Assembly, Port, HOUSING_METHODS, SPLIT_METHODS, INSERT_METHODS, SEAL_METHODS, PURGE_METHODS)
-from tribolab.multicalc import METHODS, MultiInput, params, Missing, Domain, verify_report
+from tribolab.multicalc import METHODS, DEV5_METHODS, MultiInput, params, Missing, Domain, verify_report
 from test_thermal_material_dependencies import CONTRACT, ACTIVE, BLOCKED, scenario, report, result
 from test_bearing_dependencies import requires_binding
 
@@ -52,7 +52,9 @@ def test_inventory_against_engine():
     assert set(A['housing_total_match'])=={mid for mid in HOUSING_METHODS if any(f['key']=='housing_volume' for f in METHODS[mid]['fields'])}
     assert set(A['binding_fields'])==set(CONTRACT['bearing_audit']['assembly_identity_fields'])
     counts={k:sum(f['type']==k for mid in ACTIVE for f in METHODS[mid]['fields']) for k in ('number','choice','text')}
-    assert {**counts,'total':sum(counts.values())}==M['field_counts']==dict(number=216,choice=83,text=80,total=379)
+    assert {**counts,'total':sum(counts.values())}==M['field_counts']==dict(number=233,choice=87,text=82,total=402)
+    old={k:sum(f['type']==k for mid in ACTIVE for f in DEV5_METHODS[mid]['fields']) for k in ('number','choice','text')}
+    assert {**old,'total':sum(old.values())}==CONTRACT['historical']['field_counts']==dict(number=216,choice=83,text=80,total=379)
     assert {f['key'] for mid in ACTIVE for f in METHODS[mid]['fields'] if f['type']=='text'}==set(M['text_keys'])
     assert len(ACTIVE)==M['active_count']==89 and len(BLOCKED)==M['blocked_count']==11
     assert {(mid,f['key'],f['min']) for mid in ACTIVE for f in METHODS[mid]['fields'] if f['type']=='number' and f['min']==f['max']}=={('Q-SNV-FILL','housing_fraction',60),('Q-SNCD-FILL','housing_fraction',60),('Q-SNR-HOUSING-FILL','housing_fraction',50)}
@@ -180,7 +182,8 @@ def observed_effects(a,b):
     return [k for k in keys if a.get(k)!=b.get(k)] or ['passport_only']
 
 def manual_profile(mid):
-    x=scenario(mid);a=report(x);base=a['results'][0];card=METHODS[mid];raw=x['methods'][0]['params']
+    # The report helper explicitly replays DEV5. Use its exact registry, not the current card.
+    x=scenario(mid);a=report(x);base=a['results'][0];card=DEV5_METHODS[mid];raw=x['methods'][0]['params']
     assert base['status']=='conditional'
     assert set(raw)=={f['key'] for f in card['fields']},(mid,raw)
     records=[]
@@ -205,7 +208,7 @@ def manual_profile(mid):
 
 @pytest.mark.parametrize('mid',ACTIVE)
 def test_all_manual_fields_and_confirmation(mid):
-    x=scenario(mid);c=METHODS[mid];raw=x['methods'][0]['params'];base=result(x)
+    x=scenario(mid);c=DEV5_METHODS[mid];raw=x['methods'][0]['params'];base=result(x)
     assert base['status']=='conditional'
     for f in c['fields']:
         k=f['key'];v=raw[k]

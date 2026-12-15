@@ -16,6 +16,13 @@ def test_inventory_covers_real_method_contracts_without_fallback():
     by={(r['method'],r['field']):r['availability'] for r in local}
     assert by['L-FATIGUE-BASE','c']=='catalog'
     assert by['Q-SNR','c']=='nomogram'
+    assert by['T-SKF','n_limit_verified']=='catalog'
+    for mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
+        for zone in ('housing_left','housing_right','seal_left','seal_right'):
+            assert by[mid,zone+'_volume']=='geometry'
+            assert by[mid,zone+'_fraction']=='source_choice'
+        assert by[mid,'fill_mode']=='source_choice'
+        assert by[mid,'zones_reference']==by[mid,'zones_confirmed']=='evidence'
 
 def test_readonly_catalog_coverage():
     c=coverage()

@@ -11,16 +11,16 @@ from tribolab.engineering_store import EngineeringStore
 
 GROUPS = {
     'plant': 'a1 a2 a3 a4 annual_hours done hours_day housing_temp operating_hours ppr_days share supports orientation ring_rotation dust moisture period system',
-    'catalog': 'mass_kg nmax n_limit inner_width r_limit temperature_limit exponent series row bf kf k_space c1 c2 c3 c4 c5 c6 c7 c8 x y ultage cage_reduction',
+    'catalog': 'mass_kg nmax n_limit n_limit_verified inner_width r_limit temperature_limit exponent series row bf kf k_space c1 c2 c3 c4 c5 c6 c7 c8 x y ultage cage_reduction',
     'linked': 'dose interval initial_mass mass_rate t1 t2 t3 t4 l10',
-    'geometry': 'capacity volume bearing_volume housing_volume additional_mass',
+    'geometry': 'capacity volume bearing_volume housing_volume additional_mass housing_left_volume housing_right_volume seal_left_volume seal_right_volume',
     'nomogram': 'a base_interval fb f_contact f_load f1 f2 f3 f4 f5 f6 f_dust f_moisture f_position f_temp f_vibration kb kn kp kr ks kt ku load_factor ta te tt',
     'load': 'p fr fa c_p c0_p load_ratio',
     'supplier': 'f10 gpf life',
-    'source_choice': 'fraction bearing_fraction housing_fraction initial_fraction allow_cold_extension cold_extension environment_factor increase multiplier limit',
+    'source_choice': 'fraction bearing_fraction housing_fraction housing_left_fraction housing_right_fraction seal_left_fraction seal_right_fraction fill_mode initial_fraction allow_cold_extension cold_extension environment_factor increase multiplier limit',
     'calibration': 'before after cartridge stroke strokes tolerance peak_vibration',
     'oem_value': 'value v_ref',
-    'evidence': 'basis_ref continuous_confirmed displacement displacement_ref distinct_zone distinct_zones equipment escape_confirmed exact_gl1 insert insert_confirmed interval_approved low_speed mineral_lithium old_removed other_factors_accounted pair_confirmed procedure_confirmed reading_ref row_confirmed saf same_volume scope_confirmed specific_housing standstill_confirmed system_confirmed unit_confirmed',
+    'evidence': 'zones_reference zones_confirmed basis_ref continuous_confirmed displacement displacement_ref distinct_zone distinct_zones equipment escape_confirmed exact_gl1 insert insert_confirmed interval_approved low_speed mineral_lithium old_removed other_factors_accounted pair_confirmed procedure_confirmed reading_ref row_confirmed saf same_volume scope_confirmed specific_housing standstill_confirmed system_confirmed unit_confirmed',
 }
 POLICY = {k: group for group, keys in GROUPS.items() for k in keys.split()}
 assert len(POLICY) == sum(len(keys.split()) for keys in GROUPS.values())
@@ -43,9 +43,9 @@ def inventory():
     for mid,m in METHODS.items():
         q=quick_spec(m); quick={f['key'] for f in q['local']}
         for f in m['fields']:
-            rows.append(dict(method=mid,name=m['name'],review=m['review'],field=f['key'],label=f['label'],unit=f.get('unit',''),kind='local',quick=f['key'] in quick,availability=classify(mid,f),source=m.get('source_url') or '',location=m['source_location']))
+            rows.append(dict(method=mid,name=m['name'],review=m['review'],field=f['key'],label=f['label'],unit=f.get('unit',''),kind='local',quick=f['key'] in quick,optional=bool(f.get('optional')),availability=classify(mid,f),source=m.get('source_url') or '',location=m['source_location']))
         for f in q['shared']:
-            rows.append(dict(method=mid,name=m['name'],review=m['review'],field=f['key'],label=f['label'],unit=f.get('unit',''),kind='shared',quick=True,availability=classify(mid,f,True),source=m.get('source_url') or '',location=m['source_location']))
+            rows.append(dict(method=mid,name=m['name'],review=m['review'],field=f['key'],label=f['label'],unit=f.get('unit',''),kind='shared',quick=True,optional=bool(f.get('optional')),availability=classify(mid,f,True),source=m.get('source_url') or '',location=m['source_location']))
     return rows
 
 def coverage():

@@ -1,13 +1,15 @@
 {
   "schema": 1,
-  "report_revision": "p2-0.2.0-dev5",
+  "report_revision": "p2-0.2.0-dev6",
   "fallback": "full_context",
   "source_blobs": {
-    "engine/tribolab/multicalc.py": "131ee7d01c8b8a578f59d41e253a4df8975086c5",
-    "engine/tribolab/handbook_methods.py": "a797b2c3a0fca860c845534cfd8482b9fbd97a0a",
-    "engine/tribolab/assembly.py": "cf3b5350d63841640bc7df7898a25a2d53031655",
+    "engine/tribolab/multicalc.py": "3e5839835e73fe62ab664179d1f44dc472d222b4",
+    "engine/tribolab/handbook_methods.py": "49468e80c1bec61267b38fffb0810119eac9d559",
+    "engine/tribolab/assembly.py": "ee3956715cab84f88c79aa45cb4999c58605b772",
     "engine/tribolab/units.py": "d3242a4a21117fee538acbbc77f677c87253e7ec",
-    "engine/tribolab/nke_domain.py": "047b1ca9efa4b040e857d9a96eb83db469d99145"
+    "engine/tribolab/nke_domain.py": "047b1ca9efa4b040e857d9a96eb83db469d99145",
+    "engine/tribolab/engineering_validation.py": "30dff2c7292f43771adb3ce078802d94d63e6f57",
+    "engine/tribolab/fill_balance.py": "48c7e402b4f367dac30a86675d574259518ec0b0"
   },
   "pilots": {
     "PLAN-STROKE": {
@@ -43,7 +45,7 @@
       ]
     },
     "Q-FILL": {
-      "revision": "p2-0.2.0-dev1",
+      "revision": "p2-0.2.0-dev6",
       "kind": "initial_mass",
       "review": "analytical",
       "needs": [
@@ -55,7 +57,7 @@
       ]
     },
     "Q-RENEW": {
-      "revision": "p2-0.2.0-dev1",
+      "revision": "p2-0.2.0-dev6",
       "kind": "initial_mass",
       "review": "analytical",
       "needs": [
@@ -67,7 +69,7 @@
       ]
     },
     "Q-ASSEMBLY-FILL": {
-      "revision": "p2-0.2.0-dev3",
+      "revision": "p2-0.2.0-dev6",
       "kind": "initial_mass",
       "review": "analytical",
       "needs": [
@@ -80,7 +82,7 @@
       ]
     },
     "Q-RENEW-ASSEMBLY": {
-      "revision": "p2-0.2.0-dev3",
+      "revision": "p2-0.2.0-dev6",
       "kind": "initial_mass",
       "review": "analytical",
       "needs": [
@@ -1059,20 +1061,21 @@
     ]
   },
   "manual_audit": {
-    "scope": "All active registry fields; required fields validated before calculation; recorded per-method synthetic perturbations, not a proof of universal minimal physical dependencies.",
+    "scope": "DEV6: all active registry fields; historical DEV5 scalar/dependency probes are retained separately; new mode-dependent and optional fields are tested in the current revision.",
     "active_count": 89,
     "blocked_count": 11,
     "field_counts": {
-      "number": 216,
-      "choice": 83,
-      "text": 80,
-      "total": 379
+      "number": 233,
+      "choice": 87,
+      "text": 82,
+      "total": 402
     },
     "text_keys": [
       "reading_ref",
       "basis_ref",
       "displacement_ref",
-      "equipment"
+      "equipment",
+      "zones_reference"
     ],
     "invalidation": "Any own field or conditions_confirmed change invalidates that method's current evidence. Unrelated selections do not. Full card/source content equality required. No manual exemptions.",
     "parameter_effects": [
@@ -1083,7 +1086,8 @@
       "scene",
       "mass_equivalent_g",
       "notes",
-      "passport_only"
+      "passport_only",
+      "fill_balance"
     ],
     "numerical_role_examples": {
       "formula": [
@@ -1110,5 +1114,176 @@
       ]
     },
     "rule": "Synthetic equal-number probes do not establish source applicability; do not digitize or infer unknown curves, coefficients, catalogue capacities, or applicability."
+  },
+  "historical": {
+    "report_revision": "p2-0.2.0-dev5",
+    "source_blobs": {
+      "engine/tribolab/multicalc.py": "131ee7d01c8b8a578f59d41e253a4df8975086c5",
+      "engine/tribolab/handbook_methods.py": "a797b2c3a0fca860c845534cfd8482b9fbd97a0a",
+      "engine/tribolab/assembly.py": "cf3b5350d63841640bc7df7898a25a2d53031655",
+      "engine/tribolab/units.py": "d3242a4a21117fee538acbbc77f677c87253e7ec",
+      "engine/tribolab/nke_domain.py": "047b1ca9efa4b040e857d9a96eb83db469d99145"
+    },
+    "pilots": {
+      "PLAN-STROKE": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "stroke_count",
+        "review": "analytical",
+        "needs": [],
+        "handler": "handbook:stroke",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "PLAN-VOLUME-RATE": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "average_feed_volume",
+        "review": "analytical",
+        "needs": [
+          "density"
+        ],
+        "handler": "handbook:volume_rate",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "PLAN-EQUIVALENT-LOAD": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "equivalent_load",
+        "review": "analytical",
+        "needs": [],
+        "handler": "handbook:load",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "Q-FILL": {
+        "revision": "p2-0.2.0-dev1",
+        "kind": "initial_mass",
+        "review": "analytical",
+        "needs": [
+          "density"
+        ],
+        "handler": "Q-FILL",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "Q-RENEW": {
+        "revision": "p2-0.2.0-dev1",
+        "kind": "initial_mass",
+        "review": "analytical",
+        "needs": [
+          "density"
+        ],
+        "handler": "Q-RENEW",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "Q-ASSEMBLY-FILL": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "initial_mass",
+        "review": "analytical",
+        "needs": [
+          "open_serviceable",
+          "density"
+        ],
+        "handler": "handbook:assembly",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "Q-RENEW-ASSEMBLY": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "initial_mass",
+        "review": "analytical",
+        "needs": [
+          "open_serviceable",
+          "density"
+        ],
+        "handler": "handbook:assembly",
+        "ignored": [
+          "rpm"
+        ]
+      },
+      "Q-SEAL-FILL": {
+        "revision": "p2-0.2.0-dev3",
+        "kind": "seal_fill_mass",
+        "review": "analytical",
+        "needs": [
+          "density"
+        ],
+        "handler": "handbook:seal_fill",
+        "ignored": [
+          "rpm"
+        ]
+      }
+    },
+    "field_counts": {
+      "number": 216,
+      "choice": 83,
+      "text": 80,
+      "total": 379
+    },
+    "text_keys": [
+      "reading_ref",
+      "basis_ref",
+      "displacement_ref",
+      "equipment"
+    ]
+  },
+  "dev6_guards": {
+    "new_fields": {
+      "T-SKF": [
+        "n_limit_verified"
+      ],
+      "Q-ASSEMBLY-FILL": [
+        "fill_mode",
+        "housing_left_volume",
+        "housing_left_fraction",
+        "housing_right_volume",
+        "housing_right_fraction",
+        "seal_left_volume",
+        "seal_left_fraction",
+        "seal_right_volume",
+        "seal_right_fraction",
+        "zones_reference",
+        "zones_confirmed"
+      ],
+      "Q-RENEW-ASSEMBLY": [
+        "fill_mode",
+        "housing_left_volume",
+        "housing_left_fraction",
+        "housing_right_volume",
+        "housing_right_fraction",
+        "seal_left_volume",
+        "seal_left_fraction",
+        "seal_right_volume",
+        "seal_right_fraction",
+        "zones_reference",
+        "zones_confirmed"
+      ]
+    },
+    "conditional_fields": {
+      "aggregate": [
+        "housing_volume",
+        "housing_fraction",
+        "additional_mass"
+      ],
+      "zones": [
+        "housing_left_volume",
+        "housing_left_fraction",
+        "housing_right_volume",
+        "housing_right_fraction",
+        "seal_left_volume",
+        "seal_left_fraction",
+        "seal_right_volume",
+        "seal_right_fraction",
+        "zones_reference",
+        "zones_confirmed"
+      ]
+    },
+    "context": "Additional physical guards in engineering_validation and fill_balance; existing sparse formula-input categories and historical DEV5 probes do not establish equivalence for these new guards. Any own input, material, bearing or assembly change invalidates current evidence. Only reviewed rpm/temperature arithmetic pilots remain."
   }
 }
