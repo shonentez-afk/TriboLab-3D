@@ -63,8 +63,10 @@ def check(rows, mid, status, value=None, note=None):
     return {k:r[k] for k in ('status','value','kind','unit','trace','notes','production_approved')}
 
 
-def quick(service, mid, shared, params, status, expected=None, note=None):
-    r=rpc(service,'method.quick.calculate',dict(id=mid,shared=shared,params=params))
+def quick(service, mid, shared, params, status, expected=None, note=None, context=None):
+    request=dict(id=mid,shared=shared,params=params)
+    if context is not None:request['context']=context
+    r=rpc(service,'method.quick.calculate',request)
     assert r['status']==status, r
     assert r['scope']=='formula_only' and not r['production_approved'] and not r['applicability_verified'] and not r['report_compatible'],r
     if expected is not None:require_close(r['value'],expected)
@@ -144,12 +146,48 @@ def closed(service):
     expected=[10**(6.54-2.6*.25-(.025-.012*.25)*70),10**(6.12-1.4*.25-(.018-.006*.25)*70),10**(6.10-4.4e-6*125000-(.021-1.8e-8*125000)*70)]
     for i in range(3):explicit['methods'][i]['params']['load_ratio']=0
     rows,p,_=report(service,explicit)
-    for i,mid in enumerate(mids):
-        out['explicit_load'][mid]=check(rows,mid,'conditional',expected[i]);assert p[mid]['state']=='known'
-        quick(service,mid,shared[mid],explicit['methods'][i]['params'],'arithmetic',expected[i])
-    # Lower model bounds are applied only after an explicit input, not a null.
+    out['oil_guards']={}
+    def context(oil):
+        return dict(node='bare',designation=b['designation'],family=b['family'],
+                    construction=b['construction'],base_oil=oil,
+                    **{k:b[k] for k in ('bore_mm','outer_mm','width_mm')})
+    # Explicit zero load is still not a confirmed oil. Both NSK models
+    # require the oil from the exact selected material, not the method name.
+    for i,mid in enumerate(mids[:2]):
+        missing=check(rows,mid,'missing_input',note='тип базового масла')
+        assert p[mid]['state']=='missing' and p[mid]['target']=='grease',p[mid]
+        quick_missing=quick(service,mid,shared[mid],explicit['methods'][i]['params'],
+                           'missing_input',note='тип базового масла',context=context(''))
+        out['oil_guards'][mid]=dict(unknown=missing,quick_unknown=quick_missing)
+    out['explicit_load']['L-JTEKT']=check(rows,'L-JTEKT','conditional',expected[2])
+    assert p['L-JTEKT']['state']=='known'
+    quick(service,'L-JTEKT',shared['L-JTEKT'],explicit['methods'][2]['params'],'arithmetic',expected[2])
     assert rows['L-JTEKT']['trace'][-1]['load_ratio_used']==.04
-    invalid=deepcopy(explicit);invalid['bearing']['construction']='open'
+    # Separate synthetic material scenarios, each with BOTH NSK methods:
+    # selecting one formula must never silently change the lubricant.
+    for i,oil in enumerate(('Минеральное','Синтетическое PAO')):
+        scenario=deepcopy(explicit)
+        scenario['grease']['base_oil']=oil
+        # NACHI's independent mineral/lithium fixture is exercised above;
+        # do not assert its applicability with the synthetic PAO scenario.
+        scenario['methods']=scenario['methods'][:3]
+        rows,p,_=report(service,scenario)
+        correct,wrong=mids[i],mids[1-i]
+        out['explicit_load'][correct]=check(rows,correct,'conditional',expected[i])
+        assert p[correct]['state']=='known',p[correct]
+        out['oil_guards'][correct]['quick_correct']=quick(
+            service,correct,shared[correct],scenario['methods'][i]['params'],
+            'arithmetic',expected[i],context=context(oil))
+        out['oil_guards'][wrong]['incompatible']=check(
+            rows,wrong,'out_of_domain',note='базовое масло не соответствует')
+        assert p[wrong]['state']=='incompatible' and p[wrong]['target']=='grease',p[wrong]
+        out['oil_guards'][wrong]['quick_incompatible']=quick(
+            service,wrong,shared[wrong],scenario['methods'][1-i]['params'],
+            'out_of_domain',note='базовое масло не соответствует',context=context(oil))
+        check(rows,'L-JTEKT','conditional',expected[2])
+    # Lower model bounds are applied only after explicit input, not a null.
+    invalid=deepcopy(explicit);invalid['grease']['base_oil']='Минеральное'
+    invalid['bearing']['construction']='open'
     r,_,_=report(service,invalid)
     for mid in (*mids,'L-NACHI'):check(r,mid,'out_of_domain')
     unknown=deepcopy(data);unknown['grease_compatible']=None
