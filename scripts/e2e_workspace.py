@@ -2002,6 +2002,7 @@ def scenario(page,output):
     page.get_by_label('Обороты, об/мин',exact=True).fill('3600')
     page.get_by_label('Рабочая T, °C',exact=True).fill('90')
     page.get_by_label('Материал применим к модели',exact=True).select_option('true')
+    page.get_by_label('Базовое масло',exact=True).fill('Минеральное')
     page.get_by_role('button',name='К расчёту',exact=True).click()
     life=choose_short('life','L-NSK-GENERAL')
     life.get_by_label('Предельные обороты по каталогу · rpm',exact=True).fill('10000')
@@ -7678,6 +7679,32 @@ def engineer_4g_quick_scenario(page,output,width,height):
         select.select_option('Q-SKF-SIDE')
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    # Dev6: distinguish a bearing-only fill from a declared five-zone balance.
+    select.select_option('Q-FILL')
+    expect(q.get_by_test_id('partial-node-scope')).to_be_visible()
+    q.get_by_role('button',name='Рассчитать узел целиком по зонам',exact=True).click()
+    expect(select).to_have_value('Q-ASSEMBLY-FILL')
+    expect(q.get_by_test_id('fill-mode')).to_have_attribute('data-mode','zones')
+    for key,value in dict(bearing_volume=200,bearing_fraction=100,housing_left_volume=400,
+        housing_left_fraction=35,housing_right_volume=600,housing_right_fraction=40,
+        seal_left_volume=12,seal_left_fraction=100,seal_right_fraction=100).items():
+        put(key,value)
+    q.locator('[data-simple-local="zones_reference"] input,[data-simple-local="zones_reference"] textarea').fill('QA five distinct cavities, not measured OEM geometry')
+    choice('zones_confirmed','yes')
+    evidence['assembly_unknown']=calculate('missing_input',note='все зоны')
+    put('seal_right_volume',8)
+    evidence['assembly_detailed']=calculate('arithmetic',540,'г')
+    balance=q.get_by_test_id('assembly-balance')
+    expect(balance).to_have_attribute('data-balance-status','complete_balance')
+    expect(balance.get_by_test_id('assembly-balance-zone')).to_have_count(5)
+    expect(balance.get_by_test_id('assembly-balance-totals')).to_contain_text('620')
+    expect(q.get_by_test_id('quick-scene')).to_have_attribute('data-housing-fill','')
+    shot('assembly-five-zones',balance)
+    put('housing_left_fraction',40)
+    evidence['assembly_equal_housing']=calculate('arithmetic',558,'г')
+    expect(q.get_by_test_id('quick-scene')).to_have_attribute('data-housing-fill','40')
+    put('seal_right_volume','')
+    evidence['assembly_missing_again']=calculate('missing_input',note='все зоны')
     # STLE: a blank peak is not zero. Its missing input must not invalidate
     # the independent SKF dose on exactly the same geometry/material.
     select.select_option('T-STLE-CATEGORIES')
@@ -7742,6 +7769,13 @@ def engineer_4g_quick_scenario(page,output,width,height):
         unknown=calculate('missing_input',note=note)
         shot(mid+'-unknown-load')
         put('load_ratio',0)
+        if mid=='L-NSK-WIDE':
+            wrong_oil=calculate('out_of_domain',note='базовое масло не соответствует')
+            calculator_pane(page,'grease')
+            g.get_by_label('Поиск смазки в калькуляторе').fill('SKF LGLT 2')
+            g.get_by_test_id('quick-grease-apply-return').click()
+            expect(q.get_by_test_id('quick-material-summary')).to_contain_text('SKF LGLT 2')
+            evidence['nsk_wrong_base_oil']=wrong_oil
         zero=calculate('arithmetic',expected,'ч')
         evidence_layout[mid]=verify_quick_evidence_tables(q,width)
         shot(mid+'-explicit-zero')

@@ -7,7 +7,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import pytest
-from tribolab.assembly import ASSEMBLY_REV
+from tribolab.assembly import ASSEMBLY_V5_REV
 from tribolab.multicalc import METHODS, BEARINGS, GREASES, MultiInput, make_report, verify_report
 from test_handbook_methods import CASES, REF
 
@@ -79,8 +79,10 @@ def scenario(mid):
         methods=[dict(id=mid,params=params,conditions_confirmed=True)])
 
 def report(inp):
-    r=make_report(MultiInput.model_validate(inp))
-    assert r['revision']==ASSEMBLY_REV and not r['approved']
+    # Freeze this independently accepted dev5 dependency matrix. Dev6 adds
+    # explicit contextual refusals covered by test_engineering_dev6.
+    r=make_report(MultiInput.model_validate(inp),ASSEMBLY_V5_REV)
+    assert r['revision']==ASSEMBLY_V5_REV and not r['approved']
     assert not r['results'][0]['production_approved']
     return r
 

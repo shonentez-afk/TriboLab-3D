@@ -30,7 +30,7 @@ def main(output):
           field_specs=m['fields'],requirements=m['needs'],conditions_and_limitations=m['notes'],scene=m['planned_scene'],
           expected_status='blocked_source' if mid in BLOCKED else 'conditional',expected_value=expected,
           actual_status=r['status'],actual_value=r['value'],fixture_kind='synthetic_or_handbook_arithmetic_not_OEM_approval',
-          input=report['input'],trace=r['trace'],supplemental_outputs={k:r[k] for k in ('planning','mass_equivalent_g') if k in r and r[k] is not None},passport_sha256=report['sha256']))
+          input=report['input'],trace=r['trace'],fill_balance=r.get('fill_balance'),supplemental_outputs={k:r[k] for k in ('planning','mass_equivalent_g') if k in r and r[k] is not None},passport_sha256=report['sha256']))
     payload=dict(schema='tribolab-method-evidence/2',count=len(records),active=len(records)-len(BLOCKED),
       blocked=len(BLOCKED),disclaimer='Arithmetic/guard coverage only; original source edition, legal reuse and physical applicability are not certified by passing tests.',methods=records)
     (output/'method-evidence.json').write_bytes(canonical(payload))

@@ -35,6 +35,11 @@ class QuickEngineeringContext(StrictModel):
     base_oil:str=Field(default='',max_length=150)
     metal_cage:bool|None=None
     bearing_capacity:float|None=Field(default=None,gt=0,le=1e8)
+    housing_left_volume:float|None=Field(default=None,ge=0,le=1e8)
+    housing_right_volume:float|None=Field(default=None,ge=0,le=1e8)
+    seal_left_volume:float|None=Field(default=None,ge=0,le=1e8)
+    seal_right_volume:float|None=Field(default=None,ge=0,le=1e8)
+    seal:Literal['none','contact','labyrinth','unknown']='unknown'
     speed_limit:float|None=Field(default=None,gt=0,le=1e7)
 
 
@@ -143,6 +148,18 @@ def quick_precheck(ctx,c,p,x,res,require,Missing):
     if c['id'] in ASSEMBLY_FILL:
         require(ctx.node!='multi','Для нескольких подшипников нужна отдельная ведомость полостей и точная инструкция; одна опора не равна всему узлу')
         require(ctx.construction not in ('sealed','shielded'),'Для закрытого исполнения нужна точная инструкция OEM; общая заправка открытого подшипника неприменима')
+        for z in ('housing_left','housing_right','seal_left','seal_right'):
+            key=z+'_volume'; actual=getattr(ctx,key)
+            if key in p and actual is not None:require(isclose(p[key],actual,rel_tol=1e-9,abs_tol=1e-8),'Раздельный объём не совпадает с карточкой узла: '+z)
+        if ctx.housing_left_volume is not None and ctx.housing_right_volume is not None:
+            require(isclose(p['housing_volume'],ctx.housing_left_volume+ctx.housing_right_volume,rel_tol=1e-9,abs_tol=1e-8),'Суммарный объём корпуса не совпадает с карточкой узла')
+        vs=[ctx.seal_left_volume,ctx.seal_right_volume]
+        if ctx.seal=='none':
+            require(not any(v is not None and v>0 for v in vs),'Противоречие: полости уплотнений при их отсутствии')
+            if p.get('fill_mode')=='zones':require(p['seal_left_volume']==p['seal_right_volume']==0,'В карточке узла нет уплотнений')
+            vs=[0.,0.]
+        if 'additional_mass' in p and x.grease.density is not None and all(v is not None for v in vs):
+            require(p['additional_mass']<=x.grease.density*sum(vs)+1e-8,'Дополнительная смазка превышает вместимость указанных отдельных полостей')
     guard_application(c['id'],p,designation=ctx.designation,family=ctx.family or b.family,base_oil=ctx.base_oil or x.grease.base_oil,metal_cage=ctx.metal_cage,d=d,D=D,B=B,rpm=x.rpm,speed_limit=ctx.speed_limit,strict=False,require=require,Missing=Missing,notes=res['notes'])
     check_bearing_capacity(c,p,d,D,B,ctx.bearing_capacity,require)
     if ctx.node!='bare' and c['id'] in BEARING_INITIAL:

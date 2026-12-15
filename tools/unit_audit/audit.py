@@ -50,14 +50,14 @@ for unit,kinds in {
 FIELDS={}
 for unit,keys in {
  '1':'a bf c0_p c1 c2 c3 c4 c5 c6 c7 c8 c_p done environment_factor f1 f2 f3 f4 f5 f6 f_contact f_dust f_load f_moisture f_position f_temp f_vibration gpf initial_fraction k kb kf kn kp kr ks kt ku limit load_factor load_ratio multiplier r_limit strokes supports ta te tt x y',
- '%':'a1 a2 a3 a4 bearing_fraction fraction housing_fraction share',
+ '%':'a1 a2 a3 a4 bearing_fraction fraction housing_fraction share housing_left_fraction housing_right_fraction seal_left_fraction seal_right_fraction',
  'h':'annual_hours base_interval f10 fb hours_day interval l10 life operating_hours t1 t2 t3 t4',
- 'cm3':'bearing_volume capacity housing_volume v_ref volume',
+ 'cm3':'bearing_volume capacity housing_volume v_ref volume housing_left_volume housing_right_volume seal_left_volume seal_right_volume',
  'g':'additional_mass after before cartridge dose initial_mass stroke tolerance value',
  'kN':'fa fr p',
  'kg':'mass_kg',
  'g/h':'mass_rate',
- 'rpm':'n_limit nmax',
+ 'rpm':'n_limit nmax n_limit_verified',
  '°C':'housing_temp temperature_limit',
  'mm':'inner_width',
  'mm/s':'peak_vibration',
@@ -110,7 +110,7 @@ def unit_contract(m):
         # Keep ranges and percentages as recorded; don't silently accept strings.
         lo,hi=quantity(f['min'],expected),quantity(f['max'],expected)
         if lo.magnitude>hi.magnitude:raise AssertionError(mid+'/'+key+' invalid bounds')
-        if status!='blocked_source':
+        if status!='blocked_source' and (not f.get('optional') or params.get(key) is not None):
             x=quantity(params[key],expected)
             if not lo.magnitude<=x.magnitude<=hi.magnitude:raise AssertionError(mid+'/'+key+' outside recorded range')
         fields.append(dict(key=key,unit=expected,pint_unit=str(lo.units),dimension=str(lo.dimensionality),
@@ -376,7 +376,7 @@ def audit(evidence):
     extra=[r for m in methods for r in supplemental(m)]
     assert len(extra)==27
     conv=conversions()
-    return dict(schema='tribolab-unit-audit/3',pint_version=version('pint'),revision='p2-0.2.0-dev5',
+    return dict(schema='tribolab-unit-audit/3',pint_version=version('pint'),revision='p2-0.2.0-dev6',
                 method_contracts=len(contracts),numeric_field_contracts=sum(len(c['numeric_fields']) for c in contracts),
                 blocked=sum(c['status']=='blocked_source' for c in contracts),
                 active_output_checks=len(checks),independent_formula_checks=len(dimensional),manual_source_transfer_checks=len(manual),supplemental_output_checks=len(extra),conversion_checks=len(conv),

@@ -131,12 +131,16 @@ def calculate_quick(data):
         g=SimpleNamespace(density=q.shared.density,base_oil=q.shared.base_oil or '')
         x=SimpleNamespace(bearing=b,grease=g,rpm=q.shared.rpm,temperature_c=q.shared.temperature_c)
         if q.context is not None:quick_precheck(q.context,c,p,x,res,require,Missing)
+        elif q.id=='T-SKF' and p.get('n_limit_verified') is not None:require(x.rpm<=p['n_limit_verified'],'SKF: рабочие обороты выше подтверждённого предела точной карточки')
         value=evaluate_formula(x,c,p,res,ASSEMBLY_REV,formula_only=True)
         if q.context is not None:check_initial_capacity(c,value,q.shared.density,q.context.bearing_capacity,require)
         require(type(value) in (float,int) and isfinite(value) and value>=0,'Некорректный численный результат')
         res['value']=value
         if q.context is not None or p.get('fill_mode')=='zones':
-            fb=balance(c,p,q.shared.density,value,node=q.context.node if q.context is not None else None)
+            a=None
+            if q.context is not None and q.context.node in ('split','custom','insert'):
+                a=SimpleNamespace(family=q.context.node,seal=q.context.seal,**{z+'_volume':getattr(q.context,z+'_volume') for z in ('housing_left','housing_right','seal_left','seal_right')})
+            fb=balance(c,p,q.shared.density,value,assembly=a,node=q.context.node if q.context is not None else None)
             if fb is not None:res['fill_balance']=fb;res['notes'].append(fb['note'])
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
     except (Domain,ZeroDivisionError,OverflowError) as e:

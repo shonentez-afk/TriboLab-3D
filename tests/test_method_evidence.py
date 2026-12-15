@@ -57,6 +57,8 @@ def fixture(mid):
         p.setdefault('reading_ref',REF)
     b={**BEARINGS[kw.get('bearing_index',0)],'serviceable':True,'side':True,'ring':True,'metal_cage':True,'housing_applicable':True,**kw.get('bearing_changes',{})}
     g={**GREASES[0],'density':kw.get('density',.9)}
+    if mid=='L-NSK-GENERAL':g['base_oil']='Минеральное'
+    if mid=='L-NSK-WIDE':g['base_oil']='Синтетическое'
     a={'family':'bare'}
     if mid in HOUSING_METHODS|INSERT_METHODS|SEAL_METHODS|PURGE_METHODS or mid=='Q-FAG-LIMITED':
         port={'state':'installed','reference':REF}

@@ -12,7 +12,7 @@ def payload(mid):
     x=scenario(mid);s=quick_spec(METHODS[mid])
     shared={**x['bearing'],**x['grease'],'rpm':x['rpm'],'temperature_c':x['temperature_c']}
     return dict(id=mid,shared={f['key']:shared[f['key']] for f in s['shared'] if f.get('when')!='hot' or x['temperature_c']>70},
-                params={f['key']:x['methods'][0]['params'][f['key']] for f in s['local']})
+                params={f['key']:x['methods'][0]['params'][f['key']] for f in s['local'] if f['key'] in x['methods'][0]['params']})
 
 @pytest.mark.parametrize('mid',ACTIVE)
 def test_formula_parity(mid):
@@ -38,6 +38,9 @@ def test_minimal_inputs_and_no_unrelated_context(mid):
         else:
             assert r['status']=='missing_input' and r['value'] is None,(mid,key,r)
     for f in s['local']:
+        if f['key'] not in q['params']:
+            assert f.get('optional'),(mid,f)
+            continue
         y=deepcopy(q);y['params'].pop(f['key'])
         r=calculate_quick(y)
         assert r['status']=='missing_input' and r['value'] is None,(mid,f,r)

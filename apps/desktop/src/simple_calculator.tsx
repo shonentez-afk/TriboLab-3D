@@ -262,7 +262,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  const params=effectiveLocal(id);
  const detailedZones=zoneMode(id,params);
- function engineeringContext(mid:string){
+ function engineeringContext(_mid:string){
   if(!flat)return undefined; // Legacy QA keeps the explicit formula-only contract.
   const positive=(v:unknown,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=max?v:null;
   const designation=(selectedBearing?.designation??manualName).slice(0,100);
@@ -275,17 +275,17 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   return {node,designation,housing_designation:(selectedHousing?.designation??housingName).slice(0,100),family,construction:fitConditions.construction,bore_mm:d,outer_mm:D,width_mm:B,
    base_oil:(greaseProfile?.base_oil?.trim()||String(shared.base_oil??'')).slice(0,150),
    metal_cage:fitConditions.metalCage==='yes'?true:fitConditions.metalCage==='no'?false:null,
-   bearing_capacity:same?positive(a?.bearing_volume,1e8):null,speed_limit:limits.length?Math.min(...limits):null};
+   bearing_capacity:same?positive(a?.bearing_volume,1e8):null,seal:same?a?.seal??'unknown':'unknown',housing_left_volume:same?a?.housing_left_volume??null:null,housing_right_volume:same?a?.housing_right_volume??null:null,seal_left_volume:same?a?.seal_left_volume??null:null,seal_right_volume:same?a?.seal_right_volume??null:null,speed_limit:limits.length?Math.min(...limits):null};
  }
  function projected(mid:string){
   const sp=byId.get(mid);
   return sp?{shared:Object.fromEntries(visibleShared(sp,shared).map(f=>[f.key,shared[f.key]??null])),params:effectiveLocal(mid)}:null;
  }
  function contextFor(mid:string){
-  const base=[node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
+  const base:unknown[]=[node,housing,selectedBearing?.id??null,selectedHousing?.id??null,manualName,housingName,axialWidth,
    shared.bore_mm??null,shared.outer_mm??null,shared.width_mm??null,shared.family??null,
    greaseProfile?.name??null,greaseProfile?.reference??null,origins[mid]??{}];
-  if(flat&&cards.find(m=>m.id===mid)?.revision==='p2-0.2.0-dev6')base.push({engineering:engineeringContext(mid)} as never);
+  if(flat&&cards.find(m=>m.id===mid)?.revision==='p2-0.2.0-dev6')base.push({engineering:engineeringContext(mid)});
   const links=linkedPlanKeys(mid);
   return stableKey(links.length?[...base,{sessionPlanning:links}]:base);
  }
