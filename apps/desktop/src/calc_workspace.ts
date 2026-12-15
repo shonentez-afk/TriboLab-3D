@@ -1,5 +1,6 @@
 import type {FieldSpec,Method,Selection} from './types';
 import {operations} from './workspace_ux';
+import {generalFill,shownFillFields} from './fill_scope';
 
 // Presentation groups, not scientific applicability. Renewal paths are distinct
 // from initial filling and routine relubrication (handbook section 15).
@@ -22,7 +23,7 @@ export function checkSelection(m:Method,s:Selection){
   const missing:string[]=[],invalid:string[]=[];
   if(!blocked){
     const keys=new Set(m.fields.map(f=>f.key));
-    for(const f of m.fields){const issue=fieldIssue(f,s.params[f.key]);if(issue==='missing')missing.push(f.label);if(issue==='invalid')invalid.push(f.label);}
+    for(const f of shownFillFields(m.id,m.fields,s.params)){const issue=fieldIssue(generalFill(m.id)?{...f,optional:false}:f,s.params[f.key]);if(issue==='missing')missing.push(f.label);if(issue==='invalid')invalid.push(f.label);}
     for(const key of Object.keys(s.params))if(!keys.has(key))invalid.push('Неизвестный параметр: '+key);
   }
   return {blocked,missing,invalid,unconfirmed:!blocked&&m.review!=='analytical'&&!s.conditions_confirmed};

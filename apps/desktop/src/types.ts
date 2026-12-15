@@ -34,4 +34,4 @@ export type AssemblyTemplate={id:AssemblyFamily;label:string;revision:string;geo
 
 export type CatalogRevision=Catalog['revisions'][number];
 export type SaveQuickReference=(kind:'bearing'|'grease'|'assembly',data:Bearing|Grease|Assembly)=>Promise<CatalogRevision>;
-export type QuickTransferContext={grease?:Grease;bearing?:Pick<Bearing,'designation'|'family'|'bore_mm'|'outer_mm'|'width_mm'|'width_kind'|'reference'>;assembly?:Pick<Assembly,'family'|'designation'|'reference'|'origin'>};
+export type QuickTransferContext={grease?:Grease;bearing?:Pick<Bearing,'designation'|'family'|'bore_mm'|'outer_mm'|'width_mm'|'width_kind'|'reference'>;assembly?:Partial<Assembly>&Pick<Assembly,'family'|'designation'|'reference'|'origin'>};
