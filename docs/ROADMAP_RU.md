@@ -1,3 +1,9 @@
+## 15.12.2026 — DEV6: CI №240 принят автоматически, физическая приёмка OPEN
+
+Бинарник `d9e741f28f25303098631d284340b4dfd8f3d9b5`, [CI 6/6](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49502451775), [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49502451775/artifacts/16861209457). 1580 Windows, 1577 Linux + 3 skips; 89/89 активных методов реально рассчитаны в двух source GUI, 11 заблокированных; 402 поля, пять полостей 540/558 г, архивы и исследования сохранены. SHA ZIP `7bb7e966ccc538cce28c16310ea8a6bf1cca6b62c230bfcac72c546174d4b046`; EXE `79502eea5ccb4e95357bb9739c5deadc2dc6f5104dce731a985847a12c81f622`. Имя dev5 не означает старое ядро. [Протокол](METHOD_AND_ASSEMBLY_FIX_DEV6_RU.md). Старые паспорта сохранять. Далее физический тест Radeon/реальный offline; не трогать main/CAD/архивы и не начинать CFD.
+
+---
+
 ## Актуальный срез заключительной приёмки — 14.12.2026
 
 [CI №234](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49256384015) 6/6 SUCCESS; бинарный SHA `8f61c653b4c41fbb2dcf97edd168c7b1cb722992`. [Windows ZIP](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49256384015/artifacts/16738285628) локально проверен по SHA-256 ZIP/EXE и CRC. Проходы 1–3 приняты; автоматическая часть прохода 4 PASS, физическая OPEN. [Итоговый протокол](FINAL_ENGINEERING_ACCEPTANCE_RU.md) приоритетнее исторических записей ниже. До результатов владельца на новой сборке функционал заморожен; не начинать P3/CFD и не менять main. Не считать аппаратный Radeon/чистую офлайн Windows/Excel/научную валидацию и право публичной поставки подтверждёнными.

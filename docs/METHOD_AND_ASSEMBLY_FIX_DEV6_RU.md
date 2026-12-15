@@ -48,3 +48,21 @@ CI 4/6: установленный Tauri/WebView2 Windows x64 PASS, включа
 
 
 Дополнительный локальный прогон перед отправкой: ядро восстановлено из принятого Linux wheel №234, ключевые 8 файлов (assembly, engineering_validation, fill_balance, handbook_methods, multicalc, method_scope, quick_contract, quick_methods) побайтно сверены по Git blob SHA с коммитом №239. Использованы фактические 100 report.input и эталонные значения из dependency-audit.json CI239. Все 89 контекстных запросов PASS (точное численное совпадение), 100/100 исторических паспортов DEV5 воспроизведены и проверены без изменения SHA/содержимого. Четыре отрицательных случая: неизвестное масло NSK, синтетическое для GENERAL, минеральное для WIDE, 200 см³ для прежней геометрии QA STEP RING — отказ без числа. Обе суммарные заправки 401.301 г сохраняют partial_balance, не подменяют полный баланс. Это локальная проверка ядра с оригинальными CI fixtures; новый полный браузерный сценарий ещё не исполнен локально (нет полного frontend checkout). Для приёмки нужен успешный следующий CI 6/6.
+
+## 15.12.2026 — DEV6, CI №240: автоматическая приёмка PASS 6/6
+
+Бинарный коммит `d9e741f28f25303098631d284340b4dfd8f3d9b5`. [CI №240](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49502451775), [Windows ZIP №240](https://github.com/shonentez-afk/TriboLab-3D/actions/runs/49502451775/artifacts/16861209457). Новая проверенная автоматическая сборка заменяет №234 в дальнейшей приёмке, но старые бинарник и паспорта остаются неизменными. Имя пакета и EXE всё ещё dev5; расчётная ревизия `p2-0.2.0-dev6`. Идентифицировать по CI и SHA, не по имени.
+
+- Windows/source и installed: 1580 PASS каждый; Linux 1577 PASS / 3 платформенных skips.
+- 100 карточек: 89 conditional, 11 blocked_source. Method-evidence.json во всех трёх средах совпадает, SHA-256 `7a05ef852a73b711e2d3741baec13e3ac15a8c09094121d9abac29b6acfd0807`. Численные значения в рамках принятой точности, не научная/OEM-валидация.
+- Обе source GUI: 89/89 активных карт через реальный HTTP/видимые поля и 11/11 заблокированных. Все поля 89 строк протоколов совпадают между Windows и Linux (не утверждать равенство ZIP или JSON-байтов целиком). 402 поля, 82 dimensional formulas, 7 manual transfers, 180 unit conversions. 56 layout checks в каждой из трёх сред, page_errors пусты.
+- Installed WebView2: 4G.2 1366/390, restart, graceful exit, archive, draft isolation, planning persistence/alternative PASS. Пять полостей на двух размерах экрана: 540 г, 600 см³, остаток 620 см³, 49.1803%; слева 40% — 558 г; неизвестная полость — missing_input; несовместимое масло NSK — out_of_domain. Два реальных скриншота баланса просмотрены, узкий экран прокручивается вертикально.
+- Скачаны четыре оригинальных ZIP, independently SHA-256 и ZIP CRC PASS:
+  - installer 16861209457: 383386612 bytes, SHA `7bb7e966ccc538cce28c16310ea8a6bf1cca6b62c230bfcac72c546174d4b046`.
+  - native 16862116234: 35432389 bytes, 774 entries, SHA `c7755907c5e39b45530479ea72379e4f1eb4c53244e19dfb8713a9e4808dd5b1`.
+  - Linux 16861767009: 157639070 bytes, 894 entries, SHA `d7036eea635dc1de220bb7f2349399102161173faf9def29ffb2fb2c5b56e8c7`.
+  - Windows source 16861877370: 127965496 bytes, 894 entries, SHA `deaa74fa96fd4a2d0d970fd0ce9469cc9a4c3ef4ced332777cc966edee4cf0af`.
+- Installer EXE `TriboLab3D_P2_dev5_Windows_x64_setup.exe`, 383288537 bytes, SHA-256 `79502eea5ccb4e95357bb9739c5deadc2dc6f5104dce731a985847a12c81f622`, совпадает с вложенной .sha256 и installed-files.json. 523 ожидаемых/524 фактических файла, ноль mismatches/missing/extra sidecar; verified true. Authenticode NotSigned, legal approval false.
+- Локальная выборка `TriboLab_CI240_DEV6_Acceptance_RU.zip`: 950530 bytes, 39 entries, SHA-256 `c1efc297e60560714ec4136f96cb39717ea28ddc6a402984accbbb0b33b3ae93`; CRC/manifest проверены, содержит README, физический чек-лист, исходные JSON и PNG.
+
+Исправления двух аудитов DEV6 приняты автоматически. Физический Windows/Radeon 780M, настоящее офлайн-возобновление, чистая Windows, Excel, 23 внешние CAD, независимая OEM/научная валидация остаются OPEN; physical_offline_amd_test=false. Не утверждать нормы смазывания и не публиковать как подписанный релиз. 3D условна, не CFD. Main не изменён. Следующий шаг — физическая приёмка точного №240, не новая пересборка и не расширение функционала до обнаружения дефекта.
