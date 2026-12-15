@@ -3672,32 +3672,97 @@ def p2_normal_inventory(page,output):
     # actual user-visible controls, not injected application state.
     sys.path.insert(0,str(ROOT/'engine'))
     sys.path.insert(0,str(ROOT/'tests'))
-    from test_quick_methods import ACTIVE,BLOCKED,payload
+    from test_quick_methods import ACTIVE,BLOCKED,contextual_payload
     from test_thermal_material_dependencies import report,scenario
-    from tribolab.quick_methods import quick_spec
+    from tribolab.quick_methods import quick_spec,calculate_quick
     from tribolab.multicalc import METHODS
     units={'g':'г','h':'ч','kg':'кг','cm3':'см³','g/cm3':'г/см³','g/mm2':'г/мм²','cm3/kg':'см³/кг','cm3/h':'см³/ч','g/h':'г/ч','g/day':'г/сут','1/h':'ч⁻¹','rpm':'об/мин','mm':'мм','mm/s':'мм/с','kN':'кН','N':'Н','day':'сут','degC':'°C','1':'','%':'%'}
     q=page.get_by_test_id('simple-calculator')
     calculator_pane(page,'calc')
     select=q.get_by_label('Методика калькулятора',exact=True)
     assert set(select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))==set(ACTIVE)
-    rows=[]
+    # Every numeric fixture has its own synthetic node/material context.
+    # The preceding STEP test deliberately leaves a tiny QA ring; it cannot
+    # serve as the physical context of all 89 different methods.
+    cases=[]
     for mid in ACTIVE:
+        req=contextual_payload(mid);expected=report(scenario(mid))['results'][0]
+        independent=calculate_quick(req)
+        assert independent['status']=='arithmetic' and independent['value']==expected['value'],(mid,req,independent,expected)
+        cases.append((mid,req,expected))
+    calculator_pane(page,'grease')
+    clear=q.get_by_test_id('quick-material').get_by_role('button',name='Снять выбор смазки',exact=True)
+    if clear.count():clear.click()
+    calculator_pane(page,'calc')
+    previous_geometry=None;previous_oil=None;rows=[]
+    progress=output/'p2-inventory-progress.json'
+    for mid,req,expected in cases:
+        ctx=req['context'];spec=quick_spec(METHODS[mid])
+        print('Contextual inventory: '+mid,flush=True)
+        if previous_oil!=ctx['base_oil']:
+            # Explicit visible manual material field, not a catalog identity,
+            # injected state, disabled guard or fictional OEM approval.
+            select.select_option('L-NSK-WIDE' if ctx['base_oil']=='Синтетическое' else 'L-NSK-GENERAL')
+            oil=q.get_by_test_id('nsk-oil-guard').get_by_label('Базовое масло для NSK',exact=True)
+            oil.select_option(ctx['base_oil'])
+            expect(oil).to_have_value(ctx['base_oil'])
+            previous_oil=ctx['base_oil']
+        geometry={k:v for k,v in ctx.items() if k!='base_oil'}
+        if geometry!=previous_geometry:
+            calculator_pane(page,'node')
+            q.get_by_label('Объект смазывания',exact=True).select_option(ctx['node'])
+            manual=q.get_by_test_id('quick-manual')
+            manual.get_by_label('Обозначение для 3D',exact=True).fill(ctx['designation'])
+            # Family first: its real edit handler revokes the old width.
+            manual.get_by_label('Тип для 3D',exact=True).select_option(ctx['family'])
+            for key,label in [('bore_mm','3D: d, мм'),('outer_mm','3D: D, мм'),('width_mm','3D: ширина, мм')]:
+                manual.get_by_label(label,exact=True).fill(str(ctx[key]))
+            manual.get_by_label('Обозначение корпуса для 3D',exact=True).fill(ctx['housing_designation'])
+            calculator_pane(page,'method')
+            picker=q.get_by_test_id('method-picker')
+            picker.get_by_label('Исполнение для подбора',exact=True).select_option(ctx['construction'])
+            picker.get_by_label('Сепаратор для подбора',exact=True).select_option('yes' if ctx['metal_cage'] else 'no')
+            calculator_pane(page,'calc')
+            previous_geometry=geometry
         select.select_option(mid)
-        spec=quick_spec(METHODS[mid]);req=payload(mid)
+        if mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
+            q.get_by_test_id('fill-mode').get_by_role('button',name='Суммарные полости',exact=True).click()
+            expect(q.get_by_test_id('fill-mode')).to_have_attribute('data-mode','aggregate')
         for attr,fields,values in [('data-simple-input',spec['shared'],req['shared']),('data-simple-local',spec['local'],req['params'])]:
             for f in fields:
                 key=f['key']
-                if key not in values:continue
+                if key=='fill_mode':continue  # actual mode button above
                 wrap=q.locator(f'[{attr}="{key}"]')
+                if key not in values:
+                    # Optional fields omitted by this fixture cannot retain
+                    # an older value; hidden alternate-mode inputs stay hidden.
+                    if f.get('optional') and wrap.is_visible():
+                        if f['type']=='choice':wrap.get_by_role('combobox').select_option('')
+                        else:wrap.get_by_role('textbox').fill('')
+                    continue
                 if f['type']=='number' and f.get('min') is not None and f.get('min')==f.get('max'):
                     expect(wrap).to_be_visible();continue
                 if f['type']=='choice':wrap.get_by_role('combobox').select_option(str(values[key]))
                 else:wrap.get_by_role('textbox').fill(str(values[key]))
-        q.get_by_role('button',name='Рассчитать',exact=True).click()
-        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+        # Source-only browser gate: observe the real outgoing request; never
+        # intercept, replace, synthesize or mock the calculation response.
+        with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/api/quick-calculate')) as sent:
+            q.get_by_role('button',name='Рассчитать',exact=True).click()
+        actual=sent.value.post_data_json
+        assert actual['id']==mid,(mid,actual)
+        assert all(actual['context'].get(k)==v for k,v in ctx.items()),(mid,ctx,actual['context'])
+        for key in ('shared','params'):
+            clean=lambda d:{k:v for k,v in d.items() if v is not None and v!=''}
+            assert clean(actual[key])==clean(req[key]),(mid,key,req[key],actual[key])
+        response=sent.value.response()
+        assert response is not None and response.ok,(mid,actual)
+        returned=response.json()
+        assert returned['status']=='arithmetic',(mid,actual,returned)
+        assert returned['value']==expected['value'],(mid,actual,returned,expected)
+        result=q.get_by_test_id('simple-result')
+        expect(result).to_have_attribute('data-status','arithmetic')
         shown=' '.join(q.get_by_test_id('simple-result-value').inner_text().split())
-        expected=report(scenario(mid))['results'][0];u=units.get(expected['unit'],expected['unit'])
+        u=units.get(expected['unit'],expected['unit'])
         if u:
             assert shown.endswith(' '+u),(mid,shown,u)
             number=shown[:-len(u)].strip()
@@ -3705,7 +3770,8 @@ def p2_normal_inventory(page,output):
         number=number.replace(' ','').replace(',','.').replace('−','-')
         digits=len(number.partition('.')[2])
         assert abs(float(number)-expected['value'])<=.51*10**(-digits)+1e-10,(mid,number,expected['value'])
-        rows.append({'method':mid,'expected':expected['value'],'unit':expected['unit'],'display':shown,'status':'PASS'})
+        rows.append({'method':mid,'expected':expected['value'],'unit':expected['unit'],'display':shown,'status':'PASS','request':actual,'response_status':returned['status']})
+        progress.write_text(json.dumps({'completed':len(rows),'expected':len(ACTIVE),'rows':rows},ensure_ascii=False,indent=2),encoding='utf-8')
     calculator_pane(page,'method')
     q.get_by_label('Группа подбора',exact=True).select_option('blocked')
     more=q.get_by_role('button',name=re.compile(r'^Показать ещё'))

@@ -14,6 +14,36 @@ def payload(mid):
     return dict(id=mid,shared={f['key']:shared[f['key']] for f in s['shared'] if f.get('when')!='hot' or x['temperature_c']>70},
                 params={f['key']:x['methods'][0]['params'][f['key']] for f in s['local'] if f['key'] in x['methods'][0]['params']})
 
+def contextual_payload(mid):
+    """The same independently reviewed arithmetic fixture with its own
+    physical context. Never borrow another card's selected catalogue object.
+    No unmeasured cavity is promoted to a confirmed capacity.
+    """
+    x=scenario(mid);q=payload(mid);b=x['bearing'];a=x['assembly']
+    assert b['width_kind']=='B'
+    oil='Синтетическое' if mid=='L-NSK-WIDE' else x['grease']['base_oil']
+    q['context']=dict(node='insert' if a['family']=='pillow' else 'split',
+        designation=b['designation'],housing_designation=a['designation'],
+        family=b['family'],construction=b['construction'],
+        bore_mm=b['bore_mm'],outer_mm=b['outer_mm'],width_mm=b['width_mm'],
+        base_oil=oil,metal_cage=b['metal_cage'])
+    if mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
+        q['params']['fill_mode']='aggregate'
+    return q
+
+@pytest.mark.parametrize('mid',ACTIVE)
+def test_contextual_inventory_parity(mid):
+    q=contextual_payload(mid)
+    r=calculate_quick(q)
+    original=report(scenario(mid))['results'][0]
+    assert r['status']=='arithmetic',(mid,q,r)
+    assert r['value']==original['value'],(mid,q,r,original)
+    assert not r['production_approved'] and not r['applicability_verified']
+    if mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
+        # These aggregate fixtures do not establish all separate capacities.
+        assert r['fill_balance']['status']=='partial_balance'
+        assert r['fill_balance']['total_mass_g'] is None
+
 @pytest.mark.parametrize('mid',ACTIVE)
 def test_formula_parity(mid):
     q=payload(mid);full=report(scenario(mid));r=calculate_quick(q)
