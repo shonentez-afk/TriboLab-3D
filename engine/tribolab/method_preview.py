@@ -8,6 +8,8 @@ from .draft_store import DraftInput
 from .multicalc import METHODS,NKE_SERIES,MultiInput,Selection,Missing,Domain,params,require,check_common_needs
 from .assembly import check_context
 from .nke_domain import check_series,check_mineral
+from .fill_balance import prepare_fill,check_zones
+from .engineering_validation import full_precheck
 
 COMMON={
  'bearing.designation':'Обозначение','bearing.family':'Тип','bearing.bore_mm':'d, мм',
@@ -61,14 +63,16 @@ def preview_one(x,c,s):
     except (Missing,Domain) as e:
         target,field=NEEDS.get(str(e),('node',None))
         return failure(e,target,field)
-    try:p=params(c,s.params)
+    try:p=prepare_fill(c,params(c,s.params),x.grease.density,require,Missing)
     except (Missing,Domain,ValueError) as e:
         field=next((f['key'] for f in c['fields'] if str(e).startswith(f['label'])),None)
         return failure(e,'method',field)
     try:
         if x.assembly is None:raise Missing('Контекст узла не задан')
-        check_context(x.assembly,x.bearing,c,s,require,Missing)
-    except (Missing,Domain) as e:return failure(e,'node',assembly_field(str(e)))
+        check_context(x.assembly,x.bearing,c,s.model_copy(update={'params':p}),require,Missing)
+        full_precheck(x,c,p,{'notes':[]},require,Missing)
+        check_zones(c,p,x.assembly,x.grease.density,require,Missing)
+    except (Missing,Domain) as e:return failure(e,'grease' if str(e).startswith('NSK:') else 'node',None if str(e).startswith('NSK:') else assembly_field(str(e)))
     if s.id in ('T-NKE-LIFE','T-NKE-INITIAL'):
         try:
             require(p['series'].split(':')[0]==x.bearing.family,'Серия не соответствует типу')

@@ -10,8 +10,10 @@ from pydantic import Field, model_validator
 from .units import StrictModel
 from .protocol import canonical
 from .stand import _same_json
-from .assembly import Assembly, ASSEMBLY_REV, ASSEMBLY_V4_REV, ASSEMBLY_REVISIONS, scene_binding, check_context, zone_fills
+from .assembly import Assembly, ASSEMBLY_REV, ASSEMBLY_V4_REV, ASSEMBLY_V5_REV, ASSEMBLY_REVISIONS, scene_binding, check_context, zone_fills
 from .nke_domain import check_series, check_mineral, check_displacement
+from .engineering_validation import ASSEMBLY_FILL, BEARING_INITIAL, full_precheck, check_initial_capacity, cross_capacity_warnings
+from .fill_balance import GENERAL, current_fields, prepare_fill, check_zones, balance
 
 LEGACY_REV = 'p2-0.2.0-dev1'
 DEV2_REV = 'p2-0.2.0-dev2'
@@ -107,10 +109,19 @@ for mid in ('T-NKE-LIFE','T-NKE-INITIAL','Q-NKE-W','Q-NKE-M','Q-NKE-Y'):
     else:
         note=c['notes']+' Проверяется соответствие стандартного обозначения строке таблицы 9.5.'
         if mid=='T-NKE-INITIAL':note+=' Выше 70°C требуется подтверждённое минеральное базовое масло; межточечная экспонента — вычислительная интерполяция.'
-    METHODS[mid]={**c,'revision':ASSEMBLY_REV,'source_url':e['url'],
+    METHODS[mid]={**c,'revision':ASSEMBLY_V5_REV,'source_url':e['url'],
                   'source_location':e['edition']+'; '+e['locator'],
                   'fields':fields,'notes':note}
 
+
+DEV5_METHODS=METHODS
+METHODS=dict(DEV5_METHODS)
+for mid in (ASSEMBLY_FILL | BEARING_INITIAL | {'T-SKF','T-SKF-CHECKED','Q-NTN-VOL','L-NSK-GENERAL','L-NSK-WIDE','T-NKE-LIFE','T-NKE-INITIAL'}):
+    METHODS[mid]={**DEV5_METHODS[mid],'revision':ASSEMBLY_REV}
+for mid in GENERAL:
+    METHODS[mid]={**DEV5_METHODS[mid],'revision':ASSEMBLY_REV,'fields':current_fields(DEV5_METHODS[mid],num,choice,field_text)}
+
+METHODS['T-SKF']={**METHODS['T-SKF'],'fields':[*METHODS['T-SKF']['fields'],{**num('n_limit_verified','Подтверждённый предел скорости по точной карточке','rpm',.01,1e7),'optional':True}]}
 
 class Bearing(StrictModel):
     designation:str=Field(min_length=1,max_length=100)
@@ -190,7 +201,9 @@ def params(card, raw):
     p={}
     for f in card['fields']:
         k=f['key'];v=raw.get(k)
-        if v is None or v=='':raise Missing(f['label'])
+        if v is None or v=='':
+            if f.get('optional'):continue
+            raise Missing(f['label'])
         if f['type']=='number':
             if type(v) not in (int,float) or not isfinite(v) or not f['min']<=v<=f['max']:raise Domain(f['label']+' — вне диапазона')
             v=float(v)
@@ -237,14 +250,14 @@ def evaluate_formula(x,c,p,res,revision,*,formula_only=False):
     elif id.startswith('Q-HOUSING-'):
         k=.4 if id.endswith('SIDE') else .2;value=rho*(p['bearing_volume']+k*p['housing_volume']);trace.append(dict(rho=rho,bearing_volume=p['bearing_volume'],housing_volume=p['housing_volume'],k=k))
     elif h in ('STLE-dose','NKE-dose'):
-        if revision==ASSEMBLY_REV and h=='NKE-dose' and not formula_only:
+        if revision in (ASSEMBLY_V5_REV,ASSEMBLY_REV) and h=='NKE-dose' and not formula_only:
             check_displacement(x.assembly,p,require,Missing)
             trace.append(dict(displacement=p['displacement'],displacement_ref=p['displacement_ref']))
         require(b.width_kind=='B','Только подтверждённая обычная ширина B для этой карточки');k={'W':.002,'M':.003,'Y':.004}[id[-1]];value=k*D*B;trace.append(dict(D=D,B=B,k=k))
         if h=='STLE-dose' and rho is not None:res['mass_equivalent_g']=value*rho
     elif id.startswith('T-NKE-'):
         require(p['series'].split(':')[0]==b.family,'Серия не соответствует типу')
-        if revision==ASSEMBLY_REV:
+        if revision in (ASSEMBLY_V5_REV,ASSEMBLY_REV):
             if not formula_only:
                 row=check_series(b.designation,b.family,p['series'],require,Missing)
                 trace.append(dict(table_95_row=row,designation=b.designation))
@@ -294,20 +307,28 @@ def evaluate_formula(x,c,p,res,revision,*,formula_only=False):
 
 
 def run_one(x:MultiInput,s:Selection,revision=REV):
-    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:DEV4_METHODS,ASSEMBLY_V4_REV:DEV4_METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
+    c=({LEGACY_REV:LEGACY_METHODS,DEV2_REV:DEV2_METHODS,REV:DEV4_METHODS,ASSEMBLY_V4_REV:DEV4_METHODS,ASSEMBLY_V5_REV:DEV5_METHODS,ASSEMBLY_REV:METHODS}[revision]).get(s.id)
     if not c:raise ValueError('Unknown method '+s.id)
     res=dict(method_id=s.id,revision=revision,kind=c['kind'],basis=c['basis'],unit=c['unit'],source_url=c['source_url'],source_location=c['source_location'],review=c['review'],formula=c['formula'],status='conditional',value=None,trace=[],notes=[c['notes'],'Не утверждённая производственная норма.'],production_approved=False)
     if revision in ASSEMBLY_REVISIONS:res['scene']={**scene_binding(c),'route':'unknown','zone_fills':{}}
     if c['review']=='blocked_source':return {**res,'status':'blocked_source'}
     try:
         p=params(c,s.params)
+        if revision==ASSEMBLY_REV:p=prepare_fill(c,p,x.grease.density,require,Missing)
         if revision in ASSEMBLY_REVISIONS:
             if x.assembly is None:raise Missing('Контекст узла не задан')
-            res['scene']['route']=check_context(x.assembly,x.bearing,c,s,require,Missing)
+            res['scene']['route']=check_context(x.assembly,x.bearing,c,s.model_copy(update={'params':p}) if revision==ASSEMBLY_REV else s,require,Missing)
         check_common_needs(x,c)
         if not s.conditions_confirmed and c['review']!='analytical': raise Missing('Подтвердите применимость исходной методики к сценарию')
+        if revision==ASSEMBLY_REV:
+            full_precheck(x,c,p,res,require,Missing)
+            check_zones(c,p,x.assembly,x.grease.density,require,Missing)
         value=evaluate_formula(x,c,p,res,revision)
+        if revision==ASSEMBLY_REV:check_initial_capacity(c,value,x.grease.density,x.assembly.bearing_volume,require)
         res['value']=value
+        if revision==ASSEMBLY_REV:
+            fb=balance(c,p,x.grease.density,value,assembly=x.assembly)
+            if fb is not None:res['fill_balance']=fb;res['notes'].append(fb['note'])
         if revision in ASSEMBLY_REVISIONS:res['scene']['zone_fills']=zone_fills(c,p,x.assembly)
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
     except Domain as e:res['status']='out_of_domain';res['notes'].append(str(e))
@@ -319,6 +340,7 @@ def make_report(x:MultiInput,revision=None):
     if revision not in (REV,DEV2_REV,LEGACY_REV,*ASSEMBLY_REVISIONS):raise ValueError('Unsupported report revision')
     if revision==LEGACY_REV and x.grease.nlgi not in (None,*NLGI_RANGES):raise ValueError('Unsupported legacy material class')
     results=[run_one(x,s,revision) for s in x.methods]
+    if revision==ASSEMBLY_REV:cross_capacity_warnings(x,results)
     # Compare only genuinely identical bases and units; never auto-rank feed paths.
     groups={}
     for r in results:

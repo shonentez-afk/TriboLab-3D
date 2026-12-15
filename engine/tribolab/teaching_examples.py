@@ -121,4 +121,4 @@ def example_request(spec):
         b=deepcopy(BEARINGS[kw.get('bearing_index',0)])
     shared={**b,'rpm':kw.get('rpm',500),'temperature_c':70,'density':.9,'base_oil':'Минеральное'}
     return dict(id=mid,shared={f['key']:shared[f['key']] for f in spec['shared'] if f.get('when')!='hot'},
-                params={f['key']:local[f['key']] for f in spec['local']})
+                params={f['key']:local[f['key']] for f in spec['local'] if f['key'] in local})

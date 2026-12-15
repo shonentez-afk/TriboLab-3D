@@ -156,7 +156,8 @@ def execute(x, c, p, res, require, Missing, *, formula_only=False):
         if h=='seal_fill':yes('distinct_zone');assembly_check()
         return rho*p['volume']*p['fraction']/100
     if h=='assembly':
-        assembly_check();yes('distinct_zones');positive('bearing_volume');positive('housing_volume')
+        assembly_check();yes('distinct_zones');positive('bearing_volume')
+        if p.get('fill_mode')!='zones':positive('housing_volume')
         if id=='Q-RENEW-ASSEMBLY':yes('old_removed')
         gb=rho*p['bearing_volume']*p['bearing_fraction']/100;gh=rho*p['housing_volume']*p['housing_fraction']/100;trace.append(dict(bearing_g=gb,housing_g=gh,additional_g=p['additional_mass']));return gb+gh+p['additional_mass']
     if h=='oem_housing':

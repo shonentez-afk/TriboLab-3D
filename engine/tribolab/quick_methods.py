@@ -6,6 +6,8 @@ from math import isfinite
 from .units import StrictModel
 from .multicalc import METHODS, NKE_SERIES, ASSEMBLY_REV, params, evaluate_formula, Missing, Domain, require
 from .method_scope import method_scope
+from .engineering_validation import QuickEngineeringContext, quick_precheck, check_initial_capacity
+from .fill_balance import prepare_fill, balance
 from .quick_contract import SHARED, OPTIONAL_DENSITY, WIDTH_B, CONFIRM_ONLY
 
 SCOPE='formula_only'
@@ -53,6 +55,7 @@ class QuickRequest(StrictModel):
     id:str=Field(min_length=1,max_length=64)
     shared:Sparse
     params:dict=Field(default_factory=dict,max_length=128)
+    context:QuickEngineeringContext|None=None
 
 def is_proof(c,f):
     k=f['key']
@@ -76,7 +79,7 @@ def quick_spec(c):
         else:
             local.append({**f,'default':f['min'] if f['type']=='number' and f['min']==f['max'] else None})
     if mid.startswith('T-NKE-'):
-        conditions.append('Строка таблицы должна соответствовать точному обозначению подшипника; в быстром расчёте оно не проверяется.')
+        conditions.append('Строка таблицы должна соответствовать точному обозначению подшипника; при переданном контексте проверяются распознанные серии.')
     if mid in WIDTH_B:conditions.append('В формуле используется именно ширина B, не T или H.')
     conditions.append('Проверить оригинальную редакцию, рабочий диапазон смазки и фактическую конструкцию перед применением.')
     return dict(id=mid,enabled=True,shared=shared,local=local,conditions=list(dict.fromkeys(conditions)),scope_info=method_scope(c),
@@ -120,15 +123,21 @@ def calculate_quick(data):
         d,D=q.shared.bore_mm,q.shared.outer_mm
         if d is not None and D is not None:require(D>d,'Наружный диаметр должен превышать внутренний')
         p=params({**c,'fields':spec['local']},q.params)
+        p=prepare_fill(c,p,q.shared.density,require,Missing)
         family=q.shared.family
         if q.id.startswith('T-NKE-'):family=p['series'].split(':')[0]
         width_kind={'tapered':'T','thrust':'H'}.get(family,'B')
         b=SimpleNamespace(bore_mm=d,outer_mm=D,width_mm=q.shared.width_mm,family=family,width_kind=width_kind)
         g=SimpleNamespace(density=q.shared.density,base_oil=q.shared.base_oil or '')
         x=SimpleNamespace(bearing=b,grease=g,rpm=q.shared.rpm,temperature_c=q.shared.temperature_c)
+        if q.context is not None:quick_precheck(q.context,c,p,x,res,require,Missing)
         value=evaluate_formula(x,c,p,res,ASSEMBLY_REV,formula_only=True)
+        if q.context is not None:check_initial_capacity(c,value,q.shared.density,q.context.bearing_capacity,require)
         require(type(value) in (float,int) and isfinite(value) and value>=0,'Некорректный численный результат')
         res['value']=value
+        if q.context is not None or p.get('fill_mode')=='zones':
+            fb=balance(c,p,q.shared.density,value,node=q.context.node if q.context is not None else None)
+            if fb is not None:res['fill_balance']=fb;res['notes'].append(fb['note'])
     except Missing as e:res['status']='missing_input';res['notes'].append(str(e))
     except (Domain,ZeroDivisionError,OverflowError) as e:
         res['status']='out_of_domain';res['notes'].append(str(e))

@@ -9,8 +9,9 @@ from pydantic import Field, model_validator
 from .units import StrictModel
 
 ASSEMBLY_V4_REV = 'p2-0.2.0-dev4'
-ASSEMBLY_REV = 'p2-0.2.0-dev5'
-ASSEMBLY_REVISIONS = (ASSEMBLY_V4_REV, ASSEMBLY_REV)
+ASSEMBLY_V5_REV = 'p2-0.2.0-dev5'
+ASSEMBLY_REV = 'p2-0.2.0-dev6'
+ASSEMBLY_REVISIONS = (ASSEMBLY_V4_REV, ASSEMBLY_V5_REV, ASSEMBLY_REV)
 SCENE_REV = 'g1-assembly-1'
 Family = Literal['bare','split','pillow','flange2','flange4','take_up','machine','unknown']
 Route = Literal['side_left','side_right','ring','seal_left','seal_right','escape']
@@ -101,6 +102,10 @@ def zone_fills(method, p, a):
         out={'bearing_internal':100.0,'housing_left':40.0 if mid.endswith('SIDE') else 20.0,'housing_right':40.0 if mid.endswith('SIDE') else 20.0}
     elif h=='handbook:assembly':
         out={'bearing_internal':p['bearing_fraction'],'housing_left':p['housing_fraction'],'housing_right':p['housing_fraction']}
+        if p.get('fill_mode')=='zones':
+            out={'bearing_internal':p['bearing_fraction']}
+            for z in ('housing_left','housing_right','seal_left','seal_right'):
+                if p[z+'_volume']>0:out[z]=p[z+'_fraction']
     elif h=='handbook:oem_housing':
         out={'housing_left':p['housing_fraction'],'housing_right':p['housing_fraction']}
         if 'bearing_volume' in p:out['bearing_internal']=100.0
