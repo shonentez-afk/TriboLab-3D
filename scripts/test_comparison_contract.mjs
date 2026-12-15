@@ -19,6 +19,34 @@ assert.deepEqual(studyAccess(currentReportRevision),{current:true,replayable:tru
 for(const revision of contract.historical_study_revisions)assert.deepEqual(studyAccess(revision),{current:false,replayable:true});
 for(const revision of ['p2-0.2.0-dev3','unknown',''])assert.deepEqual(studyAccess(revision),{current:false,replayable:false});
 console.log('Study revision access: current create/import; historical import only; unknown blocked');
+
+// Run the actual draft edit/confirmation functions before launching the GUI.
+// A changed base oil must never inherit either a material decision or a
+// method approval. Reconfirmation is a separate explicit edit.
+const nodeContextBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/node_context.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {resetMaterialDecisions}=await import('data:text/javascript;base64,'+Buffer.from(nodeContextBundle.outputFiles[0].text).toString('base64'));
+const draftEditBundle=await build({entryPoints:[resolve(root,'apps/desktop/src/workspace_ux.ts')],bundle:true,format:'esm',platform:'node',target:'node22',write:false,logLevel:'silent'});
+const {editDraft}=await import('data:text/javascript;base64,'+Buffer.from(draftEditBundle.outputFiles[0].text).toString('base64'));
+const applyMaterialEdit=(previous,patch)=>editDraft(previous,resetMaterialDecisions(previous,patch));
+for(const [beforeOil,afterOil] of [['','Минеральное'],['Минеральное','Синтетическое PAO'],['Синтетическое PAO','Минеральное']]){
+ const initial=structuredClone(evidence.dev6_pilots[0].report.input);
+ initial.grease.base_oil=beforeOil;
+ initial.same_grease=true;initial.grease_compatible=true;
+ initial.methods=initial.methods.map(s=>({...s,conditions_confirmed:true}));
+ const original=JSON.stringify(initial);
+ assert.deepEqual(applyMaterialEdit(initial,{grease:{...initial.grease}}),initial,'no revocation for identical material');
+ const changed=applyMaterialEdit(initial,{grease:{...initial.grease,base_oil:afterOil},grease_compatible:true});
+ assert.equal(changed.grease.base_oil,afterOil);
+ assert.equal(changed.grease_compatible,null);
+ assert.equal(changed.same_grease,null);
+ assert.ok(changed.methods.every(s=>s.conditions_confirmed===false));
+ assert.equal(JSON.stringify(initial),original,'source immutable');
+ const confirmed=applyMaterialEdit(changed,{grease_compatible:true});
+ assert.equal(confirmed.grease_compatible,true);
+ assert.equal(confirmed.same_grease,null);
+ assert.ok(confirmed.methods.every(s=>s.conditions_confirmed===false));
+}
+console.log('Base-oil edit: compatibility and method approval revoked; explicit reconfirmation required PASS');
 const clone=structuredClone;
 let active=0,blocked=0,checks=0,manual=0;
 for(const c of evidence.cases){

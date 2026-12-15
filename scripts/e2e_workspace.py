@@ -2001,8 +2001,19 @@ def scenario(page,output):
     work_tab(page,'grease')
     page.get_by_label('Обороты, об/мин',exact=True).fill('3600')
     page.get_by_label('Рабочая T, °C',exact=True).fill('90')
-    page.get_by_label('Материал применим к модели',exact=True).select_option('true')
-    page.get_by_label('Базовое масло',exact=True).fill('Минеральное')
+    # The material card is part of the approval identity. Changing its base
+    # oil correctly revokes compatibility, even if a checkbox was just set.
+    # Require the revocation, then make the explicit NEW confirmation.
+    oil=page.get_by_label('Базовое масло',exact=True)
+    compatibility=page.get_by_label('Материал применим к модели',exact=True)
+    oil.fill('')
+    compatibility.select_option('true')
+    expect(compatibility).to_have_value('true')
+    oil.fill('Минеральное')
+    expect(oil).to_have_value('Минеральное')
+    expect(compatibility).to_have_value('?')
+    compatibility.select_option('true')
+    expect(compatibility).to_have_value('true')
     page.get_by_role('button',name='К расчёту',exact=True).click()
     life=choose_short('life','L-NSK-GENERAL')
     life.get_by_label('Предельные обороты по каталогу · rpm',exact=True).fill('10000')
