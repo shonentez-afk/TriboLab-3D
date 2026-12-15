@@ -60,7 +60,7 @@ def report_xlsx(obj):
     for x in r['results']:
         mid=x['method_id']
         results.append([mid,x['status'],x['value'],x['unit'],x['kind'],x['basis'],x['formula'],x['source_url'],x['source_location'],x['review'],' | '.join(x['notes'])])
-        details={k:x[k] for k in ('trace','planning','mass_equivalent_g','scene') if k in x}
+        details={k:x[k] for k in ('trace','planning','mass_equivalent_g','scene','fill_balance') if k in x}
         trace.extend([mid,k,v] for k,v in flat(details))
     comp=[['Вид','Основание','Единица','Совместимые методы','Минимум','Максимум']]
     comp.extend([c['kind'],c['basis'],c['unit'],', '.join(c['methods']),c['minimum'],c['maximum']] for c in r['comparisons'])
