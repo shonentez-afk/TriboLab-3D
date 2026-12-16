@@ -1,0 +1,73 @@
+/* Task-first presentation. No new engineering formula, applicability approval or catalogue inference. */
+import {useMemo,useState} from 'react';
+import type {Catalog,Grease,Method,Param} from './types';
+import type {GuideSpec} from './method_guide';
+import type {FitContext} from './quick_recommendation';
+import {assessMethod} from './quick_recommendation';
+import {materialRows} from './quick_catalog_model';
+import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields';
+export type MechanicTask='relube'|'fill'|'interval'|'replacement';
+const tasks:Record<MechanicTask,{name:string;help:string;kinds:string[]}> = {
+ relube:{name:'Пополнить',help:'Определить порцию для одного подтверждённого пути подачи.',kinds:['relube_mass','relube_volume']},
+ fill:{name:'Заполнить или заменить',help:'Определить заполнение подшипника и полостей узла; не смешивать массу и вместимость.',kinds:['initial_mass','initial_volume','factory_fill_mass','free_volume','seal_fill_mass','maintenance_review']},
+ interval:{name:'Определить интервал',help:'Получить периодичность по условиям работы и источнику диаграммы.',kinds:['relube_interval']},
+ replacement:{name:'Подобрать замену смазки',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.',kinds:[]},
+};
+const order={candidate:0,clarify:1,different:2,blocked:3};
+export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean}){
+ const options=useMemo(()=>{
+  const byId=new Map(specs.map(s=>[s.id,s]));
+  return methods.filter(m=>tasks[task].kinds.includes(m.kind)).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')).slice(0,3);
+ },[task,methods,specs,context,local]);
+ return <section className="panel mechanic-task" data-testid="mechanic-task">
+  <h2>1. Что необходимо сделать?</h2>
+  <div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>
+  <p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>
+  {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B во вкладке «Смазка»</button>:<>
+   <h3>Подходящие методики по известным данным</h3>
+   <p className="muted">Сначала выберите точный узел ниже. Подбор не утверждает применение: недостающие условия указаны у метода. Все остальные формулы сохранены.</p>
+   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{fit.state==='candidate'?'Подходит по известным данным; проверить источник.':fit.reasons.join(' ')||'Нужны дополнительные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
+   {!options.length&&<p className="notice">По известным условиям нет подходящих активных методов. Уточните узел или откройте полный список — недоступные методики не будут скрыты.</p>}
+   <button type="button" className="quick-text-link" onClick={onAll}>Все методики, источники и коэффициенты</button>
+  </>}
+ </section>;
+}
+type MissingField={key:string;label:string;unit?:string;optional?:boolean;type:string;min?:number|null;max?:number|null;when?:string};
+export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:GuideSpec;shared:Record<string,Param>;params:Record<string,Param>}){
+ const missing=[...spec.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof shared.temperature_c==='number'&&shared.temperature_c>70)).map(f=>({f,value:shared[f.key]})),...spec.local.filter(f=>!f.optional&&!(f.type==='number'&&f.min===f.max)).map(f=>({f,value:params[f.key]}))].filter(({value})=>value===null||value===undefined||value==='');
+ if(!missing.length)return null;
+ return <section className="mechanic-missing" data-testid="mechanic-missing" aria-label="Недостающие исходные данные"><b>Не хватает данных ({missing.length})</b><p>Все пропуски показаны сразу. Данные не заменяются усреднёнными значениями или примером.</p>
+  <ul>{missing.map(({f})=><li key={f.key}><b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b><span>Где взять: {sourceHint(id,f)??engineeringRange(id,f)}.</span>{f.key==='width_mm'&&<small>Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.</small>}</li>)}</ul>
+  {id==='T-SKF'&&<p className="notice" data-testid="skf-t0-guide"><b>SKF t₀:</b> SKF Rolling bearings, PUB BU/P1 17000/1 EN (2018), раздел B.4, стр. 112, diagram 2. Используются шкалы n × dₘ × b_f (мм/мин) и C/P; по кривой считывают базовый интервал t₀ в часах. Например, для выбранных n, среднего диаметра dₘ, коэффициента b_f и отношения C/P найдите точку на исходной диаграмме и считайте t₀ по её шкале, а не по произвольной оценке. Источник доступен в «Все методики».</p>}
+ </section>;
+}
+const str=(v:string|null|undefined)=>v?.trim()||'Неизвестно';
+const num=(v:number|null|undefined,u:string)=>v==null?'Неизвестно':v.toLocaleString('ru-RU',{maximumFractionDigits:4})+(u?' '+u:'');
+export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled}:{catalog:Catalog|null|undefined;current:Grease|null;temperature:number|null;rpm:number|null;node:string;disabled:boolean}){
+ const [query,setQuery]=useState(''),[onlyTemperature,setOnlyTemperature]=useState(false),[candidate,setCandidate]=useState<Grease|null>(null);
+ const rows=useMemo(()=>materialRows(catalog),[catalog]);
+ const normal=(v:string)=>v.toLocaleLowerCase('ru').replace(/\s+/g,'');
+ const choices=rows.filter(r=>normal(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(normal(query))).filter(r=>!onlyTemperature||temperature===null||r.profile.t_min!==null&&r.profile.t_max!==null&&temperature>=r.profile.t_min&&temperature<=r.profile.t_max).slice(0,12);
+ const items:[string,string,string,boolean][]=[
+  ['NLGI',str(current?.nlgi),str(candidate?.nlgi),true],
+  ['Тип загустителя',str(current?.thickener),str(candidate?.thickener),true],
+  ['Базовое масло',str(current?.base_oil),str(candidate?.base_oil),true],
+  ['Вязкость при 40 °C',num(current?.nu40,'мм²/с'),num(candidate?.nu40,'мм²/с'),true],
+  ['Вязкость при 100 °C',num(current?.nu100,'мм²/с'),num(candidate?.nu100,'мм²/с'),true],
+  ['Рабочая температура от',num(current?.t_min,'°C'),num(candidate?.t_min,'°C'),true],
+  ['Рабочая температура до',num(current?.t_max,'°C'),num(candidate?.t_max,'°C'),true],
+  ['Источник / паспорт',str(current?.reference),str(candidate?.reference),false],
+ ];
+ const gaps=items.filter(([,a,b])=>a==='Неизвестно'||b==='Неизвестно').map(([label])=>label);
+ const outside=(g:Grease|null)=>!!g&&temperature!==null&&((g.t_min!==null&&temperature<g.t_min)||(g.t_max!==null&&temperature>g.t_max));
+ return <section className="panel mechanic-ab" data-testid="mechanic-grease-ab"><h2>Подобрать замену смазки A/B</h2>
+ <p className="muted">A — текущая смазка из расчёта. B — кандидат из справочника. Узел: <b>{node||'ещё не выбран'}</b>; n: {num(rpm,'об/мин')}; рабочая T: {num(temperature,'°C')}. Вводить эти параметры повторно не нужно.</p>
+ <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана — укажите текущую смазку выше.'}</p></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Найти B по марке или без названия</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Марка, серия или оставьте пустым"/></label>
+ <label className="confirm"><input type="checkbox" checked={onlyTemperature} onChange={e=>setOnlyTemperature(e.target.checked)} disabled={disabled||temperature===null}/> Показать только смазки с подтверждённым паспортным диапазоном для {temperature??'—'} °C</label>
+ <div className="mechanic-ab-results">{choices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" onClick={()=>setCandidate(structuredClone(r.profile))}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'нет TDS'}</button>)}{!choices.length&&<p>Нет подтверждённых совпадений; снимите фильтр или уточните TDS.</p>}</div></div></div>
+ {candidate&&<><h3>Паспортные данные, а не разрешение на замену</h3><div className="tablewrap"><table className="quick-evidence-table" data-testid="mechanic-ab-table"><thead><tr><th>Характеристика</th><th>A · {current?.name||'не выбрана'}</th><th>B · {candidate.name}</th></tr></thead><tbody>{items.map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
+ <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':''}{outside(current)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
+ {gaps.length>0&&<p data-testid="mechanic-ab-missing"><b>Отсутствуют паспортные данные:</b> {gaps.join('; ')}. Запросите TDS производителя для точного артикула и проверьте условия применения.</p>}
+ <p>Оценка предварительная: пригодность B и способ перехода не утверждены, перенос в план обслуживания недоступен.</p></>}
+ </section>;
+}

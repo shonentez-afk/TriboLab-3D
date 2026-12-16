@@ -15,7 +15,7 @@ function ModelMark({group=false}:{group?:boolean}){
 }
 const dim=(d:number,D:number,B:number)=>d+' × '+D+' × '+B+' мм';
 const isGeneric=(r:ReferenceRow)=>r.source_level==='nominal'||r.source_level==='prior_reference'||r.manufacturer==='Базовое исполнение';
-export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void}){
+export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing,onManual}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void;onManual?:(query:string)=>void}){
  const [query,setQuery]=useState(''),[limit,setLimit]=useState(12),[expanded,setExpanded]=useState('');
  const entries=useMemo<Entry[]>(()=>{
   const open=openDgbbModels.map(dgbbReferenceRow);
@@ -34,6 +34,8 @@ export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,on
  function apply(e:Entry){if(e.cad)onCad(e.cad);else if(e.kit)onKit(e.kit);else if(e.row?.kind==='bearing')onBearing(e.row);else if(e.row)onHousing(e.row);setQuery('');setExpanded('');setLimit(12)}
  return <section className="quick-node-picker" data-testid="quick-node-picker">
  <label className="quick-node-search"><span>Узел / подшипник</span><input aria-label="Найти узел или подшипник" value={query} disabled={disabled} placeholder="SNL 520-617, UCP205, 6205…" onChange={e=>{setQuery(e.target.value);setExpanded('');setLimit(12)}}/></label>
+ {onManual&&<button type="button" className="quick-text-link" data-testid="quick-manual-direct" disabled={disabled} onClick={()=>onManual(query.trim())}>Ввести по размерам</button>}
+ {q&&groups.length===0&&<p className="notice" data-testid="quick-node-no-match-exact">Точного исполнения нет. Базовое обозначение без суффикса не заменяет закрытую или специальную модификацию. Укажите конструкцию и размеры по паспорту.</p>}
  {q&&<div className="quick-node-matches"><small>{groups.length?'Найдено: '+groups.length:'Не найдено. Проверьте обозначение или используйте ручной ввод.'}</small>{groups.slice(0,limit).map(([key,g])=>{
   const mounts=groupCadMounts(g.entries.flatMap(e=>e.cad?[e.cad]:[]));
   const other=g.entries.filter(e=>!e.cad);
