@@ -3023,9 +3023,15 @@ def prepare_quick_restart(page,output):
 
 def assert_flat_calculator_sections(q):
     # Main workflow sections must remain flat, including those in hidden tabs.
-    # Only the two explicit, text-only bibliography disclosures are allowed.
+    # Allow text-only bibliography and the explicit non-service arithmetic disclosure.
     allowed=('[data-testid="quick-material"] [data-testid="quick-grease-selected"] '
-             'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"])')
+             'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"]),'
+             'details[data-testid="mechanic-teaching-only"]')
+    teaching=q.get_by_test_id('mechanic-teaching-only')
+    assert teaching.count()<=1
+    if teaching.count():
+        expect(teaching.locator('summary')).to_contain_text('не использовать как дозу')
+        expect(teaching.locator('input,select,textarea,button,[contenteditable="true"]')).to_have_count(0)
     expect(q.locator('details:not('+allowed+')')).to_have_count(0)
     for tid,title in [('material-source-details','Источник и редакция'),('material-source-section','Источники и условия Shell')]:
         block=q.get_by_test_id(tid)
@@ -3098,6 +3104,12 @@ def enter_legacy_qa(page):
     expect(page.locator('aside')).to_be_visible(timeout=45000)
     expect(page.get_by_test_id('calculator-only')).to_have_count(0)
     assert page.evaluate('location.hash')=='#qa-legacy'
+
+def confirm_fixture_service_route(q, route):
+    # Synthetic test fixture, after all edits that revoke confirmation.
+    service=q.get_by_test_id('mechanic-service-check')
+    service.get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('yes')
+    service.get_by_label('Путь подачи для обслуживания',exact=True).select_option(route)
 
 def calculator_only_acceptance(page,output):
     # Actual default user screen (not the retained legacy QA workspace).
@@ -3251,6 +3263,10 @@ def calculator_only_acceptance(page,output):
     expect(direct).to_have_attribute('data-shaft','100')
     expect(direct).to_have_attribute('data-adapter','')
     expect(direct.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready',timeout=30000)
+    calculate('Доза не назначена')
+    expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('Не подтверждена обслуживаемость')
+    expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+    confirm_fixture_service_route(q,'side')
     calculate('41,4 г')
     mouse_check(direct.get_by_test_id('cad-mesh'),'calculator-snl-direct-mouse')
     pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
@@ -3367,6 +3383,7 @@ def calculator_only_acceptance(page,output):
     expect(rho).to_have_value('')
     select.select_option('Q-SKF-SIDE')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
+    confirm_fixture_service_route(q,'side')
     calculate('41,4 г')
     quantity=v.get_by_test_id('quick-grease-quantity')
     expect(quantity).to_have_attribute('data-mass-g','41.4')
@@ -3422,6 +3439,9 @@ def calculator_only_acceptance(page,output):
     expect(rows).to_have_count(1)
     expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
     select.select_option('Q-SKF-RING')
+    calculate('Доза не назначена')
+    expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('не соответствует')
+    confirm_fixture_service_route(q,'ring')
     calculate('16,56 г')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,002 × 180 × 46 = 16,56 г')
     expect(toggle).to_have_attribute('aria-pressed','false')
@@ -3716,6 +3736,10 @@ def p2_normal_inventory(page,output):
     clear=q.get_by_test_id('quick-material').get_by_role('button',name='Снять выбор смазки',exact=True)
     if clear.count():clear.click()
     calculator_pane(page,'calc')
+    # These are arithmetic fixtures, not confirmed service applications.
+    service=q.get_by_test_id('mechanic-service-check')
+    service.get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('unknown')
+    service.get_by_label('Путь подачи для обслуживания',exact=True).select_option('unknown')
     previous_geometry=None;previous_oil=None;rows=[]
     progress=output/'p2-inventory-progress.json'
     for mid,req,expected in cases:
@@ -3785,6 +3809,13 @@ def p2_normal_inventory(page,output):
         expect(result).to_have_attribute('data-status','arithmetic')
         shown=' '.join(q.get_by_test_id('simple-result-value').inner_text().split())
         u=units.get(expected['unit'],expected['unit'])
+        if METHODS[mid]['kind'] in ('relube_mass','relube_volume'):
+            assert shown=='Доза не назначена',(mid,shown)
+            expect(q.get_by_test_id('mechanic-dose-blocked')).to_be_visible()
+            teaching=q.get_by_test_id('mechanic-teaching-only')
+            teaching.locator('summary').click()
+            expect(teaching.locator('p')).to_be_visible()
+            shown=' '.join(teaching.locator('p').inner_text().split()).split('. Число получено',1)[0]
         if u:
             assert shown.endswith(' '+u),(mid,shown,u)
             number=shown[:-len(u)].strip()
@@ -3817,6 +3848,7 @@ def method_filter_before_restart(page,output):
     select=q.get_by_label('Методика калькулятора',exact=True)
     calculator_pane(page,'calc')
     select.select_option('Q-SKF-SIDE')
+    confirm_fixture_service_route(q,'side')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','false')
     q.get_by_test_id('simple-compare-toggle').click()
@@ -3923,6 +3955,8 @@ def method_filter_after_restart(page,output):
     target.get_by_role('button',name='Открыть',exact=True).click()
     expect(q.get_by_test_id('quick-tabs').locator('[data-quick-tab="calc"]')).to_have_attribute('aria-pressed','true')
     expect(select).to_have_value('Q-SKF-RING')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
+    confirm_fixture_service_route(q,'ring')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
     page.screenshot(path=str(output/'ux-filter-explicit-open.png'))
     # Return to the original ring-only comparison fixture for the remaining regression.
@@ -4020,6 +4054,7 @@ def prepare_p2_comparison(page,output):
     front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click()
     for mid,expected in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
         select.select_option(mid)
+        confirm_fixture_service_route(q,'ring' if mid=='Q-SKF-RING' else 'side')
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result-value')).to_have_text(expected)
         q.get_by_test_id('simple-compare-toggle').click()
@@ -5288,6 +5323,7 @@ def verify_p2_comparison(page,output):
     expect(row).to_have_attribute('data-state','stale')
     calculator_pane(page,'calc')
     # Even a correct manual arithmetic result is not proof of exact CAD identity.
+    confirm_fixture_service_route(q,'ring')
     q.get_by_role('button',name='Рассчитать',exact=True).click()
     expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
     expect(exact).to_have_count(0)
@@ -5318,6 +5354,7 @@ def verify_p2_comparison(page,output):
     calculator_pane(page,'compare')
     expect(row).to_have_attribute('data-state','stale')
     expect(row.get_by_test_id('simple-compare-value')).to_have_count(0)
+    confirm_fixture_service_route(q,'ring')
     row.get_by_role('button',name='Пересчитать Q-SKF-RING',exact=True).click()
     expect(row).to_have_attribute('data-state','current')
     expect(row.get_by_test_id('simple-compare-value')).to_have_text('16,56 г')
@@ -5418,14 +5455,18 @@ def ux_six_scenario(page,output,width,height):
     action('Выбрать точную карточку Shell и вернуться к расчёту',direct.click)
     expect(nav.locator('[data-quick-tab="calc"]')).to_have_attribute('aria-pressed','true')
     expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
+    service=q.get_by_test_id('mechanic-service-check')
+    action('Подтвердить обслуживаемость',lambda:service.get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('yes'))
+    action('Подтвердить боковую подачу',lambda:service.get_by_label('Путь подачи для обслуживания',exact=True).select_option('side'))
     action('Рассчитать сбоку',lambda:calc('41,4 г'))
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
     measure['actions_to_first']=len(actions)
-    assert len(actions)==6,actions
+    assert len(actions)==8,actions
     page.screenshot(path=str(output/'UX01-result.png'));check('UX-01')
     # UX-02: retain explicit calculations and marks.
     action('Отметить сбоку',q.get_by_test_id('simple-compare-toggle').click)
     action('Выбрать SKF через кольцо',lambda:select.select_option('Q-SKF-RING'))
+    action('Подтвердить подачу через кольцо',lambda:service.get_by_label('Путь подачи для обслуживания',exact=True).select_option('ring'))
     action('Рассчитать через кольцо',lambda:calc('16,56 г'))
     action('Отметить через кольцо',q.get_by_test_id('simple-compare-toggle').click)
     action('Открыть сравнение',lambda:tab('compare'))
@@ -5437,13 +5478,13 @@ def ux_six_scenario(page,output,width,height):
     for mid,value in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
         expect(marks.and_(q.locator('[data-method-id="'+mid+'"]')).get_by_test_id('simple-compare-value')).to_have_text(value)
     measure['actions_to_comparison']=len(actions)
-    assert len(actions)==11,actions
+    assert len(actions)==14,actions
     page.screenshot(path=str(output/'UX02-comparison.png'));check('UX-02')
     (output/'actions.json').write_text(json.dumps(actions,ensure_ascii=False,indent=2),encoding='utf-8')
     # UX-03: both stale, B=50 fresh ring result and actual return without RPC.
     tab('calc');b.fill('50');tab('compare');assert_marks(both_stale)
     page.screenshot(path=str(output/'UX03-stale.png'))
-    tab('calc');calc('18 г')
+    tab('calc');confirm_fixture_service_route(q,'ring');calc('18 г')
     expect(q.get_by_test_id('quick-catalog-manual')).to_be_visible()
     q.get_by_test_id('quick-open-stand').click()
     stand=page.get_by_test_id('quick-result-stand')
@@ -5482,6 +5523,7 @@ def ux_six_scenario(page,output,width,height):
     expect(q.get_by_test_id('quick-node-current')).to_contain_text('H 320')
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(q.get_by_test_id('quick-stale-result')).to_be_visible()
+    confirm_fixture_service_route(q,'ring')
     calc('16,56 г')
     q.get_by_test_id('quick-open-stand').click()
     expect(stand.get_by_test_id('quick-exact-cad')).to_have_attribute('data-state','ready',timeout=30000)
@@ -5564,6 +5606,7 @@ def ux_six_scenario(page,output,width,height):
     page.screenshot(path=str(output/'UX06-required.png'))
     b.fill('46')
     q.get_by_test_id('quick-restore-catalog').click()
+    confirm_fixture_service_route(q,'ring')
     calc('16,56 г');check('UX-06')
     # UX-05: existing pen functions remain untouched; keyboard at requested width,
     # explicit link before/after, with two synthetic traces per QA protocol.
@@ -7752,10 +7795,13 @@ def engineer_4g_quick_scenario(page,output,width,height):
     g.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V100 2')
     g.get_by_test_id('quick-grease-apply-return').click()
     expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V100 2')
+    confirm_fixture_service_route(q,'side')
     evidence['snl_dose']=calculate('arithmetic',41.4,'г')
     q.get_by_test_id('simple-compare-toggle').click()
     select.select_option('Q-SKF-RING')
+    confirm_fixture_service_route(q,'ring')
     evidence['snl_ring_dose']=calculate('arithmetic',16.56,'г')
+    confirm_fixture_service_route(q,'side')
     for mid,expected in [('Q-HOUSING-SIDE',144),('Q-HOUSING-RING',117)]:
         select.select_option(mid)
         expect(field('density',True)).to_have_value('0.9')
@@ -7951,7 +7997,7 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         field(key,shared).fill(str(value))
     def choice(key,value):
         q.locator('[data-simple-local="'+key+'"] select').select_option(value)
-    def run(mid,status,value=None,unit=None):
+    def run(mid,status,value=None,unit=None,guarded=False):
         select.select_option(mid)
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         result=q.get_by_test_id('simple-result')
@@ -7962,7 +8008,12 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
             expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
         else:
             assert unit is not None
-            value_text=shown.inner_text()
+            value_text=shown.inner_text().strip()
+            if guarded:
+                assert value_text=='Доза не назначена',(mid,value_text)
+                teaching=result.get_by_test_id('mechanic-teaching-only')
+                teaching.locator('summary').click()
+                value_text=teaching.locator('p').inner_text().split('. Число получено',1)[0]
             assert value_text.endswith(unit),(mid,value_text,unit)
             numeric=re.sub(r'\s','',value_text[:-len(unit)]).replace(',','.')
             assert math.isclose(float(numeric),value,rel_tol=0,abs_tol=1e-6),(mid,value_text,value)
@@ -8108,7 +8159,7 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         # can still be displayed, but must never become a linked source.
         route('side')
         empty()
-        run('Q-SKF-RING','arithmetic',16.56,'г')
+        run('Q-SKF-RING','arithmetic',16.56,'г',guarded=True)
         select.select_option('PLAN-AUTO')
         expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
         empty();shot('alternative-incompatible-route')
