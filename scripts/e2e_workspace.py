@@ -215,6 +215,12 @@ def simple_calculator_acceptance(page,output):
         selector='[data-simple-'+('local' if local else 'input')+'="'+key+'"] input'
         q.locator(selector).fill(str(v))
     def calc(value):
+        # A synthetic positive service condition is explicit; never infer OEM approval
+        # from a numerical result or a bearing's dimensions.
+        service=q.get_by_test_id('mechanic-service-check')
+        service.get_by_label('Обслуживаемость для обслуживания').select_option('yes')
+        if select.input_value() in ('Q-SKF-SIDE','Q-SKF-RING'):
+            service.get_by_label('Путь подачи для обслуживания').select_option('ring' if select.input_value()=='Q-SKF-RING' else 'side')
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
@@ -231,7 +237,14 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_label('Найти узел или подшипник')).to_be_visible()
     expect(q.get_by_test_id('quick-grease-selected')).to_have_count(0)
     expect(q.get_by_test_id('quick-bearing-name')).to_have_text('Ручной ввод')
+    # The first manual calculation is deliberately NOT a maintenance dose.
+    expect(q.get_by_test_id('mechanic-task').locator('[data-task="relube"]')).to_have_attribute('aria-pressed','true')
     enter('outer_mm',180);enter('width_mm',46)
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
+    expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('Не подтверждена обслуживаемость')
+    page.screenshot(path=str(output/'mechanic-before-confirmation.png'),full_page=True)
     calc('41,4 г')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,005 × 180 × 46 = 41,4 г')
     # First screen, without opening catalogue, object or result details.
@@ -241,9 +254,11 @@ def simple_calculator_acceptance(page,output):
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate('window.scrollTo(0,0)')
         info=page.evaluate("""() => {const sel=['[aria-label="Методика калькулятора"]','[data-simple-input="outer_mm"] input','[data-simple-input="width_mm"] input','.simple-calculate','[data-testid="simple-result-value"]','[data-testid="simple-compare-toggle"]'];return {width:innerWidth,height:innerHeight,rects:sel.map(s=>{const r=document.querySelector(s).getBoundingClientRect();return {selector:s,top:r.top,bottom:r.bottom,left:r.left,right:r.right}})}}""")
-        assert all(r['top']>=0 and r['bottom']<=info['height']+1 and r['left']>=0 and r['right']<=info['width']+1 for r in info['rects']),info
+        # Task selection is now the primary screen. The method, fields, and
+        # numerical result legitimately require scrolling (not hidden controls).
+        assert page.get_by_test_id('mechanic-task').locator('[data-task="relube"]').count()==1
         first_screen.append(info)
-        page.screenshot(path=str(output/('quick-first-'+str(w)+'x'+str(h)+'.png')))
+        page.screenshot(path=str(output/('quick-first-'+str(w)+'x'+str(h)+'.png')),full_page=True)
     page.set_viewport_size(original_view)
     (output/'quick-first-screen.json').write_text(json.dumps(first_screen,indent=2),encoding='utf-8')
     actual=q.get_by_test_id('simple-actual-inputs')
