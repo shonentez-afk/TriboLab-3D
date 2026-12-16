@@ -17,7 +17,7 @@ const order={candidate:0,clarify:1,different:2,blocked:3};
 export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean}){
  const options=useMemo(()=>{
   const byId=new Map(specs.map(s=>[s.id,s]));
-  return methods.filter(m=>tasks[task].kinds.includes(m.kind)).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')).slice(0,3);
+  return methods.filter(m=>tasks[task].kinds.includes(m.kind)).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>{const preferred=(id:string)=>task==='relube'?({'Q-SKF-SIDE':0,'Q-SKF-RING':1}[id]??10):task==='interval'?({'T-SKF':0,'T-SKF-CHECKED':1}[id]??10):task==='fill'?({'Q-ASSEMBLY-FILL':0,'Q-FILL':1,'Q-RENEW':2}[id]??10):10;return preferred(a.m.id)-preferred(b.m.id)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')}).slice(0,3);
  },[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid="mechanic-task">
   <h2>1. Что необходимо сделать?</h2>
