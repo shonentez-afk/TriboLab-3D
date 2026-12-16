@@ -604,3 +604,10 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .mechanic-ab-results{display:grid;gap:6px;max-height:300px;overflow:auto;margin-top:8px}
 .mechanic-ab-results button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){.mechanic-method-options,.mechanic-ab-choices{grid-template-columns:minmax(0,1fr)}.mechanic-task-buttons button{flex:1 1 43%}}
+
+/* Mechanic A/B compares each attribute in three stable, readable columns. */
+.mechanic-ab .mechanic-ab-table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse}
+.mechanic-ab .mechanic-ab-table th,.mechanic-ab .mechanic-ab-table td{white-space:normal;overflow-wrap:anywhere;word-break:normal;vertical-align:top;text-align:left}
+.mechanic-ab .mechanic-ab-table thead th:first-child{width:30%}
+.mechanic-ab .mechanic-ab-table thead th:nth-child(2),.mechanic-ab .mechanic-ab-table thead th:nth-child(3){width:35%}
+@media(max-width:600px){.mechanic-ab .mechanic-ab-table{font-size:12px}.mechanic-ab .mechanic-ab-table th,.mechanic-ab .mechanic-ab-table td{padding:7px 5px}}

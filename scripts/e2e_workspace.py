@@ -8331,6 +8331,10 @@ def mechanic_clean_start(page,output,width,height):
     expect(ab.get_by_test_id('mechanic-ab-table')).to_contain_text('Shell Gadus S2 V220 2')
     expect(ab.get_by_test_id('mechanic-ab-table')).to_contain_text('Shell Gadus S2 V100 2')
     expect(ab.get_by_test_id('mechanic-ab-decision')).to_contain_text('Нет подтверждения совместимости')
+    table=ab.get_by_test_id('mechanic-ab-table')
+    expect(table.locator('thead th')).to_have_count(3)
+    for heading in table.locator('thead th').all():expect(heading).to_be_visible()
+    assert table.evaluate("el=>el.querySelector('thead th').getBoundingClientRect().width>=el.getBoundingClientRect().width*0.25"), 'A/B characteristics column is compressed'
     expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
     expect(page.get_by_test_id('grease-lab')).to_have_count(0)
     shot('14-AB-passports','mechanic-grease-ab')
