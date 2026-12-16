@@ -788,9 +788,12 @@ def simple_calculator_acceptance(page,output):
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
     select.select_option('Q-SKF-RING')
+    enter('outer_mm',180);enter('width_mm',50)
+    # Manual geometry invalidates the previously confirmed physical identity.
+    # Only after all geometry edits, re-confirm the synthetic service route.
     q.get_by_test_id('mechanic-service-check').get_by_label('Обслуживаемость для обслуживания').select_option('yes')
     q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('ring')
-    enter('outer_mm',180);enter('width_mm',50)
+    expect(q.get_by_role('button',name='Перенести введённые данные',exact=True)).to_be_enabled()
     q.get_by_role('button',name='Перенести введённые данные',exact=True).click()
     expect(page.get_by_role('heading',name='Инженерный мультикалькулятор',exact=True)).to_be_visible()
     work_tab(page,'node')
