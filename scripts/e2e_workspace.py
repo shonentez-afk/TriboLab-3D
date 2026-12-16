@@ -426,9 +426,11 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('simple-compare-row')).to_have_count(1)
     expect(q.get_by_role('button',name='К сравнению (1)',exact=True)).to_be_enabled()
     select.select_option('Q-SKF-SIDE')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('side')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     q.get_by_role('button',name='Сравнить результат',exact=True).click()
     select.select_option('Q-SKF-RING')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('ring')
     expect(q.get_by_test_id('simple-compare-row')).to_have_count(2)
     # Both selected cards should fit the same row at desktop widths.
     rects=q.get_by_test_id('simple-compare-row').evaluate_all('(rows)=>rows.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,left:r.left,right:r.right}})')
