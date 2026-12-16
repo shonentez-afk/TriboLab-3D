@@ -8337,6 +8337,9 @@ def mechanic_clean_start(page,output,width,height):
     task('relube');recommended('Q-SKF-SIDE')
     confirm_fixture_service_route(q,'side');calc('41,4 г')
     # Link only a confirmed calculated dose. A separate manual entry must survive revocation.
+    select.select_option('PLAN-FEED-DAILY')
+    field('dose').fill('12')
+    expect(field('dose')).to_have_value('12')
     select.select_option('PLAN-AUTO')
     field('interval').fill('600')
     q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
@@ -8344,7 +8347,7 @@ def mechanic_clean_start(page,output,width,height):
     q.get_by_test_id('handoff-remember-dose').click()
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_attribute('data-state','active')
     select.select_option('PLAN-FEED-DAILY')
-    field('dose').fill('12')
+    expect(field('dose')).to_have_value('12')
     route.select_option('unknown')
     select.select_option('PLAN-AUTO');no_source()
     expect(field('dose')).to_have_value('')
