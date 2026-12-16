@@ -28,7 +28,7 @@ from native_process_inventory import installed_processes
 from e2e_workspace import (scenario,free_port,diagnostic_endpoint,capture_failure,prepare_quick_restart,
                            verify_quick_restart,assert_calculator_entry,enter_legacy_qa,calculator_only_acceptance,
                            prepare_p2_comparison,verify_p2_comparison,verify_grease_backup_restart,
-                           engineer_4g_quick_scenario,verify_persistent_planning_handoff,alternative_planning_scenario)
+                           engineer_4g_quick_scenario,verify_persistent_planning_handoff,alternative_planning_scenario,mechanic_clean_start)
 
 ROOT=Path(__file__).resolve().parents[1]
 STATUS='[role="status"]'
@@ -265,6 +265,11 @@ def attach(exe,driver,output,profile,full,viewport=None):
                     page.screenshot(path=str(output/'normal-entry.png'))
                     if full=='comparison':
                         verify_p2_comparison(page,output)
+                    elif full=='mechanic-clean-start':
+                        assert viewport is not None
+                        mechanic_clean_start(page,output,viewport['width'],viewport['height'])
+                        evidence=json.loads((output/'mechanic-clean-start.json').read_text(encoding='utf-8'))
+                        assert evidence['renderer_transport']=='installed_stdio' and evidence['archive_backup_equal'],evidence
                     elif full=='engineer-4g-ui':
                         assert viewport is not None
                         assert page.evaluate("'__TAURI_INTERNALS__' in window")
@@ -355,6 +360,12 @@ def main(exe,driver,output):
         attach(exe,driver,output/'restart',tmp/'profile-restart',False)
         attach(exe,driver,output/'comparison-restart',tmp/'profile-comparison', 'comparison')
         attach(exe,driver,output/'grease-restart',tmp/'profile-grease-restart','grease-persistence')
+        for width,height in ((1366,768),(390,844)):
+            label=f'{width}x{height}'
+            target=output/'mechanic-clean-start'/label
+            with isolated_quick_draft(exe,target):
+                attach(exe,driver,target,tmp/('profile-mechanic-'+label),'mechanic-clean-start',
+                       viewport={'width':width,'height':height})
         # Preserve the already-proven archive/restart state. Run identical
         # GUI cases in two independent quick drafts on the installed EXE.
         for width,height in ((1366,768),(390,844)):

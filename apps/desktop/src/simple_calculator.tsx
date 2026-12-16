@@ -245,9 +245,12 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  // The calculation selector is independent of the method discovery filters.
  const objects=[...new Map(specs.filter(s=>s.enabled&&s.scope_info).map(s=>[s.scope_info!.object,s.scope_info!.label])).entries()];
  const groups=[...new Set(cards.map(m=>m.kind))];
+ const isDoseMethod=(mid:string)=>['relube_mass','relube_volume'].includes(cards.find(m=>m.id===mid)?.kind??'');
+ const routeFor=(mid:string)=>mid==='Q-SKF-SIDE'?'side':mid==='Q-SKF-RING'?'ring':null;
+ const doseGuard=(mid:string)=>isDoseMethod(mid)&&(fitConditions.serviceable!=='yes'||fitConditions.route==='unknown'||!!routeFor(mid)&&fitConditions.route!==routeFor(mid));
  function currentPlanFact(mid:string):PlanFact|undefined{
   const f=planFacts[mid];
-  if(!f||!planSourceKey(mid)||f.context!==planContext)return undefined;
+  if(!f||!planSourceKey(mid)||f.context!==planContext||doseGuard(mid))return undefined;
   return usablePlanFact(f,planContext,resultFor(mid),cards.find(m=>m.id===mid))?f:undefined;
  }
  function activePlanFact(mid:string,key:string):PlanFact|undefined{
@@ -306,9 +309,6 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  function resultFor(mid:string){const r=results[mid],saved=savedResults[mid];return r?.status==='arithmetic'&&saved&&mismatch(mid,saved)?undefined:r}
  const result=resultFor(id);
- const isDoseMethod=(mid:string)=>['relube_mass','relube_volume'].includes(cards.find(m=>m.id===mid)?.kind??'');
- const routeFor=(mid:string)=>mid==='Q-SKF-SIDE'?'side':mid==='Q-SKF-RING'?'ring':null;
- const doseGuard=(mid:string)=>isDoseMethod(mid)&&(fitConditions.serviceable!=='yes'||fitConditions.route==='unknown'||!!routeFor(mid)&&fitConditions.route!==routeFor(mid));
  const unsafeDose=doseGuard(id);
  const guardMessage=fitConditions.serviceable==='no'?'Пополнение этого исполнения запрещено. Проверьте паспорт узла; рассчитанное число не является дозой.':fitConditions.serviceable==='unknown'?'Не подтверждена обслуживаемость. Проверьте точное исполнение, OEM-инструкцию и наличие разрешённого канала подачи.':fitConditions.route==='unknown'?'Не указан подтверждённый путь подачи. Проверьте штуцер, канал и инструкцию производителя.':'Выбранный способ подачи не соответствует этой методике.';
  // No arithmetic RPC here: show the existing live result, or the stale/missing status.
@@ -365,11 +365,11 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  }
  function proposalVerified(key:PlanKey){
   const intent=remembered?.[key];
-  return !!intent&&!!previewKey&&planningReply?.key===previewKey&&verifiedPlanningProposal(planningReply.reply,previewSha,key,intent,fingerprints);
+  return !!intent&&!doseGuard(intent.mid)&&!!previewKey&&planningReply?.key===previewKey&&verifiedPlanningProposal(planningReply.reply,previewSha,key,intent,fingerprints);
  }
  async function restorePlanLink(key:PlanKey){
   const intent=remembered?.[key],m=intent?cards.find(x=>x.id===intent.mid):undefined,sp=intent?byId.get(intent.mid):undefined;
-  if(!intent||!m||!sp||!proposalVerified(key)||busy||restoringResults||!planAccepts(id,key)||local[id]?.[key]!=null)return;
+  if(!intent||!m||!sp||doseGuard(intent.mid)||!proposalVerified(key)||busy||restoringResults||!planAccepts(id,key)||local[id]?.[key]!=null)return;
   const checkedKey=previewKey;
   setBusy(true);setError('');setTransferAsk(false);
   try{
@@ -706,7 +706,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
     {result.value!=null&&<Sensitivity base={{id:result.method_id,...result.input,value:result.value,unit:result.unit,basis:result.basis,kind:result.kind}} spec={spec}/>}
     {result.planning&&<QuickSection title={<>Дополнительные результаты</>}><div className="simple-derived">{Object.entries(result.planning).map(([k,v])=><div key={k}><small>{planningLabels[k]??k}</small><b>{typeof v==='number'?fmt(v):v?'Да':'Нет'}</b></div>)}</div></QuickSection>}
 </>:null;
- const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные объекты, операции, единицы и способы подачи не усредняются. Полная заправка узла, заправка подшипника и добавляемая порция — разные величины.</p><div className="simple-compare-list">{marked.map(mid=>{const r=resultFor(mid),saved=savedResults[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b><small>{r.formula} · {resultReason(r)}</small><small data-testid="simple-compare-substitution">{substitution(r)??[...Object.entries(r.input.shared),...Object.entries(r.input.params)].filter(([,v])=>v!=null).map(([k,v])=>`${traceLabels[k]??k}: ${typeof v==='number'?fmt(v):String(v)}`).join(' · ')}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small>{r.fill_balance&&<small>{r.fill_balance.status==='complete_balance'?'Баланс всех заданных зон':'Неполный баланс: не весь узел'}</small>}{capacityConflict(r)&&<small className="notice">{capacityConflict(r)}</small>}</>:<><small>Требуется пересчёт{saved?': '+(mismatch(mid,saved)||'результат не подтверждён.'):' — сохранён только выбор методики.'}</small>{saved&&!saved.step&&<small>Устаревший результат: {fmt(saved.value)} {unit(saved.unit)} (не использовать)</small>}<button type="button" disabled={busy||!byId.get(mid)?.enabled} aria-label={'Пересчитать '+mid} onClick={()=>void calculate(mid)}>Пересчитать</button>{error&&<small className="field-error">{error}</small>}</>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
+ const comparison=marked.length>0&&<section ref={comparisonRef} tabIndex={-1} aria-label="Сравнение отмеченных результатов" className="panel simple-comparison" data-testid="simple-comparison"><h2>Сравнение ({marked.length})</h2><p className="muted">Только отмеченные результаты. Сверяйте объект, операцию, единицы, исходные величины и коэффициенты. Разные объекты, операции, единицы и способы подачи не усредняются. Полная заправка узла, заправка подшипника и добавляемая порция — разные величины.</p><div className="simple-compare-list">{marked.map(mid=>{const r=resultFor(mid),saved=savedResults[mid];return <div className="simple-compare-row" data-testid="simple-compare-row" data-method-id={mid} data-state={r?.status==='arithmetic'?'current':'stale'} key={mid}><div><button type="button" className="simple-text-button" onClick={()=>choose(mid)} disabled={busy}>{cards.find(m=>m.id===mid)?.name??mid}</button>{r?.status==='arithmetic'?<><b data-testid="simple-compare-value">{fmt(r.value)} {unit(r.unit)}</b>{doseGuard(mid)&&<small className="notice" data-testid="mechanic-compare-guard">Только учебная арифметика — не доза обслуживания для текущего пути и исполнения.</small>}<small>{r.formula} · {resultReason(r)}</small><small data-testid="simple-compare-substitution">{substitution(r)??[...Object.entries(r.input.shared),...Object.entries(r.input.params)].filter(([,v])=>v!=null).map(([k,v])=>`${traceLabels[k]??k}: ${typeof v==='number'?fmt(v):String(v)}`).join(' · ')}</small><small>{kind[r.kind]??r.kind} · {byId.get(mid)?.scope_info?.label??'Объект методики'} · {basisLabel(r.basis)}</small>{r.fill_balance&&<small>{r.fill_balance.status==='complete_balance'?'Баланс всех заданных зон':'Неполный баланс: не весь узел'}</small>}{capacityConflict(r)&&<small className="notice">{capacityConflict(r)}</small>}</>:<><small>Требуется пересчёт{saved?': '+(mismatch(mid,saved)||'результат не подтверждён.'):' — сохранён только выбор методики.'}</small>{saved&&!saved.step&&<small>Устаревший результат: {fmt(saved.value)} {unit(saved.unit)} (не использовать)</small>}<button type="button" disabled={busy||!byId.get(mid)?.enabled} aria-label={'Пересчитать '+mid} onClick={()=>void calculate(mid)}>Пересчитать</button>{error&&<small className="field-error">{error}</small>}</>}</div><button type="button" aria-label={'Убрать из сравнения '+mid} onClick={()=>setMarked(old=>old.filter(x=>x!==mid))}>×</button></div>})}</div></section>;
  return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat':'')} data-testid="simple-calculator">
  <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
  <b>{recovery.state==='saved'?'Быстрый черновик сохранён локально':recovery.state==='saving'?'Сохранение быстрого черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>

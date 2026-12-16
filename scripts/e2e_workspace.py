@@ -5811,6 +5811,8 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
         select.select_option('T-SKF')
         put('base_interval',700);put('bf',2);put('environment_factor',1)
         q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
+        # Both source and installed clean-start fixtures require the visible service confirmation.
+        confirm_fixture_service_route(q,'side')
         run('T-SKF','700 ч');run('Q-SKF-SIDE','41,4 г')
         select.select_option('PLAN-AUTO')
         remember('dose','Q-SKF-SIDE');remember('interval','T-SKF')
@@ -7382,6 +7384,10 @@ def lab_ab_pass1(page,output,width,height):
     material=q.get_by_test_id('quick-material')
     act('Поиск A',lambda:material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2'))
     act('Выбрать A и вернуться',material.get_by_test_id('quick-grease-apply-return').click)
+    # A/B navigation must not accidentally convert unconfirmed arithmetic into a dose.
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
+    act('Подтвердить обслуживаемость и боковую подачу',lambda:confirm_fixture_service_route(q,'side'))
     act('Рассчитать SKF сбоку',lambda:q.get_by_role('button',name='Рассчитать',exact=True).click())
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     # Mark one result; retain the exact original quick draft.
@@ -8185,6 +8191,201 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         print(f'Alternative SKF planning {width}: PASS; ring/checked, explicit recovery, load and route revocation',flush=True)
 
 
+def mechanic_clean_start(page,output,width,height):
+    """Task-first acceptance on an isolated draft; all physical inputs are QA fixtures."""
+    assert_calculator_entry(page)
+    q=page.get_by_test_id('simple-calculator')
+    select=q.get_by_label('Методика калькулятора',exact=True)
+    front=q.get_by_test_id('quick-node-picker')
+    tasks=q.get_by_test_id('mechanic-task')
+    service=q.get_by_test_id('mechanic-service-check')
+    served=service.get_by_label('Обслуживаемость для обслуживания',exact=True)
+    route=service.get_by_label('Путь подачи для обслуживания',exact=True)
+    construction=service.get_by_label('Исполнение для обслуживания',exact=True)
+    before=teaching_readonly_rpc(page,'backup.export')
+    assert before['ok']
+    expect(front.get_by_test_id('quick-node-current')).to_have_count(0)
+    def task(key):
+        button=tasks.locator('[data-task="'+key+'"]')
+        button.click()
+        expect(button).to_have_attribute('aria-pressed','true')
+    def recommended(mid):
+        row=tasks.locator('[data-method-id="'+mid+'"]')
+        expect(row).to_be_visible()
+        row.get_by_role('button',name='Выбрать',exact=True).click()
+        expect(select).to_have_value(mid)
+    def pick(term,key):
+        front.get_by_label('Найти узел или подшипник').fill(term)
+        front.locator('[data-node-choice="'+key+'"]').click()
+        expect(served).to_have_value('unknown')
+        expect(route).to_have_value('unknown')
+    def calc(value,status='arithmetic'):
+        q.get_by_role('button',name='Рассчитать',exact=True).click()
+        expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status',status)
+        expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
+    def blocked(text):
+        calc('Доза не назначена')
+        expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text(text)
+        expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+        expect(q.get_by_test_id('quick-open-stand')).to_have_count(0)
+    def shot(name,anchor='simple-result'):
+        q.get_by_test_id(anchor).scroll_into_view_if_needed()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
+        page.screenshot(path=str(output/(name+'.png')))
+    def field(key,shared=False):
+        return q.locator(('[data-simple-input="' if shared else '[data-simple-local="')+key+'"] input')
+    def saved():
+        expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+        return teaching_readonly_rpc(page,'quick.draft.recovery.get')['result']['entry']['draft']
+    def no_source():
+        expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
+        expect(q.get_by_test_id('handoff-use-Q-SKF-SIDE')).to_have_count(0)
+        expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
+        expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
+    task('relube');shot('01-task-first','mechanic-task')
+    pick('6205','open-dgbb:DGBB-6205')
+    expect(construction).to_have_value('open')
+    recommended('Q-SKF-SIDE')
+    blocked('Не подтверждена обслуживаемость');shot('02-open-6205-unconfirmed')
+    confirm_fixture_service_route(q,'side')
+    calc('3,9 г');shot('03-open-6205-confirmed')
+    # A missing or special suffix cannot inherit catalogue serviceability.
+    front.get_by_label('Найти узел или подшипник').fill('6205-2RS-QA-NOT-IN-CATALOGUE')
+    expect(front.get_by_test_id('quick-node-no-match-exact')).to_be_visible()
+    front.get_by_test_id('quick-manual-direct').click()
+    manual=q.get_by_test_id('mechanic-manual-entry')
+    expect(manual).to_be_visible()
+    manual.get_by_label('Ручной тип подшипника',exact=True).select_option('ball')
+    manual.get_by_label('Внутренний диаметр d, мм',exact=True).fill('25')
+    manual.get_by_label('Наружный диаметр D, мм',exact=True).fill('52')
+    manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('15')
+    construction.select_option('sealed');served.select_option('no')
+    select.select_option('Q-SKF-SIDE')
+    blocked('Пополнение этого исполнения запрещено');shot('04-sealed-6205-blocked')
+    manual.get_by_role('button',name='Свернуть',exact=True).click()
+    # Nominal tapered catalogue entry supplies T, not the inner-ring B.
+    front.get_by_label('Найти узел или подшипник').fill('30205')
+    group=front.locator('[data-node-group="30205"]')
+    expect(group).to_have_count(1)
+    choice=front.locator('[data-node-group="30205"][data-node-choice], [data-node-group="30205"] [data-node-choice]').first
+    choice.click()
+    expect(q.get_by_test_id('quick-node-current')).to_contain_text('30205')
+    expect(field('width_mm',True)).to_have_value('')
+    expect(q.get_by_test_id('quick-scene')).to_have_attribute('data-width','16.25')
+    calc('—','missing_input');shot('05-tapered-missing-B')
+    # Enter the documented test B separately from the preserved T.
+    front.get_by_label('Найти узел или подшипник').fill('30205 QA')
+    front.get_by_test_id('quick-manual-direct').click()
+    manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('15')
+    assert float(manual.get_by_label('Полная ширина T, мм (не B)',exact=True).input_value().replace(',','.'))==16.25
+    confirm_fixture_service_route(q,'side');calc('3,9 г')
+    shot('06-tapered-separate-B-T','mechanic-manual-entry')
+    manual.get_by_role('button',name='Свернуть',exact=True).click()
+    pick('UCP205','JTEKT:P205:UCP205:direct:25')
+    blocked('Не подтверждена обслуживаемость');shot('07-UCP205-unconfirmed')
+    # Unknown housing + bearing are manual dimensions, never fabricated CAD/free volume.
+    front.get_by_label('Найти узел или подшипник').fill('QA-HOUSING-UNKNOWN-712')
+    expect(front.get_by_test_id('quick-node-no-match-exact')).to_be_visible()
+    front.get_by_test_id('quick-manual-direct').click()
+    manual.get_by_label('Ручной объект узла',exact=True).select_option('custom')
+    manual.get_by_label('Ручное обозначение корпуса',exact=True).fill('QA-HOUSING-UNKNOWN-712')
+    manual.get_by_label('Ручное обозначение подшипника',exact=True).fill('QA-BEARING-UNKNOWN-315')
+    manual.get_by_label('Ручной тип подшипника',exact=True).select_option('ball')
+    manual.get_by_label('Внутренний диаметр d, мм',exact=True).fill('30')
+    manual.get_by_label('Наружный диаметр D, мм',exact=True).fill('62')
+    manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('16')
+    expect(q.get_by_test_id('quick-exact-cad')).to_have_count(0)
+    task('fill');select.select_option('Q-ASSEMBLY-FILL')
+    expect(field('housing_volume')).to_have_value('')
+    expect(field('bearing_volume')).to_have_value('')
+    expect(q.get_by_test_id('housing-capacity-card')).to_have_count(0)
+    shot('08-unknown-bearing-housing','mechanic-manual-entry')
+    manual.get_by_role('button',name='Свернуть',exact=True).click()
+    task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
+    recommended('Q-SKF-SIDE')
+    blocked('Не подтверждена обслуживаемость');shot('09-SNL-before-confirmation')
+    served.select_option('yes')
+    blocked('Не указан подтверждённый путь');shot('10-SNL-path-unknown')
+    route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    task('interval');recommended('T-SKF')
+    expect(field('base_interval')).to_have_value('')
+    expect(q.get_by_test_id('skf-t0-guide')).to_be_visible()
+    calc('—','missing_input')
+    expect(q.get_by_test_id('mechanic-existing-dose')).to_contain_text('41,4 г')
+    shot('12-missing-t0-dose-retained','mechanic-existing-dose')
+    # Use A/B passports without laboratory or promotion into working material.
+    task('replacement')
+    ab=q.get_by_test_id('mechanic-grease-ab')
+    expect(ab).to_be_visible()
+    expect(ab).to_contain_text('Не выбрана')
+    ab.get_by_label('Поиск кандидата B',exact=True).fill('Shell Gadus S2 V100 2')
+    ab.get_by_test_id('mechanic-grease-B').first.click()
+    expect(ab.get_by_test_id('mechanic-ab-decision')).to_contain_text('Сначала выберите A')
+    shot('13-unknown-grease','mechanic-grease-ab')
+    material=q.get_by_test_id('quick-material')
+    material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
+    material.get_by_test_id('quick-grease-apply-return').click()
+    calculator_pane(page,'grease')
+    expect(ab.get_by_test_id('mechanic-ab-table')).to_contain_text('Shell Gadus S2 V220 2')
+    expect(ab.get_by_test_id('mechanic-ab-table')).to_contain_text('Shell Gadus S2 V100 2')
+    expect(ab.get_by_test_id('mechanic-ab-decision')).to_contain_text('Нет подтверждения совместимости')
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
+    expect(page.get_by_test_id('grease-lab')).to_have_count(0)
+    shot('14-AB-passports','mechanic-grease-ab')
+    task('relube');recommended('Q-SKF-SIDE')
+    confirm_fixture_service_route(q,'side');calc('41,4 г')
+    # Link only a confirmed calculated dose. A separate manual entry must survive revocation.
+    select.select_option('PLAN-AUTO')
+    field('interval').fill('600')
+    q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
+    q.get_by_test_id('handoff-remember-dose').click()
+    expect(q.get_by_test_id('handoff-recovery-dose')).to_have_attribute('data-state','active')
+    select.select_option('PLAN-FEED-DAILY')
+    field('dose').fill('12')
+    route.select_option('unknown')
+    select.select_option('PLAN-AUTO');no_source()
+    expect(field('dose')).to_have_value('')
+    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    select.select_option('Q-SKF-SIDE');blocked('Не указан подтверждённый путь')
+    select.select_option('PLAN-AUTO');no_source()
+    assert not saved().get('planningIntents')
+    shot('15-route-revoked','planning-handoff')
+    page.reload();assert_calculator_entry(page)
+    expect(select).to_have_value('PLAN-AUTO');no_source()
+    expect(field('dose')).to_have_value('')
+    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    # Second path: the separate exact sleeve assembly and confirmed ring route.
+    task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
+    recommended('Q-SKF-RING')
+    confirm_fixture_service_route(q,'ring');calc('16,56 г');shot('16-SNL-ring')
+    select.select_option('PLAN-AUTO')
+    q.get_by_test_id('handoff-use-Q-SKF-RING').click()
+    expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('16,56')
+    q.get_by_test_id('handoff-remember-dose').click()
+    expect(q.get_by_test_id('handoff-recovery-dose')).to_have_attribute('data-state','active')
+    served.select_option('unknown')
+    no_source();expect(field('dose')).to_have_value('')
+    select.select_option('Q-SKF-RING');blocked('Не подтверждена обслуживаемость')
+    select.select_option('PLAN-AUTO');no_source()
+    assert not saved().get('planningIntents')
+    page.reload();assert_calculator_entry(page)
+    no_source();expect(field('dose')).to_have_value('')
+    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    shot('17-manual-dose-after-restart','planning-handoff')
+    assert teaching_readonly_rpc(page,'backup.export')==before
+    (output/'mechanic-clean-start.json').write_text(json.dumps({
+        'status':'success','viewport':[width,height],
+        'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
+        'open_6205_g':3.9,'sealed_6205_blocked':True,'tapered_B_mm':15,'tapered_T_mm':16.25,
+        'ucp205_unconfirmed_blocked':True,'unknown_bearing_housing_manual':True,
+        'snl_side_g':41.4,'snl_ring_g':16.56,'missing_t0_dose_retained':True,
+        'AB_passports_only':True,'unknown_route_revoked':True,'unknown_service_revoked':True,
+        'no_recovery_link_for_unknown_conditions':True,'manual_dose_preserved':True,'archive_backup_equal':True,
+        'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
+    print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
+
+
 def ux_six_fresh_databases(output,temp,env,scenario=ux_six_scenario,folder='ux-six'):
     for width,height in ((1366,768),(390,844)):
         target=output/folder/f'{width}x{height}'
@@ -8354,6 +8555,7 @@ def run(exe,output):
                     except subprocess.TimeoutExpired:clean.kill();clean.wait()
 
         if not exe:
+            ux_six_fresh_databases(output,temp,env,mechanic_clean_start,'mechanic-clean-start')
             ux_six_fresh_databases(output,temp,env)
             ux_six_fresh_databases(output,temp,env,lab_ab_pass1,'lab-ab-pass1')
             ux_six_fresh_databases(output,temp,env,engineer_4g_quick_scenario,'engineer-4g-ui')
