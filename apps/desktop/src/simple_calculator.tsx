@@ -637,7 +637,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const primaryPlan=spec?planningPrimary(spec.id):null;
  const localField=(f:QuickField)=>{
   const linked=activePlanFact(id,f.key);
-  return <div key={f.key} data-simple-local={f.key}>{linked?<div className="reference-applied plan-linked-field" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
+  return <div key={id+':'+f.key} data-simple-local={f.key}>{linked?<div className="reference-applied plan-linked-field" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
    {flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}
   </div>
  };
