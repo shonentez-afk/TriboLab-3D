@@ -6,7 +6,7 @@ import {fieldIssue,matchesOperation} from './calc_workspace';
 import {shownFillFields,generalFill} from './fill_scope';
 export type Construction='unknown'|'open'|'sealed'|'shielded';
 export type Route='unknown'|'side'|'ring'|'other';
-export type FitContext={node:QuickNodeKind;housing:AssemblyFamily;family:string;construction:Construction;serviceable:'unknown'|'yes'|'no';route:Route;metalCage:'unknown'|'yes'|'no';operation:string;housingRow:ReferenceRow|null;shared:Record<string,Param>;local:Record<string,Param>};
+export type FitContext={node:QuickNodeKind;housing:AssemblyFamily;family:string;construction:Construction;serviceable:'unknown'|'yes'|'no';route:Route;metalCage:'unknown'|'yes'|'no';operation:string;housingRow:ReferenceRow|null;shared:Record<string,Param>;axialWidth?:number|null;local:Record<string,Param>};
 export type Fit={state:'candidate'|'clarify'|'different'|'blocked';reasons:string[];missing:number;unverified:string[]};
 const narrow:Record<string,string[]>={'Q-SKF-CONTINUOUS':['spherical'],'T-STLE':['ball','cylindrical','spherical'],'T-STLE-CATEGORIES':['ball','cylindrical','needle','tapered','spherical'],'T-NSK':['ball','cylindrical','tapered','spherical'],'T-NTN-MANUAL':['ball','cylindrical','tapered','spherical'],'T-SKF-PRECISION-MANUAL':['angular','cylindrical'],'Q-SKF-PRECISION-MANUAL':['angular','cylindrical'],'Q-NACHI-INIT':['ball','angular','self_aligning','cylindrical','spherical','tapered'],'Q-NACHI-INIT-CONVERT':['ball','angular','self_aligning','cylindrical','spherical','tapered']};
 const exactHousing:Record<string,string>={'Q-SNL-LOW':'SNL','Q-SNV-FILL':'SNV','Q-SNCD-FILL':'SNCD','Q-NSK-SAF':'SAF'};
@@ -69,7 +69,9 @@ export function assessMethod(m:Method,s:GuideSpec|undefined,c:FitContext):Fit{
   if(typeof series==='string'&&c.family&&series.split(':')[0]!==c.family)different.push('Строка NKE не соответствует выбранному типу.');
   if(!series)clarify.push('Выбрать точную строку таблицы NKE.');
  }
- const missing=[...s.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof c.shared.temperature_c==='number'&&c.shared.temperature_c>70)).map(f=>({f,v:c.shared[f.key]})),...shownFillFields(m.id,s.local,c.local).filter(f=>!(f.type==='number'&&f.min===f.max)).map(f=>({f:generalFill(m.id)?{...f,optional:false}:f,v:c.local[f.key]}))].filter(({f,v})=>!!fieldIssue(f,v)).length;
+ // SKF B.4 defines B as total T/H for tapered/thrust. Match the form and never use physical B as fallback.
+ const shared=(m.id==='Q-SKF-SIDE'||m.id==='Q-SKF-RING')&&(c.family==='tapered'||c.family==='thrust')?{...c.shared,width_mm:c.axialWidth??null}:c.shared;
+ const missing=[...s.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof c.shared.temperature_c==='number'&&c.shared.temperature_c>70)).map(f=>({f,v:shared[f.key]})),...shownFillFields(m.id,s.local,c.local).filter(f=>!(f.type==='number'&&f.min===f.max)).map(f=>({f:generalFill(m.id)?{...f,optional:false}:f,v:c.local[f.key]}))].filter(({f,v})=>!!fieldIssue(f,v)).length;
  if(missing)clarify.push('Заполнить / уточнить расчётные поля: '+missing+'.');
  // Conditions remain visible even for a candidate. No proof checkbox is written.
  return {state:different.length?'different':clarify.length?'clarify':'candidate',reasons:[...new Set(different.length?different:clarify)],missing,unverified:s.conditions};
