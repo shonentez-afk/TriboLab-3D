@@ -31,6 +31,8 @@ SOURCES = {
     'snr-fb': (SNR, 96, None),
     'snr-c': (SNR, 97, None),
     'skf-b4-2': ('https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf', 114, None),
+    'skf-b4-table1': ('https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf', 115, None),
+    'skf-b4-table2': ('https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/Rolling_bearings_-_17000_1_EN_pdf_preview_medium.pdf', 117, None),
     'nsk-11-2': ('https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e1103c_parta.pdf', 116, None),
     'schaeffler-tpi176': ('https://www.schaeffler.de/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf', 99, 228),
 }

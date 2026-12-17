@@ -17,7 +17,7 @@ export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onCho
   return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>{const preferred=(id:string)=>task==='relube'?({'Q-SKF-SIDE':0,'Q-SKF-RING':1}[id]??10):task==='interval'?({'T-SKF':0,'T-SKF-CHECKED':1}[id]??10):task==='fill'?({'Q-ASSEMBLY-FILL':0,'Q-FILL':1,'Q-RENEW':2}[id]??10):10;return preferred(a.m.id)-preferred(b.m.id)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')}).slice(0,3);
  },[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid="mechanic-task">
-  <h2>1. Что необходимо сделать?</h2>
+  <div className="mechanic-task-head"><h2>1. Что необходимо сделать?</h2>{task!=='replacement'&&<button type="button" className="quick-text-link" onClick={onAll}>Все методики, источники и коэффициенты</button>}</div>
   <div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>
   <p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>
   {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B во вкладке «Смазка»</button>:<>
@@ -25,7 +25,7 @@ export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onCho
    <p className="muted">Подбор по известным данным не подтверждает применимость. Объект и условия указаны в карточке методики.</p>
    <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'Подходит по известным данным; проверить источник.':fit.reasons.join(' ')||'Нужны дополнительные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
    {!options.length&&<p className="notice">По известным условиям нет подходящих активных методов. Уточните узел или откройте полный список — недоступные методики не будут скрыты.</p>}
-   </>:<p className="muted">Укажите точное исполнение узла или подшипника ниже.</p>}<button type="button" className="quick-text-link" onClick={onAll}>Все методики, источники и коэффициенты</button>
+   </>:<p className="muted">Укажите точное исполнение узла или подшипника ниже.</p>}
   </>}
  </section>;
 }
@@ -35,7 +35,7 @@ export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:Gu
  if(!missing.length)return null;
  return <section className="mechanic-missing" data-testid="mechanic-missing" aria-label="Недостающие исходные данные"><b>Не хватает данных ({missing.length})</b><p>Все пропуски показаны сразу. Данные не заменяются усреднёнными значениями или примером.</p>
   <ul>{missing.map(({f})=><li key={f.key}><b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b><span>Где взять: {sourceHint(id,f)??engineeringRange(id,f)}.</span>{f.key==='width_mm'&&<small>{f.label.includes('(SKF)')?'Для SKF пополнения берётся именно полная осевая величина T или H по каталогу точного исполнения, не ширина B и не габарит корпуса.':'Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.'}</small>}</li>)}</ul>
-  {id==='T-SKF'&&<p className="notice" data-testid="skf-t0-guide"><b>SKF t₀:</b> SKF Rolling bearings, PUB BU/P1 17000/1 EN (2018), раздел B.4, стр. 112, diagram 2. Используются шкалы n × dₘ × b_f (мм/мин) и C/P; по кривой считывают базовый интервал t₀ в часах. Например, для выбранных n, среднего диаметра dₘ, коэффициента b_f и отношения C/P найдите точку на исходной диаграмме и считайте t₀ по её шкале, а не по произвольной оценке. Источник доступен в «Все методики».</p>}
+  {id==='T-SKF'&&<p className="notice" data-testid="skf-t0-guide"><b>SKF t₀:</b> SKF Rolling bearings, PUB BU/P1 17000/1 EN (2018), раздел B.4, стр. 112, diagram 2. Используются шкалы n × dₘ × b_f (мм/мин) и C/P; по кривой считывают базовый интервал t₀ в часах. Например, для выбранных n, среднего диаметра dₘ, коэффициента b_f и отношения C/P найдите точку на исходной диаграмме и считайте t₀ по её шкале, а не по произвольной оценке. Откройте оригинальные страницы рядом с расчётом.</p>}
  </section>;
 }
 const str=(v:string|null|undefined)=>v?.trim()||'Неизвестно';

@@ -98,3 +98,21 @@ def test_exact_old_source_cache_preserved_without_network(tmp_path,monkeypatch,m
     wrong=store.store(mid,image_bytes(),'catalog_download','Wrong source',pdf_url='https://example.invalid/',pdf_page=page,pdf_pages=count,pdf_sha256='0'*64)
     assert not wrong['available']
 
+
+@pytest.mark.parametrize('sid,page',[('skf-b4-table1',115),('skf-b4-table2',117)])
+def test_skf_original_tables_have_independent_fixed_pages(tmp_path,monkeypatch,sid,page):
+    url=sc.SOURCES['skf-b4-2'][0]
+    assert sc.SOURCES[sid]==(url,page,None)
+    def download(actual,target):
+        assert actual==url
+        target.write_bytes(b'%PDF-fixture')
+    def render(pdf,actual,expected,target):
+        assert actual==page and expected is None
+        target.write_bytes(image_bytes())
+        return 200
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',render)
+    store=sc.SourceChartStore(tmp_path)
+    assert store.fetch(sid)['pdf_page']==page
+    assert store.get(sid)['available']
+    assert not store.get('skf-b4-2')['available']

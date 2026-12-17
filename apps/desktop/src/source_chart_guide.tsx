@@ -49,11 +49,11 @@ export function SourceChartGuide({methodId}:{methodId:string}){
  return <section className="source-chart-guide" data-testid="source-chart-guide"><h3>Оригинальные графики и номограммы</h3><p>Оригинальные страницы отображаются здесь и сохраняются для автономной работы. Страницы локальной сборки доступны сразу; остальные можно подготовить вместе через библиотеку или добавить из каталога точного исполнения. Загрузка из сети только по явной команде. Никаких искусственных OEM-кривых и автоматической подстановки непроверенных коэффициентов.</p>{charts.map(c=><OriginalPage key={c.id} chart={c}/>)}</section>
 }
 
-const groupNames:Record<string,string>={'ntn-11-2':'NTN · интервал','ntn-9-factors':'NTN · поправки скорости','jtekt-12-2':'JTEKT','nachi-8-37':'NACHI','snr-fb':'SNR · интервал','snr-c':'SNR · доза','skf-b4-2':'SKF','nsk-11-2':'NSK','schaeffler-tpi176':'Schaeffler'};
+const groupNames:Record<string,string>={'ntn-11-2':'NTN · интервал','ntn-9-factors':'NTN · поправки скорости','jtekt-12-2':'JTEKT','nachi-8-37':'NACHI','snr-fb':'SNR · интервал','snr-c':'SNR · доза','skf-b4-2':'SKF · интервал','skf-b4-table1':'SKF · b_f','skf-b4-table2':'SKF · поправки','kluber-f10':'Klüber · ресурс','skf-gpf':'SKF · GPF','skf-precision':'SKF · прецизионная заправка','skf-precision-interval':'SKF · прецизионный интервал','stle-7-8':'STLE · поправки','nsk-11-2':'NSK','schaeffler-tpi176':'Schaeffler'};
 export function SourceLibrary(){
  const [pages,setPages]=useState<Page[]>([]),[busy,setBusy]=useState(false),[current,setCurrent]=useState(''),[errors,setErrors]=useState<string[]>([]),[error,setError]=useState('');
  useEffect(()=>{let live=true;const refresh=()=>void rpc<Page[]>('source.chart.status').then(p=>{if(live){setPages(p);setError('')}}).catch(e=>{if(live)setError(String(e))});refresh();window.addEventListener(SOURCE_CHANGE,refresh);return()=>{live=false;window.removeEventListener(SOURCE_CHANGE,refresh)}},[]);
- const downloadable=pages.filter(p=>p.can_fetch),ready=downloadable.filter(p=>p.available).length,missing=downloadable.filter(p=>!p.available);
+ const downloadable=pages.filter(p=>p.can_fetch),ready=downloadable.filter(p=>p.available).length,missing=downloadable.filter(p=>!p.available),manual=pages.filter(p=>!p.can_fetch);
  async function prepare(){
   if(busy||!missing.length)return;
   setBusy(true);setError('');setErrors([]);
@@ -69,6 +69,7 @@ export function SourceLibrary(){
  }
  return <section className="source-library" data-testid="source-library"><h3>Библиотека оригинальных диаграмм</h3><p data-testid="source-library-count">{error?'Не удалось получить состояние библиотеки.':pages.length>0?<>Доступно без сети: <b>{ready} / {downloadable.length}</b> страниц каталогов.</>:'Загрузка состояния библиотеки…'}</p>
  {downloadable.length>0&&<div className="source-library-pages">{downloadable.map(p=><span key={p.id} data-ready={String(p.available)}>{p.available?'✓':'○'} {groupNames[p.id]??p.id}</span>)}</div>}
+ {manual.length>0&&<div className="source-library-manual" data-testid="source-library-manual"><b>Нужен оригинал точного изделия или методики: {manual.filter(p=>p.available).length} / {manual.length} сохранено</b><div className="source-library-pages">{manual.map(p=><span key={p.id} data-ready={String(p.available)}>{p.available?'✓':'○'} {groupNames[p.id]??p.id}</span>)}</div><small>Добавьте страницу в карточке соответствующей методики. Пакетная загрузка этих страниц не подменяет исходный каталог.</small></div>}
  <p>Одна подготовка для всех методик. Уже сохранённые и встроенные страницы не скачиваются повторно. Используйте материалы в пределах разрешений правообладателей.</p>
  <button type="button" className="primary" data-testid="source-library-prepare" disabled={busy||!pages.length||!!error||!missing.length} onClick={()=>void prepare()}>{busy?'Получение: '+current:missing.length?'Подготовить все доступные диаграммы':pages.length&&!error?'Все доступные страницы сохранены':'Подготовить диаграммы'}</button>
  {busy&&<p role="status">Каждый оригинал сохраняется локально сразу после получения.</p>}

@@ -3494,8 +3494,9 @@ def calculator_only_acceptance(page,output):
     expect(q.get_by_test_id('working-sensitivity').get_by_label('Параметр графика')).to_have_count(0)
     calculator_pane(page,'calc')
     q.get_by_test_id('open-method-source').click()
-    expect(q.locator('[data-quick-pane="method"]')).to_be_visible()
-    source=q.get_by_test_id('simple-source')
+    expect(q.locator('[data-quick-pane="calc"]')).to_be_visible()
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_focused()
+    source=q.get_by_test_id('dev7-inline-reference').get_by_test_id('simple-source')
     original=source.get_by_test_id('source-chart-guide')
     expect(original).to_be_visible()
     expect(original.locator('[data-chart-id="snr-c"]')).to_have_attribute('data-source-review','text_only')
@@ -3509,10 +3510,14 @@ def calculator_only_acceptance(page,output):
     calculator_pane(page,'calc')
     choose_calculator_method(select,'T-NTN-MANUAL')
     q.get_by_test_id('open-method-source').click()
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_focused()
+    q.get_by_test_id('dev7-open-source-library').click()
     library=q.get_by_test_id('source-library')
     expect(library).to_be_visible()
-    expect(library.get_by_test_id('source-library-count')).to_contain_text('0 / 9')
+    expect(library.get_by_test_id('source-library-count')).to_contain_text('0 / 11')
     expect(library.get_by_test_id('source-library-prepare')).to_be_enabled()
+    expect(library.get_by_test_id('source-library-manual')).to_contain_text('0 / 5')
+    expect(library.get_by_test_id('source-library-manual')).to_contain_text('SKF · GPF')
     ntn=q.get_by_test_id('source-chart-guide').locator('[data-chart-id="ntn-11-2"]')
     expect(ntn).to_be_visible()
     expect(ntn).to_have_attribute('data-source-review','page_reviewed')
@@ -3530,7 +3535,7 @@ def calculator_only_acceptance(page,output):
     ntn.get_by_label('Страница источника: Интервал пополнения').set_input_files(str(fixture))
     expect(ntn).to_have_attribute('data-page-available','true')
     expect(ntn.get_by_test_id('local-source-chart')).to_be_visible()
-    expect(library.get_by_test_id('source-library-count')).to_contain_text('1 / 9')
+    expect(library.get_by_test_id('source-library-count')).to_contain_text('1 / 11')
     ntn.get_by_role('button',name='Увеличить',exact=True).click()
     expect(ntn.get_by_role('dialog')).to_be_visible()
     ntn.get_by_role('button',name='Закрыть',exact=True).click()
@@ -4440,6 +4445,8 @@ def verify_measurement_imports(page,lab,output,suffix):
     finally:
         for label,value in previous.items():pen.get_by_label(label,exact=True).fill(value)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    expect(lab.get_by_test_id('dev71-lab-content')).to_have_attribute('data-active-tool','other')
+    expect(lab.get_by_test_id('dev71-lab-content')).to_be_focused()
     # These synthetic values are the same teaching examples shown in the help.
     examples={
         'density':([('ρref, кг/м³','900'),('Tref, °C','20'),('β, 1/К','0.0006'),('Рабочая T, °C','60'),('Tmin измерения, °C','20'),('Tmax измерения, °C','80')],'Рабочая T, °C','81'),
@@ -5646,7 +5653,8 @@ def ux_six_scenario(page,output,width,height):
     tab('analysis');expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
     tab('calc');choose_calculator_method(select,'Q-SNR')
     q.get_by_test_id('open-method-source').click()
-    expect(q.get_by_test_id('quick-method-reference')).to_be_focused(timeout=10000)
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_focused(timeout=10000)
+    expect(q.locator('[data-quick-pane="calc"]')).to_be_visible()
     expect(q.get_by_test_id('source-chart-guide').locator('[data-chart-id="snr-c"]')).to_be_visible()
     tab('calc');choose_calculator_method(select,'Q-SKF-RING')
     measure['one_grease_entry']=True;measure['one_graph_entry']=True;measure['original_chart_preserved']=True
@@ -8428,11 +8436,30 @@ def mechanic_clean_start(page,output,width,height):
     blocked('Не подтверждена обслуживаемость');shot('09-SNL-before-confirmation')
     served.select_option('yes')
     blocked('Не указан подтверждённый путь');shot('10-SNL-path-unknown')
+    calculator_pane(page,'analysis')
+    expect(q.get_by_test_id('dev71-analysis-blocked')).to_contain_text('Доза не назначена')
+    expect(q.get_by_test_id('dev71-analysis-blocked')).to_contain_text('Не указан подтверждённый путь')
+    expect(q.get_by_test_id('working-sensitivity')).to_have_count(0)
+    expect(q.locator('[data-quick-pane="analysis"]').get_by_test_id('simple-actual-inputs')).to_have_count(0)
+    shot('DEV71-analysis-path-blocked','dev71-analysis-blocked')
+    calculator_pane(page,'calc')
     route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    if width>=1180:
+        layout=page.evaluate("""() => {
+            const form=document.querySelector('[data-quick-pane="calc"] .simple-method').getBoundingClientRect();
+            const result=document.querySelector('[data-testid="simple-result"]').getBoundingClientRect();
+            return {beside:result.left>=form.right-1,aligned:Math.abs(result.top-form.top)<40}
+        }""")
+        assert layout['beside'] and layout['aligned'],layout
+        q.get_by_test_id('simple-result').scroll_into_view_if_needed()
+        page.screenshot(path=str(output/'DEV71-result-beside-input.png'))
     expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
     shot('DEV7-inline-analysis','working-sensitivity')
     task('interval');recommended('T-SKF')
     expect(q.get_by_test_id('dev7-inline-reference').get_by_test_id('source-chart-guide')).to_be_visible()
+    source=q.get_by_test_id('dev7-inline-reference')
+    expect(source.locator('[data-chart-id="skf-b4-table1"]').get_by_test_id('source-chart-link')).to_have_attribute('href',re.compile(r'#page=115$'))
+    expect(source.locator('[data-chart-id="skf-b4-table2"]').get_by_test_id('source-chart-link')).to_have_attribute('href',re.compile(r'#page=117$'))
     shot('DEV7-inline-original','dev7-inline-reference')
     expect(field('base_interval')).to_have_value('')
     expect(q.get_by_test_id('skf-t0-guide')).to_be_visible()
@@ -8515,6 +8542,7 @@ def mechanic_clean_start(page,output,width,height):
         'snl_side_g':41.4,'snl_ring_g':16.56,'missing_t0_dose_retained':True,
         'AB_passports_only':True,'unknown_route_revoked':True,'unknown_service_revoked':True,
         'no_recovery_link_for_unknown_conditions':True,'manual_dose_preserved':True,'archive_backup_equal':True,
+        'analysis_blocked_without_route':True,'skf_original_table_links':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 

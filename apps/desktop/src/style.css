@@ -638,3 +638,28 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .grease-lab .gl-ab-workspace:has([data-testid="gl-host-context"][hidden]){padding:9px 14px}
 .grease-lab .gl-ab-workspace:has([data-testid="gl-host-context"][hidden]) h2{font-size:15px;margin:0}
 @media(max-width:760px){.dev7-lab-groups{grid-template-columns:minmax(0,1fr)}}
+
+/* DEV7.1: input, actual result and primary sources share the working screen. */
+.calculator-flat .mechanic-task,.calculator-flat .mechanic-service{padding:10px 12px}
+.mechanic-task-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.mechanic-task-head h2{margin:0}
+.calculator-flat .mechanic-task-buttons{gap:5px;margin:7px 0}
+.calculator-flat .mechanic-task-buttons button{padding:6px 10px;min-height:34px;font-size:13px}
+.calculator-flat .mechanic-task p.muted{margin:5px 0}
+.calculator-flat .mechanic-task h3{margin:8px 0 3px}
+.calculator-flat .mechanic-method-options{gap:6px;margin:7px 0}
+.calculator-flat .mechanic-method-row{padding:8px;gap:6px}
+.calculator-flat .mechanic-method-row>div{gap:2px}
+.calculator-flat .mechanic-method-row button{padding:5px 10px}
+.calculator-flat .mechanic-service h2{margin:0 0 5px}
+.calculator-flat .mechanic-service p{margin:5px 0}
+.calculator-flat .mechanic-missing{padding:9px;margin:7px 0}
+.calculator-flat .mechanic-missing ul{gap:4px;margin:5px 0}
+.calculator-flat .quick-visual>.simple-result{margin:0 0 12px}
+.dev7-inline-reference:focus,.dev71-lab-content:focus{outline:2px solid #6b9aa7;outline-offset:3px}
+.dev7-inline-reference>[data-testid="dev7-open-source-library"]{margin-bottom:5px}
+.dev71-lab-toolbar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;margin:0 0 6px}
+.dev7-lab-tools{padding:10px 12px}
+.dev7-lab-groups{gap:6px 18px}
+.dev7-lab-groups button,.dev7-physical-tools button{padding:6px 9px;min-height:34px;font-size:13px}
+.source-library-manual{margin:8px 0}
