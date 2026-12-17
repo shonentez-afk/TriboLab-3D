@@ -10,6 +10,25 @@ from PIL import Image
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
 
+# DEV7: the same E2E inputs, with actual group/scope navigation.
+METHOD_GROUPS=json.loads((ROOT/'apps/desktop/src/method_group_map.json').read_text(encoding='utf-8'))
+
+def choose_calculator_method(select,mid):
+    q=select.locator('xpath=ancestor::section[@data-testid="simple-calculator"]')
+    group=q.get_by_test_id('dev7-method-filter')
+    if group.count() and (group.get_attribute('data-group')!=METHOD_GROUPS[mid] or not select.locator('option[value="'+mid+'"]').count()):
+        q.locator('[data-task="'+METHOD_GROUPS[mid]+'"]').click()
+        expect(select.locator('option[value="'+mid+'"]')).to_have_count(1)
+    select.select_option(mid)
+
+def open_lab_context(lab):
+    toggle=lab.get_by_test_id('dev7-lab-context-toggle')
+    if toggle.count() and toggle.get_attribute('aria-expanded')=='false':
+        toggle.click()
+
+def choose_physical(lab,key):
+    lab.get_by_test_id('dev7-physical-tools').locator('[data-physical="'+key+'"]').click()
+
 def cad_fixture(path,scale=1,bad_index=False,external=False):
     """Own synthetic annular geometry; not archive or OEM CAD evidence."""
     n=32;vertices=[]
@@ -408,7 +427,7 @@ def simple_calculator_acceptance(page,output):
     q.get_by_test_id('simple-source').locator('summary').first.click()
     expect(q.get_by_test_id('simple-source')).not_to_have_attribute('open','')
     q.get_by_role('button',name='Сравнить результат',exact=True).click()
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     expect(q.locator('[data-simple-input="outer_mm"] input')).to_have_value('180')
     expect(q.locator('[data-simple-input="width_mm"] input')).to_have_value('46')
     calc('16,56 г')
@@ -425,11 +444,11 @@ def simple_calculator_acceptance(page,output):
     q.get_by_role('button',name='Убрать из сравнения Q-SKF-SIDE',exact=True).click()
     expect(q.get_by_test_id('simple-compare-row')).to_have_count(1)
     expect(q.get_by_role('button',name='К сравнению (1)',exact=True)).to_be_enabled()
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('side')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     q.get_by_role('button',name='Сравнить результат',exact=True).click()
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('ring')
     expect(q.get_by_test_id('simple-compare-row')).to_have_count(2)
     # Both selected cards should fit the same row at desktop widths.
@@ -439,7 +458,7 @@ def simple_calculator_acceptance(page,output):
     expect(q.locator('[data-testid=simple-compare-row][data-state=stale]')).to_have_count(2)
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     calc('18 г')
-    select.select_option('Q-FILL')
+    choose_calculator_method(select,'Q-FILL')
     expect(q.locator('[data-simple-input]')).to_have_count(1)
     expect(q.locator('[data-simple-input="density"]')).to_be_visible()
     expect(q.locator('[data-simple-input="outer_mm"]')).to_have_count(0)
@@ -559,7 +578,7 @@ def simple_calculator_acceptance(page,output):
     expect(v.get_by_test_id('quick-cad-select')).to_have_count(0)
     expect(v.locator('canvas')).to_have_count(0)
     q.get_by_test_id('simple-housing-reference').locator('summary').click()
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     expect(q.locator('[data-simple-input="outer_mm"] input')).to_have_value('52')
     expect(q.locator('[data-simple-input="width_mm"] input')).to_have_value('15')
     calc('3,9 г')
@@ -568,7 +587,7 @@ def simple_calculator_acceptance(page,output):
     page.screenshot(path=str(output/'quick-user-housing-result.png'))
     unavailable.scroll_into_view_if_needed()
     page.screenshot(path=str(output/'quick-user-housing-no-cad.png'))
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     calc('1,56 г')
     expect(q.get_by_test_id('simple-substitution')).to_have_text('0,002 × 52 × 15 = 1,56 г')
     # Earlier selected comparison flags remain; the current values must be
@@ -591,7 +610,7 @@ def simple_calculator_acceptance(page,output):
     refs.get_by_test_id('apply-reference-bearing').click()
     expect(q.get_by_test_id('quick-bearing-name')).to_contain_text('QA-QUICK-6205')
     q.get_by_test_id('simple-bearing-reference').locator('summary').click()
-    select.select_option('T-NKE-LIFE')
+    choose_calculator_method(select,'T-NKE-LIFE')
     expect(q.locator('[data-simple-input]')).to_have_count(3)
     expect(q.locator('[data-simple-input="family"]')).to_have_count(0)
     expect(q.locator('[data-simple-input="density"]')).to_have_count(0)
@@ -602,7 +621,7 @@ def simple_calculator_acceptance(page,output):
     expect(q.get_by_test_id('simple-substitution')).to_contain_text('20 × 10⁶ / (500 × √100) − 7 × 100')
     page.screenshot(path=str(output/'simple-nke.png'))
     # Exact OEM initial grease quantity is used as a quantity, never a capacity.
-    select.select_option('Q-OEM-INITIAL')
+    choose_calculator_method(select,'Q-OEM-INITIAL')
     q.get_by_test_id('simple-housing-reference').locator('summary').click()
     h=q.get_by_test_id('reference-lookup-housing')
     h.get_by_label('Поиск обозначения в справочнике').fill('SNL 512-610 VU')
@@ -624,7 +643,7 @@ def simple_calculator_acceptance(page,output):
     grease.locator('summary').first.click()
     # Real catalogue GLB in the same calculator, not a separate demo viewer.
     q.get_by_label('Объект смазывания',exact=True).select_option('bare')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     cp=q.get_by_test_id('open-dgbb-catalog')
     cp.locator('summary').click()
     choice=cp.get_by_label('Подшипник каталога 3D',exact=True)
@@ -787,7 +806,7 @@ def simple_calculator_acceptance(page,output):
     (output/'open-dgbb-calculator.json').write_text(json.dumps({'status':'success','checked':checked,'switches':switches,'negative':['wrong_dimensions','6205-2RS','6205-ZZ','wrong_brand','missing','corrupt','housing'],'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
     # No ordinary simple calculation changed the full working draft.
     # Transfer is explicit and retains only actual inputs, no evidence/approval.
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     enter('outer_mm',180);enter('width_mm',50)
     # Manual geometry invalidates the previously confirmed physical identity.
     # Only after all geometry edits, re-confirm the synthetic service route.
@@ -3009,7 +3028,7 @@ def prepare_quick_restart(page,output):
     h.locator('[data-reference-id^="user:"]').click()
     h.get_by_test_id('apply-reference-object').click()
     h.locator('summary').click()
-    q.get_by_label('Методика калькулятора').select_option('Q-FILL')
+    choose_calculator_method(q.get_by_label('Методика калькулятора'),'Q-FILL')
     g=q.get_by_test_id('quick-material')
     if g.get_attribute('open') is None:g.locator('summary').first.click()
     g.get_by_label('Поиск смазки в калькуляторе').fill('QA quick material')
@@ -3124,7 +3143,7 @@ def calculator_only_acceptance(page,output):
     expect(q.get_by_test_id('quick-manual')).to_be_visible()
     expect(q.get_by_test_id('quick-save-reference')).to_be_visible()
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     front=q.get_by_test_id('quick-node-picker')
     v=q.get_by_test_id('quick-scene')
     search=front.get_by_label('Найти узел или подшипник')
@@ -3280,7 +3299,7 @@ def calculator_only_acceptance(page,output):
     expect(house).to_contain_text('390 г')
     expect(house).to_contain_text('630 г')
     # The catalogue estimate is not auto-applied and does not set grease density.
-    select.select_option('Q-ASSEMBLY-FILL')
+    choose_calculator_method(select,'Q-ASSEMBLY-FILL')
     house_value=q.locator('[data-simple-local="housing_volume"] input')
     expect(house_value).to_have_value('')
     apply_house=house.get_by_role('button',name='Подставить оценку объёма корпуса',exact=True)
@@ -3381,7 +3400,7 @@ def calculator_only_acceptance(page,output):
     # Restore the original no-density replenishment scenario.
     rho.fill('')
     expect(rho).to_have_value('')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     expect(host).to_have_attribute('data-state','ready',timeout=30000)
     confirm_fixture_service_route(q,'side')
     calculate('41,4 г')
@@ -3438,7 +3457,7 @@ def calculator_only_acceptance(page,output):
     expect(toggle).to_have_attribute('aria-pressed','true')
     expect(rows).to_have_count(1)
     expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     calculate('Доза не назначена')
     expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('не соответствует')
     confirm_fixture_service_route(q,'ring')
@@ -3459,7 +3478,7 @@ def calculator_only_acceptance(page,output):
     expect(q.get_by_test_id('quick-tabs').locator('[data-quick-tab="compare"]')).to_have_attribute('aria-pressed','true')
     page.screenshot(path=str(output/'calculator-only-comparison.png'))
     calculator_pane(page,'calc')
-    select.select_option('Q-SNR')
+    choose_calculator_method(select,'Q-SNR')
     expect(q.get_by_test_id('open-method-source')).to_be_visible()
     c=q.locator('[data-simple-local="c"] input')
     expect(c).to_have_attribute('aria-label','c, из оригинального графика, г/мм²')
@@ -3488,7 +3507,7 @@ def calculator_only_acceptance(page,output):
     expect(source.get_by_test_id('guide-fields')).not_to_contain_text('g/mm2')
     page.screenshot(path=str(output/'calculator-real-snr.png'))
     calculator_pane(page,'calc')
-    select.select_option('T-NTN-MANUAL')
+    choose_calculator_method(select,'T-NTN-MANUAL')
     q.get_by_test_id('open-method-source').click()
     library=q.get_by_test_id('source-library')
     expect(library).to_be_visible()
@@ -3516,14 +3535,14 @@ def calculator_only_acceptance(page,output):
     expect(ntn.get_by_role('dialog')).to_be_visible()
     ntn.get_by_role('button',name='Закрыть',exact=True).click()
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
-    select.select_option('T-NTN-MANUAL')
+    choose_calculator_method(select,'Q-SKF-SIDE')
+    choose_calculator_method(select,'T-NTN-MANUAL')
     q.get_by_test_id('open-method-source').click()
     expect(ntn).to_have_attribute('data-page-available','true')
     ntn.get_by_role('button',name='Удалить локальную страницу',exact=True).click()
     expect(ntn).to_have_attribute('data-page-available','false')
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     # The source-bound automatic estimate also works after selecting the
     # matching CAD entry, without taking the mass from a different bearing.
     pick('22216 EK','SKF:B22216_EK')
@@ -3532,15 +3551,15 @@ def calculator_only_acceptance(page,output):
     assert abs(float(capacity.get_attribute('data-capacity-cm3'))-79.2989271554)<1e-6
     expect(capacity).to_contain_text('2,05 кг')
     expect(q.get_by_test_id('housing-capacity-card')).to_have_count(0)
-    select.select_option('Q-ASSEMBLY-FILL')
+    choose_calculator_method(select,'Q-ASSEMBLY-FILL')
     expect(q.locator('[data-simple-local="housing_volume"] input')).to_have_value('')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     # Same interaction for an open DGBB, with physically distinct fill semantics.
     pick('6205','open-dgbb:DGBB-6205')
     expect(v.get_by_test_id('open-dgbb-view')).to_have_attribute('data-state','ready',timeout=30000)
     quarter_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb')
     mouse_check(v.get_by_test_id('quick-dgbb-canvas'),'calculator-dgbb-mouse')
-    select.select_option('Q-FILL')
+    choose_calculator_method(select,'Q-FILL')
     q.locator('[data-simple-input="density"] input').fill('0,9')
     q.locator('[data-simple-local="capacity"] input').fill('10')
     q.locator('[data-simple-local="fraction"] input').fill('30')
@@ -3623,13 +3642,13 @@ def calculator_only_acceptance(page,output):
     expect(apply).to_be_enabled()
     # Confirmed geometry still cannot be injected into a mass-only DB method.
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     calculator_pane(page,'node')
     expect(cavity).to_have_attribute('data-sources-verified','true')
     expect(apply).to_be_disabled()
     expect(cavity).to_contain_text('не имеет подходящего поля объёма')
     calculator_pane(page,'calc')
-    select.select_option('Q-FILL')
+    choose_calculator_method(select,'Q-FILL')
     calculator_pane(page,'node')
     expect(confirm).to_be_checked()
     expect(apply).to_be_enabled()
@@ -3748,7 +3767,7 @@ def p2_normal_inventory(page,output):
         if previous_oil!=ctx['base_oil']:
             # Explicit visible manual material field, not a catalog identity,
             # injected state, disabled guard or fictional OEM approval.
-            select.select_option('L-NSK-WIDE' if ctx['base_oil']=='Синтетическое' else 'L-NSK-GENERAL')
+            choose_calculator_method(select,'L-NSK-WIDE' if ctx['base_oil']=='Синтетическое' else 'L-NSK-GENERAL')
             oil=q.get_by_test_id('nsk-oil-guard').get_by_label('Базовое масло для NSK',exact=True)
             oil.select_option(ctx['base_oil'])
             expect(oil).to_have_value(ctx['base_oil'])
@@ -3770,7 +3789,7 @@ def p2_normal_inventory(page,output):
             picker.get_by_label('Сепаратор для подбора',exact=True).select_option('yes' if ctx['metal_cage'] else 'no')
             calculator_pane(page,'calc')
             previous_geometry=geometry
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         if mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
             q.get_by_test_id('fill-mode').get_by_role('button',name='Суммарные полости',exact=True).click()
             expect(q.get_by_test_id('fill-mode')).to_have_attribute('data-mode','aggregate')
@@ -3847,7 +3866,7 @@ def method_filter_before_restart(page,output):
     q=page.get_by_test_id('simple-calculator')
     select=q.get_by_label('Методика калькулятора',exact=True)
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     confirm_fixture_service_route(q,'side')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','false')
@@ -3975,11 +3994,11 @@ def prepare_p2_comparison(page,output):
     while marks.count():marks.first.get_by_role('button',name=re.compile(r'^Убрать из сравнения ')).click()
     calculator_pane(page,'calc')
     select=q.get_by_label('Методика калькулятора',exact=True)
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     front=q.get_by_test_id('quick-node-picker')
     front.get_by_label('Найти узел или подшипник').fill('6205')
     front.locator('[data-node-choice="open-dgbb:DGBB-6205"]').click()
-    select.select_option('T-NKE-LIFE')
+    choose_calculator_method(select,'T-NKE-LIFE')
     q.locator('[data-simple-input="rpm"] input').fill('1500')
     q.locator('[data-simple-input="temperature_c"] input').fill('70')
     row=q.locator('[data-testid="quick-nke-row"][data-row="ball:160/60/62"]')
@@ -4048,12 +4067,12 @@ def prepare_p2_comparison(page,output):
     page.set_viewport_size(old_viewport)
     (output/'pass3-quick-material-source.json').write_text(json.dumps(dict(status='success',checks=disclosure_checks),ensure_ascii=False,indent=2),encoding='utf-8')
     calculator_pane(page,'calc')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
     expect(front.get_by_test_id('quick-node-compatibility')).to_be_visible()
     front.locator('[data-node-choice="SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90"]').click()
     for mid,expected in [('Q-SKF-SIDE','41,4 г'),('Q-SKF-RING','16,56 г')]:
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         confirm_fixture_service_route(q,'ring' if mid=='Q-SKF-RING' else 'side')
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result-value')).to_have_text(expected)
@@ -4397,6 +4416,7 @@ def verify_measurement_imports(page,lab,output,suffix):
         'ehl':([('U','1e-10'),('G','1000'),('W','1e-5'),('k эллиптичности','1'),('Rx, мм','10'),('Rq1, мкм','0.1'),('Rq2, мкм','0.2')],'k эллиптичности','9'),
     }
     for tool,count,heading in [('density',6,'Плотность при температуре'),('penetration',2,'Пенетрация и механическая стабильность'),('pipe',6,'Прокачиваемость: прямая труба HB'),('heat',8,'Нагрев и тепловой баланс'),('ehl',7,'EHL и λ: эталонный контакт')]:
+        choose_physical(lab,tool)
         card=lab.get_by_test_id('gl-tool-'+tool)
         expect(card.get_by_test_id('gl-field-guide')).to_have_count(count)
         expect(card.get_by_label('Источник входных данных / протокол',exact=True)).to_have_count(0)
@@ -4726,6 +4746,9 @@ def grease_lab_acceptance(page,output):
     lab=page.get_by_test_id('grease-lab')
     expect(lab).to_be_visible(timeout=15000)
     # Keep the actual catalogue node for the complete L1 workflow.
+    expect(lab.get_by_test_id('gl-extra-tools')).to_be_visible()
+    lab.get_by_test_id('gl-extra-tools').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV7-laboratory-navigation.png'))
     expect(lab.get_by_test_id('gl-host-context')).to_contain_text('22220 EK')
     expect(lab.get_by_test_id('gl-host-context')).to_contain_text('46')
     expect(lab.get_by_test_id('gl-host-context')).to_contain_text('Shell Gadus S2 V220 2')
@@ -4914,6 +4937,12 @@ def grease_lab_acceptance(page,output):
     expect(cycle.get_by_test_id('gl-cycle-historical')).to_be_visible(timeout=20000)
     expect(cycle.get_by_test_id('gl-cycle-digest')).to_have_text(saved_digest)
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    choose_physical(lab,'density')
+    expect(lab.get_by_test_id('gl-tool-density')).to_be_visible()
+    expect(lab.get_by_test_id('gl-tool-heat')).not_to_be_visible()
+    expect(lab.get_by_test_id('gl-host-context')).not_to_be_visible()
+    lab.get_by_test_id('dev7-physical-tools').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV7-physical-tool.png'))
     density=lab.get_by_test_id('gl-tool-density')
     for label,value in [('ρref, кг/м³','900'),('Tref, °C','20'),('β, 1/К','0.0006'),('Рабочая T, °C','60'),('Tmin измерения, °C','20'),('Tmax измерения, °C','80')]:
         density.get_by_label(label,exact=True).fill(value)
@@ -4927,6 +4956,7 @@ def grease_lab_acceptance(page,output):
         'ehl':[('U','1e-10'),('G','1000'),('W','1e-5'),('k эллиптичности','1'),('Rx, мм','10'),('Rq1, мкм','0.1'),('Rq2, мкм','0.2')],
     }
     for key,fields in cards.items():
+        choose_physical(lab,key)
         card=lab.get_by_test_id('gl-tool-'+key)
         for label,value in fields:
             card.get_by_label(label,exact=True).fill(value)
@@ -4975,6 +5005,7 @@ def grease_lab_acceptance(page,output):
     assert .30 <= widths[1]/widths[0] <= .44,widths
     page.screenshot(path=str(output/'grease-l1-report.png'))
     lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    choose_physical(lab,'density')
     density.get_by_label('Рабочая T, °C',exact=True).fill('70')
     lab.get_by_role('button',name='Инженерный отчёт',exact=True).click()
     expect(l1.get_by_test_id('gl-l1-manual-count')).to_have_text('4')
@@ -5465,7 +5496,7 @@ def ux_six_scenario(page,output,width,height):
     page.screenshot(path=str(output/'UX01-result.png'));check('UX-01')
     # UX-02: retain explicit calculations and marks.
     action('Отметить сбоку',q.get_by_test_id('simple-compare-toggle').click)
-    action('Выбрать SKF через кольцо',lambda:select.select_option('Q-SKF-RING'))
+    action('Выбрать SKF через кольцо',lambda:choose_calculator_method(select,'Q-SKF-RING'))
     action('Подтвердить подачу через кольцо',lambda:service.get_by_label('Путь подачи для обслуживания',exact=True).select_option('ring'))
     action('Рассчитать через кольцо',lambda:calc('16,56 г'))
     action('Отметить через кольцо',q.get_by_test_id('simple-compare-toggle').click)
@@ -5580,11 +5611,11 @@ def ux_six_scenario(page,output,width,height):
     expect(q.get_by_role('button',name='Графики и таблицы →',exact=True)).to_have_count(0)
     expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
     tab('analysis');expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
-    tab('calc');select.select_option('Q-SNR')
+    tab('calc');choose_calculator_method(select,'Q-SNR')
     q.get_by_test_id('open-method-source').click()
     expect(q.get_by_test_id('quick-method-reference')).to_be_focused(timeout=10000)
     expect(q.get_by_test_id('source-chart-guide').locator('[data-chart-id="snr-c"]')).to_be_visible()
-    tab('calc');select.select_option('Q-SKF-RING')
+    tab('calc');choose_calculator_method(select,'Q-SKF-RING')
     measure['one_grease_entry']=True;measure['one_graph_entry']=True;measure['original_chart_preserved']=True
     check('UX-04')
     # UX-06 (before laboratory, because it uses the restored exact node).
@@ -5661,7 +5692,7 @@ def verify_independent_planning(page,q,output,width):
     def missing(key):
         expect(q.get_by_test_id('partial-card-'+key)).to_have_attribute('data-state','unavailable')
         expect(q.get_by_test_id('partial-value-'+key)).to_have_text('—')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     enter('dose',12);enter('interval',400)
     ready('feed',0.03);missing('annual');missing('cartridge');missing('strokes')
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
@@ -5678,26 +5709,26 @@ def verify_independent_planning(page,q,output,width):
     enter('interval',0);missing('feed');missing('annual');missing('cartridge')
     enter('interval',400);ready('feed',0.03)
     evidence['PLAN-AUTO']='partial/full parity, clearing and invalidation'
-    select.select_option('PLAN-FEED-DAILY')
+    choose_calculator_method(select,'PLAN-FEED-DAILY')
     enter('dose',12);enter('interval',400);enter('hours_day',16)
     ready('feed',0.03);ready('daily',0.48);missing('cartridge_days')
     enter('cartridge',120);ready('cartridge_days',250)
     evidence['PLAN-FEED-DAILY']='independent daily and cartridge outputs'
-    select.select_option('PLAN-WORK')
+    choose_calculator_method(select,'PLAN-WORK')
     enter('interval',600);enter('hours_day',16)
     ready('days',37.5);missing('annual');missing('ppr_cycles')
     enter('ppr_days',14);ready('ppr_cycles',2);ready('ppr_days',28)
     enter('annual_hours',5000);enter('dose',12);enter('supports',2);ready('annual',200)
     enter('supports',1.5);missing('annual');ready('days',37.5)
     evidence['PLAN-WORK']='calendar and resource independent; integer guard'
-    select.select_option('PLAN-STROKE')
+    choose_calculator_method(select,'PLAN-STROKE')
     enter('before',100);enter('after',112);enter('strokes',10)
     ready('calibration',1.2);missing('strokes')
     enter('dose',12);ready('strokes',10);missing('floor_ok')
     enter('tolerance',0.1);ready('floor_ok','true')
     enter('after',100);missing('calibration');missing('strokes')
     evidence['PLAN-STROKE']='calibration independent; relation guard'
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     expect(q.get_by_test_id('partial-planning')).to_have_count(0)
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     (output/'independent-planning.json').write_text(json.dumps({'status':'success','viewport_width':width,'checks':evidence},ensure_ascii=False,indent=2),encoding='utf-8')
@@ -5738,7 +5769,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     def put(key,value,shared=False):
         q.locator(('[data-simple-input="' if shared else '[data-simple-local="')+key+'"] input').fill(str(value))
     def run(mid,value):
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         if value is not None:expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
@@ -5804,17 +5835,17 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
             material=q.get_by_test_id('quick-material')
             material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
             material.get_by_test_id('quick-grease-apply-return').click()
-            select.select_option('T-SKF')
+            choose_calculator_method(select,'T-SKF')
             put('rpm',900,True);put('temperature_c',70,True)
-            select.select_option('PLAN-AUTO')
+            choose_calculator_method(select,'PLAN-AUTO')
             put('operating_hours',8000);put('cartridge',120);put('stroke',1.2)
-        select.select_option('T-SKF')
+        choose_calculator_method(select,'T-SKF')
         put('base_interval',700);put('bf',2);put('environment_factor',1)
         q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
         # Both source and installed clean-start fixtures require the visible service confirmation.
         confirm_fixture_service_route(q,'side')
         run('T-SKF','700 ч');run('Q-SKF-SIDE','41,4 г')
-        select.select_option('PLAN-AUTO')
+        choose_calculator_method(select,'PLAN-AUTO')
         remember('dose','Q-SKF-SIDE');remember('interval','T-SKF')
         run('PLAN-AUTO',None)
         entry=saved();intents=entry['draft']['planningIntents']
@@ -5918,7 +5949,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
 
     # Daily feed: independent manual value blocks the corresponding restore.
     reload_plan()
-    select.select_option('PLAN-FEED-DAILY')
+    choose_calculator_method(select,'PLAN-FEED-DAILY')
     for key,value in [('dose',30),('interval',''),('hours_day',16),('cartridge',120),('operating_hours',8000)]:put(key,value)
     reload_consumer('PLAN-FEED-DAILY')
     verified('dose');verified('interval')
@@ -5940,7 +5971,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
 
     # Work schedule: interval yields days and PPR independently of the dose.
     reload_consumer('PLAN-FEED-DAILY')
-    select.select_option('PLAN-WORK')
+    choose_calculator_method(select,'PLAN-WORK')
     for key,value in [('dose',''),('interval',''),('hours_day',16),('annual_hours',5600),('supports',2),('ppr_days',14)]:put(key,value)
     reload_consumer('PLAN-WORK')
     verified('interval');verified('dose')
@@ -5960,7 +5991,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     # Stroke calibration: only dose is accepted. No interval field/restore
     # is rendered, and calibration itself is independent of the dose.
     reload_consumer('PLAN-WORK')
-    select.select_option('PLAN-STROKE')
+    choose_calculator_method(select,'PLAN-STROKE')
     for key,value in [('before',42),('after',54),('strokes',10),('dose',''),('tolerance',.7)]:put(key,value)
     reload_consumer('PLAN-STROKE')
     verified('dose')
@@ -5978,7 +6009,7 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     # Reconnect the interval on PLAN-AUTO before the existing independent
     # revocation scenario. PLAN-WORK's interval-kind output must not become
     # a source of another planning input.
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
     expect(q.get_by_test_id('handoff-use-PLAN-WORK')).to_have_count(0)
     expect(q.get_by_test_id('handoff-use-PLAN-FEED-DAILY')).to_have_count(0)
@@ -5996,13 +6027,13 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     },ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Planning consumers {width}: PASS; daily, work, stroke explicit replay',flush=True)
     # Revocation of an interval source does not retire the separate dose.
-    select.select_option('T-SKF');put('base_interval',800)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');put('base_interval',800)
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
     expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
     expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
-    select.select_option('T-SKF');put('base_interval',700)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');put('base_interval',700)
+    choose_calculator_method(select,'PLAN-AUTO')
     remaining=saved()['draft']['planningIntents']
     assert remaining['dose']['value']==41.4 and remaining.get('interval') is None
     reload_plan();verified('dose')
@@ -6015,13 +6046,13 @@ def verify_persistent_planning_handoff(page,q,output,width,phase='source'):
     expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
     # Common-context invalidation is sticky, even when the old T returns.
     run('Q-SKF-SIDE','41,4 г')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     remember('dose','Q-SKF-SIDE');saved()
-    select.select_option('T-SKF');put('temperature_c',75,True)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');put('temperature_c',75,True)
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
-    select.select_option('T-SKF');put('temperature_c',70,True)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');put('temperature_c',70,True)
+    choose_calculator_method(select,'PLAN-AUTO')
     assert not saved()['draft'].get('planningIntents')
     reload_plan()
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
@@ -6128,21 +6159,21 @@ def verify_session_planning_handoff(page,q,output,width):
         selector='[data-simple-input="' if shared else '[data-simple-local="'
         q.locator(selector+key+'"] input').fill(str(v))
     def run(mid,value):
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text(value)
     def feed(expected):
         expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','ready')
         assert math.isclose(float(q.get_by_test_id('partial-value-feed').get_attribute('data-value')),expected,rel_tol=1e-12)
-    select.select_option('T-SKF')
+    choose_calculator_method(select,'T-SKF')
     enter('rpm',900,True);enter('temperature_c',70,True)
     enter('base_interval',600);enter('bf',2);enter('environment_factor',1)
     q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
     run('T-SKF','600 ч')
     run('Q-SKF-SIDE','41,4 г')
     # Previous independent-planning test intentionally left a manual pair.
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('handoff-use-Q-SKF-SIDE')).to_be_visible()
     expect(q.get_by_test_id('handoff-use-T-SKF')).to_be_visible()
     q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
@@ -6155,20 +6186,20 @@ def verify_session_planning_handoff(page,q,output,width):
     q.get_by_test_id('planning-handoff').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'planning-handoff-{width}.png'))
     # Same links in other methods, but their manually entered fields remain.
-    select.select_option('PLAN-FEED-DAILY')
+    choose_calculator_method(select,'PLAN-FEED-DAILY')
     feed(0.03)
     enter('dose','');enter('interval','')
     expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
     expect(q.get_by_test_id('plan-linked-interval')).to_be_visible()
     feed(41.4/600)
     # Only interval source changes; dose stays connected. No silent revival.
-    select.select_option('T-SKF');enter('base_interval',700)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');enter('base_interval',700)
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('plan-linked-dose')).to_be_visible()
     expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
     expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
     run('T-SKF','700 ч')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
     q.get_by_test_id('handoff-use-T-SKF').click()
     expect(q.get_by_test_id('plan-linked-interval')).to_contain_text('700')
@@ -6196,21 +6227,21 @@ def verify_session_planning_handoff(page,q,output,width):
     assert all(x['revision'] for x in links),links
     assert draft['local']['PLAN-AUTO'].get('dose') is None and draft['local']['PLAN-AUTO'].get('interval') is None
     (output/'planning-handoff-recovery.json').write_text(json.dumps({'entry_sha256':entry['sha256'],'schema':entry['schema'],'snapshot':snap,'manual_dose':draft['local']['PLAN-AUTO'].get('dose'),'manual_interval':draft['local']['PLAN-AUTO'].get('interval')},ensure_ascii=False,indent=2),encoding='utf-8')
-    select.select_option('T-SKF');enter('temperature_c',75,True)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');enter('temperature_c',75,True)
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('plan-linked-dose')).to_have_count(0)
     expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
     expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
     expect(q.get_by_test_id('handoff-use-Q-SKF-SIDE')).to_have_count(0)
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
-    select.select_option('T-SKF');enter('temperature_c',70,True)
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'T-SKF');enter('temperature_c',70,True)
+    choose_calculator_method(select,'PLAN-AUTO')
     expect(q.get_by_test_id('partial-card-feed')).to_have_attribute('data-state','unavailable')
     # Reconnect explicitly, persist a new linked arithmetic snapshot, and start
     # a fresh UI session. Linked fields must not become manual values or revive.
     run('T-SKF','700 ч')
     run('Q-SKF-SIDE','41,4 г')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
     q.get_by_test_id('handoff-use-T-SKF').click()
     feed(41.4/700)
@@ -6234,7 +6265,7 @@ def verify_session_planning_handoff(page,q,output,width):
 def verify_nke_hint(page,q,output,width):
     """The actual selected catalogue bearing suggests the existing table row."""
     select=q.get_by_label('Методика калькулятора',exact=True)
-    select.select_option('T-NKE-LIFE')
+    choose_calculator_method(select,'T-NKE-LIFE')
     hint=q.get_by_test_id('nke-hint')
     expect(hint).to_have_attribute('data-state','matched')
     expect(q.get_by_test_id('nke-hint-designation')).to_contain_text('22220 EK')
@@ -6253,7 +6284,7 @@ def verify_nke_hint(page,q,output,width):
     expect(q.get_by_test_id('simple-result-value')).to_have_text(re.compile(r'^3[\s\u00a0\u202f]?300 ч$'))
     hint.scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'nke-hint-{width}.png'))
-    select.select_option('T-NKE-INITIAL')
+    choose_calculator_method(select,'T-NKE-INITIAL')
     expect(hint).to_have_attribute('data-state','matched')
     expect(series).to_have_value('')
     q.get_by_test_id('nke-hint-apply').click()
@@ -6280,7 +6311,7 @@ def verify_practical_lab(page,lab,output,width):
     before=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'],before
     tab=lab.get_by_test_id('gl-mode-practical')
-    lab.get_by_test_id('gl-practical-open').click()
+    lab.get_by_test_id('gl-mode-practical').click()
     expect(tab).to_have_attribute('aria-pressed','true')
     p=lab.get_by_test_id('gl-practical-tools')
     expect(p).to_be_visible()
@@ -6301,6 +6332,7 @@ def verify_practical_lab(page,lab,output,width):
     enter('dp','2 bar');missing('gl-practical-wall');number('gl-practical-line-volume',8*math.pi)
     enter('dp',2)
     enter('ambient',20);missing('gl-practical-temperature-difference')
+    open_lab_context(lab)
     lab.get_by_label('Рабочая температура узла, °C',exact=True).fill('60')
     lab.get_by_test_id('gl-apply-mode').click()
     number('gl-practical-temperature-difference',40)
@@ -6313,6 +6345,7 @@ def verify_practical_lab(page,lab,output,width):
     tab.click()
     expect(p.get_by_test_id('gl-practical-rho-temperature-B')).to_have_text('15 °C')
     number('gl-practical-volume-B',12/.9);number('gl-practical-mass-B',18)
+    open_lab_context(lab)
     lab.get_by_label('Поиск смазки B',exact=True).fill('SKF LGWA 2 — web 2026-12-03')
     lab.get_by_role('button',name=re.compile(r'^SKF LGWA 2 — web 2026-12-03 · Встроенная карточка')).click()
     tab.click()
@@ -6330,6 +6363,7 @@ def verify_published_profiles(page,lab,output,width):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     requested=[]
@@ -6337,7 +6371,7 @@ def verify_published_profiles(page,lab,output,width):
     page.on('request',record)
     page.context.set_offline(True)
     try:
-        lab.get_by_test_id('gl-published-open').click()
+        lab.get_by_test_id('gl-mode-published').click()
         p=lab.get_by_test_id('gl-published-library')
         expect(p).to_be_visible()
         expect(p.get_by_test_id('published-temperature')).to_have_text('25 °C')
@@ -6373,6 +6407,7 @@ def verify_published_profiles(page,lab,output,width):
         lab.get_by_test_id('gl-mode-practical').click()
         expect(lab.get_by_test_id('gl-practical-tools')).to_be_visible()
         expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -6391,6 +6426,7 @@ def verify_temperature_observations(page,lab,output,width):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     requested=[]
@@ -6426,6 +6462,7 @@ def verify_temperature_observations(page,lab,output,width):
         expect(lab.get_by_test_id('published-stress-ca-complex')).to_be_visible()
         lab.get_by_test_id('gl-mode-practical').click()
         expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -6443,6 +6480,7 @@ def verify_thermal_profiles(page,lab,output,width):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     requested=[]
@@ -6495,6 +6533,7 @@ def verify_thermal_profiles(page,lab,output,width):
         expect(lab.get_by_test_id('temperature-lower')).to_have_attribute('data-value','0.73')
         lab.get_by_test_id('gl-mode-practical').click()
         expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -6512,6 +6551,7 @@ def verify_rest_recovery(page,lab,output,width):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     requested=[]
@@ -6558,6 +6598,7 @@ def verify_rest_recovery(page,lab,output,width):
         expect(lab.get_by_test_id('thermal-amount')).to_have_value('0')
         lab.get_by_test_id('gl-mode-practical').click()
         expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -6606,6 +6647,7 @@ def verify_conduction_installed_or_source(page,lab,output):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
@@ -6617,7 +6659,7 @@ def verify_conduction_installed_or_source(page,lab,output):
     try:
         for w,h in [(1366,768),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
-            lab.get_by_test_id('gl-readiness-open').click()
+            lab.get_by_test_id('gl-mode-readiness').click()
             lab.get_by_test_id('gl-conduction-open').click()
             panel=lab.get_by_test_id('gl-conduction')
             expect(panel).to_be_visible()
@@ -6697,6 +6739,7 @@ def verify_conduction_installed_or_source(page,lab,output):
             panel.get_by_test_id('conduction-clear').click()
             metric('power',None);metric('volume',None);direction('unknown')
         lab.get_by_test_id('gl-mode-L1').click()
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
         assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
@@ -6724,6 +6767,7 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
@@ -6735,7 +6779,7 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
     try:
         for w,h in [(1366,768),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
-            lab.get_by_test_id('gl-readiness-open').click()
+            lab.get_by_test_id('gl-mode-readiness').click()
             lab.get_by_test_id('gl-conduction-open').click()
             lab.get_by_test_id('conduction-mode-constant').click()
             constant=lab.get_by_test_id('gl-conduction')
@@ -6809,6 +6853,7 @@ def verify_temperature_curves_installed_or_source(page,lab,output):
             lab.get_by_test_id('conduction-mode-constant').click()
             constant.get_by_test_id('conduction-clear').click()
         lab.get_by_test_id('gl-mode-L1').click()
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
         assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
@@ -6834,6 +6879,7 @@ def verify_aging_observations_installed_or_source(page,lab,output):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
@@ -6941,6 +6987,7 @@ def verify_aging_observations_installed_or_source(page,lab,output):
             expect(original.get_by_test_id('thermal-mode-mass')).to_have_attribute('aria-pressed',old_mass)
             layouts.append({'viewport':[w,h],'no_overflow':True,'exact_values_checked':checked,'signed_relative_changes':True,'prior_thermal_mode_independent':True,'specification_values_checked':spec_checked,'specifications_separate_basis':True})
         lab.get_by_test_id('gl-mode-L1').click()
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
         assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
@@ -7141,6 +7188,7 @@ def verify_own_3itt_installed_or_source(page,lab,output):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     manual=lab.get_by_test_id('gl-l1-manual-count').text_content()
@@ -7226,6 +7274,7 @@ def verify_own_3itt_installed_or_source(page,lab,output):
             lab.get_by_test_id('rest-mode-observations').click()
             old.get_by_test_id('rest-duration').fill('60')
         lab.get_by_test_id('gl-mode-L1').click()
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
         assert lab.get_by_test_id('gl-l1-manual-count').text_content()==manual
@@ -7267,6 +7316,7 @@ def verify_readiness_installed_or_source(page,lab,output):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     saved=page.viewport_size or page.evaluate('({width:innerWidth,height:innerHeight})')
@@ -7276,7 +7326,7 @@ def verify_readiness_installed_or_source(page,lab,output):
     try:
         for w,h in [(1366,768),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
-            lab.get_by_test_id('gl-readiness-open').click()
+            lab.get_by_test_id('gl-mode-readiness').click()
             p=lab.get_by_test_id('gl-property-readiness')
             expect(p).to_be_visible()
             def state(group,key,status):
@@ -7297,6 +7347,7 @@ def verify_readiness_installed_or_source(page,lab,output):
                 p.get_by_test_id(anchor).scroll_into_view_if_needed()
                 page.screenshot(path=str(output/f'readiness-installed-or-source-{suffix}-{w}.png'))
         lab.get_by_test_id('gl-mode-L1').click()
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -7319,13 +7370,14 @@ def verify_property_readiness(page,lab,output,width):
     before=teaching_readonly_rpc(page,'backup.export')
     draft=teaching_readonly_rpc(page,'quick.draft.recovery.get')
     assert before['ok'] and draft['ok']
+    open_lab_context(lab)
     host=lab.get_by_test_id('gl-host-context').inner_text()
     material=lab.get_by_test_id('gl-selected-B').inner_text()
     requested=[]
     def record(req):requested.append(req.url)
     page.on('request',record);page.context.set_offline(True)
     try:
-        lab.get_by_test_id('gl-readiness-open').click()
+        lab.get_by_test_id('gl-mode-readiness').click()
         p=lab.get_by_test_id('gl-property-readiness')
         expect(p).to_be_visible()
         def state(group,key,status):
@@ -7346,6 +7398,7 @@ def verify_property_readiness(page,lab,output,width):
         page.screenshot(path=str(output/f'readiness-B-{width}.png'))
         p.get_by_test_id('gl-ready-research-published').scroll_into_view_if_needed()
         page.screenshot(path=str(output/f'readiness-research-{width}.png'))
+        open_lab_context(lab)
         rpm=lab.get_by_label('Обороты вала, об/мин',exact=True)
         old=rpm.input_value()
         rpm.fill('1200')
@@ -7356,6 +7409,7 @@ def verify_property_readiness(page,lab,output,width):
         lab.get_by_test_id('gl-apply-mode').click()
         lab.get_by_test_id('gl-mode-practical').click()
         expect(lab.get_by_test_id('gl-practical-input-mass')).to_have_value('12')
+        open_lab_context(lab)
         assert lab.get_by_test_id('gl-host-context').inner_text()==host
         assert lab.get_by_test_id('gl-selected-B').inner_text()==material
     finally:
@@ -7790,7 +7844,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
         expect(q.get_by_test_id('simple-result')).to_have_count(0)
         expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
     # Exact catalogue SNL selection does not authorize or insert free volumes.
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     front=q.get_by_test_id('quick-node-picker')
     front.get_by_label('Найти узел или подшипник').fill('SNL 520-617')
     front.locator('[data-node-choice="SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100"]').click()
@@ -7804,12 +7858,12 @@ def engineer_4g_quick_scenario(page,output,width,height):
     confirm_fixture_service_route(q,'side')
     evidence['snl_dose']=calculate('arithmetic',41.4,'г')
     q.get_by_test_id('simple-compare-toggle').click()
-    select.select_option('Q-SKF-RING')
+    choose_calculator_method(select,'Q-SKF-RING')
     confirm_fixture_service_route(q,'ring')
     evidence['snl_ring_dose']=calculate('arithmetic',16.56,'г')
     confirm_fixture_service_route(q,'side')
     for mid,expected in [('Q-HOUSING-SIDE',144),('Q-HOUSING-RING',117)]:
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         expect(field('density',True)).to_have_value('0.9')
         expect(field('bearing_volume')).to_have_value('')
         expect(field('housing_volume')).to_have_value('')
@@ -7827,11 +7881,11 @@ def engineer_4g_quick_scenario(page,output,width,height):
         evidence[mid]={'unknown':unknown,'one_volume':one,'synthetic':known,
                        'cleared':missing_again,'volumes_cm3':[100,150],'density_g_cm3':.9,
                        'scope':'manual_synthetic_not_oem_volume'}
-        select.select_option('Q-SKF-SIDE')
+        choose_calculator_method(select,'Q-SKF-SIDE')
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     # Dev6: distinguish a bearing-only fill from a declared five-zone balance.
-    select.select_option('Q-FILL')
+    choose_calculator_method(select,'Q-FILL')
     expect(q.get_by_test_id('partial-node-scope')).to_be_visible()
     q.get_by_role('button',name='Рассчитать узел целиком по зонам',exact=True).click()
     expect(select).to_have_value('Q-ASSEMBLY-FILL')
@@ -7858,7 +7912,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
     evidence['assembly_missing_again']=calculate('missing_input',note='все зоны')
     # STLE: a blank peak is not zero. Its missing input must not invalidate
     # the independent SKF dose on exactly the same geometry/material.
-    select.select_option('T-STLE-CATEGORIES')
+    choose_calculator_method(select,'T-STLE-CATEGORIES')
     expect(field('bore_mm',True)).to_have_value('100')
     expect(field('outer_mm',True)).to_have_value('180')
     expect(q.locator('[data-simple-input="family"] select')).to_have_value('spherical')
@@ -7912,7 +7966,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
     closed={}
     for mid,expected in [('L-NSK-GENERAL',22387.21138568338),
                          ('L-NSK-WIDE',41209.751909733044),('L-JTEKT',17278.259805078626)]:
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         put('rpm',1800,True);put('temperature_c',70,True)
         if mid.startswith('L-NSK'):put('nmax',10000)
         expect(field('load_ratio')).to_have_value('')
@@ -7933,7 +7987,7 @@ def engineer_4g_quick_scenario(page,output,width,height):
         clear_and_check('load_ratio')
         cleared=calculate('missing_input',note=note)
         closed[mid]={'unknown':unknown,'explicit_zero':zero,'cleared':cleared}
-    select.select_option('L-NACHI')
+    choose_calculator_method(select,'L-NACHI')
     put('nmax',10000);put('r_limit',1);put('temperature_limit',100)
     closed['L-NACHI']=calculate('arithmetic',14876.473740795,'ч')
     evidence_layout['L-NACHI']=verify_quick_evidence_tables(q,width)
@@ -8004,7 +8058,7 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
     def choice(key,value):
         q.locator('[data-simple-local="'+key+'"] select').select_option(value)
     def run(mid,status,value=None,unit=None,guarded=False):
-        select.select_option(mid)
+        choose_calculator_method(select,mid)
         q.get_by_role('button',name='Рассчитать',exact=True).click()
         result=q.get_by_test_id('simple-result')
         expect(result).to_have_attribute('data-status',status,timeout=20000)
@@ -8092,7 +8146,7 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
         material.get_by_test_id('quick-grease-apply-return').click()
         route('ring',prepare=True)
-        select.select_option('T-SKF-CHECKED')
+        choose_calculator_method(select,'T-SKF-CHECKED')
         put('rpm',500,True);put('temperature_c',70,True)
         for key,value in [('nmax',3000),('base_interval',1000),('environment_factor',1)]:put(key,value)
         for key,value in [('row','srb_213_222_238_239'),('ring_rotation','inner'),
@@ -8103,7 +8157,7 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         put('c_p',15)
         run('T-SKF-CHECKED','arithmetic',1000,'ч')
         run('Q-SKF-RING','arithmetic',16.56,'г')
-        select.select_option('PLAN-AUTO')
+        choose_calculator_method(select,'PLAN-AUTO')
         for key,value in [('operating_hours',8000),('cartridge',120),('stroke',1.2)]:put(key,value)
         expect(field('dose')).to_have_value('');expect(field('interval')).to_have_value('')
         remember('dose','Q-SKF-RING');remember('interval','T-SKF-CHECKED')
@@ -8144,14 +8198,14 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         assert {x['key']:x['mid'] for x in json.loads(snap['context'])[-1]['sessionPlanning']}=={'dose':'Q-SKF-RING','interval':'T-SKF-CHECKED'}
         assert d['local']['PLAN-AUTO'].get('dose') is None and d['local']['PLAN-AUTO'].get('interval') is None
         # Change only a local load input. The separate ring dose remains.
-        select.select_option('T-SKF-CHECKED');put('c_p',14)
-        select.select_option('PLAN-AUTO')
+        choose_calculator_method(select,'T-SKF-CHECKED');put('c_p',14)
+        choose_calculator_method(select,'PLAN-AUTO')
         expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
         expect(q.get_by_test_id('plan-linked-interval')).to_have_count(0)
         expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('16,56')
         feed(None);shot('alternative-load-revoked')
-        select.select_option('T-SKF-CHECKED');put('c_p',15)
-        select.select_option('PLAN-AUTO')
+        choose_calculator_method(select,'T-SKF-CHECKED');put('c_p',15)
+        choose_calculator_method(select,'PLAN-AUTO')
         remaining=saved()['draft']['planningIntents']
         assert remaining['dose']['mid']=='Q-SKF-RING' and remaining.get('interval') is None
         reload_plan()
@@ -8159,14 +8213,14 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         expect(q.get_by_test_id('handoff-recovery-interval')).to_have_count(0)
         restore('dose','16,56')
         run('T-SKF-CHECKED','arithmetic',1000,'ч')
-        select.select_option('PLAN-AUTO');remember('interval','T-SKF-CHECKED')
+        choose_calculator_method(select,'PLAN-AUTO');remember('interval','T-SKF-CHECKED')
         pair();feed(16.56/1000)
         # Shared route change invalidates both. Formula-only ring arithmetic
         # can still be displayed, but must never become a linked source.
         route('side')
         empty()
         run('Q-SKF-RING','arithmetic',16.56,'г',guarded=True)
-        select.select_option('PLAN-AUTO')
+        choose_calculator_method(select,'PLAN-AUTO')
         expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
         empty();shot('alternative-incompatible-route')
         route('ring');empty()
@@ -8243,6 +8297,12 @@ def mechanic_clean_start(page,output,width,height):
         expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
         expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
     task('relube');shot('01-task-first','mechanic-task')
+    assert len(METHOD_GROUPS)==100
+    assert set(METHOD_GROUPS.values())=={'relube','fill','renew','interval','life','feed','mechanics','research'}
+    expect(q.get_by_test_id('dev7-method-filter')).to_have_attribute('data-group','relube')
+    expect(select.locator('option[value=Q-ASSEMBLY-FILL]')).to_have_count(0)
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
+    expect(q.get_by_test_id('method-scope')).to_have_attribute('data-object','bearing')
     pick('6205','open-dgbb:DGBB-6205')
     expect(construction).to_have_value('open')
     recommended('Q-SKF-SIDE')
@@ -8260,7 +8320,7 @@ def mechanic_clean_start(page,output,width,height):
     manual.get_by_label('Наружный диаметр D, мм',exact=True).fill('52')
     manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('15')
     construction.select_option('sealed');served.select_option('no')
-    select.select_option('Q-SKF-SIDE')
+    choose_calculator_method(select,'Q-SKF-SIDE')
     blocked('Пополнение этого исполнения запрещено');shot('04-sealed-6205-blocked')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     # Nominal tapered catalogue entry supplies T, not the inner-ring B.
@@ -8295,7 +8355,9 @@ def mechanic_clean_start(page,output,width,height):
     manual.get_by_label('Наружный диаметр D, мм',exact=True).fill('62')
     manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('16')
     expect(q.get_by_test_id('quick-exact-cad')).to_have_count(0)
-    task('fill');select.select_option('Q-ASSEMBLY-FILL')
+    task('fill');choose_calculator_method(select,'Q-ASSEMBLY-FILL')
+    expect(q.get_by_test_id('method-scope')).to_have_attribute('data-object','assembly')
+    expect(select.locator('option[value=Q-SKF-SIDE]')).to_have_count(0)
     expect(field('housing_volume')).to_have_value('')
     expect(field('bearing_volume')).to_have_value('')
     expect(q.get_by_test_id('housing-capacity-card')).to_have_attribute('data-capacity-cm3','')
@@ -8309,7 +8371,11 @@ def mechanic_clean_start(page,output,width,height):
     served.select_option('yes')
     blocked('Не указан подтверждённый путь');shot('10-SNL-path-unknown')
     route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
+    shot('DEV7-inline-analysis','working-sensitivity')
     task('interval');recommended('T-SKF')
+    expect(q.get_by_test_id('dev7-inline-reference').get_by_test_id('source-chart-guide')).to_be_visible()
+    shot('DEV7-inline-original','dev7-inline-reference')
     expect(field('base_interval')).to_have_value('')
     expect(q.get_by_test_id('skf-t0-guide')).to_be_visible()
     calc('—','missing_input')
@@ -8341,46 +8407,46 @@ def mechanic_clean_start(page,output,width,height):
     task('relube');recommended('Q-SKF-SIDE')
     confirm_fixture_service_route(q,'side');calc('41,4 г')
     # Link only a confirmed calculated dose. A separate manual entry must survive revocation.
-    select.select_option('PLAN-FEED-DAILY')
+    choose_calculator_method(select,'PLAN-FEED-DAILY')
     field('dose').fill('12')
     expect(field('dose')).to_have_value('12')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     field('interval').fill('600')
     q.get_by_test_id('handoff-use-Q-SKF-SIDE').click()
     expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('41,4')
     q.get_by_test_id('handoff-remember-dose').click()
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_attribute('data-state','active')
-    select.select_option('PLAN-FEED-DAILY')
+    choose_calculator_method(select,'PLAN-FEED-DAILY')
     expect(field('dose')).to_have_value('12')
     route.select_option('unknown')
-    select.select_option('PLAN-AUTO');no_source()
+    choose_calculator_method(select,'PLAN-AUTO');no_source()
     expect(field('dose')).to_have_value('')
-    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
-    select.select_option('Q-SKF-SIDE');blocked('Не указан подтверждённый путь')
-    select.select_option('PLAN-AUTO');no_source()
+    choose_calculator_method(select,'PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    choose_calculator_method(select,'Q-SKF-SIDE');blocked('Не указан подтверждённый путь')
+    choose_calculator_method(select,'PLAN-AUTO');no_source()
     assert not saved().get('planningIntents')
     shot('15-route-revoked','planning-handoff')
     page.reload();assert_calculator_entry(page)
     expect(select).to_have_value('PLAN-AUTO');no_source()
     expect(field('dose')).to_have_value('')
-    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    choose_calculator_method(select,'PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
     # Second path: the separate exact sleeve assembly and confirmed ring route.
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     recommended('Q-SKF-RING')
     confirm_fixture_service_route(q,'ring');calc('16,56 г');shot('16-SNL-ring')
-    select.select_option('PLAN-AUTO')
+    choose_calculator_method(select,'PLAN-AUTO')
     q.get_by_test_id('handoff-use-Q-SKF-RING').click()
     expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('16,56')
     q.get_by_test_id('handoff-remember-dose').click()
     expect(q.get_by_test_id('handoff-recovery-dose')).to_have_attribute('data-state','active')
     served.select_option('unknown')
     no_source();expect(field('dose')).to_have_value('')
-    select.select_option('Q-SKF-RING');blocked('Не подтверждена обслуживаемость')
-    select.select_option('PLAN-AUTO');no_source()
+    choose_calculator_method(select,'Q-SKF-RING');blocked('Не подтверждена обслуживаемость')
+    choose_calculator_method(select,'PLAN-AUTO');no_source()
     assert not saved().get('planningIntents')
     page.reload();assert_calculator_entry(page)
     no_source();expect(field('dose')).to_have_value('')
-    select.select_option('PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
+    choose_calculator_method(select,'PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
     shot('17-manual-dose-after-restart','planning-handoff')
     assert teaching_readonly_rpc(page,'backup.export')==before
     (output/'mechanic-clean-start.json').write_text(json.dumps({

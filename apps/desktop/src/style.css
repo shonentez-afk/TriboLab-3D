@@ -611,3 +611,30 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .mechanic-ab .mechanic-ab-table thead th:first-child{width:30%}
 .mechanic-ab .mechanic-ab-table thead th:nth-child(2),.mechanic-ab .mechanic-ab-table thead th:nth-child(3){width:35%}
 @media(max-width:600px){.mechanic-ab .mechanic-ab-table{font-size:12px}.mechanic-ab .mechanic-ab-table th,.mechanic-ab .mechanic-ab-table td{padding:7px 5px}}
+
+/* DEV7: method purpose, actual object scope, source and results in one calculation. */
+.calculator-flat .draft-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.calculator-flat .draft-status .gl-quick-entry{order:2;margin:0;font-size:13px;padding:6px 12px}
+.dev7-method-filter{margin-bottom:12px}
+.dev7-method-filter h2{margin:0 0 8px;font-size:19px}
+.dev7-scope-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.dev7-scope-buttons button{font-size:13px;text-align:left;white-space:normal;max-width:100%}
+.dev7-scope-buttons button[aria-pressed=true]{background:#e2eef0;border-color:#76a1a7;font-weight:600}
+.dev7-inline-reference{min-width:0;margin-bottom:14px}
+.dev7-inline-reference .simple-source{margin-top:0}
+.calculator-flat .quick-visual{min-width:0;position:static}
+.calculator-flat .quick-visual .quick-scene{border-top:1px solid var(--border,#d5dee4);padding-top:12px}
+@media(min-width:1180px){
+ .calculator-flat .quick-workbench:not([hidden]),.calculator-flat .quick-workbench:has(.quick-scene[data-ready=true]):not([hidden]){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"method visual";align-items:start}
+}
+.dev7-lab-header .sectionhead{flex-wrap:wrap}
+.dev7-lab-header h2{margin:0}
+.dev7-lab-context{display:flex;gap:8px 18px;flex-wrap:wrap;color:var(--muted,#526271);font-size:13px;margin-top:8px}
+.dev7-lab-groups{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px 24px}
+.dev7-lab-groups h3{margin:4px 0;font-size:15px}
+.dev7-lab-groups .actions,.dev7-physical-tools .actions{gap:6px;flex-wrap:wrap}
+.dev7-lab-groups button,.dev7-physical-tools button{white-space:normal;max-width:100%;text-align:left}
+.dev7-lab-tools h2{font-size:19px;margin-top:0}
+.grease-lab .gl-ab-workspace:has([data-testid="gl-host-context"][hidden]){padding:9px 14px}
+.grease-lab .gl-ab-workspace:has([data-testid="gl-host-context"][hidden]) h2{font-size:15px;margin:0}
+@media(max-width:760px){.dev7-lab-groups{grid-template-columns:minmax(0,1fr)}}

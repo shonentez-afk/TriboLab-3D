@@ -6,29 +6,26 @@ import type {FitContext} from './quick_recommendation';
 import {assessMethod} from './quick_recommendation';
 import {materialRows} from './quick_catalog_model';
 import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields';
-export type MechanicTask='relube'|'fill'|'interval'|'replacement';
-const tasks:Record<MechanicTask,{name:string;help:string;kinds:string[]}> = {
- relube:{name:'Пополнить',help:'Определить порцию для одного подтверждённого пути подачи.',kinds:['relube_mass','relube_volume']},
- fill:{name:'Заполнить или заменить',help:'Определить заполнение подшипника и полостей узла; не смешивать массу и вместимость.',kinds:['initial_mass','initial_volume','factory_fill_mass','free_volume','seal_fill_mass','maintenance_review']},
- interval:{name:'Определить интервал',help:'Получить периодичность по условиям работы и источнику диаграммы.',kinds:['relube_interval']},
- replacement:{name:'Подобрать замену смазки',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.',kinds:[]},
-};
+import {methodGroups,methodGroup} from './method_groups';
+import type {MethodGroup} from './method_groups';
+export type MechanicTask=MethodGroup|'replacement';
+const tasks={...methodGroups,replacement:{name:'Подбор смазки A/B',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.'}};
 const order={candidate:0,clarify:1,different:2,blocked:3};
-export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean}){
+export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean}){
  const options=useMemo(()=>{
   const byId=new Map(specs.map(s=>[s.id,s]));
-  return methods.filter(m=>tasks[task].kinds.includes(m.kind)).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>{const preferred=(id:string)=>task==='relube'?({'Q-SKF-SIDE':0,'Q-SKF-RING':1}[id]??10):task==='interval'?({'T-SKF':0,'T-SKF-CHECKED':1}[id]??10):task==='fill'?({'Q-ASSEMBLY-FILL':0,'Q-FILL':1,'Q-RENEW':2}[id]??10):10;return preferred(a.m.id)-preferred(b.m.id)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')}).slice(0,3);
+  return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>{const preferred=(id:string)=>task==='relube'?({'Q-SKF-SIDE':0,'Q-SKF-RING':1}[id]??10):task==='interval'?({'T-SKF':0,'T-SKF-CHECKED':1}[id]??10):task==='fill'?({'Q-ASSEMBLY-FILL':0,'Q-FILL':1,'Q-RENEW':2}[id]??10):10;return preferred(a.m.id)-preferred(b.m.id)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')}).slice(0,3);
  },[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid="mechanic-task">
   <h2>1. Что необходимо сделать?</h2>
   <div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>
   <p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>
   {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B во вкладке «Смазка»</button>:<>
-   <h3>Подходящие методики по известным данным</h3>
-   <p className="muted">Сначала выберите точный узел ниже. Подбор не утверждает применение: недостающие условия указаны у метода. Все остальные формулы сохранены.</p>
-   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{fit.state==='candidate'?'Подходит по известным данным; проверить источник.':fit.reasons.join(' ')||'Нужны дополнительные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
+   {hasNode?<><h3>Методики для выбранной задачи</h3>
+   <p className="muted">Подбор по известным данным не подтверждает применимость. Объект и условия указаны в карточке методики.</p>
+   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'Подходит по известным данным; проверить источник.':fit.reasons.join(' ')||'Нужны дополнительные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
    {!options.length&&<p className="notice">По известным условиям нет подходящих активных методов. Уточните узел или откройте полный список — недоступные методики не будут скрыты.</p>}
-   <button type="button" className="quick-text-link" onClick={onAll}>Все методики, источники и коэффициенты</button>
+   </>:<p className="muted">Укажите точное исполнение узла или подшипника ниже.</p>}<button type="button" className="quick-text-link" onClick={onAll}>Все методики, источники и коэффициенты</button>
   </>}
  </section>;
 }
