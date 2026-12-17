@@ -14,7 +14,7 @@ def check(exe,output):
     old=json.loads((ROOT/'tests/fixtures/p2_dev1_ci_report.json').read_text(encoding='utf-8'))
     old2=json.loads((ROOT/'tests/fixtures/p2_dev2_reference.json').read_text(encoding='utf-8'))
     old3=json.loads((ROOT/'tests/fixtures/p2_dev3_reference.json').read_text(encoding='utf-8'))
-    ops=[('desktop.hello',{}),('method.list',{}),('report.import',{'raw':json.dumps(old,ensure_ascii=False)}),('report.calculate',old['input']),('catalog.list',{}),('report.import',{'raw':json.dumps(old2,ensure_ascii=False)}),('report.import',{'raw':json.dumps(old3,ensure_ascii=False)}),('source.chart.status',{}),('source.chart.get',{'id':'ntn-11-2'})]
+    ops=[('desktop.hello',{}),('method.list',{}),('report.import',{'raw':json.dumps(old,ensure_ascii=False)}),('report.calculate',old['input']),('catalog.list',{}),('report.import',{'raw':json.dumps(old2,ensure_ascii=False)}),('report.import',{'raw':json.dumps(old3,ensure_ascii=False)}),('source.chart.status',{}),('source.chart.get',{'id':'ntn-11-2'}),('source.chart.get',{'id':'skf-b4-table1'}),('source.chart.get',{'id':'skf-b4-table2'})]
     lines=[json.dumps(dict(protocol=1,request_id=str(i),method=m,params=p),ensure_ascii=False).encode('utf-8') for i,(m,p) in enumerate(ops)]
     with tempfile.TemporaryDirectory(prefix='tribolab-engine-qa-') as tmp:
         db=Path(tmp)/'кириллица'
@@ -31,13 +31,20 @@ def check(exe,output):
         assert abs(values['Q-SKF-SIDE']-41.4)<1e-8 and abs(values['Q-SKF-RING']-16.56)<1e-8
         assert len(rows[4]['result']['grease'])>=6
         charts=rows[7]['result']
-        expected={'ntn-11-2','ntn-9-factors','jtekt-12-2','nachi-8-37','snr-fb','snr-c','skf-b4-2','nsk-11-2','schaeffler-tpi176'}
+        expected={'ntn-11-2','ntn-9-factors','jtekt-12-2','nachi-8-37','snr-fb','snr-c','skf-b4-2','skf-b4-table1','skf-b4-table2','nsk-11-2','schaeffler-tpi176'}
         assert {c['id'] for c in charts if c['can_fetch']}==expected,charts
+        manual={'kluber-f10','skf-gpf','skf-precision','skf-precision-interval','stle-7-8'}
+        assert {c['id'] for c in charts if not c['can_fetch']}==manual,charts
+        assert len(charts)==len(expected|manual),charts
         assert all('image' not in c for c in charts),charts
-        assert {k:v for k,v in rows[8]['result'].items() if k!='image'}==next(c for c in charts if c['id']=='ntn-11-2')
+        by_id={c['id']:c for c in charts}
+        for chart_id,row_index in [('ntn-11-2',8),('skf-b4-table1',9),('skf-b4-table2',10)]:
+            assert {k:v for k,v in rows[row_index]['result'].items() if k!='image'}==by_id[chart_id]
+        for chart_id,page in [('skf-b4-table1',115),('skf-b4-table2',117)]:
+            assert by_id[chart_id]['page']==page and by_id[chart_id]['source_url']==by_id['skf-b4-2']['source_url'],by_id[chart_id]
         assert (db/'projects.sqlite3').is_file() and (db/'projects-engineering.sqlite3').is_file()
     output.parent.mkdir(exist_ok=True,parents=True)
-    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2/dev3 passport exact replay','SKF side/ring','catalog','offline source chart status and read','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
+    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2/dev3 passport exact replay','SKF side/ring','catalog','offline source chart status and read (11 fixed pages, 5 manual; independent SKF table pages 115 and 117)','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();check(a.exe,a.output)
