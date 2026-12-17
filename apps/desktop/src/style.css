@@ -663,3 +663,21 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev7-lab-groups{gap:6px 18px}
 .dev7-lab-groups button,.dev7-physical-tools button{padding:6px 9px;min-height:34px;font-size:13px}
 .source-library-manual{margin:8px 0}
+
+/* DEV7.2: preserve originals and applicability; compact only repeated controls. */
+.source-chart-card{padding:10px;margin:6px 0}
+.source-chart-card>p{margin:4px 0}
+.source-chart-card .source-chart-actions{gap:6px 10px;margin:7px 0 3px;flex-wrap:wrap}
+.source-chart-actions input[hidden]{display:none!important}
+.source-chart-provenance{margin-top:5px;font-size:12px;color:#425c68}
+.source-chart-provenance summary{cursor:pointer;width:fit-content;font-weight:600}
+.source-chart-provenance p{margin:4px 0;overflow-wrap:anywhere}
+.source-chart-card .source-chart-missing{padding:6px 9px}
+.dev72-sensitivity-note{padding:8px 10px}
+.dev72-sensitivity-note>p{margin:0}
+.grease-lab .dev72-context-compact{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:8px 12px}
+.dev72-context-compact>.sectionhead{flex:1 1 270px;margin:0;gap:8px;align-items:center}
+.dev72-context-compact>.sectionhead h2{font-size:15px;margin:0}
+.dev72-context-compact>.gl-ab-actions{flex:1 1 320px;margin:0;gap:5px}
+.dev72-context-compact>p{flex-basis:100%;margin:0}
+@media(max-width:620px){.dev72-context-compact>.sectionhead,.dev72-context-compact>.gl-ab-actions{flex-basis:100%}}

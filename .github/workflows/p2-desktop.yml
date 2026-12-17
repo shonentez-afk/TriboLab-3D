@@ -320,6 +320,12 @@ jobs:
       - name: Actual WebView2 desktop E2E (official WebDriver attach; hosted policy)
         shell: pwsh
         run: python scripts/e2e_native_webdriver.py --exe "$env:TRIBOLAB_TEST_EXE" --driver "$env:TRIBOLAB_EDGE_DRIVER" --output artifacts/native-webview2
+      - name: Live OEM pages via installed engine (availability evidence)
+        if: success() && github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: python scripts/check_live_sources.py --exe "$env:TRIBOLAB_TEST_EXE" --output artifacts/native-live-sources.json
       - name: Uninstall actual Windows bundle
         if: always() && env.TRIBOLAB_TEST_EXE != ''
         shell: pwsh
@@ -349,6 +355,7 @@ jobs:
             artifacts/pytest.xml
             artifacts/native-webview2/
             artifacts/native-engine.json
+            artifacts/native-live-sources.json
             artifacts/engineer-4g.json
             artifacts/webview-driver.json
             artifacts/nsis-plugin.json
