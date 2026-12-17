@@ -12,12 +12,21 @@ export async function rpc<T>(method:string,params:object={},signal?:AbortSignal)
   if(method==='desktop.hello')return {transport:'diagnostic-http',revision:currentReportRevision,level:'L1',geometry:'G1'} as T;
   const load=method==='report.load'||method==='stand.load';const path=load?`${method==='report.load'?'/api/calculations':'/api/projects'}/${encodeURIComponent((params as {id:string}).id)}`:routes[method];
   if(!path)throw Error('Недоступная операция');const post=!(method.endsWith('.list')||method==='catalog.export'||method==='draft.recovery.get'||method==='quick.draft.recovery.get'||load);
-  let res:Response,body:string;
-  try{
-    res=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store',signal});
-    body=await res.text();
-  }catch{throw new LocalTransportError()}
-  const obj=JSON.parse(body);if(!res.ok)throw Error(obj.error||`HTTP ${res.status}`);return obj as T;
+  // The archive opens two independent read-only lists. A short loopback
+  // interruption may affect either request; replay only that GET once.
+  // Never replay mutations, HTTP/validation errors or caller-cancelled work.
+  const retryArchiveRead=!post&&!signal&&(method==='report.list'||method==='stand.list');
+  for(let attempt=0;;attempt++){
+    let res:Response,body:string;
+    try{
+      res=await fetch(path,{method:post?'POST':'GET',headers:{'X-Tribolab-Token':token,...(post?{'Content-Type':'application/json'}:{})},body:post?JSON.stringify(params):undefined,cache:'no-store',signal:retryArchiveRead?AbortSignal.timeout(8000):signal});
+      body=await res.text();
+    }catch{
+      if(retryArchiveRead&&attempt===0){await new Promise(resolve=>setTimeout(resolve,200));continue}
+      throw new LocalTransportError()
+    }
+    const obj=JSON.parse(body);if(!res.ok)throw Error(obj.error||`HTTP ${res.status}`);return obj as T;
+  }
 }
 
 // Only these startup calls are read-only (including formula-only replay).

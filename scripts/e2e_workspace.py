@@ -2690,8 +2690,28 @@ def scenario(page,output):
     expect(page.get_by_role('status')).to_contain_text('Пакет проекта проверен и открыт')
     expect(page.get_by_test_id('scenario-result-A')).to_be_visible()
     expect(page.get_by_test_id('scenario-result-B')).to_be_visible()
-    page.get_by_role('button',name='Архив расчётов',exact=True).click()
-    expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен')
+    # Read-only archive recovery: intentionally drop the exact GET that
+    # failed on Windows CI262. All mutations and native stdio stay unchanged.
+    source_http=not page.evaluate("'__TAURI_INTERNALS__' in window")
+    archive_gets=[]
+    def interrupt_archive_read(route):
+        if route.request.method!='GET':
+            route.continue_()
+            return
+        archive_gets.append(route.request.method)
+        if len(archive_gets)==1:
+            route.abort('connectionfailed')
+        else:
+            route.continue_()
+    if source_http:page.route('**/api/projects',interrupt_archive_read)
+    try:
+        page.get_by_role('button',name='Архив расчётов',exact=True).click()
+        expect(page.get_by_role('status')).to_contain_text('Архив расчётов загружен',timeout=20000 if source_http else 5000)
+    finally:
+        if source_http:page.unroute('**/api/projects',interrupt_archive_read)
+    if source_http:
+        assert archive_gets==['GET','GET'],archive_gets
+        (output/'archive-read-transport.json').write_text(json.dumps({'status':'success','method':'GET','path':'/api/projects','injected_failure':'connectionfailed','attempts':len(archive_gets),'result':'archive opened'},indent=2),encoding='utf-8')
     page.get_by_label('Импорт паспорта JSON',exact=True).set_input_files(str(interval_path))
     expect(page.get_by_role('status')).to_contain_text('Паспорт проверен')
     for item in interval_report['results']:
