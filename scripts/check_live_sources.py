@@ -21,6 +21,12 @@ EXPECTED = {
     'skf-b4-table1': 115, 'skf-b4-table2': 117, 'nsk-11-2': 116,
     'schaeffler-tpi176': 99,
 }
+# Independent expected provenance: the same indexed TPI 176 English edition.
+SCHAEFFLER_PRIMARY = 'https://www.schaeffler.de/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf'
+SCHAEFFLER_MIRRORS = (
+    'https://www.schaeffler.us/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
+    'https://www.schaeffler.co.uk/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
+)
 MANUAL = {'kluber-f10', 'skf-gpf', 'skf-precision', 'skf-precision-interval', 'stle-7-8'}
 
 
@@ -46,7 +52,13 @@ def verify_page(row, chart_id, source_url):
     require(row.get('id') == chart_id and row.get('available') is True, 'wrong or unavailable page')
     require(row.get('origin') == 'catalog_download' and row.get('bundled') is False, 'not a fresh catalogue retrieval')
     require(row.get('pdf_page') == EXPECTED[chart_id] and row.get('page') == EXPECTED[chart_id], 'wrong PDF page')
-    require(row.get('pdf_url') == source_url and row.get('source_url') == source_url, 'wrong PDF URL')
+    if chart_id == 'schaeffler-tpi176':
+        require(source_url == SCHAEFFLER_PRIMARY, 'unexpected primary TPI 176 URL')
+        require(row.get('pdf_url') in (SCHAEFFLER_PRIMARY, *SCHAEFFLER_MIRRORS), 'unapproved TPI 176 mirror')
+        require(row.get('pdf_pages') == 228, 'wrong TPI 176 edition')
+    else:
+        require(row.get('pdf_url') == source_url, 'wrong PDF URL')
+    require(row.get('source_url') == source_url, 'wrong primary URL')
     require(isinstance(row.get('pdf_pages'), int) and row['pdf_pages'] >= EXPECTED[chart_id], 'invalid page count')
     for key in ('pdf_sha256', 'image_sha256'):
         require(re.fullmatch(r'[0-9a-f]{64}', str(row.get(key, ''))) is not None, 'invalid '+key)

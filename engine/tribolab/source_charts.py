@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from PIL import Image, ImageOps
@@ -36,9 +37,17 @@ SOURCES = {
     'nsk-11-2': ('https://www.nsk.com/content/dam/nsk/common/catalogs/ctrgPdf/bearings/e1103c_parta.pdf', 116, None),
     'schaeffler-tpi176': ('https://www.schaeffler.de/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf', 99, 228),
 }
+# The identical English TPI 176 edition (PDF page 99, printed page 97)
+# is indexed on these official regional Schaeffler hosts. Only this
+# exact path is eligible for fallback. All other source URLs stay fixed.
+MIRROR_URLS = {
+    'schaeffler-tpi176': (
+        'https://www.schaeffler.us/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
+        'https://www.schaeffler.co.uk/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
+    ),
+}
 # Historical exact URLs remain valid for previously downloaded local pages.
-# Network requests always start at the current fixed URL. No arbitrary
-# cross-host redirects or caller-supplied URLs are accepted.
+# No arbitrary cross-host redirects or caller-supplied URLs are accepted.
 PREVIOUS_URLS = {
     'jtekt-12-2': 'https://koyo.jtekt.co.jp/en/support/bearing-knowledge/pdf/catb2001-8_a.pdf',
     'schaeffler-tpi176': 'https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_176_de_en.pdf',
@@ -55,16 +64,20 @@ class SameHostRedirect(HTTPRedirectHandler):
             raise ValueError('Источник перенаправил на другой адрес; откройте оригинал вручную.')
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-def download_pdf(url, target):
+def download_pdf(url, target, deadline=None):
     # Fixed source catalogue only; no cookies, credentials, uploads or redirects to another host.
-    deadline=time.monotonic()+9
+    if deadline is None:
+        deadline=time.monotonic()+9
     try:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise TimeoutError('download deadline')
         req=Request(url,headers={'User-Agent':'TriboLab3D source-page reader','Accept':'application/pdf'})
-        with build_opener(SameHostRedirect()).open(req,timeout=4) as res, target.open('wb') as out:
+        with build_opener(SameHostRedirect()).open(req,timeout=min(4,remaining)) as res, target.open('wb') as out:
             size=0
             while True:
                 if time.monotonic()>deadline: raise TimeoutError('download deadline')
                 chunk=res.read(128*1024)
+                if time.monotonic()>deadline: raise TimeoutError('download deadline')
                 if not chunk:break
                 size+=len(chunk)
                 if size>MAX_PDF:raise ValueError('PDF превышает 64 МБ; используйте локальную страницу.')
@@ -72,7 +85,36 @@ def download_pdf(url, target):
         with target.open('rb') as src:
             if not src.read(5)==b'%PDF-':raise ValueError('Источник не вернул PDF.')
     except ValueError:raise
-    except Exception as exc:raise ValueError('Не удалось получить PDF каталога ('+type(exc).__name__+'). Проверьте сеть, откройте каталог или добавьте точную локальную страницу вручную.') from exc
+    except Exception as exc:
+        kind=type(exc).__name__+(' '+str(exc.code) if isinstance(exc,HTTPError) else '')
+        raise ValueError('Не удалось получить PDF каталога ('+kind+'). Проверьте сеть, откройте каталог или добавьте точную локальную страницу вручную.') from exc
+
+def catalogue_urls(id, include_previous=False):
+    urls=(SOURCES[id][0],*MIRROR_URLS.get(id,()))
+    if include_previous and id in PREVIOUS_URLS:
+        urls+=(PREVIOUS_URLS[id],)
+    return urls
+
+def download_catalogue(id,target):
+    urls=catalogue_urls(id)
+    if len(urls)==1:
+        download_pdf(urls[0],target)
+        return urls[0]
+    # The fallback is one bounded operation, not a new independent full
+    # timeout per host. A failed transfer must never become a cached page.
+    end=time.monotonic()+12
+    failures=[]
+    for url in urls:
+        now=time.monotonic()
+        if now>=end:break
+        target.unlink(missing_ok=True)
+        try:
+            download_pdf(url,target,deadline=min(end,now+6))
+            return url
+        except ValueError as exc:
+            failures.append(urlsplit(url).hostname+': '+str(exc).split('. Проверьте',1)[0])
+    target.unlink(missing_ok=True)
+    raise ValueError('Не удалось получить оригинал TPI 176: '+'; '.join(failures)+'. Откройте каталог или добавьте точную локальную страницу вручную.')
 
 # Windows 10/11 built-in WinRT PDF rasterizer. The child receives only
 # temporary paths created here and an allowlisted numeric page index.
@@ -179,7 +221,7 @@ class SourceChartStore:
             raw=base64.b64decode(row['image'],validate=True)
             if row['id']!=id or len(raw)>MAX_JPEG or hashlib.sha256(raw).hexdigest()!=row['image_sha256']:
                 raise ValueError('Cache mismatch')
-            if row.get('origin')=='catalog_download' and (not src or (row.get('pdf_url') != src[0] and (id not in PREVIOUS_URLS or row.get('pdf_url') != PREVIOUS_URLS[id])) or row.get('pdf_page')!=src[1]):
+            if row.get('origin')=='catalog_download' and (not src or row.get('pdf_url') not in catalogue_urls(id,include_previous=True) or row.get('pdf_page')!=src[1] or (src[2] is not None and row.get('pdf_pages')!=src[2])):
                 raise ValueError('Source catalogue changed')
             if bundled and row.get('origin')!='local_catalog':
                 raise ValueError('Unapproved seed record')
@@ -208,7 +250,7 @@ class SourceChartStore:
         url,page,count=src
         with tempfile.TemporaryDirectory(prefix='tribolab-source-') as tmp:
             pdf=Path(tmp)/'source.pdf';png=Path(tmp)/'page.png'
-            download_pdf(url,pdf)
+            url=download_catalogue(id,pdf)
             actual_count=render_pdf(pdf,page,count,png)
             with pdf.open('rb') as source:sha=hashlib.file_digest(source,'sha256').hexdigest()
             return self.store(id,png.read_bytes(),'catalog_download','PDF, страница '+str(page),

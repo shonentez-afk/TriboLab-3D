@@ -116,3 +116,112 @@ def test_skf_original_tables_have_independent_fixed_pages(tmp_path,monkeypatch,s
     assert store.fetch(sid)['pdf_page']==page
     assert store.get(sid)['available']
     assert not store.get('skf-b4-2')['available']
+
+
+@pytest.mark.parametrize('successful_host',['www.schaeffler.de','www.schaeffler.us','www.schaeffler.co.uk'])
+def test_schaeffler_fixed_regional_fallback(tmp_path,monkeypatch,successful_host):
+    from urllib.parse import urlsplit
+    mid='schaeffler-tpi176'
+    calls=[]
+    allowed=sc.catalogue_urls(mid)
+    assert [urlsplit(u).hostname for u in allowed]==['www.schaeffler.de','www.schaeffler.us','www.schaeffler.co.uk']
+    assert len({urlsplit(u).path for u in allowed})==1
+    # Freeze time so per-attempt and total time limits can be checked.
+    clock=[100.]
+    monkeypatch.setattr(sc.time,'monotonic',lambda:clock[0])
+    def download(url,target,deadline=None):
+        assert url==allowed[len(calls)] and not target.exists()
+        assert deadline==min(112.,clock[0]+6.)
+        calls.append(url)
+        target.write_bytes(b'%PDF-fixture')
+        if urlsplit(url).hostname!=successful_host:
+            clock[0]+=2.
+            raise ValueError('Network fixture')
+    def render(pdf,page,expected,target):
+        assert (page,expected)==(99,228)
+        assert pdf.read_bytes()==b'%PDF-fixture'
+        target.write_bytes(image_bytes())
+        return 228
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',render)
+    app=sc.SourceChartStore(tmp_path)
+    assert not app.get(mid)['available'] and not calls
+    assert len(app.status())==len(sc.KNOWN) and not calls
+    row=app.fetch(mid)
+    assert row['available'] and row['source_url']==allowed[0]
+    assert row['pdf_url']==calls[-1] and urlsplit(calls[-1]).hostname==successful_host
+    assert (row['pdf_page'],row['pdf_pages'])==(99,228)
+    assert len(calls)==['www.schaeffler.de','www.schaeffler.us','www.schaeffler.co.uk'].index(successful_host)+1
+    monkeypatch.setattr(sc,'download_pdf',lambda *a,**k:pytest.fail('Unexpected network request'))
+    assert sc.SourceChartStore(tmp_path).get(mid)==row
+
+
+def test_schaeffler_shared_budget_and_existing_page(tmp_path,monkeypatch):
+    mid='schaeffler-tpi176'
+    app=sc.SourceChartStore(tmp_path)
+    prior=app.store(mid,image_bytes(),'user_page','Existing local fixture NOT OEM')
+    clock=[100.]
+    calls=[]
+    monkeypatch.setattr(sc.time,'monotonic',lambda:clock[0])
+    def download(url,target,deadline=None):
+        assert not target.exists()
+        assert deadline==min(112.,clock[0]+6.)
+        target.write_bytes(b'partial fixture')
+        calls.append(url)
+        clock[0]=deadline
+        raise ValueError('Network fixture')
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',lambda *a:pytest.fail('Partial file must not render'))
+    with pytest.raises(ValueError,match='TPI 176'):
+        app.fetch(mid)
+    assert calls==list(sc.catalogue_urls(mid)[:2])
+    assert app.get(mid)==prior
+
+
+def test_schaeffler_wrong_edition_not_replaced_or_retried(tmp_path,monkeypatch):
+    mid='schaeffler-tpi176'
+    app=sc.SourceChartStore(tmp_path)
+    prior=app.store(mid,image_bytes(),'user_page','Existing local fixture NOT OEM')
+    calls=[]
+    def download(url,target,deadline=None):
+        calls.append(url)
+        target.write_bytes(b'%PDF-fixture')
+    def render(*args):
+        raise ValueError('PDF edition page count changed')
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',render)
+    with pytest.raises(ValueError,match='edition'):
+        app.fetch(mid)
+    assert calls==[sc.SOURCES[mid][0]]
+    assert app.get(mid)==prior
+
+
+@pytest.mark.parametrize('bad_url,bad_page,bad_count',[
+    ('https://www.schaeffler.us.evil.invalid/tpi_176_de_en.pdf',99,228),
+    (None,98,228),(None,99,227),
+])
+def test_schaeffler_cache_rejects_wrong_host_page_or_edition(tmp_path,bad_url,bad_page,bad_count):
+    mid='schaeffler-tpi176'
+    app=sc.SourceChartStore(tmp_path)
+    row=app.store(mid,image_bytes(),'catalog_download','Wrong fixture',
+                  pdf_url=bad_url or sc.MIRROR_URLS[mid][0],pdf_page=bad_page,pdf_pages=bad_count,pdf_sha256='0'*64)
+    assert not row['available']
+
+
+def test_schaeffler_all_unavailable_preserve_cache(tmp_path,monkeypatch):
+    mid='schaeffler-tpi176'
+    app=sc.SourceChartStore(tmp_path)
+    prior=app.store(mid,image_bytes(),'catalog_download','Historical local fixture NOT OEM',
+                    pdf_url=sc.PREVIOUS_URLS[mid],pdf_page=99,pdf_pages=228,pdf_sha256='1'*64)
+    calls=[]
+    def download(url,target,deadline=None):
+        calls.append(url)
+        assert not target.exists()
+        target.write_bytes(b'partial fixture')
+        raise ValueError('HTTPError 403')
+    monkeypatch.setattr(sc,'download_pdf',download)
+    monkeypatch.setattr(sc,'render_pdf',lambda *a:pytest.fail('Failed PDF must not render'))
+    with pytest.raises(ValueError,match=r'\.de.*\.us.*\.co\.uk'):
+        app.fetch(mid)
+    assert calls==list(sc.catalogue_urls(mid))
+    assert app.get(mid)==prior
