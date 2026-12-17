@@ -195,6 +195,15 @@ def planning_context(draft):
     return PlanningContext.model_validate({k:raw[k] for k in PlanningContext.model_fields if k in raw})
 
 
+def planning_source_shared(mid,context,spec):
+    shared={f['key']:context.shared.get(f['key']) for f in spec['shared'] if f.get('when')!='hot' or (context.shared.get('temperature_c') is not None and isinstance(context.shared['temperature_c'],(int,float)) and context.shared['temperature_c']>70)}
+    # SKF 17000/1 EN B.4: use the full axial T/H for these two replenishment cards.
+    # Do not recover a legacy B-based intention or use B when axialWidth is unknown.
+    if mid in ('Q-SKF-SIDE','Q-SKF-RING') and context.shared.get('family') in ('tapered','thrust'):
+        shared['width_mm']=context.axialWidth
+    return shared
+
+
 def check_planning_intent(intent,current):
     """Recompute one source. Never return an active link or a passport."""
     def unavailable(state,reason):
@@ -218,7 +227,7 @@ def check_planning_intent(intent,current):
     if route and fit.route not in ('unknown',route):return unavailable('stale','route_conflict')
     # Identical projection to the supported source cards in the quick UI;
     # parameters are not recovered from a dependent saved result.
-    shared={f['key']:context.shared.get(f['key']) for f in spec['shared'] if f.get('when')!='hot' or (context.shared.get('temperature_c') is not None and isinstance(context.shared['temperature_c'],(int,float)) and context.shared['temperature_c']>70)}
+    shared=planning_source_shared(intent.mid,context,spec)
     local=current.local.get(intent.mid,{})
     params={f['key']:f.get('min') if f['type']=='number' and f.get('min')==f.get('max') else local.get(f['key']) for f in spec['local']}
     request=dict(shared=shared,params=params)

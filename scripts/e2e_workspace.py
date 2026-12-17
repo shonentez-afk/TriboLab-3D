@@ -8356,22 +8356,44 @@ def mechanic_clean_start(page,output,width,height):
     choose_calculator_method(select,'Q-SKF-SIDE')
     blocked('Пополнение этого исполнения запрещено');shot('04-sealed-6205-blocked')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
-    # Nominal tapered catalogue entry supplies T, not the inner-ring B.
+    # SKF's original B.4 source defines the formula symbol B as total width:
+    # T for tapered bearings. T and the actual ring width B stay separate.
     front.get_by_label('Найти узел или подшипник').fill('30205')
     group=front.locator('[data-node-group="30205"]')
     expect(group).to_have_count(1)
     choice=front.locator('[data-node-group="30205"][data-node-choice], [data-node-group="30205"] [data-node-choice]').first
     choice.click()
     expect(q.get_by_test_id('quick-node-current')).to_contain_text('30205')
-    expect(field('width_mm',True)).to_have_value('')
+    expect(field('width_mm',True)).to_have_value('16.25')
+    expect(q.get_by_test_id('skf-axial-width')).to_contain_text('полная осевая ширина T')
     expect(q.get_by_test_id('quick-scene')).to_have_attribute('data-width','16.25')
-    calc('—','missing_input');shot('05-tapered-missing-B')
-    # Enter the documented test B separately from the preserved T.
+    blocked('Не подтверждена обслуживаемость');shot('05-tapered-unconfirmed')
+    confirm_fixture_service_route(q,'side');calc('4,225 г')
+    # Enter real ring width B independently; it must never change SKF dose.
     front.get_by_label('Найти узел или подшипник').fill('30205 QA')
     front.get_by_test_id('quick-manual-direct').click()
-    manual.get_by_label('Ширина B по обозначению методики, мм',exact=True).fill('15')
-    assert float(manual.get_by_label('Полная ширина T, мм (не B)',exact=True).input_value().replace(',','.'))==16.25
-    confirm_fixture_service_route(q,'side');calc('3,9 г')
+    bfield=manual.get_by_label('Ширина B по обозначению методики, мм',exact=True)
+    tfield=manual.get_by_label('Полная ширина T, мм (не B)',exact=True)
+    bfield.fill('15')
+    assert float(tfield.input_value().replace(',','.'))==16.25
+    expect(field('width_mm',True)).to_have_value('16.25')
+    confirm_fixture_service_route(q,'side');calc('4,225 г')
+    # A missing T must not be silently replaced by the still available B.
+    tfield.fill('')
+    expect(bfield).to_have_value('15')
+    expect(field('width_mm',True)).to_have_value('')
+    confirm_fixture_service_route(q,'side');calc('—','missing_input')
+    tfield.fill('16.25')
+    expect(bfield).to_have_value('15')
+    confirm_fixture_service_route(q,'side');calc('4,225 г')
+    choose_calculator_method(select,'Q-SKF-RING')
+    expect(field('width_mm',True)).to_have_value('16.25')
+    confirm_fixture_service_route(q,'ring');calc('1,69 г')
+    choose_calculator_method(select,'Q-NKE-M')
+    expect(field('width_mm',True)).to_have_value('15')
+    choose_calculator_method(select,'Q-SKF-SIDE')
+    expect(field('width_mm',True)).to_have_value('16.25')
+    confirm_fixture_service_route(q,'side');calc('4,225 г')
     shot('06-tapered-separate-B-T','mechanic-manual-entry')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     pick('UCP205','JTEKT:P205:UCP205:direct:25')
@@ -8485,7 +8507,7 @@ def mechanic_clean_start(page,output,width,height):
     (output/'mechanic-clean-start.json').write_text(json.dumps({
         'status':'success','viewport':[width,height],
         'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
-        'open_6205_g':3.9,'sealed_6205_blocked':True,'tapered_B_mm':15,'tapered_T_mm':16.25,
+        'open_6205_g':3.9,'sealed_6205_blocked':True,'tapered_B_mm':15,'tapered_T_mm':16.25,'tapered_SKF_side_g':4.225,'tapered_SKF_ring_g':1.69,'tapered_missing_T_blocked':True,
         'ucp205_unconfirmed_blocked':True,'unknown_bearing_housing_manual':True,
         'snl_side_g':41.4,'snl_ring_g':16.56,'missing_t0_dose_retained':True,
         'AB_passports_only':True,'unknown_route_revoked':True,'unknown_service_revoked':True,
