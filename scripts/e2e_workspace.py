@@ -16,7 +16,7 @@ METHOD_GROUPS=json.loads((ROOT/'apps/desktop/src/method_group_map.json').read_te
 def choose_calculator_method(select,mid):
     q=select.locator('xpath=ancestor::section[@data-testid="simple-calculator"]')
     group=q.get_by_test_id('dev7-method-filter')
-    if group.count() and (group.get_attribute('data-group')!=METHOD_GROUPS[mid] or not select.locator('option[value="'+mid+'"]').count()):
+    if group.count() and (group.get_attribute('data-group')!=METHOD_GROUPS[mid] or q.get_by_test_id('dev7-browse-notice').count() or not select.locator('option[value="'+mid+'"]').count()):
         q.locator('[data-task="'+METHOD_GROUPS[mid]+'"]').click()
         expect(select.locator('option[value="'+mid+'"]')).to_have_count(1)
     select.select_option(mid)
@@ -3741,7 +3741,39 @@ def p2_normal_inventory(page,output):
     q=page.get_by_test_id('simple-calculator')
     calculator_pane(page,'calc')
     select=q.get_by_label('Методика калькулятора',exact=True)
-    assert set(select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))==set(ACTIVE)
+    # The DEV7 selector shows only one purpose and optional object. Verify the
+    # exact union and every subgroup from the authoritative engine specifications;
+    # the retained current method outside a browsing filter is not a group member.
+    assert set(METHOD_GROUPS)==set(ACTIVE)|set(BLOCKED)
+    task_filter=q.get_by_test_id('dev7-method-filter')
+    grouping={}
+    def group_options():
+        return set(select.locator('optgroup:not([label^="Текущий расчёт"]) option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
+    for purpose in sorted(set(METHOD_GROUPS.values())):
+        q.locator('[data-task="'+purpose+'"]').click()
+        expect(task_filter).to_have_attribute('data-group',purpose)
+        expected_group={mid for mid in ACTIVE if METHOD_GROUPS[mid]==purpose}
+        assert group_options()==expected_group,(purpose,group_options(),expected_group)
+        by_scope={}
+        for mid in expected_group:
+            scope=quick_spec(METHODS[mid])['scope_info']['object']
+            by_scope.setdefault(scope,set()).add(mid)
+        scope_buttons=task_filter.locator('button[data-scope]:not([data-scope=""])')
+        assert set(scope_buttons.evaluate_all('(xs)=>xs.map(x=>x.dataset.scope)'))==set(by_scope)
+        for scope,mids in sorted(by_scope.items()):
+            task_filter.locator('button[data-scope="'+scope+'"]').click()
+            assert group_options()==mids,(purpose,scope,group_options(),mids)
+        task_filter.locator('button[data-scope=""]').click()
+        grouping[purpose]={scope:sorted(mids) for scope,mids in by_scope.items()}
+    assert set(mid for scopes in grouping.values() for mids in scopes.values() for mid in mids)==set(ACTIVE)
+    assert all(mid not in BLOCKED for scopes in grouping.values() for mids in scopes.values() for mid in mids)
+    (output/'dev7-group-scope-coverage.json').write_text(json.dumps(grouping,ensure_ascii=False,indent=2),encoding='utf-8')
+    q.locator('[data-task="fill"]').click()
+    task_filter.locator('button[data-scope="assembly"]').click()
+    task_filter.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV7-assembly-method-group.png'))
+    # Return to the still-preserved selected method before later test inputs.
+    choose_calculator_method(select,select.input_value())
     # Every numeric fixture has its own synthetic node/material context.
     # The preceding STEP test deliberately leaves a tiny QA ring; it cannot
     # serve as the physical context of all 89 different methods.
@@ -3896,7 +3928,8 @@ def method_filter_before_restart(page,output):
         expect(q.locator('[data-quick-pane="method"]')).to_be_visible()
         expect(q.locator('[data-quick-pane="calc"]')).to_be_hidden()
         expect(select).to_have_value('Q-SKF-SIDE')
-        expect(select.locator('option')).to_have_count(89)
+        expect(select.locator('option')).to_have_count(15)
+        assert all(METHOD_GROUPS[mid]=='relube' for mid in select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
         expect(d).to_have_value('180')
         expect(b).to_have_value('46')
         expect(q.get_by_test_id('quick-node-current')).to_have_text(node)
