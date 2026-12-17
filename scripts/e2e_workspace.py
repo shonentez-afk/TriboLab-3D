@@ -3042,16 +3042,24 @@ def prepare_quick_restart(page,output):
 
 def assert_flat_calculator_sections(q):
     # Main workflow sections must remain flat, including those in hidden tabs.
-    # Allow text-only bibliography and the explicit non-service arithmetic disclosure.
+    # Allow only text-only bibliography, source provenance and the explicitly
+    # non-service arithmetic disclosure. Calculation controls and charts stay flat.
     allowed=('[data-testid="quick-material"] [data-testid="quick-grease-selected"] '
              'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"]),'
-             'details[data-testid="mechanic-teaching-only"]')
+             'details[data-testid="mechanic-teaching-only"],'
+             '[data-testid="source-chart-guide"] [data-testid="source-chart-card"] > '
+             'details.source-chart-provenance[data-testid="source-chart-provenance"]')
     teaching=q.get_by_test_id('mechanic-teaching-only')
     assert teaching.count()<=1
     if teaching.count():
         expect(teaching.locator('summary')).to_contain_text('не использовать как дозу')
         expect(teaching.locator('input,select,textarea,button,[contenteditable="true"]')).to_have_count(0)
     expect(q.locator('details:not('+allowed+')')).to_have_count(0)
+    for block in q.get_by_test_id('source-chart-provenance').all():
+        expect(block.locator('summary')).to_have_text('Реквизиты источника')
+        expect(block.locator(':scope > :not(summary,p)')).to_have_count(0)
+        expect(block.locator('p > *, summary > *')).to_have_count(0)
+        expect(block.locator('input,select,textarea,button,[contenteditable="true"],img,svg,canvas,figure,table')).to_have_count(0)
     for tid,title in [('material-source-details','Источник и редакция'),('material-source-section','Источники и условия Shell')]:
         block=q.get_by_test_id(tid)
         assert block.count()<=1,('Duplicate material source disclosure',tid)
