@@ -745,3 +745,39 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 @media(max-width:1179px){
  .calculator-flat .quick-workbench:has(.quick-scene[data-ready=true]){grid-template-columns:minmax(0,1fr);grid-template-areas:"method" "visual" "geometry";grid-template-rows:auto}
 }
+
+/* DEV7.8: keep purpose, known conditions and all fit counts in the main
+   discovery flow; only optional search/refinement is collapsed. */
+.picker-qualification{margin:4px 0;font-size:12px}
+.method-picker:has(.picker-compact)>.notice{margin:5px 0;padding:7px 9px;font-size:12px}
+.picker-compact .picker-primary-controls{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end}
+.picker-compact .picker-primary-controls>.field{flex:1 1 175px;min-width:0;margin:0}
+.picker-compact .picker-primary-controls>.field>select{width:100%;min-width:0}
+.picker-compact .picker-advanced-toggle{flex:0 1 auto;padding:7px 10px;white-space:normal}
+.picker-compact .picker-advanced-toggle[aria-expanded=true]{border-color:#148b83;background:#edf7f6}
+.picker-compact .picker-advanced{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0}
+.picker-compact .picker-advanced[hidden]{display:none!important}
+.picker-compact .picker-active-filters{margin:4px 0;color:#425c68;font-size:12px;overflow-wrap:anywhere}
+.picker-compact .picker-purpose-summary{margin:4px 0}
+.picker-compact .picker-fit-buttons{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.picker-compact .picker-fit-buttons button{font-size:12px;min-width:0;padding:6px 9px;white-space:normal;color:#425c68}
+.picker-compact .picker-fit-buttons button[aria-pressed=true]{border-color:#148b83;background:#e6f4f2;color:#185d69;font-weight:600}
+.picker-compact .picker-fit-buttons button[data-fit-filter=blocked]:not([aria-pressed=true]){color:#76501e;background:#fff9ed}
+.picker-compact .picker-list-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:5px 0}
+.picker-compact .picker-list-head [data-testid=method-picker-filter-count]{margin:0}
+.picker-compact .picker-list-head>button{padding:5px 8px;font-size:12px;white-space:normal}
+@media(max-width:640px){
+ .picker-compact .picker-primary-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:6px}
+ .picker-compact .picker-primary-controls>.field>span{font-size:12px}
+ .picker-compact .picker-primary-controls>.field>select{padding:7px 5px}
+ .picker-compact .picker-advanced-toggle{max-width:118px;font-size:12px;padding:7px 5px}
+ .picker-compact .picker-advanced{grid-template-columns:minmax(0,1fr)}
+ .picker-compact .picker-fit-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .picker-compact .picker-fit-buttons button[data-fit-filter=relevant]{grid-column:1/-1}
+ .picker-compact .picker-shared-conditions{gap:4px;padding:6px 8px;margin:4px 0}
+ .picker-compact .picker-shared-conditions>div{flex-basis:100%}
+ .picker-compact .picker-shared-conditions b{font-size:12px}
+ .picker-compact .picker-shared-conditions span{font-size:12px}
+ .picker-compact .picker-shared-conditions>.quick-text-link{padding:5px 7px;font-size:12px}
+ .picker-compact .picker-list-head{gap:4px;justify-content:flex-start}
+}
