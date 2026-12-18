@@ -29,7 +29,7 @@ export async function rpc<T>(method:string,params:object={},signal?:AbortSignal)
   }
 }
 
-// Only these startup calls are read-only (including formula-only replay).
+// Only these quick operations are read-only (including formula-only calculation).
 // A dropped/stalled diagnostic HTTP request must not lock the calculator
 // behind restoration forever. Bound each attempt, replay once on transport
 // failure only; never retry a write, a CAS conflict or a validation error.
@@ -38,6 +38,12 @@ export async function quickStartupRead<T>(method:QuickStartupMethod,params:objec
   if(native)return rpc<T>(method,params);
   for(let attempt=0;;attempt++){
     try{return await rpc<T>(method,params,AbortSignal.timeout(8000))}
-    catch(e){if(!(e instanceof LocalTransportError)||attempt>=1)throw e;}
+    catch(e){if(!(e instanceof LocalTransportError)||attempt>=1)throw e;await new Promise(resolve=>setTimeout(resolve,200));}
   }
+}
+
+// An explicit quick calculation is the same pure operation as restart replay.
+// This wrapper is never used for archive, draft, source-page or catalogue writes.
+export function quickFormulaRead<T>(params:object):Promise<T>{
+  return quickStartupRead<T>('method.quick.calculate',params);
 }

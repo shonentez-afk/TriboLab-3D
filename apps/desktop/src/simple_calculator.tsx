@@ -9,7 +9,7 @@ import {catalogueFingerprints,makePlanningIntent,intentStillMatches,verifiedPlan
 import type {PlanningSnapshot,PlanningIntents,PlanningPreview,CatalogueFingerprints} from './planning_persistence.mjs';
 import {livePlanningEvidence} from './planning_catalogue_live';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {rpc,quickStartupRead} from './api';
+import {rpc,quickStartupRead,quickFormulaRead} from './api';
 import {useDraftRecovery} from './draft_workspace';
 import {LocaleNumber,nkeLabel} from './focused_method';
 import {kind,basisLabel,statuses} from './result_labels';
@@ -546,7 +546,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    setBusy(true);setError('');setTransferAsk(false);
    invalidateQuick(x=>x===mid,'Требуется пересчёт.');
    try{
-    const r=await rpc<QuickResult>('method.quick.calculate',{id:mid,...request,context:engineeringContext(mid)});
+    const r=await quickFormulaRead<QuickResult>({id:mid,...request,context:engineeringContext(mid)});
     if(!validQuick(r,mid))throw Error('Неверный формат ответа');
     setResults(old=>({...old,[mid]:r}));
     if(r.status==='arithmetic'&&r.value!=null){

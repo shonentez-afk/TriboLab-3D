@@ -3940,23 +3940,64 @@ def p2_normal_inventory(page,output):
                     expect(wrap).to_be_visible();continue
                 if f['type']=='choice':wrap.get_by_role('combobox').select_option(str(values[key]))
                 else:wrap.get_by_role('textbox').fill(str(values[key]))
-        # Source-only browser gate: observe the real outgoing request; never
-        # intercept, replace, synthesize or mock the calculation response.
-        with page.expect_request(lambda r:r.method=='POST' and r.url.endswith('/api/quick-calculate')) as sent:
-            q.get_by_role('button',name='Рассчитать',exact=True).click()
-        actual=sent.value.post_data_json
+        # Source-only browser gate: both attempts must be the same visible
+        # payload. Require a real successful response and rendered result.
+        # Only one retry is allowed, and only after a transport failure.
+        calculate_button=q.get_by_role('button',name='Рассчитать',exact=True)
+        result=q.get_by_test_id('simple-result')
+        pattern='**/api/quick-calculate'
+        if mid=='Q-ABB-DAILY':
+            # Exact failing case from CI 267. HTTP application errors must
+            # not be retried; two failed transports must not display a result.
+            for mode,wanted in [('http',1),('transport',2)]:
+                failures=[]
+                def fail_formula(route):
+                    failures.append(route.request.post_data_json)
+                    if mode=='http':route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':'QA: formula unavailable'}))
+                    else:route.abort('connectionfailed')
+                page.route(pattern,fail_formula)
+                try:
+                    calculate_button.click()
+                    expect(q.get_by_test_id('simple-error')).to_contain_text('QA: formula unavailable' if mode=='http' else 'Прервана связь с локальным ядром')
+                    expect(calculate_button).to_be_enabled()
+                    expect(result).to_have_count(0)
+                    assert len(failures)==wanted,(mode,failures)
+                    assert all(x==failures[0] for x in failures),(mode,failures)
+                    assert failures[0]['id']==mid,(mode,failures)
+                finally:page.unroute(pattern,fail_formula)
+        requests=[];injected=[]
+        def observe_formula(r):
+            if r.method=='POST' and r.url.endswith('/api/quick-calculate'):requests.append(r)
+        def drop_first_formula(route):
+            injected.append(route.request.post_data_json)
+            if len(injected)==1:route.abort('connectionfailed')
+            else:route.continue_()
+        if mid=='Q-ABB-DAILY':page.route(pattern,drop_first_formula)
+        page.on('request',observe_formula)
+        try:
+            calculate_button.click()
+            expect(result).to_have_attribute('data-status','arithmetic',timeout=30000)
+            expect(calculate_button).to_be_enabled()
+        finally:
+            page.remove_listener('request',observe_formula)
+            if mid=='Q-ABB-DAILY':page.unroute(pattern,drop_first_formula)
+        assert 1<=len(requests)<=2,(mid,len(requests))
+        actual=requests[-1].post_data_json
         assert actual['id']==mid,(mid,actual)
+        assert all(r.post_data_json==actual for r in requests),(mid,'different retry payload')
+        if len(requests)==2:assert requests[0].failure is not None,(mid,'retried without a transport failure')
         assert all(actual['context'].get(k)==v for k,v in ctx.items()),(mid,ctx,actual['context'])
         for key in ('shared','params'):
             clean=lambda d:{k:v for k,v in d.items() if v is not None and v!=''}
             assert clean(actual[key])==clean(req[key]),(mid,key,req[key],actual[key])
-        response=sent.value.response()
-        assert response is not None and response.ok,(mid,actual)
+        response=requests[-1].response()
+        assert response is not None and response.ok,(mid,actual,requests[-1].failure,response.status if response else None)
         returned=response.json()
         assert returned['status']=='arithmetic',(mid,actual,returned)
         assert returned['value']==expected['value'],(mid,actual,returned,expected)
-        result=q.get_by_test_id('simple-result')
-        expect(result).to_have_attribute('data-status','arithmetic')
+        if mid=='Q-ABB-DAILY':
+            assert len(injected)==len(requests)==2 and injected[0]==injected[1]==actual
+            (output/'DEV751-formula-transport.json').write_text(json.dumps({'status':'success','method':mid,'attempts_on_disconnect':2,'attempts_on_http_error':1,'attempts_on_double_disconnect':2,'same_payload':True,'actual_returned_value':returned['value'],'unit':returned['unit']},indent=2),encoding='utf-8')
         shown=' '.join(q.get_by_test_id('simple-result-value').inner_text().split())
         u=units.get(expected['unit'],expected['unit'])
         if METHODS[mid]['kind'] in ('relube_mass','relube_volume'):
