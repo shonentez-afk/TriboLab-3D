@@ -691,3 +691,27 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .source-library-progress progress{width:min(100%,360px);height:12px;accent-color:#176367}
 .source-library-progress p{margin:5px 0;overflow-wrap:anywhere}
 .source-library [hidden]{display:none!important}
+
+/* DEV7.6: one compact discovery area, then the active method and its originals.
+   No empty sidebar beside a long source document, no internal results scroll. */
+.calculator-flat .quick-method-pane:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.calculator-flat .quick-method-discovery>.method-picker{border:0;padding:0;margin:0}
+.picker-compact .picker-query{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start}
+.picker-compact .picker-query>.field{margin:0;min-width:0}
+.picker-compact .picker-query input,.picker-compact .picker-query select{min-width:0;width:100%}
+.picker-compact .picker-purpose-summary{margin:8px 0;font-size:13px;color:#425c68}
+.picker-compact>.quick-flat-section{margin:8px 0;padding:8px}
+.picker-compact>.quick-flat-section .simple-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.picker-compact .picker-status{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 12px}
+.picker-compact .picker-counts{flex:1 1 100%;margin:2px 0}
+.picker-compact .picker-status>.field{flex:1 1 210px;margin:0}
+.picker-compact .picker-status>.actions{margin:0;flex-wrap:wrap}
+.picker-compact .picker-results{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible}
+.picker-compact .picker-scope{font-weight:600;color:#365b62}
+.picker-compact [data-testid=method-picker-filter-count]{margin:8px 0 5px}
+@media(max-width:1100px){
+ .picker-compact .picker-query,.picker-compact>.quick-flat-section .simple-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .picker-compact .picker-query,.picker-compact>.quick-flat-section .simple-fields,.picker-compact .picker-results{grid-template-columns:minmax(0,1fr)}
+}

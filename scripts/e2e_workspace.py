@@ -8497,6 +8497,63 @@ def mechanic_clean_start(page,output,width,height):
     blocked('Не подтверждена обслуживаемость');shot('02-open-6205-unconfirmed')
     confirm_fixture_service_route(q,'side')
     calc('3,9 г');shot('03-open-6205-confirmed')
+    # DEV7.6: check real task entry and explicit global inventory on both
+    # widths, including all purpose counts and the unchanged saved draft.
+    draft_before_picker=saved()
+    tasks.get_by_test_id('mechanic-task-methods').click()
+    picker=q.get_by_test_id('method-picker')
+    summary=picker.get_by_test_id('method-purpose-summary')
+    purpose=picker.get_by_label('Назначение методик',exact=True)
+    fit_group=picker.get_by_label('Группа подбора',exact=True)
+    rows=picker.get_by_test_id('method-fit-row')
+    expect(q.get_by_test_id('quick-method-discovery')).to_be_focused()
+    expect(purpose).to_have_value('relube')
+    expect(summary).to_have_attribute('data-purpose','relube')
+    expect(summary).to_have_attribute('data-total',str(sum(g=='relube' for g in METHOD_GROUPS.values())))
+    assert rows.count()>0
+    assert all(v=='relube' for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.purpose)'))
+    assert all(v in ('candidate','clarify') for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.fit)'))
+    expect(rows.first.locator('.picker-scope')).to_be_visible()
+    expect(picker.locator('[data-fit-count=blocked]')).to_be_visible()
+    assert page.evaluate("document.querySelector('[data-testid=quick-method-discovery]').getBoundingClientRect().width >= document.querySelector('[data-testid=quick-method-reference]').getBoundingClientRect().width-2")
+    assert page.evaluate("getComputedStyle(document.querySelector('.picker-compact .picker-results')).overflowY==='visible'")
+    # A full-width flow avoids the old empty column beside the long source.
+    assert page.evaluate("document.querySelector('[data-testid=quick-method-reference]').getBoundingClientRect().top >= document.querySelector('[data-testid=quick-method-discovery]').getBoundingClientRect().bottom-1")
+    shot('DEV76-task-purpose','method-picker')
+    for key in sorted(set(METHOD_GROUPS.values())):
+        purpose.select_option(key)
+        count=sum(g==key for g in METHOD_GROUPS.values())
+        expect(summary).to_have_attribute('data-total',str(count))
+        for group in ('relevant','different','blocked'):
+            fit_group.select_option(group)
+            assert all(v==key for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.purpose)'))
+        counted=sum(int(el.inner_text().split(':')[-1].strip()) for el in picker.locator('[data-fit-count]').all())
+        assert counted==count,(key,counted,count)
+    expect(select).to_have_value('Q-SKF-SIDE')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('3,9 г')
+    expect(q.get_by_test_id('method-active-context')).to_contain_text('Q-SKF-SIDE')
+    picker.get_by_test_id('method-filter-reset').click()
+    expect(summary).to_have_attribute('data-purpose','all')
+    expect(summary).to_have_attribute('data-total','100')
+    fit_group.select_option('blocked')
+    more=picker.get_by_role('button',name=re.compile(r'^Показать ещё'))
+    if more.count():more.click()
+    expect(rows).to_have_count(11)
+    assert all(v=='blocked' for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.fit)'))
+    expect(rows.get_by_role('button',name='Открыть',exact=True)).to_have_count(0)
+    shot('DEV76-all-blocked','method-picker')
+    tasks.get_by_test_id('mechanic-task-methods').click()
+    expect(purpose).to_have_value('relube')
+    expect(fit_group).to_have_value('relevant')
+    q.get_by_test_id('quick-tabs').locator('[data-quick-tab=method]').click()
+    expect(purpose).to_have_value('')
+    expect(summary).to_have_attribute('data-total','100')
+    calculator_pane(page,'calc')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('3,9 г')
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
+    expect(route).to_have_value('side')
+    expect(served).to_have_value('yes')
+    assert saved()==draft_before_picker
     # A missing or special suffix cannot inherit catalogue serviceability.
     front.get_by_label('Найти узел или подшипник').fill('6205-2RS-QA-NOT-IN-CATALOGUE')
     expect(front.get_by_test_id('quick-node-no-match-exact')).to_be_visible()
@@ -8681,6 +8738,7 @@ def mechanic_clean_start(page,output,width,height):
     (output/'mechanic-clean-start.json').write_text(json.dumps({
         'status':'success','viewport':[width,height],
         'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
+        'dev76_contextual_picker':True,'dev76_all_100_grouped':True,'dev76_all_11_blocked':True,'dev76_draft_unchanged':True,'dev76_full_width_discovery':True,
         'open_6205_g':3.9,'sealed_6205_blocked':True,'tapered_B_mm':15,'tapered_T_mm':16.25,'tapered_SKF_side_g':4.225,'tapered_SKF_ring_g':1.69,'tapered_missing_T_blocked':True,
         'ucp205_unconfirmed_blocked':True,'unknown_bearing_housing_manual':True,
         'snl_side_g':41.4,'snl_ring_g':16.56,'missing_t0_dose_retained':True,
