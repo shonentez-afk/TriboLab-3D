@@ -858,3 +858,43 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .dev8-calculator .mechanic-method-options {grid-template-columns:repeat(3,minmax(0,1fr))}
  .dev8-calculator .mechanic-task-buttons button {flex:0 1 auto}
 }
+
+/* DEV8 visual acceptance refinement. Three actual working columns, not
+   an oversized context header pushing the engineering output below the fold. */
+.dev8-calculator .dev8-method-purpose {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;flex-wrap:wrap;font-size:13px;color:#425c68}
+.dev8-calculator .dev8-scope-toggle {padding:4px 7px;min-height:30px;font-size:12px;white-space:normal;text-align:left;background:white;border-color:#cbdcde}
+.dev8-calculator .dev8-scope-toggle[aria-expanded=true] {background:#e8f4f3;color:#175e64}
+.dev8-calculator .dev7-scope-buttons[hidden] {display:none!important}
+.dev8-calculator .mechanic-task-head h2 {font-size:16px}
+.dev8-calculator .mechanic-task-head .quick-text-link {font-size:12px;padding:4px 7px;min-height:30px;margin:0}
+.dev8-calculator .mechanic-task h3 {font-size:15px;line-height:1.3}
+.dev8-calculator .mechanic-task .muted {font-size:12px}
+.dev8-calculator .mechanic-service h2 {font-size:15px}
+.dev8-calculator .mechanic-service .field select {min-width:0;width:100%;font-size:12px;padding:6px}
+.dev8-calculator .mechanic-service p {font-size:12px}
+@media(min-width:1180px){
+ .dev8-calculator .quick-workbench:not([hidden]),
+ .dev8-calculator .quick-workbench:has(.quick-scene[data-ready=true]):not([hidden]) {
+  grid-template-columns:minmax(0,.82fr) minmax(0,1.02fr) minmax(0,1.22fr);
+  grid-template-areas:"context method visual" "context geometry visual";
+  grid-template-rows:max-content auto;
+  gap:10px;
+ }
+ .dev8-calculator .dev8-context {grid-template-columns:minmax(0,1fr)}
+ .dev8-calculator .mechanic-method-options {grid-template-columns:minmax(0,1fr)}
+ .dev8-calculator .mechanic-task-buttons button {flex:0 1 auto;padding:5px 7px}
+ .dev8-calculator .mechanic-service>.simple-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dev8-calculator .quick-material-summary {grid-template-columns:minmax(0,1fr) auto}
+ .dev8-calculator .quick-material-summary>span {grid-column:1/-1}
+ .dev8-calculator .quick-material-summary>b {font-size:12px}
+ .dev8-calculator .quick-visual .simple-result-actions {gap:4px}
+ .dev8-calculator .simple-result-actions button {white-space:normal;font-size:12px;padding:6px 8px;min-height:35px}
+ .dev8-calculator .simple-method .simple-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dev8-calculator .simple-method .simple-fields .field {min-width:0}
+ .dev8-calculator .simple-method .simple-fields input,.dev8-calculator .simple-method .simple-fields select {min-width:0;width:100%}
+ .dev8-calculator .quick-evidence-table {table-layout:fixed;width:100%;min-width:0;font-size:12px}
+ .dev8-calculator .quick-evidence-table td,.dev8-calculator .quick-evidence-table th {overflow-wrap:anywhere;padding:7px 5px}
+ .dev8-calculator .quick-evidence-wrap {overflow:auto}
+ .dev8-calculator .simple-result>strong {font-size:32px}
+ .dev8-calculator .dev77-geometry-column .quick-scene .scene {height:310px}
+}

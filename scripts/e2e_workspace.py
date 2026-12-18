@@ -3882,6 +3882,10 @@ def p2_normal_inventory(page,output):
         for mid in expected_group:
             scope=quick_spec(METHODS[mid])['scope_info']['object']
             by_scope.setdefault(scope,set()).add(mid)
+        scope_toggle=task_filter.get_by_test_id('dev8-scope-toggle')
+        expect(scope_toggle).to_have_attribute('aria-expanded','false')
+        scope_toggle.click()
+        expect(scope_toggle).to_have_attribute('aria-expanded','true')
         scope_buttons=task_filter.locator('button[data-scope]:not([data-scope=""])')
         assert set(scope_buttons.evaluate_all('(xs)=>xs.map(x=>x.dataset.scope)'))==set(by_scope)
         for scope,mids in sorted(by_scope.items()):
@@ -3893,7 +3897,11 @@ def p2_normal_inventory(page,output):
     assert all(mid not in BLOCKED for scopes in grouping.values() for mids in scopes.values() for mid in mids)
     (output/'dev7-group-scope-coverage.json').write_text(json.dumps(grouping,ensure_ascii=False,indent=2),encoding='utf-8')
     q.locator('[data-task="fill"]').click()
+    task_filter.get_by_test_id('dev8-scope-toggle').click()
     task_filter.locator('button[data-scope="assembly"]').click()
+    task_filter.get_by_test_id('dev8-scope-toggle').click()
+    expect(task_filter.get_by_test_id('dev8-scope-toggle')).to_contain_text('Объект:')
+    assert group_options()=={mid for mid in ACTIVE if METHOD_GROUPS[mid]=='fill' and quick_spec(METHODS[mid])['scope_info']['object']=='assembly'}
     task_filter.scroll_into_view_if_needed()
     page.screenshot(path=str(output/'DEV7-assembly-method-group.png'))
     # Return to the still-preserved selected method before later test inputs.
@@ -8799,6 +8807,21 @@ def mechanic_clean_start(page,output,width,height):
             && !!(node.compareDocumentPosition(choices)&Node.DOCUMENT_POSITION_FOLLOWING);
     }''')
     page.evaluate('window.scrollTo(0,0)')
+    if width>=1180:
+        expect(q.get_by_test_id('dev8-scope-toggle')).to_have_attribute('aria-expanded','false')
+        for control in (front.get_by_label('Найти узел или подшипник'), select,
+                        field('outer_mm',True), field('width_mm',True),
+                        q.get_by_role('button',name='Рассчитать',exact=True),
+                        q.get_by_test_id('simple-result-value')):
+            expect(control).to_be_in_viewport(ratio=1)
+        rects=page.evaluate('''() => {
+            const context=document.querySelector('.dev8-task-context').getBoundingClientRect();
+            const form=document.querySelector('.simple-method').getBoundingClientRect();
+            const visual=document.querySelector('[data-testid=dev8-evidence]').getBoundingClientRect();
+            return {context:context.left,form:form.left,visual:visual.left,
+                    top:[context.top,form.top,visual.top]};
+        }''')
+        assert rects['context']<rects['form']<rects['visual'] and max(rects['top'])-min(rects['top'])<2,rects
     page.screenshot(path=str(output/'DEV8-main-workspace.png'))
     # Real complete document, not a mockup or a collage.
     page.screenshot(path=str(output/'DEV8-main-workspace-full.png'),full_page=True)
