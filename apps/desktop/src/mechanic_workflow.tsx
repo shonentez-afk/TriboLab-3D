@@ -8,13 +8,14 @@ import {materialRows} from './quick_catalog_model';
 import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields';
 import {methodGroups,methodGroup} from './method_groups';
 import type {MethodGroup} from './method_groups';
+import {practicalMethodRank} from './method_display_order';
 export type MechanicTask=MethodGroup|'replacement';
 const tasks={...methodGroups,replacement:{name:'Подбор смазки A/B',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.'}};
 const order={candidate:0,clarify:1,different:2,blocked:3};
 export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean}){
  const options=useMemo(()=>{
   const byId=new Map(specs.map(s=>[s.id,s]));
-  return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>{const preferred=(id:string)=>task==='relube'?({'Q-SKF-SIDE':0,'Q-SKF-RING':1}[id]??10):task==='interval'?({'T-SKF':0,'T-SKF-CHECKED':1}[id]??10):task==='fill'?({'Q-ASSEMBLY-FILL':0,'Q-FILL':1,'Q-RENEW':2}[id]??10):10;return preferred(a.m.id)-preferred(b.m.id)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')}).slice(0,3);
+  return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>practicalMethodRank(a.m.id,task,context)-practicalMethodRank(b.m.id,task,context)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')).slice(0,3);
  },[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid="mechanic-task">
   <div className="mechanic-task-head"><h2>1. Что необходимо сделать?</h2>{task!=='replacement'&&<button type="button" className="quick-text-link" data-testid="mechanic-task-methods" disabled={disabled} onClick={onAll}>Все методики для этой задачи</button>}</div>

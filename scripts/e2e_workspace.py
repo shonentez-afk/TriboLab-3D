@@ -3409,7 +3409,7 @@ def calculator_only_acceptance(page,output):
     page.screenshot(path=str(output/'calculator-snl-source-bound-both-capacities.png'))
     # Confirm changing construction invalidates both source-bound estimates.
     calculator_pane(page,'method')
-    q.get_by_label('Исполнение для подбора').select_option('sealed')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания').select_option('sealed')
     calculator_pane(page,'calc')
     expect(house).to_have_attribute('data-capacity-cm3','')
     expect(house).to_have_attribute('data-applied','false')
@@ -3420,7 +3420,7 @@ def calculator_only_acceptance(page,output):
     expect(q.get_by_test_id('simple-result')).to_have_count(0)
     expect(v.get_by_test_id('quick-fill-zone')).to_have_count(0)
     calculator_pane(page,'method')
-    q.get_by_label('Исполнение для подбора').select_option('open')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания').select_option('open')
     calculator_pane(page,'calc')
     expect(house).not_to_have_attribute('data-capacity-cm3','')
     house.get_by_label('Подтверждаю условия оценки SKF корпуса').check()
@@ -3916,8 +3916,8 @@ def p2_normal_inventory(page,output):
             manual.get_by_label('Обозначение корпуса для 3D',exact=True).fill(ctx['housing_designation'])
             calculator_pane(page,'method')
             picker=q.get_by_test_id('method-picker')
-            picker.get_by_label('Исполнение для подбора',exact=True).select_option(ctx['construction'])
-            picker.get_by_label('Сепаратор для подбора',exact=True).select_option('yes' if ctx['metal_cage'] else 'no')
+            q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания',exact=True).select_option(ctx['construction'])
+            q.get_by_test_id('mechanic-service-check').get_by_label('Сепаратор для обслуживания',exact=True).select_option('yes' if ctx['metal_cage'] else 'no')
             calculator_pane(page,'calc')
             previous_geometry=geometry
         choose_calculator_method(select,mid)
@@ -5125,6 +5125,31 @@ def grease_lab_acceptance(page,output):
     toggle.click()
     expect(lab.get_by_test_id('gl-host-context')).not_to_be_visible()
     expect(lab.locator('.dev72-context-compact')).to_be_visible()
+    # Also run in the established native WebView2 lab regression.
+    mode_status=lab.get_by_test_id('gl-tool-mode-status')
+    expect(mode_status).to_have_attribute('data-pending','false')
+    mode_before=mode_status.text_content()
+    lab.get_by_test_id('gl-tool-edit-mode').click()
+    rpm_editor=lab.get_by_label('Обороты вала, об/мин',exact=True)
+    expect(rpm_editor).to_be_focused()
+    original_rpm=rpm_editor.input_value()
+    rpm_editor.fill('987' if original_rpm!='987' else '988')
+    lab.get_by_role('button',name='Физические расчёты',exact=True).click()
+    expect(lab.get_by_test_id('gl-host-context')).not_to_be_visible()
+    expect(mode_status).to_have_attribute('data-pending','true')
+    expect(mode_status).to_contain_text(mode_before)
+    expect(mode_status).to_contain_text('Новый ввод не применён')
+    mode_status.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV77-lab-pending-installed-or-source.png'))
+    lab.get_by_test_id('gl-tool-edit-mode').click()
+    expect(rpm_editor).to_be_focused()
+    expect(rpm_editor).to_have_value('987' if original_rpm!='987' else '988')
+    rpm_editor.fill(original_rpm)
+    expect(mode_status).to_have_attribute('data-pending','false')
+    expect(mode_status).to_have_text(mode_before)
+    toggle.click()
+    expect(lab.get_by_test_id('gl-host-context')).not_to_be_visible()
+    (output/'DEV77-lab-installed-or-source.json').write_text(json.dumps({'status':'success','pending_visible_on_tool':True,'applied_unchanged':True,'draft_retained':True,'return_to_editor':True},ensure_ascii=False,indent=2),encoding='utf-8')
     lab.get_by_test_id('dev7-physical-tools').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'DEV7-physical-tool.png'))
     density=lab.get_by_test_id('gl-tool-density')
@@ -7725,6 +7750,27 @@ def lab_ab_pass1(page,output,width,height):
     expect(lab.get_by_test_id('gl-rpm-origin')).to_have_text('Ручной ввод')
     expect(lab.get_by_test_id('gl-temperature-origin')).to_have_text('Ручной ввод')
     expect(lab.get_by_test_id('gl-mode-pending')).to_have_count(0)
+    # DEV7.7: preserved unapplied input and explicit applied operating state
+    # next to an instrument. The draft must not become the applied regime.
+    rpm.fill('950')
+    lab.get_by_test_id('gl-mode-practical').click()
+    visible_mode=lab.get_by_test_id('gl-tool-mode-status')
+    expect(visible_mode).to_have_attribute('data-pending','true')
+    expect(visible_mode).to_contain_text('900 об/мин · 70 °C')
+    expect(visible_mode).to_contain_text('Новый ввод не применён')
+    expect(lab.get_by_test_id('gl-host-context')).not_to_be_visible()
+    visible_mode.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'DEV77-lab-pending-{width}.png'))
+    lab.get_by_test_id('gl-tool-edit-mode').click()
+    expect(rpm).to_be_focused()
+    expect(rpm).to_have_value('950')
+    expect(applied).to_contain_text('900 об/мин · 70 °C')
+    rpm.fill('900')
+    expect(visible_mode).to_have_attribute('data-pending','false')
+    lab.get_by_test_id('gl-mode-L1').click()
+    expect(applied).to_contain_text('900 об/мин · 70 °C')
+    expect(apply).to_be_disabled()
+    (output/'DEV77-lab-mode.json').write_text(json.dumps({'status':'success','width':width,'pending_visible_on_tool':True,'applied_unchanged':True,'draft_retained':True,'return_to_editor':True},ensure_ascii=False,indent=2),encoding='utf-8')
     # Numerically equivalent formatting must not activate apply or stale
     # a previously applied numeric regime.
     rpm.fill('900,0');temp.fill('70.0')
@@ -8142,8 +8188,8 @@ def engineer_4g_quick_scenario(page,output,width,height):
     manual.get_by_label('3D: ширина, мм',exact=True).fill('15')
     calculator_pane(page,'method')
     picker=q.get_by_test_id('method-picker')
-    picker.get_by_label('Исполнение для подбора',exact=True).select_option('sealed')
-    picker.get_by_label('Обслуживаемость для подбора',exact=True).select_option('no')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания',exact=True).select_option('sealed')
+    q.get_by_test_id('mechanic-service-check').get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('no')
     picker.get_by_label('Поиск в калькуляторе',exact=True).fill('Q-SKF-SIDE')
     picker.get_by_label('Группа подбора',exact=True).select_option('different')
     wrong=picker.locator('[data-testid="method-fit-row"][data-method-id="Q-SKF-SIDE"]')
@@ -8270,9 +8316,9 @@ def alternative_planning_scenario(page,output,width,height,phase='source'):
         calculator_pane(page,'method')
         picker=q.get_by_test_id('method-picker')
         if prepare:
-            picker.get_by_label('Исполнение для подбора',exact=True).select_option('open')
-            picker.get_by_label('Обслуживаемость для подбора',exact=True).select_option('yes')
-        control=picker.get_by_label('Путь подачи для подбора',exact=True)
+            q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания',exact=True).select_option('open')
+            q.get_by_test_id('mechanic-service-check').get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('yes')
+        control=q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания',exact=True)
         control.select_option(value)
         expect(control).to_have_value(value)
         calculator_pane(page,'calc')
@@ -8514,6 +8560,22 @@ def mechanic_clean_start(page,output,width,height):
     assert all(v=='relube' for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.purpose)'))
     assert all(v in ('candidate','clarify') for v in rows.evaluate_all('(xs)=>xs.map(x=>x.dataset.fit)'))
     expect(rows.first.locator('.picker-scope')).to_be_visible()
+    expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
+    expect(rows.first).to_have_attribute('data-fit','candidate')
+    shared_conditions=picker.get_by_test_id('method-shared-conditions')
+    expect(shared_conditions).to_have_attribute('data-route','side')
+    expect(shared_conditions).to_have_attribute('data-serviceable','yes')
+    expect(shared_conditions).to_have_attribute('data-construction','open')
+    expect(picker.locator('select[aria-label="Путь подачи для подбора"]')).to_have_count(0)
+    expect(service.get_by_label('Сепаратор для обслуживания',exact=True)).to_have_count(1)
+    picker.get_by_test_id('method-edit-conditions').click()
+    expect(service).to_be_focused()
+    expect(route).to_have_value('side')
+    service.get_by_test_id('method-return-to-picker').click()
+    expect(q.get_by_test_id('quick-method-discovery')).to_be_focused()
+    expect(purpose).to_have_value('relube')
+    expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
+    shot('DEV77-shared-conditions','method-picker')
     expect(picker.locator('[data-fit-count=blocked]')).to_be_visible()
     assert page.evaluate("document.querySelector('[data-testid=quick-method-discovery]').getBoundingClientRect().width >= document.querySelector('[data-testid=quick-method-reference]').getBoundingClientRect().width-2")
     assert page.evaluate("getComputedStyle(document.querySelector('.picker-compact .picker-results')).overflowY==='visible'")
@@ -8652,6 +8714,14 @@ def mechanic_clean_start(page,output,width,height):
             return {beside:result.left>=form.right-1,aligned:Math.abs(result.top-form.top)<40}
         }""")
         assert layout['beside'] and layout['aligned'],layout
+        geometry=page.evaluate("""() => {
+            const form=document.querySelector('[data-quick-pane="calc"] .simple-method').getBoundingClientRect();
+            const geo=document.querySelector('[data-testid="dev77-geometry-column"]').getBoundingClientRect();
+            const visual=document.querySelector('[data-quick-pane="calc"] .quick-visual').getBoundingClientRect();
+            return {left:Math.abs(geo.left-form.left)<2,below:geo.top>=form.bottom-1, beside:geo.right<=visual.left+1}
+        }""")
+        assert all(geometry.values()),geometry
+        shot('DEV77-geometry-column','dev77-geometry-column')
         q.get_by_test_id('simple-result').scroll_into_view_if_needed()
         page.screenshot(path=str(output/'DEV71-result-beside-input.png'))
     expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
@@ -8720,6 +8790,16 @@ def mechanic_clean_start(page,output,width,height):
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_EK:TSN520L_SNL520_617_90')
     recommended('Q-SKF-RING')
     confirm_fixture_service_route(q,'ring');calc('16,56 г');shot('16-SNL-ring')
+    ring_draft=saved()
+    tasks.get_by_test_id('mechanic-task-methods').click()
+    expect(rows.first).to_have_attribute('data-method-id','Q-SKF-RING')
+    expect(rows.first).to_have_attribute('data-fit','candidate')
+    expect(shared_conditions).to_have_attribute('data-route','ring')
+    expect(select).to_have_value('Q-SKF-RING')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('16,56 г')
+    shot('DEV77-ring-first','method-picker')
+    calculator_pane(page,'calc')
+    assert saved()==ring_draft
     choose_calculator_method(select,'PLAN-AUTO')
     q.get_by_test_id('handoff-use-Q-SKF-RING').click()
     expect(q.get_by_test_id('plan-linked-dose')).to_contain_text('16,56')
@@ -8738,6 +8818,7 @@ def mechanic_clean_start(page,output,width,height):
     (output/'mechanic-clean-start.json').write_text(json.dumps({
         'status':'success','viewport':[width,height],
         'renderer_transport':'installed_stdio' if page.evaluate("'__TAURI_INTERNALS__' in window") else 'source_http',
+        'dev77_side_first':True,'dev77_ring_first':True,'dev77_single_service_editor':True,'dev77_filter_draft_unchanged':True,
         'dev76_contextual_picker':True,'dev76_all_100_grouped':True,'dev76_all_11_blocked':True,'dev76_draft_unchanged':True,'dev76_full_width_discovery':True,
         'open_6205_g':3.9,'sealed_6205_blocked':True,'tapered_B_mm':15,'tapered_T_mm':16.25,'tapered_SKF_side_g':4.225,'tapered_SKF_ring_g':1.69,'tapered_missing_T_blocked':True,
         'ucp205_unconfirmed_blocked':True,'unknown_bearing_housing_manual':True,
