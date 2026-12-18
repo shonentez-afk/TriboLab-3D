@@ -3094,7 +3094,17 @@ def calculator_pane(page,key):
     nav.locator('[data-quick-tab="'+key+'"]').click()
     expect(nav.locator('[data-quick-tab="'+key+'"]')).to_have_attribute('aria-pressed','true')
     expect(q.locator('[data-quick-pane="'+key+'"]')).to_be_visible()
-    assert q.locator('[data-quick-pane]:visible').count()==1
+    # DEV8: navigation jumps within the same document. The numerical form,
+    # original source and current analysis are never switched off.
+    expect(q.locator('[data-quick-pane="calc"]')).to_be_visible()
+    expect(q.locator('[data-quick-pane="analysis"]')).to_be_visible()
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
+    expect(q.get_by_test_id('simple-source')).to_have_count(1)
+    expect(q.get_by_test_id('working-sensitivity')).to_have_count(
+        1 if q.get_by_test_id('simple-result').count() and
+             q.get_by_test_id('simple-result').get_attribute('data-status')=='arithmetic' and
+             not q.get_by_test_id('mechanic-dose-blocked').count() else 0
+    )
     assert_flat_calculator_sections(q)
 
 def method_fit_filter(picker,group):
@@ -4081,7 +4091,8 @@ def method_filter_before_restart(page,output):
     def unchanged():
         expect(nav.locator('[data-quick-tab="method"]')).to_have_attribute('aria-pressed','true')
         expect(q.locator('[data-quick-pane="method"]')).to_be_visible()
-        expect(q.locator('[data-quick-pane="calc"]')).to_be_hidden()
+        expect(q.locator('[data-quick-pane="calc"]')).to_be_visible()
+        expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
         expect(select).to_have_value('Q-SKF-SIDE')
         expect(select.locator('option')).to_have_count(15)
         assert all(METHOD_GROUPS[mid]=='relube' for mid in select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
@@ -8773,11 +8784,35 @@ def mechanic_clean_start(page,output,width,height):
     shot('DEV71-analysis-path-blocked','dev71-analysis-blocked')
     calculator_pane(page,'calc')
     route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    expect(q.get_by_test_id('dev8-evidence')).to_be_visible()
+    expect(q.get_by_test_id('quick-input-table')).to_be_visible()
+    expect(q.get_by_test_id('quick-input-table')).to_have_count(1)
+    expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
+    expect(q.get_by_test_id('working-sensitivity')).to_have_count(1)
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
+    expect(q.get_by_test_id('simple-source')).to_have_count(1)
+    assert page.evaluate('''() => {
+        const task=document.querySelector('[data-testid=mechanic-task-help]');
+        const node=document.querySelector('[data-testid=quick-node-picker]');
+        const choices=document.querySelector('.mechanic-method-options');
+        return !!(task.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)
+            && !!(node.compareDocumentPosition(choices)&Node.DOCUMENT_POSITION_FOLLOWING);
+    }''')
+    page.evaluate('window.scrollTo(0,0)')
+    page.screenshot(path=str(output/'DEV8-main-workspace.png'))
+    # Real complete document, not a mockup or a collage.
+    page.screenshot(path=str(output/'DEV8-main-workspace-full.png'),full_page=True)
+    calculator_pane(page,'analysis')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    expect(q.get_by_test_id('quick-input-table')).to_be_visible()
+    expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
+    expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
+    calculator_pane(page,'calc')
     if width>=1180:
         layout=page.evaluate("""() => {
             const form=document.querySelector('[data-quick-pane="calc"] .simple-method').getBoundingClientRect();
             const result=document.querySelector('[data-testid="simple-result"]').getBoundingClientRect();
-            return {beside:result.left>=form.right-1,aligned:Math.abs(result.top-form.top)<40}
+            return {beside:result.left>=form.right-1,aligned:Math.abs(document.querySelector('[data-testid=dev8-evidence]').getBoundingClientRect().top-form.top)<2}
         }""")
         assert layout['beside'] and layout['aligned'],layout
         geometry=page.evaluate("""() => {
