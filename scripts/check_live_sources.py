@@ -37,7 +37,7 @@ def require(condition, message):
 
 def rpc(engine, root, method, params, timeout=32):
     packet = json.dumps(dict(protocol=1, request_id='live-qa', method=method, params=params))
-    proc = subprocess.run([str(engine), '--db-root', str(root)], input=(packet+'\n').encode('utf-8'),
+    proc = subprocess.run([str(engine), '--db-root', str(root), '--source-only'], input=(packet+'\n').encode('utf-8'),
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
     require(proc.returncode == 0, 'sidecar exited with nonzero status')
     rows = proc.stdout.splitlines()

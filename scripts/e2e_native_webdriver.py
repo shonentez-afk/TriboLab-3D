@@ -36,6 +36,126 @@ STATUS='[role="status"]'
 def processes(exe):
     return installed_processes(exe.parent,('tribolab3d.exe','tribolab-engine.exe'))
 
+def native_rpc(page,method,params,rid,timeout=15000):
+    # No test-only RPC is shipped. Exercise the real WebView2 bridge.
+    return page.evaluate("""async ({method,params,rid,timeout})=>{
+      const request={protocol:1,request_id:rid,method,params};
+      const response=await Promise.race([
+        window.__TAURI_INTERNALS__.invoke('desktop_rpc',{requestJson:JSON.stringify(request)}),
+        new Promise((_,reject)=>setTimeout(()=>reject(Error('QA RPC deadline: '+method)),timeout))
+      ]);
+      const row=JSON.parse(response);
+      if(row.protocol!==1||row.request_id!==rid)throw Error('wrong QA RPC response');
+      return row;
+    }""",arg={'method':method,'params':params,'rid':rid,'timeout':timeout})
+
+
+def source_worker_entries(exe,host_pid):
+    # The exact installed child processes are first resolved by executable
+    # path and parent PID. Query only these two command lines to distinguish
+    # the fixed --source-only mode; no global process mutation.
+    workers=[x for x in processes(exe) if x['Name']=='tribolab-engine.exe']
+    assert len(workers)==2 and all(x['ParentProcessId']==host_pid for x in workers),workers
+    ids=sorted(x['ProcessId'] for x in workers)
+    condition=' OR '.join(f'ProcessId={int(pid)}' for pid in ids)
+    cmd=("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; "
+         f"@(Get-CimInstance Win32_Process -Filter '{condition}' | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress")
+    result=subprocess.run(['powershell','-NoProfile','-Command',cmd],capture_output=True,encoding='utf-8',timeout=20,check=True)
+    records=json.loads(result.stdout)
+    assert sorted(x['ProcessId'] for x in records)==ids,records
+    sources=[x for x in records if (x.get('CommandLine') or '').rstrip().endswith('--source-only')]
+    assert len(sources)==1,records
+    source_pid=sources[0]['ProcessId']
+    return {'source_pid':source_pid,'core_pid':next(pid for pid in ids if pid!=source_pid)}
+
+
+@contextmanager
+def suspended_source_worker(exe,host_pid,source_pid):
+    # QA-only deterministic stall of our own source-only process, on the
+    # disposable hosted Windows runner. The app has no suspension/test hook.
+    # This avoids relying on external OEM latency for the concurrency gate.
+    if os.name!='nt' or os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
+        raise RuntimeError('Source isolation fault injection is hosted Windows CI-only')
+    assert exe.is_relative_to(Path(os.environ['RUNNER_TEMP']).resolve()) and exe.name.lower()=='tribolab3d.exe'
+    identity=source_worker_entries(exe,host_pid)
+    assert identity['source_pid']==source_pid and identity['core_pid']!=source_pid
+    from ctypes import wintypes
+    k=ctypes.WinDLL('kernel32',use_last_error=True)
+    n=ctypes.WinDLL('ntdll')
+    k.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD]
+    k.OpenProcess.restype=wintypes.HANDLE
+    k.QueryFullProcessImageNameW.argtypes=[wintypes.HANDLE,wintypes.DWORD,wintypes.LPWSTR,ctypes.POINTER(wintypes.DWORD)]
+    k.QueryFullProcessImageNameW.restype=wintypes.BOOL
+    k.CloseHandle.argtypes=[wintypes.HANDLE];k.CloseHandle.restype=wintypes.BOOL
+    for func in (n.NtSuspendProcess,n.NtResumeProcess):
+        func.argtypes=[wintypes.HANDLE];func.restype=ctypes.c_long
+    h=k.OpenProcess(0x0800|0x1000,False,source_pid) # SUSPEND_RESUME | QUERY_LIMITED_INFORMATION
+    if not h:raise ctypes.WinError(ctypes.get_last_error())
+    suspended=False
+    try:
+        # Match the opened handle as well as the earlier inventory.
+        path=ctypes.create_unicode_buffer(32768);size=wintypes.DWORD(len(path))
+        if not k.QueryFullProcessImageNameW(h,0,path,ctypes.byref(size)):raise ctypes.WinError(ctypes.get_last_error())
+        assert Path(path.value).resolve()==(exe.parent/'sidecar'/'tribolab-engine'/'tribolab-engine.exe').resolve()
+        status=n.NtSuspendProcess(h)
+        assert status==0,('Source suspension failed',status)
+        suspended=True
+        yield
+    finally:
+        try:
+            if suspended:
+                status=n.NtResumeProcess(h)
+                assert status==0,('Source resume failed',status)
+        finally:
+            k.CloseHandle(h)
+
+
+def verify_source_isolation(page,exe,host_pid,output):
+    # Real installed WebView2 -> Tauri -> two packaged sidecar queues.
+    ready=native_rpc(page,'source.chart.status',{},'qa74-sources-before')
+    assert ready['ok'] and len(ready['result'])==16
+    identity=source_worker_entries(exe,host_pid)
+    old=json.loads((ROOT/'tests/fixtures/p2_dev1_ci_report.json').read_text(encoding='utf-8'))
+    baseline=native_rpc(page,'report.calculate',old['input'],'qa74-calc-before')
+    assert baseline['ok']
+    with suspended_source_worker(exe,host_pid,identity['source_pid']):
+        # A manual-only fetch must eventually return the usual validation
+        # error. While the source process is stopped it cannot respond.
+        page.evaluate("""()=>{
+          const state={done:false};
+          window.__qa74Source=state;
+          const request={protocol:1,request_id:'qa74-delayed-fetch',method:'source.chart.fetch',params:{id:'kluber-f10'}};
+          window.__TAURI_INTERNALS__.invoke('desktop_rpc',{requestJson:JSON.stringify(request)})
+            .then(raw=>{state.row=JSON.parse(raw);state.done=true;},e=>{state.transportError=String(e);state.done=true;});
+        }""")
+        page.wait_for_timeout(300)
+        assert page.evaluate('window.__qa74Source.done') is False,'Fetch did not wait for source worker'
+        started=time.monotonic()
+        result=native_rpc(page,'report.calculate',old['input'],'qa74-calc-during',timeout=8000)
+        elapsed=time.monotonic()-started
+        assert result['ok'] and result['result']==baseline['result']
+        assert page.evaluate('window.__qa74Source.done') is False,'Source finished before the calculation'
+        values={x['method_id']:x['value'] for x in result['result']['results']}
+        assert abs(values['Q-SKF-SIDE']-41.4)<1e-8 and abs(values['Q-SKF-RING']-16.56)<1e-8
+    # The source worker has been resumed in finally, even on assertion failure.
+    page.wait_for_function('window.__qa74Source.done',timeout=10000)
+    delayed=page.evaluate('window.__qa74Source')
+    row=delayed.get('row',{})
+    assert row.get('protocol')==1 and row.get('request_id')=='qa74-delayed-fetch' and row.get('ok') is False
+    assert row['error']['code']=='invalid_request',delayed
+    after=native_rpc(page,'source.chart.status',{},'qa74-sources-after')
+    assert after['ok'] and after['result']==ready['result']
+    assert source_worker_entries(exe,host_pid)==identity
+    page.evaluate('delete window.__qa74Source')
+    (output/'source-queue-isolation.json').write_text(json.dumps({
+        'status':'success','transport':'installed WebView2 / native stdio',
+        'fault':'QA-suspended source-only process; manual-only fetch, no external network',
+        **identity,'fetch_pending_during_calculation':True,'calculation_seconds':round(elapsed,3),
+        'same_calculation_passport':True,'snl_side_g':values['Q-SKF-SIDE'],'snl_ring_g':values['Q-SKF-RING'],
+        'source_resumed':True,'source_cache_status_unchanged':True
+    },ensure_ascii=False,indent=2),encoding='utf-8')
+
+
 def windows_for(pid):
     from ctypes import wintypes
     user32=ctypes.WinDLL('user32',use_last_error=True)
@@ -263,6 +383,8 @@ def attach(exe,driver,output,profile,full,viewport=None):
                     # calculator. Legacy transfer is exercised only via QA hash.
                     assert_calculator_entry(page)
                     page.screenshot(path=str(output/'normal-entry.png'))
+                    if full is True:
+                        verify_source_isolation(page,exe,child.pid,output)
                     if full=='comparison':
                         verify_p2_comparison(page,output)
                     elif full=='mechanic-clean-start':
@@ -464,7 +586,7 @@ def main(exe,driver,output):
                 'load_revokes_interval_only':True,'incompatible_route_rejected':True,
                 'revoked_intents_absent_after_restart':True,'physical_offline_amd_test':False
             },ensure_ascii=False,indent=2),encoding='utf-8')
-    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'planning_persistence_installed':True,'planning_persistence_viewports':[[1366,768],[390,844]],'planning_persistence_process_launches':6,'planning_alternative_installed':True,'planning_alternative_process_launches':6,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'result.json').write_text(json.dumps({'status':'success','transport':'official matching WebDriver attach + same installed WebView2 CDP','restart':True,'graceful_exit':True,'calculator_only':True,'source_queue_isolation':True,'legacy_qa_regression':True,'grease_archive_restart':True,'engineer_4g_ui_installed':True,'engineer_4g_viewports':[[1366,768],[390,844]],'quick_draft_isolation_restored':True,'planning_persistence_installed':True,'planning_persistence_viewports':[[1366,768],[390,844]],'planning_persistence_process_launches':6,'planning_alternative_installed':True,'planning_alternative_process_launches':6,'physical_offline_amd_test':False},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--driver',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()

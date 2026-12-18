@@ -5,9 +5,11 @@ use tauri::{Manager,AppHandle,State};
 const MAX: usize=1024*1024;
 struct Worker { child:Child, input:Option<SyncSender<Vec<u8>>>, output:Receiver<Result<Vec<u8>,String>> }
 impl Worker {
-    fn start(exe:PathBuf,db:PathBuf)->Result<Self,String>{
+    fn start(exe:PathBuf,db:PathBuf,source_only:bool)->Result<Self,String>{
         let mut command=Command::new(exe);
-        command.arg("--db-root").arg(db).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        command.arg("--db-root").arg(db);
+        if source_only{command.arg("--source-only");}
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
         let mut child=command.spawn().map_err(|e|format!("Cannot start local engine: {e}"))?;
         let mut stdin=child.stdin.take().ok_or("Missing child stdin")?;
@@ -46,8 +48,18 @@ impl Worker {
     }
 }
 impl Drop for Worker{fn drop(&mut self){let _=self.shutdown();}}
-#[derive(Default)] struct Bridge{worker:Arc<Mutex<Option<Worker>>>,closing:Arc<AtomicBool>}
-fn process_request(inner:Arc<Mutex<Option<Worker>>>,closing:Arc<AtomicBool>,exe:PathBuf,db:PathBuf,request_json:String)->Result<String,String>{
+#[derive(Default)] struct Bridge{
+    worker:Arc<Mutex<Option<Worker>>>,
+    source_worker:Arc<Mutex<Option<Worker>>>,
+    closing:Arc<AtomicBool>,
+}
+fn close_slot(inner:&Arc<Mutex<Option<Worker>>>)->bool{
+    match inner.lock(){
+        Ok(mut slot)=>slot.take().map(|mut w|w.shutdown()).unwrap_or(true),
+        Err(_)=>false,
+    }
+}
+fn process_request(inner:Arc<Mutex<Option<Worker>>>,source_inner:Arc<Mutex<Option<Worker>>>,closing:Arc<AtomicBool>,exe:PathBuf,db:PathBuf,request_json:String)->Result<String,String>{
     if closing.load(Ordering::Acquire){return Err("Application is closing".into());}
     // Header only is inspected; JSON bytes go unchanged to the strict Python
     // decoder. Reject physical newlines to preserve the one-line framing.
@@ -56,10 +68,14 @@ fn process_request(inner:Arc<Mutex<Option<Worker>>>,closing:Arc<AtomicBool>,exe:
     if request.get("protocol")!=Some(&json!(1))||request.get("request_id").and_then(Value::as_str).filter(|s|!s.is_empty()&&s.len()<=128).is_none(){return Err("Invalid protocol header".into());}
     // Renderer cannot choose a program, argument, path or network endpoint.
     let method=request.get("method").and_then(Value::as_str).ok_or("Invalid method")?;
-    if !matches!(method,"desktop.hello"|"method.list"|"method.preview"|"method.quick.specs"|"method.quick.calculate"|"method.nke.suggest"|"grease.pen.list"|"grease.pen.save"|"grease.pen.load"|"grease.pen.inspect"|"grease.l1.list"|"grease.l1.prepare"|"grease.l1.save"|"grease.l1.load"|"grease.l1.inspect"|"grease.cycle.list"|"grease.cycle.save"|"grease.cycle.load"|"grease.cycle.inspect"|"grease.fit.save"|"grease.fit.find"|"grease.fit.load"|"grease.study.list"|"grease.study.save"|"grease.study.load"|"grease.study.inspect"|"source.chart.status"|"source.chart.get"|"source.chart.save"|"source.chart.fetch"|"source.chart.remove"|"catalog.list"|"catalog.save"|"catalog.import"|"catalog.export"|"report.list"|"report.calculate"|"report.sweep"|"plan.calendar"|"study.import"|"report.xlsx"|"report.pdf"|"project.pack"|"project.import"|"backup.export"|"backup.preview"|"backup.merge"|"report.verify"|"report.import"|"report.save"|"report.load"|"stand.list"|"stand.calculate"|"stand.verify"|"stand.import"|"stand.save"|"stand.load"|"draft.recovery.get"|"draft.recovery.put"|"draft.list"|"draft.checkpoint"|"draft.load"|"draft.pack"|"draft.import"|"quick.draft.recovery.get"|"quick.draft.recovery.put"|"quick.draft.pack"|"quick.draft.planning.preview"){return Err("Method not permitted".into());}
-    let mut slot=inner.lock().map_err(|_|"Engine state unavailable")?;
+    let source_only=matches!(method,"source.chart.status"|"source.chart.get"|"source.chart.save"|"source.chart.fetch"|"source.chart.remove");
+    if !source_only && !matches!(method,"desktop.hello"|"method.list"|"method.preview"|"method.quick.specs"|"method.quick.calculate"|"method.nke.suggest"|"grease.pen.list"|"grease.pen.save"|"grease.pen.load"|"grease.pen.inspect"|"grease.l1.list"|"grease.l1.prepare"|"grease.l1.save"|"grease.l1.load"|"grease.l1.inspect"|"grease.cycle.list"|"grease.cycle.save"|"grease.cycle.load"|"grease.cycle.inspect"|"grease.fit.save"|"grease.fit.find"|"grease.fit.load"|"grease.study.list"|"grease.study.save"|"grease.study.load"|"grease.study.inspect"|"catalog.list"|"catalog.save"|"catalog.import"|"catalog.export"|"report.list"|"report.calculate"|"report.sweep"|"plan.calendar"|"study.import"|"report.xlsx"|"report.pdf"|"project.pack"|"project.import"|"backup.export"|"backup.preview"|"backup.merge"|"report.verify"|"report.import"|"report.save"|"report.load"|"stand.list"|"stand.calculate"|"stand.verify"|"stand.import"|"stand.save"|"stand.load"|"draft.recovery.get"|"draft.recovery.put"|"draft.list"|"draft.checkpoint"|"draft.load"|"draft.pack"|"draft.import"|"quick.draft.recovery.get"|"quick.draft.recovery.put"|"quick.draft.pack"|"quick.draft.planning.preview"){return Err("Method not permitted".into());}
+    // Independent serialization: a network request holds only the source
+    // slot. All source reads/writes share that slot to keep cache ordering.
+    let selected=if source_only{source_inner}else{inner};
+    let mut slot=selected.lock().map_err(|_|"Engine state unavailable")?;
     if closing.load(Ordering::Acquire){return Err("Application is closing".into());}
-    if slot.is_none(){*slot=Some(Worker::start(exe,db)?);}
+    if slot.is_none(){*slot=Some(Worker::start(exe,db,source_only)?);}
     let res=slot.as_mut().unwrap().request(request_json,&request);if res.is_err(){*slot=None;}res
 }
 #[tauri::command]
@@ -67,8 +83,8 @@ async fn desktop_rpc(app:AppHandle,state:State<'_,Bridge>,request_json:String)->
     let exe=app.path().resource_dir().map_err(|e|e.to_string())?.join("sidecar").join("tribolab-engine").join(if cfg!(windows){"tribolab-engine.exe"}else{"tribolab-engine"});
     // Same database location as the previously tested portable application.
     let db=app.path().home_dir().map_err(|e|e.to_string())?.join(".tribolab3d");
-    let inner=state.worker.clone();let closing=state.closing.clone();
-    tauri::async_runtime::spawn_blocking(move||process_request(inner,closing,exe,db,request_json)).await.map_err(|e|e.to_string())?
+    let inner=state.worker.clone();let source_inner=state.source_worker.clone();let closing=state.closing.clone();
+    tauri::async_runtime::spawn_blocking(move||process_request(inner,source_inner,closing,exe,db,request_json)).await.map_err(|e|e.to_string())?
 }
 fn main(){
     let app=tauri::Builder::default().manage(Bridge::default())
@@ -76,19 +92,18 @@ fn main(){
             if window.label()!="main"{return;}
             if let tauri::WindowEvent::CloseRequested{api,..}=event {
                 // Single-window application. Finish the active RPC off the
-                // UI thread, close the worker, then explicitly request exit.
+                // UI thread, close both workers, then explicitly request exit.
                 // No new worker may start while close is pending.
                 api.prevent_close();
                 let state=window.state::<Bridge>();
                 if state.closing.swap(true,Ordering::AcqRel){return;}
                 let inner=state.worker.clone();
+                let source_inner=state.source_worker.clone();
                 let app=window.app_handle().clone();
                 thread::spawn(move||{
-                    let ok=match inner.lock(){
-                        Ok(mut slot)=>slot.take().map(|mut w|w.shutdown()).unwrap_or(true),
-                        Err(_)=>false,
-                    };
-                    app.exit(if ok{0}else{1});
+                    let core_ok=close_slot(&inner);
+                    let source_ok=close_slot(&source_inner);
+                    app.exit(if core_ok&&source_ok{0}else{1});
                 });
             }
         })
@@ -97,7 +112,8 @@ fn main(){
         if let tauri::RunEvent::Exit=event {
             let state=app.state::<Bridge>();
             state.closing.store(true,Ordering::Release);
-            if let Ok(mut slot)=state.worker.lock(){*slot=None;};
+            let _=close_slot(&state.worker);
+            let _=close_slot(&state.source_worker);
         }
     });
 }

@@ -44,7 +44,47 @@ class Identifier(StrictModel):
 class RawImport(StrictModel):
     raw: str = Field(max_length=512*1024)
 
-class DesktopService:
+def source_store(root):
+    # A privately built, authorized source pack may be shipped beside the
+    # executable. The public build never includes third-party pages.
+    seed=Path(sys.executable).parent/'source-charts' if getattr(sys,'frozen',False) else None
+    return SourceChartStore(Path(root)/'source-charts',seed=seed)
+
+
+class RpcService:
+    allow_foundation=False
+
+    def handle(self,line):
+        rid=None
+        try:
+            if len(line)>MAX_LINE:raise ValueError('Request too large')
+            obj=parse(line);canonical(obj)
+            if isinstance(obj,dict) and isinstance(obj.get('request_id'),str):rid=obj['request_id'][:128]
+            if not isinstance(obj,dict) or type(obj.get('protocol')) is not int or obj.get('protocol')!=1:return error(rid,'unsupported_protocol','Expected protocol 1')
+            env=Envelope.model_validate(obj)
+            if self.allow_foundation and env.method in ('hello','calculate','snapshot.make','snapshot.verify'):return foundation_handle(line)
+            res=self.dispatch(env.method,env.params)
+            out=dict(protocol=1,request_id=env.request_id,ok=True,result=res)
+            if len(canonical(out))>MAX_LINE:raise ValueError('Response exceeds limit')
+            return out
+        except KeyError:return error(rid,'not_found','Object not found')
+        except (ValueError,TypeError,OverflowError,UnicodeError,RecursionError) as e:return error(rid,'invalid_request',str(e)[:800])
+        except Exception:return error(rid,'internal_error','Calculation or local storage failure')
+
+
+class SourceService(RpcService):
+    """Dedicated, ordered source RPC queue. Never opens project or draft DBs."""
+    def __init__(self,root):
+        self.source_charts=source_store(root)
+
+    def dispatch(self,method,params):
+        if method not in ('source.chart.status','source.chart.get','source.chart.save','source.chart.fetch','source.chart.remove'):
+            raise ValueError('Unsupported source operation')
+        return self.source_charts.dispatch(method,params)
+
+
+class DesktopService(RpcService):
+    allow_foundation=True
     def __init__(self, root):
         root=Path(root)
         self.stand=ProjectStore(root/'projects.sqlite3')
@@ -54,10 +94,9 @@ class DesktopService:
         # future-version recovery database must not disable the calculation core.
         self.draft_path=root/'drafts.sqlite3'
         self.quick_draft_path=root/'quick-drafts.sqlite3'
-        # A privately built, authorized source pack may be shipped beside the
-        # executable. The public build never includes third-party pages.
-        seed=Path(sys.executable).parent/'source-charts' if getattr(sys,'frozen',False) else None
-        self.source_charts=SourceChartStore(root/'source-charts',seed=seed)
+        # Legacy stdio clients retain the complete protocol. The native host
+        # routes source operations exclusively to the dedicated source worker.
+        self.source_charts=source_store(root)
 
     def dispatch(self, method, p):
         if method in DRAFT_METHODS:return DraftStore(self.draft_path).dispatch(method,p)
@@ -108,22 +147,6 @@ class DesktopService:
         if method=='stand.load':return self.stand.load(str(UUID(Identifier.model_validate(p).id)))
         raise ValueError('Unsupported desktop operation')
 
-    def handle(self,line):
-        rid=None
-        try:
-            if len(line)>MAX_LINE:raise ValueError('Request too large')
-            obj=parse(line);canonical(obj)
-            if isinstance(obj,dict) and isinstance(obj.get('request_id'),str):rid=obj['request_id'][:128]
-            if not isinstance(obj,dict) or type(obj.get('protocol')) is not int or obj.get('protocol')!=1:return error(rid,'unsupported_protocol','Expected protocol 1')
-            env=Envelope.model_validate(obj)
-            if env.method in ('hello','calculate','snapshot.make','snapshot.verify'):return foundation_handle(line)
-            res=self.dispatch(env.method,env.params)
-            out=dict(protocol=1,request_id=env.request_id,ok=True,result=res)
-            if len(canonical(out))>MAX_LINE:raise ValueError('Response exceeds limit')
-            return out
-        except KeyError:return error(rid,'not_found','Object not found')
-        except (ValueError,TypeError,OverflowError,UnicodeError,RecursionError) as e:return error(rid,'invalid_request',str(e)[:800])
-        except Exception:return error(rid,'internal_error','Calculation or local storage failure')
 
 def serve(source,sink,svc):
     while True:
@@ -138,7 +161,9 @@ def serve(source,sink,svc):
 def main():
     p=argparse.ArgumentParser(description='TriboLab 3D native stdio worker')
     p.add_argument('--db-root',type=Path,default=Path.home()/'.tribolab3d')
+    p.add_argument('--source-only',action='store_true',help='Source pages only; no project databases')
     args=p.parse_args()
-    serve(sys.stdin.buffer,sys.stdout.buffer,DesktopService(args.db_root))
+    service=SourceService(args.db_root) if args.source_only else DesktopService(args.db_root)
+    serve(sys.stdin.buffer,sys.stdout.buffer,service)
 
 if __name__=='__main__':main()

@@ -43,8 +43,26 @@ def check(exe,output):
         for chart_id,page in [('skf-b4-table1',115),('skf-b4-table2',117)]:
             assert by_id[chart_id]['page']==page and by_id[chart_id]['source_url']==by_id['skf-b4-2']['source_url'],by_id[chart_id]
         assert (db/'projects.sqlite3').is_file() and (db/'projects-engineering.sqlite3').is_file()
+        # Test the packaged dedicated mode on a separate, nonexistent root.
+        # It must preserve the same source contract and reject all non-source
+        # operations, even the legacy foundation methods.
+        isolated=Path(tmp)/'источники-без-базы'
+        source_ops=[('source.chart.status',{}),('source.chart.get',{'id':'ntn-11-2'}),
+                    ('source.chart.fetch',{'id':'kluber-f10'}),('desktop.hello',{}),
+                    ('report.calculate',old['input']),('hello',{}),('backup.export',{}),
+                    ('source.chart.fetch',{'id':'ntn-11-2','url':'https://example.invalid/'})]
+        wire=b'\n'.join(json.dumps(dict(protocol=1,request_id=str(i),method=method,params=params),ensure_ascii=False).encode('utf-8') for i,(method,params) in enumerate(source_ops))+b'\n'
+        src_proc=subprocess.run([str(engine),'--db-root',str(isolated),'--source-only'],input=wire,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=60)
+        assert src_proc.returncode==0,src_proc.stderr.decode('utf-8',errors='replace')
+        src_rows=[json.loads(line) for line in src_proc.stdout.splitlines()]
+        assert len(src_rows)==len(source_ops) and all(x['protocol']==1 and x['request_id']==str(i) for i,x in enumerate(src_rows))
+        assert src_rows[0]['ok'] and src_rows[0]['result']==charts
+        assert src_rows[1]['ok'] and src_rows[1]['result']==rows[8]['result']
+        assert all(not x['ok'] and x['error']['code']=='invalid_request' for x in src_rows[2:]),src_rows[2:]
+        assert not isolated.exists(),'Source-only worker opened or wrote an engineering database'
+
     output.parent.mkdir(exist_ok=True,parents=True)
-    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2/dev3 passport exact replay','SKF side/ring','catalog','offline source chart status and read (11 fixed pages, 5 manual; independent SKF table pages 115 and 117)','Cyrillic SQLite path','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
+    output.write_text(json.dumps({'status':'success','engine_sha256':sha256(engine.read_bytes()).hexdigest(),'checks':['stdio handshake','expanded registry','dev1/dev2/dev3 passport exact replay','SKF side/ring','catalog','offline source chart status and read (11 fixed pages, 5 manual; independent SKF table pages 115 and 117)','Cyrillic SQLite path','source-only packaged worker: same inventory, non-source requests rejected, no databases','EOF exit'],'revision':rows[0]['result']['revision']},ensure_ascii=False,indent=2),encoding='utf-8')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();check(a.exe,a.output)
