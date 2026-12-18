@@ -681,3 +681,13 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev72-context-compact>.gl-ab-actions{flex:1 1 320px;margin:0;gap:5px}
 .dev72-context-compact>p{flex-basis:100%;margin:0}
 @media(max-width:620px){.dev72-context-compact>.sectionhead,.dev72-context-compact>.gl-ab-actions{flex-basis:100%}}
+
+/* DEV7.5: inventory is optional; the active method's charts remain inline. */
+.quick-source-inventory{min-width:0;scroll-margin-top:12px}
+.quick-source-inventory:focus{outline:2px solid #6b9aa7;outline-offset:3px}
+.source-library-summary{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
+.source-library-summary p{margin:2px 0 6px;font-size:13px}
+.source-library-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+.source-library-progress progress{width:min(100%,360px);height:12px;accent-color:#176367}
+.source-library-progress p{margin:5px 0;overflow-wrap:anywhere}
+.source-library [hidden]{display:none!important}

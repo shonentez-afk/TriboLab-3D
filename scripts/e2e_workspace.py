@@ -3162,6 +3162,8 @@ def calculator_only_acceptance(page,output):
     # Actual default user screen (not the retained legacy QA workspace).
     assert_calculator_entry(page)
     q=page.get_by_test_id('simple-calculator')
+    # DEV7.5: no global inventory on a clean calculator launch.
+    expect(q.get_by_test_id('source-library')).to_have_count(0)
     select=q.get_by_label('Методика калькулятора',exact=True)
     calculator_pane(page,'grease')
     g=q.get_by_test_id('quick-material')
@@ -3544,8 +3546,20 @@ def calculator_only_acceptance(page,output):
     expect(library).to_be_visible()
     expect(library.get_by_test_id('source-library-count')).to_contain_text('0 / 11')
     expect(library.get_by_test_id('source-library-prepare')).to_be_enabled()
+    expect(q.get_by_test_id('quick-source-inventory')).to_be_focused()
+    expect(library.get_by_test_id('source-library-manual-count')).to_contain_text('0 / 5')
+    inventory=library.get_by_test_id('source-library-inventory')
+    inventory_toggle=library.get_by_test_id('source-library-inventory-toggle')
+    expect(inventory).not_to_be_visible()
+    library.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV75-source-library-compact.png'))
+    inventory_toggle.click()
+    expect(inventory_toggle).to_have_attribute('aria-expanded','true')
+    expect(inventory).to_be_visible()
     expect(library.get_by_test_id('source-library-manual')).to_contain_text('0 / 5')
     expect(library.get_by_test_id('source-library-manual')).to_contain_text('SKF · GPF')
+    inventory_toggle.click()
+    expect(inventory).not_to_be_visible()
     ntn=q.get_by_test_id('source-chart-guide').locator('[data-chart-id="ntn-11-2"]')
     expect(ntn).to_be_visible()
     expect(ntn).to_have_attribute('data-source-review','page_reviewed')
@@ -3580,6 +3594,45 @@ def calculator_only_acceptance(page,output):
     ntn.get_by_role('button',name='Увеличить',exact=True).click()
     expect(ntn.get_by_role('dialog')).to_be_visible()
     ntn.get_by_role('button',name='Закрыть',exact=True).click()
+    # Hold the first real UI request before it reaches the diagnostic server.
+    # No OEM download or synthetic OEM data: inject one explicit HTTP failure.
+    # Installed WebView2 has a separate real-process isolation test; HTTP faults
+    # are only injected in the source renderer.
+    if not page.evaluate("'__TAURI_INTERNALS__' in window"):
+        fetches=[]
+        def hold_source(route):fetches.append(route)
+        page.route('**/api/source-chart-fetch',hold_source)
+        try:
+            library.get_by_test_id('source-library-prepare').click()
+            stop=library.get_by_test_id('source-library-stop')
+            progress=library.get_by_test_id('source-library-progress')
+            expect(stop).to_be_enabled()
+            # Keep the actual request pending across navigation to calculation.
+            calculator_pane(page,'calc')
+            expect(q.get_by_test_id('dev7-inline-reference').get_by_test_id('source-chart-guide')).to_be_visible()
+            calculator_pane(page,'method')
+            expect(progress).to_have_attribute('data-state','running')
+            expect(stop).to_be_enabled()
+            stop.click()
+            expect(progress).to_have_attribute('data-state','stopping')
+            expect(stop).to_be_disabled()
+            progress.scroll_into_view_if_needed()
+            page.screenshot(path=str(output/'DEV75-source-batch-stopping.png'))
+            assert len(fetches)==1,len(fetches)
+            assert fetches[0].request.post_data_json['id']!='ntn-11-2'
+            fetches[0].fulfill(status=503,content_type='application/json',body=json.dumps({'error':'QA: источник недоступен'}))
+            expect(progress).to_have_attribute('data-state','stopped')
+            expect(progress).to_contain_text('1 / 10')
+            expect(library.get_by_test_id('source-library-count')).to_contain_text('1 / 11')
+            expect(library.get_by_test_id('source-library-prepare')).to_be_enabled()
+            expect(library.get_by_role('alert')).to_contain_text('QA: источник недоступен')
+            expect(ntn).to_have_attribute('data-page-available','true')
+            assert len(fetches)==1,len(fetches)
+            progress.scroll_into_view_if_needed()
+            page.screenshot(path=str(output/'DEV75-source-batch-stopped.png'))
+            (output/'DEV75-source-batch.json').write_text(json.dumps({'status':'success','source_http_only':True,'injected_error':True,'requests_started':len(fetches),'preserved_local_pages':1,'remaining':10,'stopped_after_current':True,'navigation_preserved_job':True},indent=2),encoding='utf-8')
+        finally:
+            page.unroute('**/api/source-chart-fetch',hold_source)
     calculator_pane(page,'calc')
     choose_calculator_method(select,'Q-SKF-SIDE')
     choose_calculator_method(select,'T-NTN-MANUAL')
