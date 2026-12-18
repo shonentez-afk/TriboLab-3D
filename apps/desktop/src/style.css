@@ -898,3 +898,35 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .dev8-calculator .simple-result>strong {font-size:32px}
  .dev8-calculator .dev77-geometry-column .quick-scene .scene {height:310px}
 }
+
+/* DEV8 desktop confirmation refinement: one shared task strip across the
+   workbench, not nine buttons wrapping above the narrow context column.
+   Task controls are rendered once, in normal DOM order before node and
+   recommendations. All four engineering confirmation selects remain open. */
+.dev8-calculator .dev82-task-bar {padding:8px 10px;margin:0 0 10px}
+.dev8-calculator .dev82-task-bar .dev82-task-label {font-size:15px;margin:0;color:#234957}
+.dev8-calculator .dev82-task-bar>.quick-text-link {white-space:normal;text-align:center;padding:5px 8px;margin:0;font-size:12px;min-height:32px}
+.dev8-calculator .dev82-task-bar .mechanic-task-buttons {margin:5px 0}
+.dev8-calculator .dev82-task-bar .mechanic-task-buttons button {font-size:12px;padding:5px 8px;min-height:32px}
+.dev8-calculator .dev82-task-bar [data-testid=mechanic-task-help] {margin:3px 0 0;line-height:1.35}
+.dev8-calculator .dev8-task-context .dev8-context {margin:0 0 8px}
+@media(min-width:1180px){
+ .dev8-calculator .dev82-task-bar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 10px}
+ .dev8-calculator .dev82-task-bar .dev82-task-label {grid-column:1;grid-row:1;align-self:start;padding-top:7px}
+ .dev8-calculator .dev82-task-bar .mechanic-task-buttons {grid-column:2;grid-row:1;margin:0;gap:4px;align-items:center}
+ .dev8-calculator .dev82-task-bar>.quick-text-link {grid-column:3;grid-row:1;align-self:start}
+ .dev8-calculator .dev82-task-bar [data-testid=mechanic-task-help] {grid-column:1/-1;margin:0}
+ .dev8-calculator .dev8-task-context>.mechanic-task {padding:8px}
+ .dev8-calculator .dev8-context>.panel {padding:7px 8px}
+ .dev8-calculator .quick-material-summary {grid-template-columns:auto minmax(0,1fr) auto;gap:5px;padding:5px 6px}
+ .dev8-calculator .quick-material-summary>span {grid-column:auto}
+ .dev8-calculator .dev8-material-edit {font-size:11px;padding:4px 5px}
+ .dev8-calculator .mechanic-service h2 {margin:0 0 5px}
+ .dev8-calculator .mechanic-service p {margin:4px 0;line-height:1.3}
+ .dev8-calculator .mechanic-service>.simple-fields {gap:5px 6px}
+ .dev8-calculator .mechanic-service .field {gap:3px;margin:0}
+ .dev8-calculator .mechanic-service .field>span {line-height:1.2}
+ /* Equal label heights keep the service controls aligned without clipping. */
+ .dev8-calculator .mechanic-service .field>span {min-height:2.4em}
+ .dev8-calculator .mechanic-service .field select {min-height:34px}
+}

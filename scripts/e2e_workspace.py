@@ -8537,7 +8537,7 @@ def mechanic_clean_start(page,output,width,height):
         button.click()
         expect(button).to_have_attribute('aria-pressed','true')
     def recommended(mid):
-        row=tasks.locator('[data-method-id="'+mid+'"]')
+        row=q.get_by_test_id('mechanic-context').locator('[data-method-id="'+mid+'"]')
         expect(row).to_be_visible()
         row.get_by_role('button',name='Выбрать',exact=True).click()
         expect(select).to_have_value(mid)
@@ -8570,6 +8570,10 @@ def mechanic_clean_start(page,output,width,height):
         expect(q.get_by_test_id('handoff-use-Q-SKF-RING')).to_have_count(0)
         expect(q.get_by_test_id('handoff-recovery-dose')).to_have_count(0)
     task('relube');shot('01-task-first','mechanic-task')
+    expect(tasks).to_have_count(1)
+    expect(q.get_by_test_id('mechanic-context')).to_have_count(1)
+    expect(q.get_by_test_id('mechanic-task-methods')).to_have_count(1)
+    expect(tasks.locator('[data-task="relube"]')).to_have_count(1)
     assert len(METHOD_GROUPS)==100
     assert set(METHOD_GROUPS.values())=={'relube','fill','renew','interval','life','feed','mechanics','research'}
     expect(q.get_by_test_id('dev7-method-filter')).to_have_attribute('data-group','relube')
@@ -8781,6 +8785,15 @@ def mechanic_clean_start(page,output,width,height):
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
     recommended('Q-SKF-SIDE')
+    # The required confirmation must be visible BEFORE assigning the dose,
+    # not just on a screenshot after scrolling to the result.
+    page.evaluate('window.scrollTo(0,0)')
+    if width>=1180:
+        for control in (front.get_by_label('Найти узел или подшипник'), construction, served, route,
+                        service.get_by_label('Сепаратор для обслуживания',exact=True),
+                        select, q.get_by_role('button',name='Рассчитать',exact=True)):
+            expect(control).to_be_in_viewport(ratio=1)
+        page.screenshot(path=str(output/'DEV82-before-confirmation.png'))
     blocked('Не подтверждена обслуживаемость');shot('09-SNL-before-confirmation')
     served.select_option('yes')
     blocked('Не указан подтверждённый путь');shot('10-SNL-path-unknown')
@@ -8809,7 +8822,8 @@ def mechanic_clean_start(page,output,width,height):
     page.evaluate('window.scrollTo(0,0)')
     if width>=1180:
         expect(q.get_by_test_id('dev8-scope-toggle')).to_have_attribute('aria-expanded','false')
-        for control in (front.get_by_label('Найти узел или подшипник'), select,
+        for control in (front.get_by_label('Найти узел или подшипник'), construction, served, route,
+                        service.get_by_label('Сепаратор для обслуживания',exact=True), select,
                         field('outer_mm',True), field('width_mm',True),
                         q.get_by_role('button',name='Рассчитать',exact=True),
                         q.get_by_test_id('simple-result-value')):

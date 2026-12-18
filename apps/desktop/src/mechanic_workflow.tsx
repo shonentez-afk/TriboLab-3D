@@ -13,15 +13,26 @@ import {practicalMethodRank} from './method_display_order';
 export type MechanicTask=MethodGroup|'replacement';
 const tasks={...methodGroups,replacement:{name:'Подбор смазки A/B',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.'}};
 const order={candidate:0,clarify:1,different:2,blocked:3};
-export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode,children}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean;children?:ReactNode}){
+type TaskControlsProps={task:MechanicTask;onTask:(t:MechanicTask)=>void;onAll:()=>void;disabled:boolean};
+function MechanicTaskControls({task,onTask,onAll,disabled,compact=false}:TaskControlsProps&{compact?:boolean}){
+ const choices=<div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>;
+ const all=task!=='replacement'&&<button type="button" className="quick-text-link" data-testid="mechanic-task-methods" disabled={disabled} onClick={onAll}>{compact?'Все методики задачи':'Все методики для этой задачи'}</button>;
+ const help=<p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>;
+ return compact?<><h2 className="dev82-task-label">Задача</h2>{choices}{all}{help}</>:<>
+  <div className="mechanic-task-head"><h2>Что необходимо сделать?</h2>{all}</div>
+  {choices}{help}
+ </>;
+}
+export function MechanicTaskBar(props:TaskControlsProps){
+ return <section className="panel mechanic-task dev82-task-bar" data-testid="mechanic-task"><MechanicTaskControls {...props} compact/></section>;
+}
+export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode,children,splitControls=false}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean;children?:ReactNode;splitControls?:boolean}){
  const options=useMemo(()=>{
   const byId=new Map(specs.map(s=>[s.id,s]));
   return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>practicalMethodRank(a.m.id,task,context)-practicalMethodRank(b.m.id,task,context)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')).slice(0,3);
  },[task,methods,specs,context,local]);
- return <section className="panel mechanic-task" data-testid="mechanic-task">
-  <div className="mechanic-task-head"><h2>Что необходимо сделать?</h2>{task!=='replacement'&&<button type="button" className="quick-text-link" data-testid="mechanic-task-methods" disabled={disabled} onClick={onAll}>Все методики для этой задачи</button>}</div>
-  <div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>
-  <p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>
+ return <section className="panel mechanic-task" data-testid={splitControls?'mechanic-context':'mechanic-task'}>
+  {!splitControls&&<MechanicTaskControls task={task} onTask={onTask} onAll={onAll} disabled={disabled}/>}
   {children&&<div className="dev8-context">{children}</div>}
   {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B ↓</button>:<>
    {hasNode?<><h3>Подходящие методики</h3>
