@@ -5,7 +5,7 @@ import type {Catalog,Grease,Method,Param} from './types';
 import type {GuideSpec} from './method_guide';
 import type {FitContext} from './quick_recommendation';
 import {assessMethod} from './quick_recommendation';
-import {materialRows,specialGreaseProfile} from './quick_catalog_model';
+import {blankGrease,greaseIssue,materialRows,specialGreaseProfile} from './quick_catalog_model';
 import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields';
 import {methodGroups,methodGroup} from './method_groups';
 import type {MethodGroup} from './method_groups';
@@ -60,8 +60,46 @@ export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:Gu
 }
 const str=(v:string|null|undefined)=>v?.trim()||'Неизвестно';
 const num=(v:number|null|undefined,u:string)=>v==null?'Неизвестно':v.toLocaleString('ru-RU',{maximumFractionDigits:4})+(u?' '+u:'');
+// Temporary passport B only: raw optional numeric inputs distinguish an empty
+// field from invalid text. No catalogue edit, working-material setter or RPC.
+const manualBNumberFields=[
+ {key:'nu40',label:'B: вязкость при 40 °C, мм²/с',min:0,max:1e6,positive:true},
+ {key:'nu100',label:'B: вязкость при 100 °C, мм²/с',min:0,max:1e6,positive:true},
+ {key:'t_min',label:'B: нижняя рабочая температура, °C',min:-100,max:500,positive:false},
+ {key:'t_max',label:'B: верхняя рабочая температура, °C',min:-100,max:500,positive:false},
+] as const;
+type ManualBNumber=typeof manualBNumberFields[number]['key'];
+function passportNumber(raw:string):number|null{
+ const t=raw.trim();
+ if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(t))return null;
+ const n=Number(t.replace(',','.'));return Number.isFinite(n)?n:null;
+}
+function ManualBEditor({initial,disabled,onConfirm,onCancel}:{initial:Grease;disabled:boolean;onConfirm:(profile:Grease)=>void;onCancel:()=>void}){
+ const [draft,setDraft]=useState(initial);
+ const [raw,setRaw]=useState<Record<ManualBNumber,string>>(()=>Object.fromEntries(manualBNumberFields.map(({key})=>[key,initial[key]==null?'':String(initial[key])])) as Record<ManualBNumber,string>);
+ function edit<K extends keyof Grease>(key:K,value:Grease[K]){setDraft(old=>({...old,[key]:value}))}
+ const parsed=Object.fromEntries(manualBNumberFields.map(({key})=>[key,passportNumber(raw[key])])) as Record<ManualBNumber,number|null>;
+ const invalid=manualBNumberFields.filter(({key,min,max,positive})=>{const n=parsed[key];return raw[key].trim()!==''&&(n===null||n<min||n>max||positive&&n<=0)});
+ const profile:Grease={...draft,...parsed,name:draft.name.trim(),reference:draft.reference.trim(),base_oil:draft.base_oil.trim(),thickener:draft.thickener.trim()};
+ const issue=invalid.length?'Исправьте числовые поля или оставьте неизвестные пустыми.':specialGreaseProfile(profile)?'Это обозначение специального профиля, а не товарной смазки.':greaseIssue(profile);
+ return <section className="dev95-manual-b" data-testid="dev95-manual-b">
+ <h3>Смазка B по паспорту / TDS</h3><p className="muted">Укажите точную марку и источник. Остальные поля заполните только по наличию данных. Пустое поле = неизвестно, не ноль. Кандидат используется только в текущем сравнении и не сохраняется после перезапуска.</p>
+ <fieldset disabled={disabled} className="simple-fields">
+ <label className="field"><span>Точная марка B</span><input aria-label="Точная марка B" maxLength={100} value={draft.name} onChange={e=>edit('name',e.target.value)}/></label>
+ <label className="field"><span>NLGI B</span><select aria-label="NLGI B" value={draft.nlgi??''} onChange={e=>edit('nlgi',e.target.value||null)}><option value="">Неизвестно</option>{['000','00','0','1','2','3','4','5','6','1-2','2-3'].map(n=><option key={n}>{n}</option>)}</select></label>
+ <label className="field"><span>Тип загустителя B</span><input aria-label="Тип загустителя B" maxLength={150} value={draft.thickener} onChange={e=>edit('thickener',e.target.value)}/></label>
+ <label className="field"><span>Базовое масло B</span><input aria-label="Базовое масло B" maxLength={150} value={draft.base_oil} onChange={e=>edit('base_oil',e.target.value)}/></label>
+ {manualBNumberFields.map(({key,label})=><label key={key} className="field"><span>{label}</span><input aria-label={label} inputMode="decimal" value={raw[key]} aria-invalid={invalid.some(f=>f.key===key)} onChange={e=>setRaw(old=>({...old,[key]:e.target.value}))}/></label>)}
+ <label className="field dev95-source-field"><span>Источник B (TDS, номер или дата редакции)</span><textarea rows={2} maxLength={1000} aria-label="Источник B" value={draft.reference} onChange={e=>edit('reference',e.target.value)}/></label>
+ </fieldset>
+ {issue&&<p className="notice" data-testid="dev95-manual-b-issue">{issue}</p>}
+ <div className="actions"><button type="button" className="primary" data-testid="dev95-apply-b" disabled={disabled||!!issue} onClick={()=>{if(!disabled&&!issue)onConfirm(profile)}}>Применить только к сравнению B</button><button type="button" data-testid="dev95-cancel-b" onClick={onCancel}>Отмена</button></div>
+ </section>;
+}
 export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled,onChooseA}:{catalog:Catalog|null|undefined;current:Grease|null;temperature:number|null;rpm:number|null;node:string;disabled:boolean;onChooseA:()=>void}){
  const [query,setQuery]=useState(''),[onlyTemperature,setOnlyTemperature]=useState(false),[candidate,setCandidate]=useState<Grease|null>(null),[showMatches,setShowMatches]=useState(false),[candidateId,setCandidateId]=useState<string|null>(null);
+ const [draftB,setDraftB]=useState<Grease|null>(null),[manualLookupOpen,setManualLookupOpen]=useState(false);
+ const manualCandidate=!!candidate&&candidateId===null;
  const rows=useMemo(()=>materialRows(catalog),[catalog]);
  const normal=(v:string)=>v.toLocaleLowerCase('ru').replace(/\s+/g,'');
  const matches=rows.filter(r=>normal(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(normal(query)));
@@ -83,17 +121,21 @@ export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled,
  const gaps=items.filter(([,a,b])=>a==='Неизвестно'||b==='Неизвестно').map(([label])=>label);
  const outside=(g:Grease|null)=>!!g&&temperature!==null&&((g.t_min!==null&&temperature<g.t_min)||(g.t_max!==null&&temperature>g.t_max));
  return <section className="panel mechanic-ab dev93-ab" data-testid="mechanic-grease-ab"><h2>Сравнение смазок A/B</h2>
- <p className="muted">A — текущая смазка из расчёта. B — кандидат из справочника. Узел: <b>{node||'ещё не выбран'}</b>; n: {num(rpm,'об/мин')}; рабочая T: {num(temperature,'°C')}. Вводить эти параметры повторно не нужно.</p>
- <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана'}</p>{specialA&&<p className="notice" data-testid="dev94-special-a">Это {specialA}, не паспорт товарной марки. Уточните A.</p>}<button type="button" data-testid="dev93-choose-a" onClick={onChooseA} disabled={disabled}>{current?'Уточнить A':'Выбрать A'}</button></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Марка или серия B</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>{setQuery(e.target.value);setShowMatches(false)}} placeholder="Марка, серия или оставьте пустым"/></label>
+ <p className="muted">A — текущая смазка из расчёта. B — кандидат из справочника или введённый по паспорту. Узел: <b>{node||'ещё не выбран'}</b>; n: {num(rpm,'об/мин')}; рабочая T: {num(temperature,'°C')}. Вводить эти параметры повторно не нужно.</p>
+ <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана'}</p>{specialA&&<p className="notice" data-testid="dev94-special-a">Это {specialA}, не паспорт товарной марки. Уточните A.</p>}<button type="button" data-testid="dev93-choose-a" onClick={onChooseA} disabled={disabled}>{current?'Уточнить A':'Выбрать A'}</button></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p>{manualCandidate&&<p className="notice" data-testid="dev95-manual-b-selected">Ввод пользователя · источник не проверен программой</p>}
+ {!draftB&&<div className="actions"><button type="button" data-testid="dev95-open-b" onClick={()=>setDraftB(manualCandidate&&candidate?structuredClone(candidate):blankGrease())} disabled={disabled}>{manualCandidate?'Уточнить B по паспорту':'Ввести B по паспорту'}</button>{manualCandidate&&<button type="button" data-testid="dev95-catalog-b" disabled={disabled} aria-expanded={manualLookupOpen} onClick={()=>setManualLookupOpen(v=>!v)}>{manualLookupOpen?'Свернуть справочник':'Выбрать B из справочника'}</button>}</div>}
+ {draftB&&<p className="muted">Прежний B не изменится до подтверждения.</p>}
+ {!draftB&&(!manualCandidate||manualLookupOpen)&&<><label className="field"><span>Марка или серия B</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>{setQuery(e.target.value);setShowMatches(false)}} placeholder="Марка, серия или оставьте пустым"/></label>
  <label className="confirm"><input type="checkbox" checked={onlyTemperature} onChange={e=>setOnlyTemperature(e.target.checked)} disabled={disabled||temperature===null}/> Только карточки с указанным диапазоном для {temperature??'—'} °C</label>
  <p className="muted dev94-candidate-caption">Карточки справочника, не рекомендации.</p>
- <div className="mechanic-ab-results">{visibleChoices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" aria-pressed={candidateId===r.id} onClick={()=>{setCandidateId(r.id);setCandidate(structuredClone(r.profile))}}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'источник не указан'}</button>)}{!choices.length&&<p data-testid="dev94-ab-no-match">{specialOnly?'Учебные и исследовательские профили не являются товарными марками; они остаются в калькуляторе и лаборатории.':onlyTemperature?'Нет карточек с указанным диапазоном. Снимите фильтр или уточните паспорт.':'Марка не найдена. Не заменяйте отсутствующую карточку другой смазкой; нужен паспорт точного продукта.'}</p>}</div>{!query.trim()&&choices.length>4&&<button type="button" className="quick-text-link" aria-expanded={showMatches} data-testid="dev93-more-b" onClick={()=>setShowMatches(v=>!v)}>{showMatches?'Свернуть список':'Ещё кандидаты ('+(choices.length-4)+')'}</button>}</div></div>
- {candidate&&<>
- <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':specialA?'A не является товарной маркой; паспортное сравнение с ней невозможно. ':''}{outside(passportA)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
+ <div className="mechanic-ab-results">{visibleChoices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" aria-pressed={candidateId===r.id} onClick={()=>{setCandidateId(r.id);setCandidate(structuredClone(r.profile));setManualLookupOpen(false)}}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'источник не указан'}</button>)}{!choices.length&&<p data-testid="dev94-ab-no-match">{specialOnly?'Учебные и исследовательские профили не являются товарными марками; они остаются в калькуляторе и лаборатории.':onlyTemperature?'Нет карточек с указанным диапазоном. Снимите фильтр или уточните паспорт.':'Марка не найдена. Не заменяйте отсутствующую карточку другой смазкой; введите B по паспорту точного продукта.'}</p>}</div>{!query.trim()&&choices.length>4&&<button type="button" className="quick-text-link" aria-expanded={showMatches} data-testid="dev93-more-b" onClick={()=>setShowMatches(v=>!v)}>{showMatches?'Свернуть список':'Ещё кандидаты ('+(choices.length-4)+')'}</button>}</>}</div></div>
+ {draftB&&<ManualBEditor initial={draftB} disabled={disabled} onCancel={()=>setDraftB(null)} onConfirm={profile=>{setCandidateId(null);setCandidate(structuredClone(profile));setDraftB(null);setManualLookupOpen(false)}}/>}
+ {candidate&&!draftB&&<>
+ <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':specialA?'A не является товарной маркой; паспортное сравнение с ней невозможно. ':''}{outside(passportA)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}{manualCandidate?'Паспортные данные B введены пользователем, источник не проверен программой. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
  <h3>Паспортные характеристики</h3><div className="tablewrap"><table className="mechanic-ab-table" data-testid="mechanic-ab-table"><thead><tr><th>Характеристика</th><th>A · {current?.name||'не выбрана'}</th><th>B · {candidate.name}</th></tr></thead><tbody>{items.filter(([,,,property])=>property).map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
 
  {gaps.length>0&&<p data-testid="mechanic-ab-missing"><b>Отсутствуют паспортные данные:</b> {gaps.join('; ')}. Запросите TDS производителя для точного артикула и проверьте условия применения.</p>}
- <section className="dev93-ab-sources" data-testid="dev93-ab-sources"><h3>Источники и паспорта</h3><div className="dev93-ab-source-grid">{items.filter(([,,,property])=>!property).map(([name,a,b])=><div className="dev93-ab-source-pair" key={name}><article data-testid="dev93-ab-source-a"><b>A · {current?.name||'не выбрана'}</b><p>{a}</p></article><article data-testid="dev93-ab-source-b"><b>B · {candidate.name}</b><p>{b}</p></article></div>)}</div></section>
+ <section className="dev93-ab-sources" data-testid="dev93-ab-sources"><h3>Источники и паспорта</h3><div className="dev93-ab-source-grid">{items.filter(([,,,property])=>!property).map(([name,a,b])=><div className="dev93-ab-source-pair" key={name}><article data-testid="dev93-ab-source-a"><b>A · {current?.name||'не выбрана'}</b><p>{a}</p></article><article data-testid="dev93-ab-source-b"><b>B · {candidate.name}</b>{manualCandidate&&<small>Ручной ввод пользователя · источник не проверен</small>}<p>{b}</p></article></div>)}</div></section>
  <p>Оценка предварительная: пригодность B и способ перехода не утверждены, перенос в план обслуживания недоступен.</p></>}
  </section>;
 }

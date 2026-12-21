@@ -1010,3 +1010,14 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 /* DEV9.4: keep the one A editor mounted, show it only by request in A/B. */
 .dev93-material-editor[hidden]{display:none!important}
 .dev94-candidate-caption{font-size:12px}
+
+/* DEV9.5: compact passport entry, outside the working material editor. */
+.dev95-manual-b{margin:12px 0;padding:12px;border:1px solid #c9dade;border-radius:8px;background:#f8fbfc}
+.dev95-manual-b .simple-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+.dev95-manual-b .dev95-source-field{grid-column:1/-1}
+.dev95-manual-b textarea{width:100%;resize:vertical;min-height:54px}
+.dev95-manual-b input[aria-invalid=true]{border-color:#b65a32}
+.dev95-manual-b h3{margin:0 0 7px}
+.dev95-manual-b .actions,.dev93-ab .mechanic-ab-choices .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+@media(max-width:850px){.dev95-manual-b .simple-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dev95-manual-b .simple-fields{grid-template-columns:minmax(0,1fr)}}
