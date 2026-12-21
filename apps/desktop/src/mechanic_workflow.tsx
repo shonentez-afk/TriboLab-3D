@@ -35,15 +35,15 @@ function MechanicTaskControls({task,onTask,onAll,disabled,compact=false}:TaskCon
 export function MechanicTaskBar(props:TaskControlsProps){
  return <section className="panel mechanic-task dev82-task-bar" data-testid="mechanic-task"><MechanicTaskControls {...props} compact/></section>;
 }
-export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode,children,splitControls=false}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean;children?:ReactNode;splitControls?:boolean}){
+export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode,children,splitControls=false,currentMethodId}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean;children?:ReactNode;splitControls?:boolean;currentMethodId?:string}){
  const options=useMemo(()=>rankMechanicMethods(methods,specs,task,context,local).filter(x=>x.fit.state==='candidate'||x.fit.state==='clarify').slice(0,3),[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid={splitControls?'mechanic-context':'mechanic-task'}>
   {!splitControls&&<MechanicTaskControls task={task} onTask={onTask} onAll={onAll} disabled={disabled}/>}
   {children&&<div className="dev8-context">{children}</div>}
   {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B ↓</button>:<>
-   {hasNode?<><h3>Подбор по условиям</h3>
-   <p className="muted">Проверить применимость по источнику.</p>
-   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'По известным условиям подходит.':fit.reasons.join(' ')||'Уточнить исходные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
+   {hasNode?<><h3>Методики для этих условий</h3>
+   <p className="muted">Выберите подходящую; применимость сверяйте по источнику.</p>
+   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id} data-current={m.id===currentMethodId} aria-current={m.id===currentMethodId?true:undefined}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'По известным условиям подходит.':fit.reasons.join(' ')||'Уточнить исходные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>{m.id===currentMethodId?'К расчёту':'Выбрать'}</button></div>)}</div>
    {!options.length&&<p className="notice">По известным условиям нет подходящих активных методов. Уточните узел или откройте полный список — недоступные методики не будут скрыты.</p>}
    </>:<p className="muted">Укажите точное исполнение узла или подшипника.</p>}
   </>}

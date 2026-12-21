@@ -8539,8 +8539,15 @@ def mechanic_clean_start(page,output,width,height):
     def recommended(mid):
         row=q.get_by_test_id('mechanic-context').locator('[data-method-id="'+mid+'"]')
         expect(row).to_be_visible()
-        row.get_by_role('button',name='Выбрать',exact=True).click()
+        already_active=select.input_value()==mid and row.get_attribute('data-current')=='true'
+        if already_active:
+            expect(row).to_have_attribute('aria-current','true')
+            row.get_by_role('button',name='К расчёту',exact=True).click()
+        else:
+            row.get_by_role('button',name='Выбрать',exact=True).click()
         expect(select).to_have_value(mid)
+        expect(row).to_have_attribute('data-current','true')
+        expect(row.get_by_role('button',name='К расчёту',exact=True)).to_be_visible()
     def pick(term,key):
         front.get_by_label('Найти узел или подшипник').fill(term)
         front.locator('[data-node-choice="'+key+'"]').click()
@@ -8729,6 +8736,9 @@ def mechanic_clean_start(page,output,width,height):
     choice=front.locator('[data-node-group="30205"][data-node-choice], [data-node-group="30205"] [data-node-choice]').first
     choice.click()
     expect(q.get_by_test_id('quick-node-current')).to_contain_text('30205')
+    expect(front.get_by_test_id('dev92-bearing-identity')).to_contain_text('30205')
+    expect(front.get_by_test_id('dev92-bearing-dimensions')).to_contain_text('T 16.25 мм')
+    expect(front.get_by_test_id('dev92-housing-identity')).to_have_count(0)
     expect(field('width_mm',True)).to_have_value('16.25')
     expect(q.get_by_test_id('skf-axial-width')).to_contain_text('полная осевая ширина T')
     expect(q.get_by_test_id('quick-scene')).to_have_attribute('data-width','16.25')
@@ -8807,6 +8817,11 @@ def mechanic_clean_start(page,output,width,height):
     shot('DEV71-analysis-path-blocked','dev71-analysis-blocked')
     calculator_pane(page,'calc')
     route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    expect(front.get_by_test_id('dev92-bearing-identity')).to_contain_text('22220 E')
+    expect(front.get_by_test_id('dev92-bearing-dimensions')).to_have_text('d 100 · D 180 · B 46 мм')
+    expect(front.get_by_test_id('dev92-housing-identity')).to_contain_text('SNL 520-617')
+    expect(front.get_by_test_id('dev92-housing-identity')).to_contain_text('вал Ø100')
+    expect(q.get_by_test_id('dev92-result-scope')).to_contain_text('Подшипник')
     expect(select.locator('option[value=Q-SKF-SIDE]')).to_have_attribute('data-fit','candidate')
     expect(select.locator('option[value=Q-SKF-RING]')).to_have_attribute('data-fit','different')
     expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-purpose','interval')
@@ -8816,6 +8831,12 @@ def mechanic_clean_start(page,output,width,height):
     expect(q.get_by_test_id('quick-input-table')).to_have_count(1)
     expect(q.get_by_test_id('working-sensitivity')).to_be_visible()
     expect(q.get_by_test_id('working-sensitivity')).to_have_count(1)
+    # Keep the actual input table and analysis ahead of the long numerical trace.
+    assert page.evaluate('''() => {
+        const ids=['quick-input-table','working-sensitivity','dev92-core-trace'];
+        const nodes=ids.map(id=>document.querySelector('[data-testid="'+id+'"]'));
+        return nodes.every(Boolean)&&nodes.slice(0,-1).every((n,i)=>!!(n.compareDocumentPosition(nodes[i+1])&Node.DOCUMENT_POSITION_FOLLOWING));
+    }''')
     expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
     expect(q.get_by_test_id('simple-source')).to_have_count(1)
     assert page.evaluate('''() => {
@@ -8843,6 +8864,7 @@ def mechanic_clean_start(page,output,width,height):
         }''')
         assert rects['context']<rects['form']<rects['visual'] and max(rects['top'])-min(rects['top'])<2,rects
     page.screenshot(path=str(output/'DEV8-main-workspace.png'))
+    page.screenshot(path=str(output/'DEV92-object-and-result.png'))
     # Real complete document, not a mockup or a collage.
     page.screenshot(path=str(output/'DEV8-main-workspace-full.png'),full_page=True)
     calculator_pane(page,'analysis')
@@ -8887,6 +8909,14 @@ def mechanic_clean_start(page,output,width,height):
     field('base_interval').fill('1000');field('bf').fill('2');field('environment_factor').fill('1')
     q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
     calc(re.compile(r'^1[\s\u00a0\u202f]?000 ч$'))
+    expect(q.get_by_test_id('dev7-inline-reference')).to_have_count(1)
+    expect(q.get_by_test_id('working-sensitivity')).to_have_count(1)
+    assert page.evaluate('''() => {
+        const source=document.querySelector('[data-testid=dev7-inline-reference]');
+        const trace=document.querySelector('[data-testid=dev92-core-trace]');
+        return !!source&&!!trace&&!!(source.compareDocumentPosition(trace)&Node.DOCUMENT_POSITION_FOLLOWING);
+    }''')
+    shot('DEV92-source-before-trace','dev7-inline-reference')
     expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-state','calculated')
     expect(q.get_by_test_id('dev9-companion-value')).to_have_text('41,4 г')
     choose_calculator_method(select,'Q-SKF-SIDE')
@@ -8996,6 +9026,7 @@ def mechanic_clean_start(page,output,width,height):
         'no_recovery_link_for_unknown_conditions':True,'manual_dose_preserved':True,'archive_backup_equal':True,
         'analysis_blocked_without_route':True,'skf_original_table_links':True,
         'dev9_contextual_selector':True,'dev9_independent_dose_interval':True,'dev9_companion_blocks_unknown_route':True,
+        'dev92_exact_object_identity':True,'dev92_active_recommendation':True,'dev92_analysis_before_trace':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 

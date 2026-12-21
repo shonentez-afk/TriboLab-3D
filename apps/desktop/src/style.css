@@ -981,3 +981,15 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev9-lab-tools .dev7-lab-groups>div:last-child {grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 9px}
 .dev9-lab-tools .dev7-lab-groups>div:last-child h3 {margin:0}
 @media(max-width:900px){.dev9-lab-tools .dev7-lab-groups {grid-template-columns:minmax(0,1fr)}}
+
+/* DEV9.2: explicitly distinguish assembly and bearing identification.
+   Keep the same source dimensions and controls; labels do not infer geometry. */
+.dev9-calculator .quick-node-current {display:grid;gap:4px;padding-top:5px;border-top:1px solid #e0e8eb}
+.dev9-calculator .dev92-node-line {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;line-height:1.35}
+.dev9-calculator .dev92-node-line>span {font-size:11px;color:#526c77}
+.dev9-calculator .dev92-node-line>b {font-size:12px;color:#193e4d}
+.dev9-calculator .dev92-node-line>small {font-size:11px;color:#46636e}
+.dev9-calculator .mechanic-method-row[data-current=true] {border-left-color:#16797e;background:#edf6f6}
+.dev9-calculator .mechanic-method-row[data-current=true] button {background:#fff;color:#155d65;border-color:#a6c8cb}
+.dev9-calculator .simple-actual-inputs .dev8-analysis {margin:8px 0}
+.dev9-calculator [data-testid=dev92-result-scope] {line-height:1.35}
