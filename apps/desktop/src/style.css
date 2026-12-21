@@ -930,3 +930,54 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .dev8-calculator .mechanic-service .field>span {min-height:2.4em}
  .dev8-calculator .mechanic-service .field select {min-height:34px}
 }
+
+/* DEV9: compact, task-oriented workbench. Independent current outcomes,
+   no duplicate edit controls, no new applicability rules. */
+.dev9-calculator .dev82-task-bar .mechanic-task-buttons button[data-shortcut=special]:not([aria-pressed=true]) {background:#f4f7f8;color:#496675;border-color:#dbe4e9}
+.dev9-calculator .dev82-task-bar .mechanic-task-buttons button[data-task=life] {margin-left:7px}
+.dev9-calculator .mechanic-method-row {border-left:2px solid #8eafb4;padding:5px 7px}
+.dev9-calculator .mechanic-method-row small {font-size:11.5px}
+.dev9-calculator .dev8-task-context .mechanic-task h3 {margin:8px 0 3px}
+.dev9-calculator .dev8-task-context .mechanic-task>.muted {margin:3px 0 5px}
+.dev9-calculator .dev8-heading {margin:0 0 8px}
+.dev9-calculator .simple-result {margin:0 0 10px;padding:10px 11px}
+.dev9-result-head {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px;min-width:0}
+.dev9-result-paired {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+.dev9-active-outcome {display:grid;gap:4px;min-width:0}
+.dev9-active-outcome>small {font-size:12px;color:#496675;overflow-wrap:anywhere;line-height:1.35}
+.dev9-active-outcome>strong {font-size:31px;color:#174e56;line-height:1.15;overflow-wrap:anywhere}
+.dev9-active-outcome h3,.dev9-companion h3 {font-size:13px;font-weight:650;margin:0 0 4px;color:#294c5b;line-height:1.3}
+.dev9-companion {min-width:0;padding:7px 9px;border:1px solid #cbdcde;border-radius:6px;background:#fff;overflow-wrap:anywhere}
+.dev9-companion[data-state=blocked] {border-color:#e1cfa6;background:#faf7ed}
+.dev9-companion p,.dev9-companion small {color:#506772;font-size:12px;margin:2px 0;line-height:1.35}
+.dev9-companion-row {display:grid;gap:2px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid #e3eaed}
+.dev9-companion-row>b {font-size:23px;line-height:1.2;color:#195c62}
+.dev9-companion .quick-text-link {font-size:12px;min-height:27px;padding:4px 5px;line-height:1.25;white-space:normal;text-align:left;margin:3px 0}
+.dev9-calculator .simple-result[data-status]:not([data-status=arithmetic]) .dev9-active-outcome>strong {font-size:24px;color:#72561f}
+.dev9-calculator .dev8-empty-result {font-size:13px;color:#506772;margin:3px 0 8px}
+.dev9-calculator .dev9-result-head:not(:last-child) {margin-bottom:5px}
+.dev9-calculator .dev7-inline-reference {margin-top:8px}
+.dev9-calculator .simple-formula {margin:7px 0 9px;padding:7px 10px;font-size:17px}
+.dev9-calculator .simple-calculate {margin:12px 0 3px}
+/* The six section shortcuts remain available, but share a line with save status
+   and the explicit laboratory entry instead of taking up a second header. */
+@media(min-width:1180px){
+ .dev9-calculator:not(:has(>.draft-status[data-state=error])) {display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:8px;align-items:start}
+ .dev9-calculator:not(:has(>.draft-status[data-state=error]))>* {grid-column:1/-1}
+ .dev9-calculator:not(:has(>.draft-status[data-state=error]))>.quick-tabs {grid-column:1;grid-row:1;margin:0 0 8px;padding:0;align-items:center;border:0}
+ .dev9-calculator:not(:has(>.draft-status[data-state=error]))>.draft-status {grid-column:2;grid-row:1;margin:0 0 8px;padding:2px 5px;min-height:34px;background:transparent;border:0;font-size:11px}
+ .dev9-calculator>.draft-status>.gl-quick-entry {font-size:12px;padding:5px 8px;min-height:31px}
+ .dev9-calculator .dev9-active-outcome>strong {font-size:30px}
+ .dev9-calculator .dev9-companion .quick-text-link {font-size:11px}
+}
+@media(max-width:620px){
+ .dev9-calculator .dev9-result-paired {grid-template-columns:minmax(0,1fr)}
+ .dev9-calculator .dev82-task-bar .mechanic-task-buttons button[data-task=life] {margin-left:0}
+}
+/* The laboratory has a separate task index, grouped by the kind of evidence. */
+.dev9-lab-tools .dev7-lab-groups {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:8px}
+.dev9-lab-tools .dev7-lab-groups>div {padding:8px 10px;border:1px solid #dbe5e8;border-radius:6px;min-width:0;background:#f8fafb}
+.dev9-lab-tools .dev7-lab-groups h3 {margin:0 0 5px;font-size:14px;color:#244a55}
+.dev9-lab-tools .dev7-lab-groups>div:last-child {grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 9px}
+.dev9-lab-tools .dev7-lab-groups>div:last-child h3 {margin:0}
+@media(max-width:900px){.dev9-lab-tools .dev7-lab-groups {grid-template-columns:minmax(0,1fr)}}

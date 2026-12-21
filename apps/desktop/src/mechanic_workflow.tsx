@@ -13,9 +13,18 @@ import {practicalMethodRank} from './method_display_order';
 export type MechanicTask=MethodGroup|'replacement';
 const tasks={...methodGroups,replacement:{name:'Подбор смазки A/B',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.'}};
 const order={candidate:0,clarify:1,different:2,blocked:3};
+// One ranking for both the suggested buttons and the complete task selector.
+// This is navigation, not a substitute for the engine or OEM confirmation.
+export function rankMechanicMethods(methods:Method[],specs:GuideSpec[],task:MechanicTask,context:Omit<FitContext,'operation'|'local'>,local:Record<string,Record<string,Param>>){
+ const byId=new Map(specs.map(s=>[s.id,s]));
+ return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled)
+  .map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})}))
+  .sort((a,b)=>practicalMethodRank(a.m.id,task,context)-practicalMethodRank(b.m.id,task,context)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru'));
+}
+const taskButtons:MechanicTask[]=['relube','interval','fill','renew','replacement','life','feed','mechanics','research'];
 type TaskControlsProps={task:MechanicTask;onTask:(t:MechanicTask)=>void;onAll:()=>void;disabled:boolean};
 function MechanicTaskControls({task,onTask,onAll,disabled,compact=false}:TaskControlsProps&{compact?:boolean}){
- const choices=<div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{(Object.entries(tasks) as [MechanicTask,typeof tasks[MechanicTask]][]).map(([key,v])=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} disabled={disabled} onClick={()=>onTask(key)}>{v.name}</button>)}</div>;
+ const choices=<div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{taskButtons.map(key=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} data-shortcut={taskButtons.indexOf(key)<5?'primary':'special'} disabled={disabled} onClick={()=>onTask(key)}>{tasks[key].name}</button>)}</div>;
  const all=task!=='replacement'&&<button type="button" className="quick-text-link" data-testid="mechanic-task-methods" disabled={disabled} onClick={onAll}>{compact?'Все методики задачи':'Все методики для этой задачи'}</button>;
  const help=<p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>;
  return compact?<><h2 className="dev82-task-label">Задача</h2>{choices}{all}{help}</>:<>
@@ -27,17 +36,14 @@ export function MechanicTaskBar(props:TaskControlsProps){
  return <section className="panel mechanic-task dev82-task-bar" data-testid="mechanic-task"><MechanicTaskControls {...props} compact/></section>;
 }
 export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onChoose,onAll,onGrease,disabled,hasNode,children,splitControls=false}:{task:MechanicTask;onTask:(t:MechanicTask)=>void;methods:Method[];specs:GuideSpec[];context:Omit<FitContext,'operation'|'local'>;local:Record<string,Record<string,Param>>;onChoose:(id:string)=>void;onAll:()=>void;onGrease:()=>void;disabled:boolean;hasNode:boolean;children?:ReactNode;splitControls?:boolean}){
- const options=useMemo(()=>{
-  const byId=new Map(specs.map(s=>[s.id,s]));
-  return methods.filter(m=>task!=='replacement'&&methodGroup(m.id)===task&&byId.get(m.id)?.enabled).map(m=>({m,fit:assessMethod(m,byId.get(m.id),{...context,local:local[m.id]??{},operation:''})})).filter(x=>x.fit.state!=='blocked'&&x.fit.state!=='different').sort((a,b)=>practicalMethodRank(a.m.id,task,context)-practicalMethodRank(b.m.id,task,context)||order[a.fit.state]-order[b.fit.state]||a.fit.missing-b.fit.missing||a.m.name.localeCompare(b.m.name,'ru')).slice(0,3);
- },[task,methods,specs,context,local]);
+ const options=useMemo(()=>rankMechanicMethods(methods,specs,task,context,local).filter(x=>x.fit.state==='candidate'||x.fit.state==='clarify').slice(0,3),[task,methods,specs,context,local]);
  return <section className="panel mechanic-task" data-testid={splitControls?'mechanic-context':'mechanic-task'}>
   {!splitControls&&<MechanicTaskControls task={task} onTask={onTask} onAll={onAll} disabled={disabled}/>}
   {children&&<div className="dev8-context">{children}</div>}
   {task==='replacement'?<button type="button" className="primary" data-testid="mechanic-open-ab" onClick={onGrease} disabled={disabled}>К сравнению смазок A/B ↓</button>:<>
-   {hasNode?<><h3>Подходящие методики</h3>
-   <p className="muted">Подбор по известным данным не подтверждает применимость. Объект и условия указаны в карточке методики.</p>
-   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'Подходит по известным данным; проверить источник.':fit.reasons.join(' ')||'Нужны дополнительные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
+   {hasNode?<><h3>Подбор по условиям</h3>
+   <p className="muted">Проверить применимость по источнику.</p>
+   <div className="mechanic-method-options">{options.map(({m,fit})=><div className="mechanic-method-row" key={m.id} data-testid="mechanic-method-row" data-method-id={m.id}><div><b>{m.name}</b><small>{specs.find(s=>s.id===m.id)?.scope_info?.label??'Объект не подтверждён'}</small><small>{fit.state==='candidate'?'По известным условиям подходит.':fit.reasons.join(' ')||'Уточнить исходные данные.'}</small></div><button type="button" disabled={disabled} onClick={()=>onChoose(m.id)}>Выбрать</button></div>)}</div>
    {!options.length&&<p className="notice">По известным условиям нет подходящих активных методов. Уточните узел или откройте полный список — недоступные методики не будут скрыты.</p>}
    </>:<p className="muted">Укажите точное исполнение узла или подшипника.</p>}
   </>}

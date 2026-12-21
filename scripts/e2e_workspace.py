@@ -8580,6 +8580,8 @@ def mechanic_clean_start(page,output,width,height):
     expect(select.locator('option[value=Q-ASSEMBLY-FILL]')).to_have_count(0)
     expect(q.get_by_test_id('dev7-inline-reference')).to_be_visible()
     expect(q.get_by_test_id('method-scope')).to_have_attribute('data-object','bearing')
+    expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-state','blocked')
+    expect(q.get_by_test_id('dev9-companion-value')).to_have_count(0)
     pick('6205','open-dgbb:DGBB-6205')
     expect(construction).to_have_value('open')
     recommended('Q-SKF-SIDE')
@@ -8805,6 +8807,10 @@ def mechanic_clean_start(page,output,width,height):
     shot('DEV71-analysis-path-blocked','dev71-analysis-blocked')
     calculator_pane(page,'calc')
     route.select_option('side');calc('41,4 г');shot('11-SNL-side')
+    expect(select.locator('option[value=Q-SKF-SIDE]')).to_have_attribute('data-fit','candidate')
+    expect(select.locator('option[value=Q-SKF-RING]')).to_have_attribute('data-fit','different')
+    expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-purpose','interval')
+    expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-state','missing')
     expect(q.get_by_test_id('dev8-evidence')).to_be_visible()
     expect(q.get_by_test_id('quick-input-table')).to_be_visible()
     expect(q.get_by_test_id('quick-input-table')).to_have_count(1)
@@ -8875,6 +8881,30 @@ def mechanic_clean_start(page,output,width,height):
     calc('—','missing_input')
     expect(q.get_by_test_id('mechanic-existing-dose')).to_contain_text('41,4 г')
     shot('12-missing-t0-dose-retained','mechanic-existing-dose')
+    # DEV9: an actual second independent arithmetic result, not a fabricated
+    # interval from the dose. All values below are synthetic QA fixtures.
+    field('rpm',True).fill('500');field('temperature_c',True).fill('70')
+    field('base_interval').fill('1000');field('bf').fill('2');field('environment_factor').fill('1')
+    q.locator('[data-simple-local="allow_cold_extension"] select').select_option('no')
+    calc(re.compile(r'^1[\s\u00a0\u202f]?000 ч$'))
+    expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-state','calculated')
+    expect(q.get_by_test_id('dev9-companion-value')).to_have_text('41,4 г')
+    choose_calculator_method(select,'Q-SKF-SIDE')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    expect(q.get_by_test_id('dev9-companion-value')).to_have_text(re.compile(r'^1[\s\u00a0\u202f]?000 ч$'))
+    page.evaluate('window.scrollTo(0,0)')
+    if width>=1180:
+        expect(q.get_by_test_id('simple-result-value')).to_be_in_viewport(ratio=1)
+        expect(q.get_by_test_id('dev9-companion-value')).to_be_in_viewport(ratio=1)
+        page.screenshot(path=str(output/'DEV9-independent-outcomes.png'))
+    else:shot('DEV9-independent-outcomes','simple-result')
+    route.select_option('unknown')
+    expect(q.get_by_test_id('dev9-companion')).to_have_attribute('data-state','blocked')
+    expect(q.get_by_test_id('dev9-companion-value')).to_have_count(0)
+    expect(q.get_by_test_id('simple-result-value').filter(has_text='41,4 г')).to_have_count(0)
+    if q.get_by_test_id('simple-result-value').count():
+        expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
+    route.select_option('side');calc('41,4 г')
     # Use A/B passports without laboratory or promotion into working material.
     task('replacement')
     ab=q.get_by_test_id('mechanic-grease-ab')
@@ -8965,6 +8995,7 @@ def mechanic_clean_start(page,output,width,height):
         'AB_passports_only':True,'unknown_route_revoked':True,'unknown_service_revoked':True,
         'no_recovery_link_for_unknown_conditions':True,'manual_dose_preserved':True,'archive_backup_equal':True,
         'analysis_blocked_without_route':True,'skf_original_table_links':True,
+        'dev9_contextual_selector':True,'dev9_independent_dose_interval':True,'dev9_companion_blocks_unknown_route':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 
