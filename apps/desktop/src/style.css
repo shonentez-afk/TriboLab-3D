@@ -1021,3 +1021,9 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev95-manual-b .actions,.dev93-ab .mechanic-ab-choices .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 @media(max-width:850px){.dev95-manual-b .simple-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.dev95-manual-b .simple-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* DEV9.6: one service editor; compact only when cage material isn't an input
+   to either SKF replenishment dose. Preserve the existing selector and guard. */
+.dev96-cage {min-width:0;display:grid;align-content:start;gap:5px}
+.dev96-cage-field[hidden] {display:none!important}
+.dev96-cage-toggle {width:100%;min-width:0;min-height:34px;text-align:left;font-size:12px;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;border:1px solid #c8d6df;background:transparent;color:inherit}

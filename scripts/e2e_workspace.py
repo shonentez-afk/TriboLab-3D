@@ -8625,6 +8625,8 @@ def mechanic_clean_start(page,output,width,height):
     expect(shared_conditions).to_have_attribute('data-construction','open')
     expect(picker.locator('select[aria-label="Путь подачи для подбора"]')).to_have_count(0)
     expect(service.get_by_label('Сепаратор для обслуживания',exact=True)).to_have_count(1)
+    expect(service.get_by_label('Сепаратор для обслуживания',exact=True)).to_be_visible()
+    expect(service.get_by_test_id('dev96-cage-toggle')).to_have_count(0)
     picker.get_by_test_id('method-edit-conditions').click()
     expect(service).to_be_focused()
     expect(route).to_have_value('side')
@@ -8803,12 +8805,30 @@ def mechanic_clean_start(page,output,width,height):
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
     recommended('Q-SKF-SIDE')
+    # DEV9.6: the optional cage editor is disclosed in place. Expanding it
+    # never confirms the OEM conditions or changes the persisted calculation.
+    cage=service.get_by_label('Сепаратор для обслуживания',exact=True)
+    cage_toggle=service.get_by_test_id('dev96-cage-toggle')
+    expect(cage).to_have_count(1)
+    expect(cage).to_be_hidden()
+    expect(cage_toggle).to_have_attribute('aria-expanded','false')
+    expect(cage_toggle).to_contain_text('Неизвестно')
+    cage_draft=saved()
+    cage_toggle.click()
+    expect(cage).to_be_visible()
+    expect(cage).to_have_value('unknown')
+    expect(cage_toggle).to_have_attribute('aria-expanded','true')
+    shot('DEV96-cage-optional-editor','mechanic-service-check')
+    cage_toggle.click()
+    expect(cage).to_be_hidden()
+    expect(cage_toggle).to_have_attribute('aria-expanded','false')
+    assert saved()==cage_draft
     # The required confirmation must be visible BEFORE assigning the dose,
     # not just on a screenshot after scrolling to the result.
     page.evaluate('window.scrollTo(0,0)')
     if width>=1180:
         for control in (front.get_by_label('Найти узел или подшипник'), construction, served, route,
-                        service.get_by_label('Сепаратор для обслуживания',exact=True),
+                        cage_toggle,
                         select, q.get_by_role('button',name='Рассчитать',exact=True)):
             expect(control).to_be_in_viewport(ratio=1)
         page.screenshot(path=str(output/'DEV82-before-confirmation.png'))
@@ -8856,7 +8876,7 @@ def mechanic_clean_start(page,output,width,height):
     if width>=1180:
         expect(q.get_by_test_id('dev8-scope-toggle')).to_have_attribute('aria-expanded','false')
         for control in (front.get_by_label('Найти узел или подшипник'), construction, served, route,
-                        service.get_by_label('Сепаратор для обслуживания',exact=True), select,
+                        cage_toggle, select,
                         field('outer_mm',True), field('width_mm',True),
                         q.get_by_role('button',name='Рассчитать',exact=True),
                         q.get_by_test_id('simple-result-value')):
@@ -9163,6 +9183,11 @@ def mechanic_clean_start(page,output,width,height):
     no_source();expect(field('dose')).to_have_value('')
     choose_calculator_method(select,'PLAN-FEED-DAILY');expect(field('dose')).to_have_value('12')
     shot('17-manual-dose-after-restart','planning-handoff')
+    choose_calculator_method(select,'Q-SKF-VOL')
+    expect(cage_toggle).to_have_count(0)
+    expect(cage).to_be_visible()
+    expect(cage).to_have_value('unknown')
+    shot('DEV96-cage-required-for-fill','mechanic-service-check')
     assert teaching_readonly_rpc(page,'backup.export')==before
     (output/'mechanic-clean-start.json').write_text(json.dumps({
         'status':'success','viewport':[width,height],
@@ -9180,6 +9205,7 @@ def mechanic_clean_start(page,output,width,height):
         'dev92_exact_object_identity':True,'dev92_active_recommendation':True,'dev92_analysis_before_trace':True,
         'dev94_A_editor_on_request':True,'dev94_special_profiles_not_trade_candidates':True,'dev94_special_A_retained_not_passport':True,'dev94_B_retained':True,
         'dev95_manual_B_isolated':True,'dev95_manual_B_bad_number_blocked':True,'dev95_manual_B_unknown_preserved':True,'dev95_manual_B_no_archive_write':True,'dev95_manual_B_cancel_and_return':True,
+        'dev96_optional_cage_visible_on_request':True,'dev96_cage_disclosure_keeps_draft':True,'dev96_fill_cage_visible':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 
