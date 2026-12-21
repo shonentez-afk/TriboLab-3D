@@ -4079,6 +4079,9 @@ def method_filter_before_restart(page,output):
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','true')
     expect(q.get_by_test_id('quick-node-current')).to_contain_text('22220 EK')
     expect(q.get_by_test_id('quick-node-current')).to_contain_text('H 320')
+    # Compare the same rendered-text representation before and after navigation.
+    # The labelled housing/bearing rows contain CSS layout breaks; textContent
+    # has no separating whitespace between their elements.
     node=q.get_by_test_id('quick-node-current').inner_text()
     d=q.locator('[data-simple-input="outer_mm"] input')
     b=q.locator('[data-simple-input="width_mm"] input')
@@ -4106,7 +4109,7 @@ def method_filter_before_restart(page,output):
         assert all(METHOD_GROUPS[mid]=='relube' for mid in select.locator('option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
         expect(d).to_have_value('180')
         expect(b).to_have_value('46')
-        expect(q.get_by_test_id('quick-node-current')).to_have_text(node)
+        expect(q.get_by_test_id('quick-node-current')).to_have_text(node,use_inner_text=True)
         expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
         expect(q.get_by_test_id('simple-substitution')).to_have_text(formula)
         expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','true')
@@ -7695,6 +7698,9 @@ def lab_ab_pass1(page,output,width,height):
     # Mark one result; retain the exact original quick draft.
     q.get_by_test_id('simple-compare-toggle').click()
     expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+    # Compare the same rendered-text representation before and after navigation.
+    # The labelled housing/bearing rows contain CSS layout breaks; textContent
+    # has no separating whitespace between their elements.
     node=q.get_by_test_id('quick-node-current').inner_text()
     action_start=len(actions)
     act('Открыть лабораторию',q.get_by_test_id('quick-grease-lab').click)
@@ -8013,7 +8019,7 @@ def lab_ab_pass1(page,output,width,height):
     expect(select).to_have_value('Q-SKF-SIDE')
     expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_attribute('aria-pressed','true')
-    expect(q.get_by_test_id('quick-node-current')).to_have_text(node)
+    expect(q.get_by_test_id('quick-node-current')).to_have_text(node,use_inner_text=True)
     q.get_by_test_id('quick-grease-lab').click()
     expect(rpm).to_have_value('');expect(temp).to_have_value('')
     expect(lab.get_by_test_id('gl-selected-B')).to_have_count(0)
