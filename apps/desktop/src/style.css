@@ -993,3 +993,16 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev9-calculator .mechanic-method-row[data-current=true] button {background:#fff;color:#155d65;border-color:#a6c8cb}
 .dev9-calculator .simple-actual-inputs .dev8-analysis {margin:8px 0}
 .dev9-calculator [data-testid=dev92-result-scope] {line-height:1.35}
+
+/* DEV9.3 — the replacement task starts with the two materials and a passport
+   comparison; complete source strings stay visible below the property table. */
+.dev93-ab .mechanic-ab-choices{align-items:start}
+.dev93-ab .mechanic-ab-choices>div{padding:9px 12px}
+.dev93-ab .mechanic-ab-choices p{margin:5px 0}
+.dev93-ab .mechanic-ab-results button[aria-pressed=true]{border-color:#168079;background:#e6f4f1;font-weight:600}
+.dev93-ab .mechanic-ab-table td{font-variant-numeric:tabular-nums}
+.dev93-ab .dev93-ab-source-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dev93-ab .dev93-ab-source-pair article{border:1px solid #d5dfe6;border-radius:6px;padding:10px;overflow-wrap:anywhere;min-width:0}
+.dev93-ab .dev93-ab-source-pair p{margin:6px 0 0;font-size:12px;line-height:1.55;white-space:pre-wrap}
+.dev93-material-editor:focus-visible{outline:2px solid #148b83;outline-offset:2px}
+@media(max-width:600px){.dev93-ab .dev93-ab-source-pair{grid-template-columns:minmax(0,1fr)}}

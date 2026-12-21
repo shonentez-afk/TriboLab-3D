@@ -60,11 +60,12 @@ export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:Gu
 }
 const str=(v:string|null|undefined)=>v?.trim()||'Неизвестно';
 const num=(v:number|null|undefined,u:string)=>v==null?'Неизвестно':v.toLocaleString('ru-RU',{maximumFractionDigits:4})+(u?' '+u:'');
-export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled}:{catalog:Catalog|null|undefined;current:Grease|null;temperature:number|null;rpm:number|null;node:string;disabled:boolean}){
- const [query,setQuery]=useState(''),[onlyTemperature,setOnlyTemperature]=useState(false),[candidate,setCandidate]=useState<Grease|null>(null);
+export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled,onChooseA}:{catalog:Catalog|null|undefined;current:Grease|null;temperature:number|null;rpm:number|null;node:string;disabled:boolean;onChooseA:()=>void}){
+ const [query,setQuery]=useState(''),[onlyTemperature,setOnlyTemperature]=useState(false),[candidate,setCandidate]=useState<Grease|null>(null),[showMatches,setShowMatches]=useState(false),[candidateId,setCandidateId]=useState<string|null>(null);
  const rows=useMemo(()=>materialRows(catalog),[catalog]);
  const normal=(v:string)=>v.toLocaleLowerCase('ru').replace(/\s+/g,'');
  const choices=rows.filter(r=>normal(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(normal(query))).filter(r=>!onlyTemperature||temperature===null||r.profile.t_min!==null&&r.profile.t_max!==null&&temperature>=r.profile.t_min&&temperature<=r.profile.t_max).slice(0,12);
+ const visibleChoices=showMatches||query.trim()?choices:choices.slice(0,4);
  const items:[string,string,string,boolean][]=[
   ['NLGI',str(current?.nlgi),str(candidate?.nlgi),true],
   ['Тип загустителя',str(current?.thickener),str(candidate?.thickener),true],
@@ -77,14 +78,17 @@ export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled}
  ];
  const gaps=items.filter(([,a,b])=>a==='Неизвестно'||b==='Неизвестно').map(([label])=>label);
  const outside=(g:Grease|null)=>!!g&&temperature!==null&&((g.t_min!==null&&temperature<g.t_min)||(g.t_max!==null&&temperature>g.t_max));
- return <section className="panel mechanic-ab" data-testid="mechanic-grease-ab"><h2>Подобрать замену смазки A/B</h2>
+ return <section className="panel mechanic-ab dev93-ab" data-testid="mechanic-grease-ab"><h2>Сравнение смазок A/B</h2>
  <p className="muted">A — текущая смазка из расчёта. B — кандидат из справочника. Узел: <b>{node||'ещё не выбран'}</b>; n: {num(rpm,'об/мин')}; рабочая T: {num(temperature,'°C')}. Вводить эти параметры повторно не нужно.</p>
- <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана — укажите текущую смазку выше.'}</p></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Найти B по марке или без названия</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Марка, серия или оставьте пустым"/></label>
+ <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана'}</p><button type="button" data-testid="dev93-choose-a" onClick={onChooseA} disabled={disabled}>{current?'Уточнить A':'Выбрать A'}</button></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Найти B по марке или без названия</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>{setQuery(e.target.value);setShowMatches(false)}} placeholder="Марка, серия или оставьте пустым"/></label>
  <label className="confirm"><input type="checkbox" checked={onlyTemperature} onChange={e=>setOnlyTemperature(e.target.checked)} disabled={disabled||temperature===null}/> Показать только смазки с подтверждённым паспортным диапазоном для {temperature??'—'} °C</label>
- <div className="mechanic-ab-results">{choices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" onClick={()=>setCandidate(structuredClone(r.profile))}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'нет TDS'}</button>)}{!choices.length&&<p>Нет подтверждённых совпадений; снимите фильтр или уточните TDS.</p>}</div></div></div>
- {candidate&&<><h3>Паспортные данные, а не разрешение на замену</h3><div className="tablewrap"><table className="mechanic-ab-table" data-testid="mechanic-ab-table"><thead><tr><th>Характеристика</th><th>A · {current?.name||'не выбрана'}</th><th>B · {candidate.name}</th></tr></thead><tbody>{items.map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
+ <div className="mechanic-ab-results">{visibleChoices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" aria-pressed={candidateId===r.id} onClick={()=>{setCandidateId(r.id);setCandidate(structuredClone(r.profile))}}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'нет TDS'}</button>)}{!choices.length&&<p>Нет подтверждённых совпадений; снимите фильтр или уточните TDS.</p>}</div>{!query.trim()&&choices.length>4&&<button type="button" className="quick-text-link" aria-expanded={showMatches} data-testid="dev93-more-b" onClick={()=>setShowMatches(v=>!v)}>{showMatches?'Свернуть список':'Ещё кандидаты ('+(choices.length-4)+')'}</button>}</div></div>
+ {candidate&&<>
  <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':''}{outside(current)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
+ <h3>Паспортные характеристики</h3><div className="tablewrap"><table className="mechanic-ab-table" data-testid="mechanic-ab-table"><thead><tr><th>Характеристика</th><th>A · {current?.name||'не выбрана'}</th><th>B · {candidate.name}</th></tr></thead><tbody>{items.filter(([,,,property])=>property).map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
+
  {gaps.length>0&&<p data-testid="mechanic-ab-missing"><b>Отсутствуют паспортные данные:</b> {gaps.join('; ')}. Запросите TDS производителя для точного артикула и проверьте условия применения.</p>}
+ <section className="dev93-ab-sources" data-testid="dev93-ab-sources"><h3>Источники и паспорта</h3><div className="dev93-ab-source-grid">{items.filter(([,,,property])=>!property).map(([name,a,b])=><div className="dev93-ab-source-pair" key={name}><article data-testid="dev93-ab-source-a"><b>A · {current?.name||'не выбрана'}</b><p>{a}</p></article><article data-testid="dev93-ab-source-b"><b>B · {candidate.name}</b><p>{b}</p></article></div>)}</div></section>
  <p>Оценка предварительная: пригодность B и способ перехода не утверждены, перенос в план обслуживания недоступен.</p></>}
  </section>;
 }
