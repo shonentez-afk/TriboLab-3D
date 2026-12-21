@@ -36,6 +36,14 @@ export function greaseIssue(g:Grease):string|null{
  }
  return null;
 }
+// These exact built-in profiles are illustrative/research records, not trade
+// grease designations. Leave them in the catalogue and research/calculation
+// tools; they must not be presented as supplier products in passport A/B.
+export function specialGreaseProfile(g:Pick<Grease,'name'>|null|undefined):'учебный образец'|'исследовательский профиль'|null{
+ if(g?.name.trim()==='Учебный NLGI 2')return 'учебный образец';
+ if(g?.name.trim()==='WES 2026 — профиль NLGI 1')return 'исследовательский профиль';
+ return null;
+}
 export function materialRows(catalog:Catalog|null|undefined):{id:string;profile:Grease;label:string;meta?:ShellGadusMeta}[]{
  return [...(catalog?.grease??[]).map((g,i)=>({id:'builtin:'+i,profile:g,label:'Встроенная карточка',meta:catalog?.shell_gadus_meta?.[g.name]})),...(catalog?.revisions??[]).filter(r=>r.kind==='grease').map(r=>({id:r.id,profile:r.data as Grease,label:'Моя ревизия · '+r.created.slice(0,10)}))];
 }

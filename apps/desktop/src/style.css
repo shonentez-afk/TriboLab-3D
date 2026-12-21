@@ -1006,3 +1006,7 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev93-ab .dev93-ab-source-pair p{margin:6px 0 0;font-size:12px;line-height:1.55;white-space:pre-wrap}
 .dev93-material-editor:focus-visible{outline:2px solid #148b83;outline-offset:2px}
 @media(max-width:600px){.dev93-ab .dev93-ab-source-pair{grid-template-columns:minmax(0,1fr)}}
+
+/* DEV9.4: keep the one A editor mounted, show it only by request in A/B. */
+.dev93-material-editor[hidden]{display:none!important}
+.dev94-candidate-caption{font-size:12px}

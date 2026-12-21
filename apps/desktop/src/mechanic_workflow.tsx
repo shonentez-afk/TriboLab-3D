@@ -5,7 +5,7 @@ import type {Catalog,Grease,Method,Param} from './types';
 import type {GuideSpec} from './method_guide';
 import type {FitContext} from './quick_recommendation';
 import {assessMethod} from './quick_recommendation';
-import {materialRows} from './quick_catalog_model';
+import {materialRows,specialGreaseProfile} from './quick_catalog_model';
 import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields';
 import {methodGroups,methodGroup} from './method_groups';
 import type {MethodGroup} from './method_groups';
@@ -64,27 +64,32 @@ export function MechanicGreaseAB({catalog,current,temperature,rpm,node,disabled,
  const [query,setQuery]=useState(''),[onlyTemperature,setOnlyTemperature]=useState(false),[candidate,setCandidate]=useState<Grease|null>(null),[showMatches,setShowMatches]=useState(false),[candidateId,setCandidateId]=useState<string|null>(null);
  const rows=useMemo(()=>materialRows(catalog),[catalog]);
  const normal=(v:string)=>v.toLocaleLowerCase('ru').replace(/\s+/g,'');
- const choices=rows.filter(r=>normal(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(normal(query))).filter(r=>!onlyTemperature||temperature===null||r.profile.t_min!==null&&r.profile.t_max!==null&&temperature>=r.profile.t_min&&temperature<=r.profile.t_max).slice(0,12);
+ const matches=rows.filter(r=>normal(r.profile.name+' '+(r.meta?.aliases??[]).join(' ')).includes(normal(query)));
+ const specialOnly=query.trim()!==''&&matches.length>0&&matches.every(r=>!!specialGreaseProfile(r.profile));
+ const choices=matches.filter(r=>!specialGreaseProfile(r.profile)).filter(r=>!onlyTemperature||temperature===null||r.profile.t_min!==null&&r.profile.t_max!==null&&temperature>=r.profile.t_min&&temperature<=r.profile.t_max).slice(0,12);
  const visibleChoices=showMatches||query.trim()?choices:choices.slice(0,4);
+ const specialA=specialGreaseProfile(current);
+ const passportA=specialA?null:current;
  const items:[string,string,string,boolean][]=[
-  ['NLGI',str(current?.nlgi),str(candidate?.nlgi),true],
-  ['Тип загустителя',str(current?.thickener),str(candidate?.thickener),true],
-  ['Базовое масло',str(current?.base_oil),str(candidate?.base_oil),true],
-  ['Вязкость при 40 °C',num(current?.nu40,'мм²/с'),num(candidate?.nu40,'мм²/с'),true],
-  ['Вязкость при 100 °C',num(current?.nu100,'мм²/с'),num(candidate?.nu100,'мм²/с'),true],
-  ['Рабочая температура от',num(current?.t_min,'°C'),num(candidate?.t_min,'°C'),true],
-  ['Рабочая температура до',num(current?.t_max,'°C'),num(candidate?.t_max,'°C'),true],
+  ['NLGI',str(passportA?.nlgi),str(candidate?.nlgi),true],
+  ['Тип загустителя',str(passportA?.thickener),str(candidate?.thickener),true],
+  ['Базовое масло',str(passportA?.base_oil),str(candidate?.base_oil),true],
+  ['Вязкость при 40 °C',num(passportA?.nu40,'мм²/с'),num(candidate?.nu40,'мм²/с'),true],
+  ['Вязкость при 100 °C',num(passportA?.nu100,'мм²/с'),num(candidate?.nu100,'мм²/с'),true],
+  ['Рабочая температура от',num(passportA?.t_min,'°C'),num(candidate?.t_min,'°C'),true],
+  ['Рабочая температура до',num(passportA?.t_max,'°C'),num(candidate?.t_max,'°C'),true],
   ['Источник / паспорт',str(current?.reference),str(candidate?.reference),false],
  ];
  const gaps=items.filter(([,a,b])=>a==='Неизвестно'||b==='Неизвестно').map(([label])=>label);
  const outside=(g:Grease|null)=>!!g&&temperature!==null&&((g.t_min!==null&&temperature<g.t_min)||(g.t_max!==null&&temperature>g.t_max));
  return <section className="panel mechanic-ab dev93-ab" data-testid="mechanic-grease-ab"><h2>Сравнение смазок A/B</h2>
  <p className="muted">A — текущая смазка из расчёта. B — кандидат из справочника. Узел: <b>{node||'ещё не выбран'}</b>; n: {num(rpm,'об/мин')}; рабочая T: {num(temperature,'°C')}. Вводить эти параметры повторно не нужно.</p>
- <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана'}</p><button type="button" data-testid="dev93-choose-a" onClick={onChooseA} disabled={disabled}>{current?'Уточнить A':'Выбрать A'}</button></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Найти B по марке или без названия</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>{setQuery(e.target.value);setShowMatches(false)}} placeholder="Марка, серия или оставьте пустым"/></label>
- <label className="confirm"><input type="checkbox" checked={onlyTemperature} onChange={e=>setOnlyTemperature(e.target.checked)} disabled={disabled||temperature===null}/> Показать только смазки с подтверждённым паспортным диапазоном для {temperature??'—'} °C</label>
- <div className="mechanic-ab-results">{visibleChoices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" aria-pressed={candidateId===r.id} onClick={()=>{setCandidateId(r.id);setCandidate(structuredClone(r.profile))}}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'нет TDS'}</button>)}{!choices.length&&<p>Нет подтверждённых совпадений; снимите фильтр или уточните TDS.</p>}</div>{!query.trim()&&choices.length>4&&<button type="button" className="quick-text-link" aria-expanded={showMatches} data-testid="dev93-more-b" onClick={()=>setShowMatches(v=>!v)}>{showMatches?'Свернуть список':'Ещё кандидаты ('+(choices.length-4)+')'}</button>}</div></div>
+ <div className="mechanic-ab-choices"><div><b>A · текущая</b><p>{current?.name||'Не выбрана'}</p>{specialA&&<p className="notice" data-testid="dev94-special-a">Это {specialA}, не паспорт товарной марки. Уточните A.</p>}<button type="button" data-testid="dev93-choose-a" onClick={onChooseA} disabled={disabled}>{current?'Уточнить A':'Выбрать A'}</button></div><div><b>B · кандидат</b><p>{candidate?.name||'Не выбран'}</p><label className="field"><span>Марка или серия B</span><input aria-label="Поиск кандидата B" disabled={disabled} value={query} onChange={e=>{setQuery(e.target.value);setShowMatches(false)}} placeholder="Марка, серия или оставьте пустым"/></label>
+ <label className="confirm"><input type="checkbox" checked={onlyTemperature} onChange={e=>setOnlyTemperature(e.target.checked)} disabled={disabled||temperature===null}/> Только карточки с указанным диапазоном для {temperature??'—'} °C</label>
+ <p className="muted dev94-candidate-caption">Карточки справочника, не рекомендации.</p>
+ <div className="mechanic-ab-results">{visibleChoices.map(r=><button type="button" key={r.id} disabled={disabled} data-testid="mechanic-grease-B" aria-pressed={candidateId===r.id} onClick={()=>{setCandidateId(r.id);setCandidate(structuredClone(r.profile))}}>{r.profile.name} · NLGI {r.profile.nlgi??'неизвестен'} · {r.profile.reference?'источник указан':'источник не указан'}</button>)}{!choices.length&&<p data-testid="dev94-ab-no-match">{specialOnly?'Учебные и исследовательские профили не являются товарными марками; они остаются в калькуляторе и лаборатории.':onlyTemperature?'Нет карточек с указанным диапазоном. Снимите фильтр или уточните паспорт.':'Марка не найдена. Не заменяйте отсутствующую карточку другой смазкой; нужен паспорт точного продукта.'}</p>}</div>{!query.trim()&&choices.length>4&&<button type="button" className="quick-text-link" aria-expanded={showMatches} data-testid="dev93-more-b" onClick={()=>setShowMatches(v=>!v)}>{showMatches?'Свернуть список':'Ещё кандидаты ('+(choices.length-4)+')'}</button>}</div></div>
  {candidate&&<>
- <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':''}{outside(current)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
+ <p className="notice" data-testid="mechanic-ab-decision">{!current?'Сначала выберите A из паспортного справочника. ':specialA?'A не является товарной маркой; паспортное сравнение с ней невозможно. ':''}{outside(passportA)||outside(candidate)?'Рабочая температура вне указанного паспортного диапазона одной из смазок. ':''}Нет подтверждения совместимости загустителей и смешиваемости. Совпадение NLGI не является разрешением на смешивание или переход без проверки OEM, TDS и процедуры удаления старой смазки.</p>
  <h3>Паспортные характеристики</h3><div className="tablewrap"><table className="mechanic-ab-table" data-testid="mechanic-ab-table"><thead><tr><th>Характеристика</th><th>A · {current?.name||'не выбрана'}</th><th>B · {candidate.name}</th></tr></thead><tbody>{items.filter(([,,,property])=>property).map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
 
  {gaps.length>0&&<p data-testid="mechanic-ab-missing"><b>Отсутствуют паспортные данные:</b> {gaps.join('; ')}. Запросите TDS производителя для точного артикула и проверьте условия применения.</p>}

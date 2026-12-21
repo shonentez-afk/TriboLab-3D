@@ -8948,18 +8948,30 @@ def mechanic_clean_start(page,output,width,height):
     grease_pane=q.locator('[data-quick-pane="grease"]')
     editor=q.get_by_test_id('dev93-material-editor')
     expect(grease_pane).to_be_focused()
+    expect(editor).to_be_hidden()
     assert ab.evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('[data-testid=dev93-material-editor]')) & Node.DOCUMENT_POSITION_FOLLOWING)"), 'A/B must precede the material editor'
     expect(ab.get_by_test_id('dev93-choose-a')).to_be_visible()
     expect(ab).to_contain_text('Не выбрана')
     assert ab.get_by_test_id('mechanic-grease-B').count() <= 4
+    special_pattern=re.compile(r'Учебный NLGI 2|WES 2026')
+    expect(ab.get_by_test_id('mechanic-grease-B').filter(has_text=special_pattern)).to_have_count(0)
     if ab.get_by_test_id('dev93-more-b').count():
         ab.get_by_test_id('dev93-more-b').click()
         assert 4 < ab.get_by_test_id('mechanic-grease-B').count() <= 12
+        expect(ab.get_by_test_id('mechanic-grease-B').filter(has_text=special_pattern)).to_have_count(0)
         ab.get_by_test_id('dev93-more-b').click()
         assert ab.get_by_test_id('mechanic-grease-B').count() <= 4
     grease_pane.evaluate("el=>el.scrollIntoView({block:'start'})")
     page.screenshot(path=str(output/'DEV93-AB-entry.png'))
-    ab.get_by_label('Поиск кандидата B',exact=True).fill('Shell Gadus S2 V100 2')
+    b_query=ab.get_by_label('Поиск кандидата B',exact=True)
+    for term in ('Учебный NLGI 2','WES 2026'):
+        b_query.fill(term)
+        expect(ab.get_by_test_id('mechanic-grease-B')).to_have_count(0)
+        expect(ab.get_by_test_id('dev94-ab-no-match')).to_contain_text('не являются товарными марками')
+    b_query.fill('Марка B вне справочника DEV94')
+    expect(ab.get_by_test_id('mechanic-grease-B')).to_have_count(0)
+    expect(ab.get_by_test_id('dev94-ab-no-match')).to_contain_text('Не заменяйте отсутствующую карточку')
+    b_query.fill('Shell Gadus S2 V100 2')
     ab.get_by_test_id('mechanic-grease-B').first.click()
     expect(ab.get_by_test_id('mechanic-ab-decision')).to_contain_text('Сначала выберите A')
     shot('13-unknown-grease','mechanic-grease-ab')
@@ -8969,9 +8981,16 @@ def mechanic_clean_start(page,output,width,height):
     expect(q.get_by_test_id('dev93-return-ab')).to_be_visible()
     material=q.get_by_test_id('quick-material')
     expect(material).to_have_count(1)
-    material.get_by_label('Поиск смазки в калькуляторе').fill('Shell Gadus S2 V220 2')
+    a_query=material.get_by_label('Поиск смазки в калькуляторе')
+    for term in ('Учебный NLGI 2','WES 2026'):
+        a_query.fill(term)
+        expect(material.get_by_test_id('quick-grease-apply-return')).to_have_count(0)
+        expect(material.get_by_test_id('quick-grease-no-match')).to_contain_text('не товарная марка')
+    a_query.fill('Shell Gadus S2 V220 2')
+    expect(material.get_by_test_id('quick-grease-apply-return')).to_have_text('Выбрать A и вернуться к сравнению')
     material.get_by_test_id('quick-grease-apply-return').click()
     expect(grease_pane).to_be_focused()
+    expect(editor).to_be_hidden()
     expect(ab.get_by_test_id('mechanic-grease-B').first).to_have_attribute('aria-pressed','true')
     calculator_pane(page,'grease')
     expect(ab.get_by_test_id('mechanic-ab-table')).to_contain_text('Shell Gadus S2 V220 2')
@@ -8994,6 +9013,32 @@ def mechanic_clean_start(page,output,width,height):
     shot('14-AB-passports','mechanic-grease-ab')
     shot('DEV93-AB-properties','mechanic-ab-table')
     shot('DEV93-AB-sources','dev93-ab-sources')
+    # The illustrative records remain available in the ordinary calculator.
+    # An already selected example is not silently discarded on entry to A/B.
+    task('relube')
+    calculator_pane(page,'grease')
+    expect(editor).to_be_visible()
+    a_query.fill('Учебный NLGI 2')
+    expect(material.get_by_test_id('quick-grease-apply-return')).to_have_text('Выбрать и вернуться к расчёту')
+    material.get_by_test_id('quick-grease-apply-return').click()
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Учебный NLGI 2')
+    task('replacement')
+    expect(editor).to_be_hidden()
+    expect(ab.get_by_test_id('dev94-special-a')).to_contain_text('учебный образец')
+    expect(ab.get_by_test_id('mechanic-ab-decision')).to_contain_text('паспортное сравнение с ней невозможно')
+    expect(table.locator('tbody tr').first.locator('td').first).to_have_text('Неизвестно')
+    expect(ab.get_by_test_id('mechanic-grease-B').first).to_have_attribute('aria-pressed','true')
+    shot('DEV94-special-A','mechanic-ab-decision')
+    ab.get_by_test_id('dev93-choose-a').click()
+    expect(editor).to_be_focused()
+    expect(material.get_by_test_id('dev94-special-a-editor')).to_be_visible()
+    a_query.fill('Shell Gadus S2 V220 2')
+    material.get_by_test_id('quick-grease-apply-return').click()
+    expect(editor).to_be_hidden()
+    expect(ab.get_by_test_id('dev94-special-a')).to_have_count(0)
+    expect(ab.get_by_test_id('mechanic-grease-B').first).to_have_attribute('aria-pressed','true')
+    expect(q.get_by_test_id('quick-material-summary')).to_contain_text('Shell Gadus S2 V220 2')
+    shot('DEV94-restored-A','mechanic-ab-table')
     task('relube');recommended('Q-SKF-SIDE')
     confirm_fixture_service_route(q,'side');calc('41,4 г')
     # Link only a confirmed calculated dose. A separate manual entry must survive revocation.
@@ -9063,6 +9108,7 @@ def mechanic_clean_start(page,output,width,height):
         'analysis_blocked_without_route':True,'skf_original_table_links':True,
         'dev9_contextual_selector':True,'dev9_independent_dose_interval':True,'dev9_companion_blocks_unknown_route':True,
         'dev92_exact_object_identity':True,'dev92_active_recommendation':True,'dev92_analysis_before_trace':True,
+        'dev94_A_editor_on_request':True,'dev94_special_profiles_not_trade_candidates':True,'dev94_special_A_retained_not_passport':True,'dev94_B_retained':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 
