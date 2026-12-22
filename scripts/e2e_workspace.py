@@ -5966,6 +5966,11 @@ def verify_independent_planning(page,q,output,width):
         expect(checklist.locator('[data-missing-key="'+key+'"][data-missing-scope="full"]')).to_be_visible()
     checklist.scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'DEV98-planning-checklist-{width}.png'))
+    checklist.locator('[data-missing-key="stroke"]').get_by_test_id('dev99-field-jump').click()
+    stroke=q.locator('[data-simple-local="stroke"] input')
+    expect(stroke).to_be_focused()
+    expect(stroke).to_have_value('')
+    ready('feed',0.03)
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
     q.get_by_test_id('partial-planning').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'partial-planning-{width}.png'))
@@ -8860,16 +8865,48 @@ def mechanic_clean_start(page,output,width,height):
             expect(missing_fields.locator('[data-missing-key="'+key+'"]')).to_be_visible()
         for key in absent:
             expect(missing_fields.locator('[data-missing-key="'+key+'"]')).to_have_count(0)
+    # DEV9.9: the inline reference must agree with the form and checklist.
+    guide=q.get_by_test_id('dev7-inline-reference').get_by_test_id('guide-fields')
+    def require_guide(mode,keys,absent):
+        expect(guide).to_have_attribute('data-fill-mode',mode)
+        for key in keys:
+            row=guide.locator('[data-field="'+key+'"]')
+            expect(row).to_be_visible()
+            expect(row).to_have_attribute('data-required','true')
+            expect(row).not_to_contain_text('(необязательно)')
+        for key in absent:
+            expect(guide.locator('[data-field="'+key+'"]')).to_have_count(0)
+    def jump(key,control):
+        before=control.input_value()
+        missing_fields.locator('[data-missing-key="'+key+'"]').get_by_test_id('dev99-field-jump').click()
+        expect(control).to_be_focused()
+        expect(control).to_be_in_viewport(ratio=1)
+        expect(control).to_have_value(before)
     for mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
         choose_calculator_method(select,mid)
         mode=q.get_by_test_id('fill-mode')
         mode.get_by_role('button',name='Суммарные полости',exact=True).click()
         require_missing(('bearing_volume',)+aggregate_keys,zone_keys+('fill_mode',))
-        if mid=='Q-ASSEMBLY-FILL':shot('DEV98-aggregate-missing','mechanic-missing')
+        require_guide('aggregate',('bearing_volume',)+aggregate_keys,zone_keys+('fill_mode',))
+        if mid=='Q-ASSEMBLY-FILL':
+            shot('DEV99-aggregate-guide','guide-fields')
+            before_jump=saved()
+            jump('housing_volume',field('housing_volume'))
+            page.screenshot(path=str(output/'DEV99-focus-housing.png'))
+            jump('density',field('density',True))
+            assert saved()==before_jump
+            shot('DEV98-aggregate-missing','mechanic-missing')
         mode.get_by_role('button',name='Раздельные зоны',exact=True).click()
         expect(mode).to_have_attribute('data-mode','zones')
         require_missing(('bearing_volume',)+zone_keys,aggregate_keys+('fill_mode',))
-        if mid=='Q-ASSEMBLY-FILL':shot('DEV98-zone-missing','mechanic-missing')
+        require_guide('zones',('bearing_volume',)+zone_keys,aggregate_keys+('fill_mode',))
+        if mid=='Q-ASSEMBLY-FILL':
+            shot('DEV99-zone-guide','guide-fields')
+            before_jump=saved()
+            jump('seal_right_volume',field('seal_right_volume'))
+            jump('zones_confirmed',q.locator('[data-simple-local="zones_confirmed"] select'))
+            assert saved()==before_jump
+            shot('DEV98-zone-missing','mechanic-missing')
         # Explicit zero in this synthetic QA fixture is not treated as missing.
         field('seal_left_volume').fill('0')
         field('seal_left_fraction').fill('0')
@@ -9285,6 +9322,7 @@ def mechanic_clean_start(page,output,width,height):
         'dev96_optional_cage_visible_on_request':True,'dev96_cage_disclosure_keeps_draft':True,'dev96_fill_cage_visible':True,
         'dev97_primary_tasks_visible':True,'dev97_specialist_tasks_disclosed':True,'dev97_active_specialist_retained':True,'dev97_task_browse_keeps_draft_and_result':True,
         'dev98_fill_checklist_current_mode':True,'dev98_fill_checklist_conditional_required':True,'dev98_explicit_zero_not_missing':True,
+        'dev99_inline_guide_current_fill_mode':True,'dev99_focus_shared_local_choice':True,'dev99_focus_keeps_draft':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 

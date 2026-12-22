@@ -60,17 +60,18 @@ export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onCho
 // engine marks optional in the common schema but requires in one fill mode.
 // It reports omissions only; numerical ranges and OEM guards still run in the
 // independent preview / calculation engine, not in this checklist.
-export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:GuideSpec;shared:Record<string,Param>;params:Record<string,Param>}){
+export function MechanicMissingFields({id,spec,shared,params,onFocusField,navigationDisabled=false}:{id:string;spec:GuideSpec;shared:Record<string,Param>;params:Record<string,Param>;onFocusField?:(kind:'shared'|'local',key:string)=>void;navigationDisabled?:boolean}){
  const plan=planningPrimary(id);
- const missing=[...spec.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof shared.temperature_c==='number'&&shared.temperature_c>70)).map(f=>({f,value:shared[f.key],scope:'primary' as const})),
-  ...shownFillFields(id,spec.local,params).filter(f=>(!f.optional||fillModeRequired(id,f.key,params))&&!(f.type==='number'&&f.min===f.max)).map(f=>({f,value:params[f.key],scope:plan&&!plan.includes(f.key)?'full' as const:'primary' as const}))]
+ const missing=[...spec.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof shared.temperature_c==='number'&&shared.temperature_c>70)).map(f=>({f,value:shared[f.key],kind:'shared' as const,scope:'primary' as const})),
+  ...shownFillFields(id,spec.local,params).filter(f=>(!f.optional||fillModeRequired(id,f.key,params))&&!(f.type==='number'&&f.min===f.max)).map(f=>({f,value:params[f.key],kind:'local' as const,scope:plan&&!plan.includes(f.key)?'full' as const:'primary' as const}))]
   .filter(({f,value})=>value===null||value===undefined||value===''||(generalFill(id)&&f.key==='zones_confirmed'&&value!=='yes'));
  if(!missing.length)return null;
  const primary=missing.filter(x=>x.scope==='primary'),full=missing.filter(x=>x.scope==='full');
- const items=(rows:typeof missing)=><ul>{rows.map(({f,scope})=><li key={f.key} data-missing-key={f.key} data-missing-scope={scope}><b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b><span>{f.key==='zones_confirmed'?'Подтвердите границы и отсутствие двойного учёта всех зон.':'Где взять: '+(sourceHint(id,f)??engineeringRange(id,f))+'.'}</span>{f.key==='width_mm'&&<small>{f.label.includes('(SKF)')?'Для SKF пополнения берётся именно полная осевая величина T или H по каталогу точного исполнения, не ширина B и не габарит корпуса.':'Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.'}</small>}</li>)}</ul>;
+ const items=(rows:typeof missing)=><ul>{rows.map(({f,scope,kind})=><li key={kind+':'+f.key} data-missing-key={f.key} data-missing-scope={scope}>{onFocusField?<button type="button" className="dev99-field-jump" data-testid="dev99-field-jump" disabled={navigationDisabled} onClick={()=>onFocusField(kind,f.key)}>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</button>:<b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b>}<span>{f.key==='zones_confirmed'?'Подтвердите границы и отсутствие двойного учёта всех зон.':'Где взять: '+(sourceHint(id,f)??engineeringRange(id,f))+'.'}</span>{f.key==='width_mm'&&<small>{f.label.includes('(SKF)')?'Для SKF пополнения берётся именно полная осевая величина T или H по каталогу точного исполнения, не ширина B и не габарит корпуса.':'Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.'}</small>}</li>)}</ul>;
  return <section className="mechanic-missing" data-testid="mechanic-missing" data-primary-missing={primary.length} data-full-missing={full.length} aria-label="Недостающие исходные данные">
   <b>{primary.length?(plan?'Не хватает основных данных':'Не хватает данных')+' ('+primary.length+')':'Для полного расчёта и паспорта — не хватает данных ('+full.length+')'}</b>
   <p>{plan?'Показатели выше рассчитываются независимо по своим исходным данным. Дополнительные поля нужны для полного расчёта.':'Пропуски выбранного расчёта. Не подставляйте пример или усреднённое значение.'}</p>
+  {onFocusField&&<p className="muted">Нажмите на название, чтобы перейти к полю ввода.</p>}
   {generalFill(id)&&zoneMode(id,params)&&<p>Укажите все отдельные зоны. Ноль — только подтверждённое отсутствие полости; для отсутствующей полости заполнение 0%.</p>}
   {primary.length>0&&items(primary)}
   {full.length>0&&<>{primary.length>0&&<b>Для полного расчёта и паспорта ({full.length})</b>}{items(full)}</>}

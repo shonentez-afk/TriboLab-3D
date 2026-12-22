@@ -1,4 +1,5 @@
 import {QuickSection,QuickFlatContext} from './quick_sections';
+import {fillModeRequired,generalFill,shownFillFields,zoneMode} from './fill_scope';
 import {useContext} from 'react';
 import {SourceChartGuide} from './source_chart_guide';
 import {useEffect,useState} from 'react';
@@ -91,8 +92,21 @@ function valueLabel(f:GuideField,v:Param,s:GuideSpec){
  if(s.nke_rows[v])return nkeLabel(v);
  return f.option_labels?.[v]??v;
 }
-export function MethodGuide({method:m,spec:s,selectedNke,onSelectNke,disabled=false}:{method:Method;spec?:GuideSpec;selectedNke?:string;onSelectNke?:(v:string)=>void;disabled?:boolean}){
+export function MethodGuide({method:m,spec:s,selectedNke,onSelectNke,disabled=false,activeFillParams}:{method:Method;spec?:GuideSpec;selectedNke?:string;onSelectNke?:(v:string)=>void;disabled?:boolean;activeFillParams?:Record<string,Param>}){
+ // Full source / teaching example remains independent from the current form.
  const fields=s?.enabled?[...s.shared,...s.local]:[];
+ const activeFill=s?.enabled&&generalFill(m.id)&&activeFillParams!==undefined;
+ const fillParams=activeFillParams??{};
+ const tableFields=activeFill&&s?[...s.shared,...shownFillFields(m.id,s.local,fillParams)]:fields;
+ const mode=generalFill(m.id)?activeFill?(zoneMode(m.id,fillParams)?'zones':'aggregate'):'all':undefined;
+ const requirement=(f:GuideField)=>{
+  if(generalFill(m.id)){
+   if(f.key==='fill_mode')return ' (выбор режима, по умолчанию суммарно)';
+   if(fillModeRequired(m.id,f.key,{fill_mode:'aggregate'}))return activeFill?'':' (требуется в суммарном режиме)';
+   if(fillModeRequired(m.id,f.key,{fill_mode:'zones'}))return activeFill?'':' (требуется в режиме по зонам)';
+  }
+  return f.optional?' (необязательно)':'';
+ };
  const e=s?.example,flat=useContext(QuickFlatContext);
  return <div className="method-guide" data-testid="method-guide">
   {flat&&<SourceChartGuide methodId={m.id}/>}
@@ -101,11 +115,13 @@ export function MethodGuide({method:m,spec:s,selectedNke,onSelectNke,disabled=fa
   {m.source_evidence&&<QuickSection title={<>Что проверено в оригинале</>}><p>{m.source_evidence.edition} · {m.source_evidence.locator}</p><p>{m.source_evidence.finding}</p><p><b>Осталось проверить:</b> {m.source_evidence.remaining}</p></QuickSection>}
   {!s?<p className="muted">Расчётная карточка ещё не получена от ядра.</p>:!s.enabled?<p className="notice">Расчёт заблокирован по источнику. Учебный численный результат и график не формируются.</p>:<>
   <h4>Какие значения нужны и откуда их брать</h4>
-  {fields.length?<div className="tablewrap quick-evidence-wrap"><table className="quick-evidence-table" data-testid="guide-fields" role="table" aria-label="Необходимые величины и источники"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Величина</th><th scope="col" role="columnheader">Ед. / область применения</th><th scope="col" role="columnheader">Источник данных</th></tr></thead><tbody role="rowgroup">{fields.map(f=><tr role="row" key={f.key} data-field={f.key}><td role="rowheader">{f.label}{f.optional?' (необязательно)':''}{f.when==='hot'?' (только при T > 70 °C)':''}</td><td role="cell"><small className="quick-evidence-label" aria-hidden="true">Ед. / область применения</small>{unit(f.unit)||'—'}<small style={{display:'block'}}>{engineeringRange(m.id,f)}</small></td><td role="cell"><small className="quick-evidence-label" aria-hidden="true">Источник данных</small>{origin(f,m)}</td></tr>)}</tbody></table></div>:<p>В этой карточке нет вводимых чисел.</p>}
+  {activeFill&&<p data-testid="dev99-guide-mode"><b>Текущий режим:</b> {mode==='zones'?'Раздельные зоны':'Суммарные полости'}. Показаны поля этого режима; значения из другого режима не требуются.</p>}
+  {mode==='all'&&<p>Поля суммарного и раздельного режимов взаимоисключающие. Заполняются поля выбранного режима.</p>}
+  {tableFields.length?<div className="tablewrap quick-evidence-wrap"><table className="quick-evidence-table" data-testid="guide-fields" data-fill-mode={mode} role="table" aria-label="Необходимые величины и источники"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Величина</th><th scope="col" role="columnheader">Ед. / область применения</th><th scope="col" role="columnheader">Источник данных</th></tr></thead><tbody role="rowgroup">{tableFields.map(f=><tr role="row" key={f.key} data-field={f.key} data-required={activeFill?String(!f.optional||fillModeRequired(m.id,f.key,fillParams)):undefined}><td role="rowheader">{f.label}{requirement(f)}{f.when==='hot'?' (только при T > 70 °C)':''}</td><td role="cell"><small className="quick-evidence-label" aria-hidden="true">Ед. / область применения</small>{unit(f.unit)||'—'}<small style={{display:'block'}}>{engineeringRange(m.id,f)}</small></td><td role="cell"><small className="quick-evidence-label" aria-hidden="true">Источник данных</small>{origin(f,m)}</td></tr>)}</tbody></table></div>:<p>В этой карточке нет вводимых чисел.</p>}
   {['Q-SNR','T-SNR','PLAN-SNR-PAIR'].includes(m.id)&&<div className="notice" data-testid="snr-source-range"><b>SNR: оригинальные области графиков</b><p>Базовый интервал: 100–100 000 ч; отношение рабочих к предельным оборотам 0,05–1. График дозы: 10–10 000 ч и c = 0,001–0,005 г/мм². Коэффициент считывается с кривой для конкретного интервала, а не выбирается по диаметру.</p><p>Контрольный пример 22212 EA: D = 110 мм, B = 28 мм, Fc = 276 ч, c = 0,0028; G = 8,624 г (около 9 г в каталоге). Не переносить на текущий узел. В тексте примера есть опечатка 0,028; подстановка использует 0,0028.</p><p>Industry General Catalogue, стр. 129–130: <a href={SNR_REFERENCE} target="_blank" rel="noreferrer">открыть источник</a>. Текст и описание графика сверены; снимок страницы недоступен. Кривая не оцифрована.</p></div>}
   {s.conditions.length>0&&<><h4>Обязательные условия реального применения</h4><ul>{s.conditions.map(c=><li key={c}>{c}</li>)}</ul></>}
   {Object.keys(s.nke_rows).length>0&&<QuickSection title={<>Таблица коэффициентов NKE (табл. 9.5)</>}><div className="tablewrap"><table><thead><tr><th>Тип и серия</th><th>a</th><th>b</th>{onSelectNke&&<th>Выбор</th>}</tr></thead><tbody>{Object.entries(s.nke_rows).map(([k,[a,b]])=><tr key={k} className={selectedNke===k?'selected-nke':''} data-testid="quick-nke-row" data-row={k} data-selected={String(selectedNke===k)}><td>{nkeLabel(k)}</td><td>{fmt(a)}</td><td>{fmt(b)}</td>{onSelectNke&&<td><button type="button" disabled={disabled} onClick={()=>onSelectNke(k)}>{selectedNke===k?'Выбрана':'Выбрать строку'}</button></td>}</tr>)}</tbody></table></div><p className="muted">Строки существующего ядра; визуальная сверка оригинальной страницы ещё требуется. Не интерполировать.</p></QuickSection>}
-  {e&&e.scope==='synthetic_teaching_only'&&e.production_approved===false&&<QuickSection data-testid="guide-example" title={<>Учебный пример с расчётом</>}><p className="muted">Учебный пример, отдельный от выбранного узла. Числа из проверочного набора, включая ручные значения с графиков, не являются новой нормой OEM и не переносятся в рабочий расчёт. Изменяемые размеры в учебном графике условны, не каталожный ряд.</p><div className="reference-facts">{fields.filter(f=>Object.hasOwn(e.shared,f.key)||Object.hasOwn(e.params,f.key)).map(f=><div key={f.key}><small>{f.label}</small><b>{valueLabel(f,Object.hasOwn(e.shared,f.key)?e.shared[f.key]:e.params[f.key],s)}</b></div>)}</div><p className="simple-formula">{m.formula}</p><strong className="guide-example-result">{fmt(e.value)} {unit(e.unit)}</strong><Sensitivity teaching base={{id:m.id,shared:e.shared,params:e.params,value:e.value,unit:e.unit,basis:e.basis,kind:e.kind}} spec={s}/></QuickSection>}
+  {e&&e.scope==='synthetic_teaching_only'&&e.production_approved===false&&<QuickSection data-testid="guide-example" title={<>Учебный пример с расчётом</>}><p className="muted">Учебный пример, отдельный от выбранного узла. {generalFill(m.id)&&(zoneMode(m.id,e.params)?'Пример раздельных зон. ':'Пример суммарных полостей. ')}Числа из проверочного набора, включая ручные значения с графиков, не являются новой нормой OEM и не переносятся в рабочий расчёт. Изменяемые размеры в учебном графике условны, не каталожный ряд.</p><div className="reference-facts">{fields.filter(f=>Object.hasOwn(e.shared,f.key)||Object.hasOwn(e.params,f.key)).map(f=><div key={f.key}><small>{f.label}</small><b>{valueLabel(f,Object.hasOwn(e.shared,f.key)?e.shared[f.key]:e.params[f.key],s)}</b></div>)}</div><p className="simple-formula">{m.formula}</p><strong className="guide-example-result">{fmt(e.value)} {unit(e.unit)}</strong><Sensitivity teaching base={{id:m.id,shared:e.shared,params:e.params,value:e.value,unit:e.unit,basis:e.basis,kind:e.kind}} spec={s}/></QuickSection>}
   </>}
  </div>
 }

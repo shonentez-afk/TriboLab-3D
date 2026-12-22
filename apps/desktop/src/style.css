@@ -1035,3 +1035,8 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-tasks>button[data-task=life] {margin-left:0}
 .dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-toggle {border:1px solid #c8d6df;background:#f4f7f8;color:#496675}
 .dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-toggle[aria-expanded=true] {border-color:#8eafb4;color:#234957}
+
+/* DEV9.9: one click from the checklist to the existing editable control. */
+.mechanic-missing .dev99-field-jump {display:inline-block;text-align:left;max-width:100%;padding:2px 0;min-height:0;border:0;border-radius:2px;background:transparent;color:#176b73;font:inherit;font-weight:650;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+.mechanic-missing .dev99-field-jump:focus-visible {outline:2px solid #148b83;outline-offset:3px}
+.mechanic-missing .dev99-field-jump:disabled {color:#73868d;cursor:default}

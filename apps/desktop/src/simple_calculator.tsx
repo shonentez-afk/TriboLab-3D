@@ -217,6 +217,17 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const [materialEditorOpen,setMaterialEditorOpen]=useState(false);
  const [methodJump,setMethodJump]=useState<'picker'|'source'|null>(null);
  function reveal(el:HTMLElement|null){if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})}
+ // Focus the existing input in the active calculation; never set a value,
+ // switch the method, confirm a condition or trigger calculation.
+ function focusMissingField(kind:'shared'|'local',key:string){
+  if(busy)return;
+  const attr=kind==='shared'?'data-simple-input':'data-simple-local';
+  const field=Array.from(calcPanelRef.current?.querySelectorAll<HTMLElement>('['+attr+']')??[]).find(el=>el.getAttribute(attr)===key);
+  const control=field?.querySelector<HTMLElement>('input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
+  if(!control||!control.getClientRects().length)return;
+  control.focus({preventScroll:true});control.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+ }
+
  function openMaterialEditor(){setMaterialEditorOpen(true);setPane('grease');setMethodJump(null);requestAnimationFrame(()=>reveal(materialEditorRef.current))}
  const comparisonRef=useRef<HTMLElement>(null);
  function focusCompare(){const el=comparisonRef.current;if(el){el.focus({preventScroll:true});el.scrollIntoView({block:"start"});}}
@@ -718,7 +729,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {housingVolumeKey&&<HousingVolumeAssistant key={id+':'+objectRevision} onApply={(v,source)=>{changeLocal(housingVolumeKey,v);setOrigins(old=>({...old,[id]:{...old[id],[housingVolumeKey]:'Корпус: '+source}}))}} onInvalidate={()=>{if(origins[id]?.[housingVolumeKey]?.startsWith('Корпус: Оценка цилиндрических'))changeLocal(housingVolumeKey,null)}}/>}
 </>;
  const methodGuide=method&&spec?<>
-   <QuickSection className="simple-source" data-testid="simple-source" title={<>Как считать, источник и условия применения</>}>{<p><b>Формула:</b> {method.formula}</p>}<MethodGuide method={method} spec={displaySpec??spec} selectedNke={typeof params.series==='string'?params.series:undefined} onSelectNke={flat?v=>changeLocal('series',v):undefined} disabled={busy}/>{method.source_url&&<p className="url"><a href={method.source_url} target="_blank" rel="noreferrer">Первоисточник · {method.source_location}</a></p>}
+   <QuickSection className="simple-source" data-testid="simple-source" title={<>Как считать, источник и условия применения</>}>{<p><b>Формула:</b> {method.formula}</p>}<MethodGuide method={method} spec={displaySpec??spec} activeFillParams={flat?params:undefined} selectedNke={typeof params.series==='string'?params.series:undefined} onSelectNke={flat?v=>changeLocal('series',v):undefined} disabled={busy}/>{method.source_url&&<p className="url"><a href={method.source_url} target="_blank" rel="noreferrer">Первоисточник · {method.source_location}</a></p>}
     {!flat&&result&&<QuickSection title={<>Ход расчёта</>}><Trace result={result}/></QuickSection>}
    </QuickSection>
 </>:null;
@@ -834,7 +845,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
    {optionalFields.length>0&&<QuickSection className="simple-optional" title={<>Дополнительно: пересчёт объёма в массу</>}><fieldset disabled={busy} className="simple-fields">{optionalFields.map(sharedField)}</fieldset></QuickSection>}
    <button type="submit" className="primary simple-calculate" disabled={!connected||busy||(flat&&browsingOther)}>{busy?'Расчёт…':'Рассчитать'}</button>
    </form>
-   {flat&&<MechanicMissingFields id={id} spec={displaySpec??spec} shared={methodShared(id)} params={params}/>}
+   {flat&&<MechanicMissingFields id={id} spec={displaySpec??spec} shared={methodShared(id)} params={params} onFocusField={focusMissingField} navigationDisabled={busy}/>}
    {error&&<p className="notice" data-testid="simple-error">{error}</p>}
    {!flat&&resultPanel}
    {!flat&&methodGuide}
