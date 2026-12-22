@@ -8,6 +8,11 @@ export function shownFillFields<T extends FieldSpec>(mid:string,fields:T[],p:Rec
  if(!generalFill(mid))return fields;
  return fields.filter(f=>f.key==='fill_mode'?includeMode:zoneMode(mid,p)?!aggregateFillKeys.has(f.key):!detailFillKeys.has(f.key));
 }
+// Required by the existing engine's prepare_fill for the active zone mode.
+ // This helper is for the missing-data presentation, not a new calculation guard.
+export function fillModeRequired(mid:string,key:string,p:Record<string,Param>){
+ return generalFill(mid)&&(zoneMode(mid,p)?detailFillKeys:aggregateFillKeys).has(key);
+}
 export function switchFillParams(p:Record<string,Param>,mode:'aggregate'|'zones'){
  const remove=mode==='zones'?aggregateFillKeys:detailFillKeys;
  return {...Object.fromEntries(Object.entries(p).filter(([k])=>!remove.has(k))),fill_mode:mode};

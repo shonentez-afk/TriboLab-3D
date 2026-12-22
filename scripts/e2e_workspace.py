@@ -5958,6 +5958,14 @@ def verify_independent_planning(page,q,output,width):
     choose_calculator_method(select,'PLAN-AUTO')
     enter('dose',12);enter('interval',400)
     ready('feed',0.03);missing('annual');missing('cartridge');missing('strokes')
+    checklist=q.get_by_test_id('mechanic-missing')
+    expect(checklist).to_have_attribute('data-primary-missing','0')
+    expect(checklist).to_have_attribute('data-full-missing','3')
+    expect(checklist).to_contain_text('Для полного расчёта и паспорта')
+    for key in ('operating_hours','cartridge','stroke'):
+        expect(checklist.locator('[data-missing-key="'+key+'"][data-missing-scope="full"]')).to_be_visible()
+    checklist.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/f'DEV98-planning-checklist-{width}.png'))
     expect(q.get_by_test_id('simple-compare-toggle')).to_have_count(0)
     q.get_by_test_id('partial-planning').scroll_into_view_if_needed()
     page.screenshot(path=str(output/f'partial-planning-{width}.png'))
@@ -8842,6 +8850,34 @@ def mechanic_clean_start(page,output,width,height):
     expect(q.get_by_test_id('housing-capacity-card')).to_have_attribute('data-capacity-cm3','')
     expect(q.get_by_test_id('housing-capacity-card')).to_have_attribute('data-applied','false')
     expect(q.get_by_test_id('housing-capacity-card').get_by_role('button',name='Подставить оценку объёма корпуса',exact=True)).to_have_count(0)
+    # DEV9.8: list only the active fill mode, including conditionally required
+    # fields marked optional by the common method schema. Both generic methods.
+    missing_fields=q.get_by_test_id('mechanic-missing')
+    aggregate_keys=('housing_volume','housing_fraction','additional_mass')
+    zone_keys=tuple(z+'_'+k for z in ('housing_left','housing_right','seal_left','seal_right') for k in ('volume','fraction'))+('zones_reference','zones_confirmed')
+    def require_missing(keys,absent):
+        for key in keys:
+            expect(missing_fields.locator('[data-missing-key="'+key+'"]')).to_be_visible()
+        for key in absent:
+            expect(missing_fields.locator('[data-missing-key="'+key+'"]')).to_have_count(0)
+    for mid in ('Q-ASSEMBLY-FILL','Q-RENEW-ASSEMBLY'):
+        choose_calculator_method(select,mid)
+        mode=q.get_by_test_id('fill-mode')
+        mode.get_by_role('button',name='Суммарные полости',exact=True).click()
+        require_missing(('bearing_volume',)+aggregate_keys,zone_keys+('fill_mode',))
+        if mid=='Q-ASSEMBLY-FILL':shot('DEV98-aggregate-missing','mechanic-missing')
+        mode.get_by_role('button',name='Раздельные зоны',exact=True).click()
+        expect(mode).to_have_attribute('data-mode','zones')
+        require_missing(('bearing_volume',)+zone_keys,aggregate_keys+('fill_mode',))
+        if mid=='Q-ASSEMBLY-FILL':shot('DEV98-zone-missing','mechanic-missing')
+        # Explicit zero in this synthetic QA fixture is not treated as missing.
+        field('seal_left_volume').fill('0')
+        field('seal_left_fraction').fill('0')
+        require_missing(('seal_right_volume','zones_confirmed'),aggregate_keys+('seal_left_volume','seal_left_fraction'))
+        mode.get_by_role('button',name='Суммарные полости',exact=True).click()
+        require_missing(aggregate_keys,zone_keys+('fill_mode',))
+        expect(field('housing_volume')).to_have_value('')
+    choose_calculator_method(select,'Q-ASSEMBLY-FILL')
     shot('08-unknown-bearing-housing','mechanic-manual-entry')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
@@ -9248,6 +9284,7 @@ def mechanic_clean_start(page,output,width,height):
         'dev95_manual_B_isolated':True,'dev95_manual_B_bad_number_blocked':True,'dev95_manual_B_unknown_preserved':True,'dev95_manual_B_no_archive_write':True,'dev95_manual_B_cancel_and_return':True,
         'dev96_optional_cage_visible_on_request':True,'dev96_cage_disclosure_keeps_draft':True,'dev96_fill_cage_visible':True,
         'dev97_primary_tasks_visible':True,'dev97_specialist_tasks_disclosed':True,'dev97_active_specialist_retained':True,'dev97_task_browse_keeps_draft_and_result':True,
+        'dev98_fill_checklist_current_mode':True,'dev98_fill_checklist_conditional_required':True,'dev98_explicit_zero_not_missing':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 

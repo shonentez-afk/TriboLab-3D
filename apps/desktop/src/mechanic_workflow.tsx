@@ -10,6 +10,8 @@ import {engineeringRange,engineeringUnit,sourceHint} from './engineering_fields'
 import {methodGroups,methodGroup} from './method_groups';
 import type {MethodGroup} from './method_groups';
 import {practicalMethodRank} from './method_display_order';
+import {fillModeRequired,generalFill,shownFillFields,zoneMode} from './fill_scope';
+import {planningPrimary} from './planning_progress.mjs';
 export type MechanicTask=MethodGroup|'replacement';
 const tasks={...methodGroups,replacement:{name:'Подбор смазки A/B',help:'Сравнить паспорта текущей A и кандидата B без лабораторных испытаний.'}};
 const order={candidate:0,clarify:1,different:2,blocked:3};
@@ -54,12 +56,24 @@ export function MechanicTaskPanel({task,onTask,methods,specs,context,local,onCho
   </>}
  </section>;
 }
-type MissingField={key:string;label:string;unit?:string;optional?:boolean;type:string;min?:number|null;max?:number|null;when?:string};
+// The checklist mirrors the actual active form, including fields that the
+// engine marks optional in the common schema but requires in one fill mode.
+// It reports omissions only; numerical ranges and OEM guards still run in the
+// independent preview / calculation engine, not in this checklist.
 export function MechanicMissingFields({id,spec,shared,params}:{id:string;spec:GuideSpec;shared:Record<string,Param>;params:Record<string,Param>}){
- const missing=[...spec.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof shared.temperature_c==='number'&&shared.temperature_c>70)).map(f=>({f,value:shared[f.key]})),...spec.local.filter(f=>!f.optional&&!(f.type==='number'&&f.min===f.max)).map(f=>({f,value:params[f.key]}))].filter(({value})=>value===null||value===undefined||value==='');
+ const plan=planningPrimary(id);
+ const missing=[...spec.shared.filter(f=>!f.optional&&(f.when!=='hot'||typeof shared.temperature_c==='number'&&shared.temperature_c>70)).map(f=>({f,value:shared[f.key],scope:'primary' as const})),
+  ...shownFillFields(id,spec.local,params).filter(f=>(!f.optional||fillModeRequired(id,f.key,params))&&!(f.type==='number'&&f.min===f.max)).map(f=>({f,value:params[f.key],scope:plan&&!plan.includes(f.key)?'full' as const:'primary' as const}))]
+  .filter(({f,value})=>value===null||value===undefined||value===''||(generalFill(id)&&f.key==='zones_confirmed'&&value!=='yes'));
  if(!missing.length)return null;
- return <section className="mechanic-missing" data-testid="mechanic-missing" aria-label="Недостающие исходные данные"><b>Не хватает данных ({missing.length})</b><p>Все пропуски показаны сразу. Данные не заменяются усреднёнными значениями или примером.</p>
-  <ul>{missing.map(({f})=><li key={f.key}><b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b><span>Где взять: {sourceHint(id,f)??engineeringRange(id,f)}.</span>{f.key==='width_mm'&&<small>{f.label.includes('(SKF)')?'Для SKF пополнения берётся именно полная осевая величина T или H по каталогу точного исполнения, не ширина B и не габарит корпуса.':'Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.'}</small>}</li>)}</ul>
+ const primary=missing.filter(x=>x.scope==='primary'),full=missing.filter(x=>x.scope==='full');
+ const items=(rows:typeof missing)=><ul>{rows.map(({f,scope})=><li key={f.key} data-missing-key={f.key} data-missing-scope={scope}><b>{f.label}{f.unit?' · '+engineeringUnit(f.unit):''}</b><span>{f.key==='zones_confirmed'?'Подтвердите границы и отсутствие двойного учёта всех зон.':'Где взять: '+(sourceHint(id,f)??engineeringRange(id,f))+'.'}</span>{f.key==='width_mm'&&<small>{f.label.includes('(SKF)')?'Для SKF пополнения берётся именно полная осевая величина T или H по каталогу точного исполнения, не ширина B и не габарит корпуса.':'Пример: у конического 30205 полная ширина T = 16,25 мм не равна ширине B; B брать только из чертежа точного исполнения.'}</small>}</li>)}</ul>;
+ return <section className="mechanic-missing" data-testid="mechanic-missing" data-primary-missing={primary.length} data-full-missing={full.length} aria-label="Недостающие исходные данные">
+  <b>{primary.length?(plan?'Не хватает основных данных':'Не хватает данных')+' ('+primary.length+')':'Для полного расчёта и паспорта — не хватает данных ('+full.length+')'}</b>
+  <p>{plan?'Показатели выше рассчитываются независимо по своим исходным данным. Дополнительные поля нужны для полного расчёта.':'Пропуски выбранного расчёта. Не подставляйте пример или усреднённое значение.'}</p>
+  {generalFill(id)&&zoneMode(id,params)&&<p>Укажите все отдельные зоны. Ноль — только подтверждённое отсутствие полости; для отсутствующей полости заполнение 0%.</p>}
+  {primary.length>0&&items(primary)}
+  {full.length>0&&<>{primary.length>0&&<b>Для полного расчёта и паспорта ({full.length})</b>}{items(full)}</>}
   {id==='T-SKF'&&<p className="notice" data-testid="skf-t0-guide"><b>SKF t₀:</b> SKF Rolling bearings, PUB BU/P1 17000/1 EN (2018), раздел B.4, стр. 112, diagram 2. Используются шкалы n × dₘ × b_f (мм/мин) и C/P; по кривой считывают базовый интервал t₀ в часах. Например, для выбранных n, среднего диаметра dₘ, коэффициента b_f и отношения C/P найдите точку на исходной диаграмме и считайте t₀ по её шкале, а не по произвольной оценке. Откройте оригинальные страницы рядом с расчётом.</p>}
  </section>;
 }
