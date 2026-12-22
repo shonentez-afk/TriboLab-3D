@@ -1040,3 +1040,10 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .mechanic-missing .dev99-field-jump {display:inline-block;text-align:left;max-width:100%;padding:2px 0;min-height:0;border:0;border-radius:2px;background:transparent;color:#176b73;font:inherit;font-weight:650;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
 .mechanic-missing .dev99-field-jump:focus-visible {outline:2px solid #148b83;outline-offset:3px}
 .mechanic-missing .dev99-field-jump:disabled {color:#73868d;cursor:default}
+
+/* DEV10: independent planning outcomes are in the result column, not in the form. */
+.dev9-calculator [data-testid=dev8-evidence]>[data-testid=partial-planning] {margin:8px 0 12px;min-width:0}
+.dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div {min-width:0;align-content:start;background:white;overflow-wrap:anywhere}
+.dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=ready] {border-color:#87b7b7}
+.dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=ready]>b {font-size:21px;color:#174e56;line-height:1.25}
+.dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=unavailable]>b {color:#58717c}
