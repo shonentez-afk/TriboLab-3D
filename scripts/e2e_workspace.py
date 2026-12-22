@@ -13,11 +13,23 @@ ROOT=Path(__file__).resolve().parents[1]
 # DEV7: the same E2E inputs, with actual group/scope navigation.
 METHOD_GROUPS=json.loads((ROOT/'apps/desktop/src/method_group_map.json').read_text(encoding='utf-8'))
 
+def choose_calculator_task(q,key):
+    # Specialist tasks are available inline, but folded by default.
+    button=q.locator('[data-task="'+key+'"]')
+    if not button.is_visible():
+        toggle=q.get_by_test_id('dev97-special-toggle')
+        expect(toggle).to_have_attribute('aria-expanded','false')
+        toggle.click()
+        expect(toggle).to_have_attribute('aria-expanded','true')
+    expect(button).to_be_visible()
+    button.click()
+    expect(button).to_have_attribute('aria-pressed','true')
+
 def choose_calculator_method(select,mid):
     q=select.locator('xpath=ancestor::section[@data-testid="simple-calculator"]')
     group=q.get_by_test_id('dev7-method-filter')
     if group.count() and (group.get_attribute('data-group')!=METHOD_GROUPS[mid] or q.get_by_test_id('dev7-browse-notice').count() or not select.locator('option[value="'+mid+'"]').count()):
-        q.locator('[data-task="'+METHOD_GROUPS[mid]+'"]').click()
+        choose_calculator_task(q,METHOD_GROUPS[mid])
         expect(select.locator('option[value="'+mid+'"]')).to_have_count(1)
     select.select_option(mid)
 
@@ -3874,7 +3886,7 @@ def p2_normal_inventory(page,output):
     def group_options():
         return set(select.locator('optgroup:not([label^="Текущий расчёт"]) option').evaluate_all('(xs)=>xs.map(x=>x.value)'))
     for purpose in sorted(set(METHOD_GROUPS.values())):
-        q.locator('[data-task="'+purpose+'"]').click()
+        choose_calculator_task(q,purpose)
         expect(task_filter).to_have_attribute('data-group',purpose)
         expected_group={mid for mid in ACTIVE if METHOD_GROUPS[mid]==purpose}
         assert group_options()==expected_group,(purpose,group_options(),expected_group)
@@ -8539,9 +8551,7 @@ def mechanic_clean_start(page,output,width,height):
     assert before['ok']
     expect(front.get_by_test_id('quick-node-current')).to_have_count(0)
     def task(key):
-        button=tasks.locator('[data-task="'+key+'"]')
-        button.click()
-        expect(button).to_have_attribute('aria-pressed','true')
+        choose_calculator_task(q,key)
     def recommended(mid):
         row=q.get_by_test_id('mechanic-context').locator('[data-method-id="'+mid+'"]')
         expect(row).to_be_visible()
@@ -8601,6 +8611,37 @@ def mechanic_clean_start(page,output,width,height):
     blocked('Не подтверждена обслуживаемость');shot('02-open-6205-unconfirmed')
     confirm_fixture_service_route(q,'side')
     calc('3,9 г');shot('03-open-6205-confirmed')
+    # DEV9.7: everyday tasks stay visible; specialist shortcuts are folded
+    # without removing any method or changing the existing numerical result.
+    special=tasks.get_by_test_id('dev97-special-toggle')
+    primary_keys=('relube','interval','fill','renew','replacement')
+    special_keys=('life','feed','mechanics','research')
+    expect(special).to_have_attribute('aria-expanded','false')
+    for key in primary_keys:
+        expect(tasks.locator('[data-task="'+key+'"]')).to_be_visible()
+    for key in special_keys:
+        expect(tasks.locator('[data-task="'+key+'"]')).to_be_hidden()
+    specialist_draft=saved()
+    shot('DEV97-primary-tasks','mechanic-task')
+    special.click()
+    expect(special).to_have_attribute('aria-expanded','true')
+    for key in special_keys:
+        expect(tasks.locator('[data-task="'+key+'"]')).to_be_visible()
+    shot('DEV97-specialist-tasks','mechanic-task')
+    assert saved()==specialist_draft
+    task('life')
+    expect(select).to_have_value('Q-SKF-SIDE')
+    expect(q.get_by_test_id('dev7-method-filter')).to_have_attribute('data-group','life')
+    special.click()
+    expect(special).to_have_attribute('aria-expanded','false')
+    expect(tasks.locator('[data-task="life"]')).to_be_visible()
+    expect(tasks.locator('[data-task="life"]')).to_have_attribute('aria-pressed','true')
+    for key in ('feed','mechanics','research'):
+        expect(tasks.locator('[data-task="'+key+'"]')).to_be_hidden()
+    task('relube')
+    expect(tasks.locator('[data-task="life"]')).to_be_hidden()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('3,9 г')
+    assert saved()==specialist_draft
     # DEV7.6: check real task entry and explicit global inventory on both
     # widths, including all purpose counts and the unchanged saved draft.
     draft_before_picker=saved()
@@ -9206,6 +9247,7 @@ def mechanic_clean_start(page,output,width,height):
         'dev94_A_editor_on_request':True,'dev94_special_profiles_not_trade_candidates':True,'dev94_special_A_retained_not_passport':True,'dev94_B_retained':True,
         'dev95_manual_B_isolated':True,'dev95_manual_B_bad_number_blocked':True,'dev95_manual_B_unknown_preserved':True,'dev95_manual_B_no_archive_write':True,'dev95_manual_B_cancel_and_return':True,
         'dev96_optional_cage_visible_on_request':True,'dev96_cage_disclosure_keeps_draft':True,'dev96_fill_cage_visible':True,
+        'dev97_primary_tasks_visible':True,'dev97_specialist_tasks_disclosed':True,'dev97_active_specialist_retained':True,'dev97_task_browse_keeps_draft_and_result':True,
         'production_approved':False},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Mechanic clean start {width}x{height}: PASS; tasks, exact nodes, dose guard and draft, A/B',flush=True)
 

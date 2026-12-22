@@ -24,7 +24,12 @@ export function rankMechanicMethods(methods:Method[],specs:GuideSpec[],task:Mech
 const taskButtons:MechanicTask[]=['relube','interval','fill','renew','replacement','life','feed','mechanics','research'];
 type TaskControlsProps={task:MechanicTask;onTask:(t:MechanicTask)=>void;onAll:()=>void;disabled:boolean};
 function MechanicTaskControls({task,onTask,onAll,disabled,compact=false}:TaskControlsProps&{compact?:boolean}){
- const choices=<div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{taskButtons.map(key=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} data-shortcut={taskButtons.indexOf(key)<5?'primary':'special'} disabled={disabled} onClick={()=>onTask(key)}>{tasks[key].name}</button>)}</div>;
+ // Presentation only. The five everyday tasks always stay visible.
+ // A selected specialist task also remains visible with the section folded.
+ const [specialOpen,setSpecialOpen]=useState(false);
+ const primaryTasks=taskButtons.slice(0,5),specialTasks=taskButtons.slice(5);
+ const taskButton=(key:MechanicTask,hidden=false)=><button type="button" className={task===key?'primary':''} key={key} aria-pressed={task===key} data-task={key} data-shortcut={primaryTasks.includes(key)?'primary':'special'} hidden={hidden} disabled={disabled} onClick={()=>{if(primaryTasks.includes(key))setSpecialOpen(false);onTask(key)}}>{tasks[key].name}</button>;
+ const choices=<div className="mechanic-task-buttons" role="group" aria-label="Задача обслуживания">{compact?<>{primaryTasks.map(key=>taskButton(key))}<button type="button" className="dev97-special-toggle" data-testid="dev97-special-toggle" aria-expanded={specialOpen} aria-controls="dev97-special-tasks" onClick={()=>setSpecialOpen(open=>!open)}>{specialOpen?'Свернуть спецрасчёты':'Спецрасчёты'}</button><div className="dev97-special-tasks" id="dev97-special-tasks">{specialTasks.map(key=>taskButton(key,!specialOpen&&task!==key))}</div></>:taskButtons.map(key=>taskButton(key))}</div>;
  const all=task!=='replacement'&&<button type="button" className="quick-text-link" data-testid="mechanic-task-methods" disabled={disabled} onClick={onAll}>{compact?'Все методики задачи':'Все методики для этой задачи'}</button>;
  const help=<p className="muted" data-testid="mechanic-task-help">{tasks[task].help}</p>;
  return compact?<><h2 className="dev82-task-label">Задача</h2>{choices}{all}{help}</>:<>

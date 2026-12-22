@@ -1027,3 +1027,11 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev96-cage {min-width:0;display:grid;align-content:start;gap:5px}
 .dev96-cage-field[hidden] {display:none!important}
 .dev96-cage-toggle {width:100%;min-width:0;min-height:34px;text-align:left;font-size:12px;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;border:1px solid #c8d6df;background:transparent;color:inherit}
+
+/* DEV9.7 — inline specialist group, not another tab or dropdown.
+   One active specialist shortcut stays visible even when the group is folded. */
+.dev97-special-tasks {display:contents}
+.dev97-special-tasks>button[hidden] {display:none!important}
+.dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-tasks>button[data-task=life] {margin-left:0}
+.dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-toggle {border:1px solid #c8d6df;background:#f4f7f8;color:#496675}
+.dev9-calculator .dev82-task-bar .mechanic-task-buttons .dev97-special-toggle[aria-expanded=true] {border-color:#8eafb4;color:#234957}
