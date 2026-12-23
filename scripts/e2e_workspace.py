@@ -3076,17 +3076,29 @@ def assert_flat_calculator_sections(q):
     # Main workflow sections must remain flat, including those in hidden tabs.
     # Allow only text-only bibliography, source provenance and the explicitly
     # non-service arithmetic disclosure. Calculation controls and charts stay flat.
+    # DEV11 additionally permits text-only provenance immediately beside a field.
     allowed=('[data-testid="quick-material"] [data-testid="quick-grease-selected"] '
              'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"]),'
              'details[data-testid="mechanic-teaching-only"],'
              '[data-testid="source-chart-guide"] [data-testid="source-chart-card"] > '
-             'details.source-chart-provenance[data-testid="source-chart-provenance"]')
+             'details.source-chart-provenance[data-testid="source-chart-provenance"],'
+             ':is([data-simple-input],[data-simple-local]) > details.dev110-field-help[data-testid="dev110-field-help"]')
     teaching=q.get_by_test_id('mechanic-teaching-only')
     assert teaching.count()<=1
     if teaching.count():
         expect(teaching.locator('summary')).to_contain_text('не использовать как дозу')
         expect(teaching.locator('input,select,textarea,button,[contenteditable="true"]')).to_have_count(0)
     expect(q.locator('details:not('+allowed+')')).to_have_count(0)
+    # Strictly text only. A matching test id cannot exempt a calculation
+    # input, button, guard, graphic, data table or nested disclosure.
+    for block in q.get_by_test_id('dev110-field-help').all():
+        expect(block.locator(':scope > summary')).to_have_count(1)
+        expect(block.locator(':scope > small.input-origin')).to_have_count(1)
+        expect(block.locator(':scope > :not(summary,small.input-origin)')).to_have_count(0)
+        expect(block.locator('summary > *, small.input-origin > *')).to_have_count(0)
+        assert block.locator('summary').text_content().strip().endswith(' · подробнее')
+        assert block.locator('small.input-origin').text_content().strip()
+        expect(block.locator('input,select,textarea,button,[contenteditable="true"],img,svg,canvas,figure,table,details,[role="alert"],.notice,.field-error')).to_have_count(0)
     for block in q.get_by_test_id('source-chart-provenance').all():
         expect(block.locator('summary')).to_have_text('Реквизиты источника')
         expect(block.locator(':scope > :not(summary,p)')).to_have_count(0)
