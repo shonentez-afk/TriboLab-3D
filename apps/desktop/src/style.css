@@ -1103,3 +1103,26 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
  .dev110-lab .dev110-lab-outcomes{padding:8px}
  .dev110-lab .dev110-lab-inputs .fields{grid-template-columns:minmax(0,1fr)}
 }
+
+/* DEV11.2 — one applied context and one editor, immediately above the active tool.
+   The same mounted form retains draft values; no change to application gates. */
+.dev110-lab .dev112-lab-content{display:grid;gap:8px;min-width:0;align-items:start}
+.dev110-lab .dev112-context>.sectionhead{align-items:center;gap:6px;margin:0 0 7px}
+.dev110-lab .dev112-context>.sectionhead h2{margin:0;font-size:16px}
+.dev110-lab .dev112-context-actions{display:flex;flex-wrap:wrap;margin:0;gap:6px;min-width:0;justify-content:flex-end}
+.dev110-lab .dev112-context-actions button{white-space:normal;min-height:34px;padding:5px 8px;font-size:12px}
+.dev110-lab .dev112-context-facts{min-width:0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:6px;margin:0 0 6px}
+.dev110-lab .dev112-context-identity{display:grid;gap:2px;min-width:0;font-size:12px;line-height:1.35;color:#425c68;overflow-wrap:anywhere}
+.dev110-lab .dev112-context-facts .dev77-lab-applied{margin:0;line-height:1.4;padding:5px 8px;border-radius:4px;background:#edf3f5}
+.dev110-lab .dev112-context-facts .dev77-lab-applied.pending{background:#fff5da}
+.dev110-lab .dev112-context.dev72-context-compact{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start}
+.dev110-lab .dev112-context.dev72-context-compact>.sectionhead{margin:0}
+.dev110-lab .dev112-lab-support{margin:7px 0 0;gap:5px;flex-wrap:wrap}
+.dev110-lab .dev112-lab-support button{min-height:32px;padding:5px 8px;font-size:12px;white-space:normal}
+.dev110-lab .dev112-context.dev72-context-compact>p{margin:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:720px){
+ .dev110-lab .dev112-context-facts{grid-template-columns:minmax(0,1fr)}
+ .dev110-lab .dev112-context-actions{justify-content:flex-start}
+ .dev110-lab .dev112-context-actions button{max-width:100%}
+ .dev110-lab .dev112-lab-support button{flex:0 1 auto;max-width:100%}
+}
