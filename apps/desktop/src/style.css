@@ -1047,3 +1047,59 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=ready] {border-color:#87b7b7}
 .dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=ready]>b {font-size:21px;color:#174e56;line-height:1.25}
 .dev9-calculator [data-testid=dev8-evidence] [data-testid=partial-planning] .simple-derived>div[data-state=unavailable]>b {color:#58717c}
+
+/* DEV11: compact engineering workbench. Presentation only: source cautions,
+   result validity, input handlers and transfer gates remain unchanged. */
+.dev110-calculator .mechanic-method-row[hidden]{display:none!important}
+.dev110-calculator .mechanic-method-options{gap:5px;margin:6px 0}
+.dev110-calculator .mechanic-method-row{border:1px solid #d5e0e5;align-items:start}
+.dev110-calculator .mechanic-method-row[data-current=true]{border-color:#72a7a5;background:#f1f8f7}
+.dev110-calculator .dev110-recommended{font-weight:650;color:#176b73;margin:0 0 2px}
+.dev110-calculator .dev110-alternative-toggle{font-size:12px;min-height:32px;text-align:left;white-space:normal;margin:0}
+.dev110-calculator .dev110-field-help{font-size:11px;line-height:1.35;color:#4d6573;margin:3px 0 0;overflow-wrap:anywhere;min-width:0}
+.dev110-calculator .dev110-field-help>summary{cursor:pointer;color:#176b73;min-height:24px;padding:3px 0}
+.dev110-calculator .dev110-field-help[open]{background:#f1f7f8;border-radius:4px;padding:3px 5px}
+.dev110-calculator .dev110-field-help>summary:focus-visible{outline:2px solid #148b83;outline-offset:1px}
+.dev110-unit-field{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;border:1px solid #c8d2dc;border-radius:5px;background:white;min-width:0;color:#435c67!important}
+.dev110-unit-field input{min-width:0;width:100%;border:0!important;border-radius:4px 0 0 4px!important;outline-offset:1px}
+.dev110-unit-field:focus-within{outline:2px solid #148b83;outline-offset:1px}
+.dev110-unit-field:has(input[aria-invalid=true]){border-color:#b65a32}
+.dev110-unit-field>small{font-size:12px;align-self:stretch;display:flex;align-items:center;padding:0 6px;background:#edf3f5;border-left:1px solid #dbe5e8;border-radius:0 4px 4px 0;white-space:nowrap;line-height:1.2}
+.dev110-calculator .mechanic-missing ul{gap:3px}
+.dev110-calculator .mechanic-missing p{margin:5px 0}
+.dev110-calculator .quick-result-value,.dev110-lab .gl-kpis b,.dev110-lab .gl-practical-value b{font-variant-numeric:tabular-nums}
+.dev110-calculator .simple-fields>div{min-width:0}
+.dev110-lab{gap:10px}
+.dev110-lab .dev7-lab-header,.dev110-lab .dev9-lab-tools{padding:9px 12px}
+.dev110-lab .dev9-lab-tools .sectionhead{margin-bottom:5px}
+.dev110-lab .dev9-lab-tools .sectionhead h2{margin:0;font-size:16px}
+.dev110-lab .dev9-lab-tools .dev7-lab-groups>div{padding:7px 8px}
+.dev110-lab .dev9-lab-tools .gl-subtabs{margin:3px 0;gap:4px}
+.dev110-lab .dev9-lab-tools .gl-subtabs button{padding:5px 8px;min-height:34px;font-size:12px;white-space:normal}
+.dev110-lab .dev9-lab-tools .quick-text-link{white-space:normal;font-size:12px}
+.dev110-lab [data-testid=gl-field-guide]{display:block;line-height:1.4}
+.dev110-lab .dev110-guide-example{display:block;margin-top:3px}
+.dev110-lab[data-examples=false] .dev110-guide-example{display:none}
+.dev110-lab[data-examples=false] .field:focus-within .dev110-guide-example{display:block}
+.dev110-lab .dev110-lab-workbench{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;margin:10px 0;min-width:0}
+.dev110-lab .dev110-lab-inputs,.dev110-lab .dev110-lab-outcomes{min-width:0;overflow-wrap:anywhere}
+.dev110-lab .dev110-lab-inputs>h3,.dev110-lab .dev110-lab-inputs>h4,.dev110-lab .dev110-lab-outcomes>h3,.dev110-lab .dev110-lab-outcomes>h4{font-size:15px;margin:0 0 8px;color:#234957}
+.dev110-lab .dev110-lab-outcomes{background:#f7fafb;border:1px solid #d5e0e5;border-radius:8px;padding:12px}
+.dev110-lab .dev110-lab-outcomes .gl-pair{grid-template-columns:minmax(0,1fr);gap:8px;margin:7px 0}
+.dev110-lab .dev110-lab-outcomes .gl-kpis{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:7px}
+.dev110-lab .dev110-lab-inputs .fields{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;align-items:start}
+.dev110-lab .dev110-lab-inputs>.gl-pair,.dev110-lab .dev110-lab-inputs .gl-cycle-phases{grid-template-columns:minmax(0,1fr)}
+.dev110-lab .dev110-lab-workbench textarea{max-width:100%;width:100%;resize:vertical}
+.dev110-lab .dev110-lab-workbench .actions{gap:5px;flex-wrap:wrap}
+.dev110-lab .dev110-lab-workbench .gl-scroll-table{max-width:100%;overflow:auto}
+.dev110-lab .dev110-lab-outcomes .gl-chart svg{max-height:230px}
+.dev110-lab .gl-practical-task{margin:0 0 8px;padding:10px}
+@media(min-width:1150px){
+ .dev110-lab .dev110-lab-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .dev110-lab .dev110-lab-workbench .dev110-lab-outcomes{align-self:start}
+}
+@media(max-width:600px){
+ .dev110-unit-field>small{font-size:11px;padding:0 4px}
+ .dev110-lab .dev110-lab-outcomes{padding:8px}
+ .dev110-lab .dev110-lab-inputs .fields{grid-template-columns:minmax(0,1fr)}
+}

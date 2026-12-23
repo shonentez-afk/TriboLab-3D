@@ -5156,6 +5156,11 @@ def grease_lab_acceptance(page,output):
         rheo.get_by_label(label,exact=True).fill(value)
     rheo.get_by_role('button',name='Построить кривые',exact=True).click()
     expect(rheo.get_by_role('img',name='Напряжение τ, Па',exact=True)).to_be_visible()
+    outcomes=rheo.get_by_test_id('dev110-outcome-rheo')
+    expect(outcomes.get_by_role('img',name='Кажущаяся вязкость, Па·с',exact=True)).to_be_visible()
+    outcomes.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV110-rheometer-curves.png'))
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
     # The report bundles the actual saved HB records and the saved cycle.
     lab.get_by_role('button',name='Рабочие циклы',exact=True).click()
     cycle.get_by_test_id('gl-cycle-refresh').click()
@@ -5208,6 +5213,16 @@ def grease_lab_acceptance(page,output):
         density.get_by_label(label,exact=True).fill(value)
     density.get_by_role('button',name='Рассчитать',exact=True).click()
     expect(density.get_by_test_id('gl-result-density')).to_be_visible()
+    hints=lab.get_by_test_id('dev110-lab-hints')
+    expect(hints).to_have_attribute('aria-pressed','false')
+    hints.click()
+    expect(hints).to_have_attribute('aria-pressed','true')
+    expect(density.locator('.dev110-guide-example').first).to_be_visible()
+    hints.click()
+    expect(hints).to_have_attribute('aria-pressed','false')
+    expect(density.get_by_test_id('gl-result-density')).to_be_visible()
+    density.get_by_test_id('dev110-outcome-density').scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV110-physical-result.png'))
     # Each UI result must pass the independent Python report gate.
     cards={
         'penetration':[('До обработки, 0,1 мм','280'),('После обработки, 0,1 мм','295')],
@@ -5336,6 +5351,8 @@ def grease_lab_acceptance(page,output):
     assert all(r['exact'] and r['sd_mm']==2 for r in replay['readings'])
     pen.get_by_test_id('gl-pen-result').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'grease-penetrometer.png'))
+    expect(pen.get_by_test_id('dev110-outcome-pen').get_by_test_id('gl-pen-result')).to_be_visible()
+    page.screenshot(path=str(output/'DEV110-penetrometer-result.png'))
     # Archive the exact replay with complete A/B snapshots and independent engine validation.
     pa=pen.get_by_test_id('gl-pen-archive')
     pa.get_by_label('Название записи пенетрометра',exact=True).fill('QA pen AB 5s')
@@ -8577,6 +8594,11 @@ def mechanic_clean_start(page,output,width,height):
         choose_calculator_task(q,key)
     def recommended(mid):
         row=q.get_by_test_id('mechanic-context').locator('[data-method-id="'+mid+'"]')
+        # A non-primary recommendation requires explicit disclosure, never a method switch.
+        if not row.is_visible():
+            toggle=q.get_by_test_id('dev110-alternative-toggle')
+            expect(toggle).to_have_attribute('aria-expanded','false')
+            toggle.click()
         expect(row).to_be_visible()
         already_active=select.input_value()==mid and row.get_attribute('data-current')=='true'
         if already_active:
@@ -8634,6 +8656,43 @@ def mechanic_clean_start(page,output,width,height):
     blocked('Не подтверждена обслуживаемость');shot('02-open-6205-unconfirmed')
     confirm_fixture_service_route(q,'side')
     calc('3,9 г');shot('03-open-6205-confirmed')
+    # DEV11: optional explanations must not change the calculation or draft.
+    before_details=saved()
+    help_box=q.locator('[data-simple-input="outer_mm"]').get_by_test_id('dev110-field-help')
+    expect(help_box).not_to_have_attribute('open','')
+    help_box.locator('summary').click()
+    expect(help_box).to_have_attribute('open','')
+    expect(help_box.locator('.input-origin')).to_be_visible()
+    expect(field('outer_mm',True)).to_have_value('52')
+    expect(q.locator('[data-simple-input="outer_mm"] .dev110-unit-field small')).to_have_text('мм')
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('3,9 г')
+    help_box.scroll_into_view_if_needed()
+    page.screenshot(path=str(output/'DEV110-field-source.png'))
+    help_box.locator('summary').click()
+    expect(help_box).not_to_have_attribute('open','')
+    assert saved()==before_details
+    alternatives=q.get_by_test_id('dev110-alternative-toggle')
+    if alternatives.count():
+        # Expanding alternatives is presentation only, and the active method remains visible.
+        if alternatives.get_attribute('aria-expanded')=='true':
+            alternatives.click()
+        expect(alternatives).to_have_attribute('aria-expanded','false')
+        visible_rows=q.get_by_test_id('mechanic-context').locator('[data-testid="mechanic-method-row"]:visible')
+        folded_count=visible_rows.count()
+        assert 1 <= folded_count <= 2
+        shot('DEV110-calculator-compact','mechanic-context')
+        alternatives.click()
+        expect(alternatives).to_have_attribute('aria-expanded','true')
+        assert visible_rows.count() > folded_count
+        expect(q.get_by_test_id('mechanic-context').locator('[data-current="true"]')).to_be_visible()
+        expect(select).to_have_value('Q-SKF-SIDE')
+        expect(q.get_by_test_id('simple-result-value')).to_have_text('3,9 г')
+        shot('DEV110-alternative-methods','mechanic-context')
+        alternatives.click()
+        assert saved()==before_details
+    else:
+        shot('DEV110-calculator-compact','mechanic-context')
+
     # DEV9.7: everyday tasks stay visible; specialist shortcuts are folded
     # without removing any method or changing the existing numerical result.
     special=tasks.get_by_test_id('dev97-special-toggle')

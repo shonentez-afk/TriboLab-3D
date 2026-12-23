@@ -37,12 +37,13 @@ function parseDecimal(s:string){
  if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(t))return null;
  const n=Number(t.replace(',','.'));return Number.isFinite(n)?n:null;
 }
-export function LocaleNumber({label,value,min,max,onChange,hint}:{label:string;value:number|null;min?:number;max?:number;onChange:(v:number|null)=>void;hint?:string}){
+export function LocaleNumber({label,value,min,max,onChange,hint,displayLabel,unitSuffix}:{label:string;value:number|null;min?:number;max?:number;onChange:(v:number|null)=>void;hint?:string;displayLabel?:string;unitSuffix?:string}){
  const [text,setText]=useState(value==null?'':String(value));
  const parsed=parseDecimal(text);
  useEffect(()=>{if(parseDecimal(text)!==value)setText(value==null?'':String(value))},[value]);
  const invalid=(!!text.trim()&&parsed==null)||(parsed!=null&&((min!=null&&parsed<min)||(max!=null&&parsed>max)));
- return <label className="field"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>{hint&&<small className="muted">{hint}</small>}{invalid&&<small className="field-error">{parsed==null?'Введите число (допустимы точка или запятая).':`${label}: ${min!=null?'не менее '+min:''}${min!=null&&max!=null?' и ':''}${max!=null?'не более '+max:''}.`}</small>}</label>
+ const control=<input aria-label={label} type="text" inputMode="decimal" value={text} aria-invalid={invalid} onChange={e=>{setText(e.target.value);onChange(parseDecimal(e.target.value))}}/>;
+ return <label className="field"><span>{displayLabel??label}</span>{unitSuffix?<span className="dev110-unit-field">{control}<small aria-hidden="true">{unitSuffix}</small></span>:control}{hint&&<small className="muted">{hint}</small>}{invalid&&<small className="field-error">{parsed==null?'Введите число (допустимы точка или запятая).':`${label}: ${min!=null?'не менее '+min:''}${min!=null&&max!=null?' и ':''}${max!=null?'не более '+max:''}.`}</small>}</label>
 }
 type SymbolRow={symbol:string;value:number|null;unit:string;meaning:string;origin:string};
 export function FormulaExplanation({method:m,input,selection,result,guide,snapshot}:{method:Method;input:CalcInput;selection:Selection;result?:Result;guide:MethodGuide|null;snapshot:boolean}){

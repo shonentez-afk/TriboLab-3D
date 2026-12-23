@@ -69,11 +69,11 @@ function ConstantConductionPanel(){
  <div className="gl-practical-task"><h3>2. Слой и сопротивление</h3><div className="fields">{field('L','Толщина в направлении потока.')}{field('A','Площадь перпендикулярно потоку.')}</div>
  {metrics(['volume','resistance-area','resistance','conductance'])}
  <p>Сопротивления и проводимость относятся только к слою при k(Tref), не к всему узлу. Не подставлять Hслоя вместо общей теплоотдачи узла.</p></div>
- <div className="gl-practical-task"><h3>3. Поток при известных граничных температурах</h3>
+ <div className="gl-practical-task"><h3>3. Поток при известных граничных температурах</h3><div className="dev110-lab-workbench"><section className="dev110-lab-inputs">
  <div className="fields">{field('Tmin','Не нижняя рабочая температура из паспорта, а диапазон применимости принятого постоянного k.')}{field('Tmax','Без подтверждения диапазона оставьте границы пустыми.')}{field('T1')}{field('T2')}</div>
  <p className="muted" data-testid="conduction-range" data-state={r.range_state}>{rangeMessage}</p>
- <LayerSketch flux={find('flux').value} T1={values.T1??null} T2={values.T2??null} L={values.L??null}/>
- {metrics(['delta','flux','power'])}<p>Положительное значение — поток 1 → 2; отрицательное — 2 → 1. Явно одинаковые температуры дают ноль. Пустое поле не означает ноль.</p></div>
+ </section><section className="dev110-lab-outcomes" data-testid="dev110-outcome-conduction"><LayerSketch flux={find('flux').value} T1={values.T1??null} T2={values.T2??null} L={values.L??null}/>
+ {metrics(['delta','flux','power'])}<p>Положительное значение — поток 1 → 2; отрицательное — 2 → 1. Явно одинаковые температуры дают ноль. Пустое поле не означает ноль.</p></section></div></div>
  <p className="muted">Формулы Фурье для плоского слоя и a = k/(ρcₚ), с переводом размеров в СИ. Указанные диапазоны ввода — численные ограничения экрана, не физические пределы смазки. Значения не сохраняются в расчётных архивах.</p>
  </section>
 }

@@ -83,9 +83,20 @@ function visibleShared(s:QuickSpec,values:Values){return s.shared.filter(f=>f.wh
 function Field({f,value,onChange,rows,mid}:{f:QuickField;value:Param;onChange:(v:Param)=>void;rows:QuickSpec['nke_rows'];mid:string}){
  const label=f.label+(unit(f.unit)?', '+unit(f.unit):'');
  if(f.type==='number'&&f.min===f.max)return <div className="simple-fixed"><small>{f.label}</small><b>{fmt(f.min)} {unit(f.unit)}</b></div>;
- if(f.type==='number'){const b=sourceBounds(mid,f),hint=sourceHint(mid,f);return <LocaleNumber label={label} value={typeof value==='number'?value:null} min={b?.min??f.min} max={b?.max??f.max} onChange={onChange} hint={hint}/>;}
+ if(f.type==='number'){const b=sourceBounds(mid,f),hint=sourceHint(mid,f);return <LocaleNumber label={label} displayLabel={f.label} unitSuffix={unit(f.unit)} value={typeof value==='number'?value:null} min={b?.min??f.min} max={b?.max??f.max} onChange={onChange} hint={hint}/>;}
  if(f.type==='choice')return <label className="field"><span>{f.label}</span><select aria-label={f.label} value={String(value??'')} onChange={e=>onChange(e.target.value||null)}><option value="">Выберите…</option>{f.options?.map(o=><option key={o} value={o}>{rows[o]?nkeLabel(o)+' · a='+rows[o][0]+', b='+rows[o][1]:f.option_labels?.[o]??choices[o]??o}</option>)}</select></label>;
  return <label className="field"><span>{f.label}</span><input aria-label={f.label} value={String(value??'')} onChange={e=>onChange(e.target.value)}/></label>;
+}
+function FieldOrigin({origin,range,showRange=false}:{origin:string;range:string;showRange?:boolean}){
+ // Only supplementary provenance expands; range violations and source-specific
+ // instructions still appear beside the edited input.
+ const summary=origin.startsWith('Из указанного источника:')?'Из указанного источника':origin.split(' · ')[0];
+ return <>{showRange&&<small className="input-origin">{range}</small>}<details className="dev110-field-help" data-testid="dev110-field-help"><summary>{summary} · подробнее</summary><small className="input-origin">{origin}{!showRange&&' · '+range}</small></details></>;
+}
+function visibleEngineeringRange(mid:string,f:QuickField){
+ if(sourceHint(mid,f))return false; // LocaleNumber already renders it.
+ return ['initial_fraction','k_space','base_interval','hours_day','annual_hours','operating_hours','supports','strokes','done','multiplier','kp','k','load_ratio','density'].includes(f.key)
+  ||f.unit==='%'||(f.key==='temperature_c'&&['L-NSK-GENERAL','L-NSK-WIDE','L-JTEKT'].includes(mid));
 }
 function resultReason(r:QuickResult){
  if(r.method_id==='Q-SKF-SIDE')return 'Боковая подача: коэффициент 0,005. Другой маршрут, чем через кольцо.';
@@ -695,7 +706,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  const localField=(f:QuickField)=>{
   const linked=activePlanFact(id,f.key);
   return <div key={id+':'+f.key} data-simple-local={f.key}>{linked?<div className="reference-applied plan-linked-field" data-testid={'plan-linked-'+f.key}><small>{f.label}</small><b>{fmt(linked.value)} {unit(linked.unit)}</b><small>{linked.name}</small><button type="button" disabled={busy} onClick={()=>choosePlanFact(f.key as PlanKey,null)}>Снять связь и ввести вручную</button></div>:<Field f={f} value={params[f.key]??null} onChange={v=>changeLocal(f.key,v)} rows={spec?.nke_rows??{}} mid={id}/>}
-   {flat&&<small className="input-origin">{originFor(f,true)} · {engineeringRange(id,f)}</small>}
+   {flat&&<FieldOrigin origin={originFor(f,true)} range={engineeringRange(id,f)} showRange={visibleEngineeringRange(id,f)}/>}
   </div>
  };
  const availablePlanFacts=primaryPlan?Object.keys(planFacts).map(currentPlanFact).filter((f):f is PlanFact=>!!f&&planAccepts(id,f.key)):[];
@@ -717,7 +728,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
   {planNotice&&<p role="status" data-testid="handoff-notice">{planNotice}</p>}
   <small>Связи подставляют только пустые поля. Для точных каталожных карточек источник можно запомнить отдельно. После перезапуска он перепроверяется, но связь восстанавливается только по вашей кнопке. Изменение источника, узла, смазки или режима отзывает сохранённое намерение.</small>
  </section>;
- const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={methodShared(id)[f.key]??null} onChange={v=>f.key==='width_mm'&&skfAxial(id)?changeAxialWidth(typeof v==='number'?v:null):changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<small className="input-origin">{originFor(f,false)} · {engineeringRange(id,f)}</small>}</div>;
+ const sharedField=(f:QuickField)=><div key={f.key} data-simple-input={f.key}><Field f={f} value={methodShared(id)[f.key]??null} onChange={v=>f.key==='width_mm'&&skfAxial(id)?changeAxialWidth(typeof v==='number'?v:null):changeShared(f.key,v)} rows={{}} mid={id}/>{flat&&<FieldOrigin origin={originFor(f,false)} range={engineeringRange(id,f)} showRange={visibleEngineeringRange(id,f)}/>}</div>;
  // Do not hide startup failures behind the saved-result gate. A failed
  // recovery read must not enable an empty draft or overwrite the saved row.
  if(connected&&!recovery.ready&&recovery.state==='error')return <section className="panel" data-testid="simple-calculator"><div role="alert" data-testid="quick-startup-recovery-error"><b>Не удалось прочитать сохранённый быстрый черновик</b><p>{recovery.error}. Сохранённые данные не заменены. Повторите чтение.</p><button type="button" data-testid="quick-startup-retry-recovery" onClick={()=>void recovery.load(row=>{if(row)restoreQuick(row.draft)}).catch(()=>{})}>Повторить загрузку черновика</button></div></section>;
@@ -807,7 +818,7 @@ export function SimpleCalculator({methods,catalog,active,connected,hasDraft=fals
  </>;
  const taskActions={task,onTask:(next:MechanicTask)=>{setTask(next);setScopeFilter('');setScopeFilterOpen(false);if(next==='replacement')choosePane('grease');else setPane('calc')},onAll:()=>{if(task!=='replacement')choosePane('method','picker',task)},disabled:busy};
  const taskContext=<MechanicTaskPanel {...taskActions} splitControls={flat} currentMethodId={task===methodGroup(id)?id:undefined} methods={methods} specs={specs} context={fitContext} local={local} onChoose={choose} onGrease={()=>choosePane('grease')} hasNode={!!(selectedBearing||selectedHousing||manualName||housingName)}>{flat?contextFields:null}</MechanicTaskPanel>;
- return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat dev8-calculator dev9-calculator':'')} data-testid="simple-calculator">
+ return <QuickFlatContext.Provider value={flat}><section className={'simple-calculator'+(flat?' calculator-flat dev8-calculator dev9-calculator dev110-calculator':'')} data-testid="simple-calculator">
  <section className={'draft-status '+(recovery.state==='error'?'notice':'')} data-testid="quick-draft-autosave" data-state={recovery.state}>
  {onGreaseLab&&<button type="button" className="gl-quick-entry" data-testid="quick-grease-lab" disabled={!connected||busy} onClick={openGreaseLab}>Лаборатория →</button>}
  <b>{recovery.state==='saved'?'Черновик сохранён локально':recovery.state==='saving'?'Сохранение черновика…':recovery.state==='error'?'Автосохранение быстрого черновика остановлено':'Быстрый черновик'}</b>

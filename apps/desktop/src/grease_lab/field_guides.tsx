@@ -408,5 +408,5 @@ const guides:Record<string,Record<string,[string,string]>>={
 export function FieldGuide({group,field}:{group:string;field:string}){
  const g=guides[group]?.[field];
  if(!g)return null;
- return <small data-testid="gl-field-guide"><b>Где взять:</b> {g[0]} <b>Учебный пример:</b> {g[1]}.</small>
+ return <small data-testid="gl-field-guide"><span><b>Где взять:</b> {g[0]}</span><span className="dev110-guide-example"><b>Учебный пример:</b> {g[1]}.</span></small>
 }
