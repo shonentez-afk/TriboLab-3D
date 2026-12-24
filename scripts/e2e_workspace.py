@@ -769,6 +769,11 @@ def simple_calculator_acceptance(page,output):
         assert set(choose_cad.locator('option').evaluate_all('(els)=>els.map(e=>e.value)'))=={'',*keys}
     exact_options([direct_key,direct_seal_key])
     def confirm_cad(key,shaft,adapter,seal):
+        # The manual geometry editor invalidates physical identity. Confirm the
+        # synthetic open/serviceable fixture BEFORE selecting an exact CAD choice.
+        # Changing construction afterwards legitimately clears the manual model.
+        confirm_fixture_service_route(q,'side')
+        expect(q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания')).to_have_value('open')
         choose_cad.select_option(key)
         expect(cad).to_have_attribute('data-cad-key',key)
         expect(cad).to_have_attribute('data-state','ready',timeout=30000)
@@ -780,6 +785,8 @@ def simple_calculator_acceptance(page,output):
     confirm_cad(direct_key,100,'','')
     expect(cad).to_contain_text('22220 E · SNL 520-617 · вал Ø100 мм · без втулки')
     calc('41,4 г')
+    expect(cad).to_have_attribute('data-cad-key',direct_key)
+    expect(cad.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready',timeout=30000)
     cad.get_by_test_id('cad-mesh').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'snl520-direct-100.png'))
     confirm_cad(direct_seal_key,100,'','TSN 220 L')
@@ -799,6 +806,8 @@ def simple_calculator_acceptance(page,output):
     expect(cad).to_contain_text('22220 EK · SNL 520-617 · вал Ø90 мм · H 320')
     expect(v).to_have_attribute('data-bore-mm','100')
     calc('41,4 г')
+    expect(cad).to_have_attribute('data-cad-key',sleeve_key)
+    expect(cad.get_by_test_id('cad-mesh')).to_have_attribute('data-state','ready',timeout=30000)
     cad.get_by_test_id('cad-mesh').scroll_into_view_if_needed()
     page.screenshot(path=str(output/'snl520-sleeve-90.png'))
     for fault in ('missing','corrupt'):
@@ -833,8 +842,8 @@ def simple_calculator_acceptance(page,output):
     enter('outer_mm',180);enter('width_mm',50)
     # Manual geometry invalidates the previously confirmed physical identity.
     # Only after all geometry edits, re-confirm the synthetic service route.
-    q.get_by_test_id('mechanic-service-check').get_by_label('Обслуживаемость для обслуживания').select_option('yes')
-    q.get_by_test_id('mechanic-service-check').get_by_label('Путь подачи для обслуживания').select_option('ring')
+    confirm_fixture_service_route(q,'ring')
+    expect(q.get_by_test_id('mechanic-service-check').get_by_label('Исполнение для обслуживания')).to_have_value('open')
     expect(q.get_by_role('button',name='Перенести введённые данные',exact=True)).to_be_enabled()
     q.get_by_role('button',name='Перенести введённые данные',exact=True).click()
     expect(page.get_by_role('heading',name='Инженерный мультикалькулятор',exact=True)).to_be_visible()
