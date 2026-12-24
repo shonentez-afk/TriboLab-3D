@@ -4083,8 +4083,9 @@ def p2_normal_inventory(page,output):
         needs=METHODS[mid].get('needs',[])
         service_interval=kind=='relube_interval' and ('open_serviceable' in needs or mid in ('T-OEM-RELUBE','T-KOYO-INSERT','T-NSK-SELF-LUBE'))
         initial_closed=kind=='initial_mass' and ('open_serviceable' in needs or mid in ('Q-FILL','Q-RENEW')) and ctx['construction'] in ('sealed','shielded')
-        if kind in ('relube_mass','relube_volume') or service_interval or initial_closed:
-            expect_label='Интервал не назначен' if service_interval else 'Заправка не назначена' if initial_closed else 'Доза не назначена'
+        route_initial=mid in ('Q-HOUSING-SIDE','Q-HOUSING-RING')
+        if kind in ('relube_mass','relube_volume') or service_interval or initial_closed or route_initial:
+            expect_label='Интервал не назначен' if service_interval else 'Заправка не назначена' if initial_closed or route_initial else 'Доза не назначена'
             assert shown==expect_label,(mid,shown)
             expect(q.get_by_test_id('mechanic-dose-blocked')).to_be_visible()
             teaching=q.get_by_test_id('mechanic-teaching-only')
@@ -8291,6 +8292,8 @@ def engineer_4g_quick_scenario(page,output,width,height):
     confirm_fixture_service_route(q,'side')
     for mid,expected in [('Q-HOUSING-SIDE',144),('Q-HOUSING-RING',117)]:
         choose_calculator_method(select,mid)
+        proper='side' if mid=='Q-HOUSING-SIDE' else 'ring'
+        confirm_fixture_service_route(q,proper)
         expect(field('density',True)).to_have_value('0.9')
         expect(field('bearing_volume')).to_have_value('')
         expect(field('housing_volume')).to_have_value('')
@@ -8303,14 +8306,70 @@ def engineer_4g_quick_scenario(page,output,width,height):
         known=calculate('arithmetic',expected,'г')
         evidence_layout[mid]=verify_quick_evidence_tables(q,width)
         shot(mid+'-synthetic')
+        # A visible valid result must be revoked immediately under an
+        # incompatible/unknown future route or unknown serviceability.
+        service=q.get_by_test_id('mechanic-service-check')
+        route=service.get_by_label('Путь подачи для обслуживания',exact=True)
+        served=service.get_by_label('Обслуживаемость для обслуживания',exact=True)
+        for control,value in [(route,'ring' if proper=='side' else 'side'),(route,'unknown'),(served,'unknown')]:
+            control.select_option(value)
+            q.get_by_role('button',name='Рассчитать',exact=True).click()
+            guarded=q.get_by_test_id('simple-result')
+            expect(guarded).to_have_attribute('data-status','arithmetic')
+            expect(guarded.get_by_test_id('simple-result-value')).to_have_text('Заправка не назначена')
+            expect(guarded.get_by_test_id('mechanic-dose-blocked')).to_be_visible()
+            expect(guarded.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+            expect(guarded.get_by_test_id('quick-open-stand')).to_have_count(0)
+            expect(q.get_by_test_id('quick-input-table')).to_have_count(0)
+            expect(field('bearing_volume')).to_have_value('100')
+            expect(field('housing_volume')).to_have_value('150')
+            shot(mid+'-blocked-'+value)
+            confirm_fixture_service_route(q,proper)
+        evidence[mid+'-route_guard']=True
+        if mid=='Q-HOUSING-RING':
+            # Real save/reload over the disposable database, not new input.
+            route.select_option('unknown')
+            q.get_by_role('button',name='Рассчитать',exact=True).click()
+            expect(q.get_by_test_id('simple-result-value')).to_have_text('Заправка не назначена')
+            expect(q.get_by_test_id('quick-draft-autosave')).to_have_attribute('data-state','saved',timeout=45000)
+            page.reload()
+            assert_calculator_entry(page)
+            expect(select).to_have_value(mid)
+            expect(route).to_have_value('unknown')
+            expect(q.get_by_test_id('simple-result-value')).to_have_text('Заправка не назначена')
+            expect(q.get_by_role('button',name='В полный расчёт и паспорт',exact=True)).to_have_count(0)
+            expect(field('bearing_volume')).to_have_value('100')
+            expect(field('housing_volume')).to_have_value('150')
+            shot('DEV131-restored-fill-guard')
+            confirm_fixture_service_route(q,proper)
+            evidence['restored_fill_guard']=True
         clear_and_check('housing_volume')
         missing_again=calculate('missing_input',note='Свободная полость корпуса')
         evidence[mid]={'unknown':unknown,'one_volume':one,'synthetic':known,
                        'cleared':missing_again,'volumes_cm3':[100,150],'density_g_cm3':.9,
                        'scope':'manual_synthetic_not_oem_volume'}
+        confirm_fixture_service_route(q,'side')
         choose_calculator_method(select,'Q-SKF-SIDE')
         expect(q.get_by_test_id('simple-result')).to_have_attribute('data-status','arithmetic')
         expect(q.get_by_test_id('simple-result-value')).to_have_text('41,4 г')
+    # A new task has an explicit scope selection, not the previous formula.
+    choose_calculator_task(q,'fill')
+    expect(q.get_by_test_id('dev131-await-method')).to_be_visible()
+    expect(q.get_by_test_id('simple-formula')).to_have_count(0)
+    expect(q.get_by_test_id('simple-result-value')).to_have_count(0)
+    q.get_by_role('group',name='Что заправляем',exact=True).get_by_role('button',name='Норма OEM',exact=True).click()
+    expect(select.locator('option[value=Q-OEM-INITIAL]')).to_have_count(1)
+    expect(select.locator('option[value=Q-FILL]')).to_have_count(0)
+    choose_calculator_method(select,'Q-OEM-INITIAL')
+    table=q.get_by_test_id('dev131-oem-table')
+    expect(table).to_contain_text('390 г')
+    expect(table).to_contain_text('630 г')
+    expect(field('value')).to_have_value('')
+    put('value',630)
+    evidence['oem_input']=calculate('arithmetic',630,'г')
+    expect(q.get_by_test_id('simple-result-status')).to_contain_text('источник OEM не подтверждён')
+    expect(q.get_by_test_id('dev131-oem-provenance')).to_contain_text('Введено пользователем')
+    shot('DEV131-OEM-table',table)
     # Dev6: distinguish a bearing-only fill from a declared five-zone balance.
     choose_calculator_method(select,'Q-FILL')
     expect(q.get_by_test_id('partial-node-scope')).to_be_visible()
@@ -8984,9 +9043,15 @@ def mechanic_clean_start(page,output,width,height):
     # Enter real ring width B independently; it must never change SKF dose.
     front.get_by_label('Найти узел или подшипник').fill('30205 QA')
     front.get_by_test_id('quick-manual-direct').click()
+    expect(manual.get_by_label('Наружный диаметр D, мм',exact=True)).to_have_value('')
+    manual.get_by_label('Ручной тип подшипника',exact=True).select_option('tapered')
+    manual.get_by_label('Внутренний диаметр d, мм',exact=True).fill('25')
+    manual.get_by_label('Наружный диаметр D, мм',exact=True).fill('52')
     bfield=manual.get_by_label('Ширина B по обозначению методики, мм',exact=True)
     tfield=manual.get_by_label('Полная ширина T, мм (не B)',exact=True)
     bfield.fill('15')
+    expect(tfield).to_have_value('')
+    tfield.fill('16.25')
     assert float(tfield.input_value().replace(',','.'))==16.25
     expect(field('width_mm',True)).to_have_value('16.25')
     confirm_fixture_service_route(q,'side');calc('4,225 г')
@@ -9101,6 +9166,10 @@ def mechanic_clean_start(page,output,width,height):
     choose_calculator_method(select,'Q-ASSEMBLY-FILL')
     shot('08-unknown-bearing-housing','mechanic-manual-entry')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
+    expect(front.get_by_test_id('dev131-manual-housing')).to_contain_text('QA-HOUSING-UNKNOWN-712')
+    expect(front.get_by_test_id('dev131-manual-bearing')).to_contain_text('QA-BEARING-UNKNOWN-315')
+    expect(front.get_by_test_id('quick-node-no-match-exact')).to_have_count(0)
+    shot('08-manual-summary','quick-node-picker')
     task('relube');pick('SNL 520-617','SKF:SNL520_617__B22220_E:TSN220L_SNL520_617_100')
     recommended('Q-SKF-SIDE')
     # DEV9.6: the optional cage editor is disclosed in place. Expanding it

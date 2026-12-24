@@ -51,3 +51,19 @@ test('session calculation links preserve independent manual values and reject un
  assert.equal(planFieldValue(spec,'dose',null,fact),41.4);
  assert.equal(planFieldValue(spec,'dose',42,fact),null);
 });
+
+test('DEV13.1: initial SKF housing fill is gated by confirmed future route, serviceability and open split assembly',()=>{
+ const fillSide={id:'Q-HOUSING-SIDE',kind:'initial_mass',needs:['open_serviceable','side','density','housing_applicable']};
+ const fillRing={...fillSide,id:'Q-HOUSING-RING',needs:['open_serviceable','ring','density','housing_applicable']};
+ for(const [m,route] of [[fillSide,'side'],[fillRing,'ring']]){
+  const verified={...c,route,housing:'split'};
+  assert.equal(serviceIssue(m,verified),'');
+  for(const [key,value] of [['route',route==='side'?'ring':'side'],['route','unknown'],['route','other'],['serviceable','unknown'],['serviceable','no'],['construction','unknown'],['construction','sealed'],['selectedConstruction','sealed'],['node','bare'],['node','insert'],['node','multi'],['node','machine']]){
+   assert.ok(serviceIssue(m,{...verified,[key]:value}),[m.id,key,value]);
+  }
+  assert.ok(serviceIssue(m,{...verified,node:'custom',housing:'unknown'}));
+  assert.equal(serviceIssue(m,{...verified,node:'custom',housing:'split'}),'');
+ }
+ // Bearing-only fill does not acquire a future-route dependency.
+ assert.equal(serviceIssue({id:'Q-FILL',kind:'initial_mass',needs:['density']},{...c,node:'bare',route:'unknown'}),'');
+});

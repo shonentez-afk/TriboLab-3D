@@ -1204,3 +1204,77 @@ main [data-focused-editor],main #results,main .quick-result,main .focused-result
 .dev13-method-layout .picker-row{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
 .dev13-method-layout .picker-row>.dev13-picker-actions{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
 .dev13-method-layout .dev13-picker-actions button{min-width:86px;white-space:nowrap;overflow-wrap:normal}
+
+/* DEV13.1 — zone workspace: controls, editable balance and result side by side.
+   The explicit mode attribute wins over the generic CAD-ready grid. */
+.dev13-calculator .dev131-route-warning{margin:5px 0;padding:7px 8px;line-height:1.35}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-method{padding:10px 12px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-formula{margin:5px 0;padding:5px 8px;font-size:15px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .method-scope{margin:4px 0;font-size:12px;line-height:1.3}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode]{padding:6px 8px;margin:6px 0;display:grid;gap:4px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode] p{margin:0;font-size:12px;line-height:1.3}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode] small{font-size:11px;line-height:1.3}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode] .actions{margin:2px 0;gap:4px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode] button{min-height:32px;padding:4px 8px;font-size:12px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-fields{gap:5px 8px;align-items:start}
+.dev13-calculator .dev13-zone-input-table th,.dev13-calculator .dev13-zone-input-table td{padding:3px 4px;vertical-align:middle}
+.dev13-calculator .dev13-zone-input-table th:first-child{width:36%}
+.dev13-calculator .dev13-zone-input-table .field{gap:2px;margin:0}
+.dev13-calculator .dev13-zone-input-table .field>span:first-child:not(.dev110-unit-field){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dev13-calculator .dev13-zone-input-table .dev110-unit-field{grid-template-columns:minmax(0,1fr)}
+.dev13-calculator .dev13-zone-input-table .dev110-unit-field>small{display:none}
+.dev13-calculator .dev13-zone-input-table .field input{min-height:32px;padding:4px 7px;font-size:13px;font-variant-numeric:tabular-nums}
+.dev13-calculator .dev13-zone-input-table .field-error{font-size:11px}
+.dev13-calculator .dev13-zone-inputs h3{margin:2px 0 4px}
+.dev13-calculator .dev13-zone-inputs>small{display:block;font-size:11px;margin:4px 0}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-calculate{position:sticky;bottom:8px;z-index:3;display:block;margin:8px 0 3px;width:100%;box-shadow:0 2px 5px #14334830}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .quick-visual .simple-result{scroll-margin-top:12px}
+@media(min-width:1180px){
+ .dev13-calculator.calculator-flat .quick-workbench[data-dev131-zones=true]:not([hidden]){grid-template-columns:minmax(210px,.63fr) minmax(0,1.52fr) minmax(0,1.13fr);grid-template-areas:"context method visual" "geometry geometry geometry";grid-template-rows:max-content auto;gap:8px}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .mechanic-service>.simple-fields{grid-template-columns:minmax(0,1fr);gap:4px}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .mechanic-service .field>span{min-height:0}
+}
+@media(min-width:900px) and (max-width:1179px){
+ .dev13-calculator.calculator-flat .quick-workbench[data-dev131-zones=true]:not([hidden]){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"context context" "method visual" "geometry geometry";grid-template-rows:auto;gap:8px}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .dev8-task-context>.mechanic-task{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:4px 10px}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .dev8-context{grid-column:1;grid-row:1/5}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .mechanic-service>.simple-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .mechanic-task>h3,.dev13-calculator .quick-workbench[data-dev131-zones=true] .mechanic-task>.muted{margin:0}
+}
+@media(max-width:899px){
+ .dev13-calculator.calculator-flat .quick-workbench[data-dev131-zones=true]:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-areas:"context" "method" "visual" "geometry";grid-template-rows:auto}
+ .dev13-calculator .dev13-zone-input-table th:first-child{width:38%}
+}
+.dev131-scope-shortcuts{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 7px}
+.dev131-scope-shortcuts button{font-size:12px;min-height:32px;padding:4px 8px;white-space:normal}
+.dev131-scope-shortcuts button[aria-pressed=true]{border-color:#006c72;background:#e6f4f3;color:#07565b}
+.dev131-oem-table{padding:9px;border:1px solid var(--dev13-line);background:#f7fafb;border-radius:4px;margin:8px 0;font-size:12px;overflow-wrap:anywhere}
+.dev131-oem-table h3{margin:0 0 4px;font-size:14px}
+.dev131-oem-table p{margin:5px 0;line-height:1.35}
+.dev131-oem-table table{width:100%;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums}
+.dev131-oem-table th,.dev131-oem-table td{padding:5px;border-bottom:1px solid var(--dev13-line);text-align:left}
+.dev131-oem-table tr[data-route-fit=true]{background:#e4f2ee}
+.dev131-oem-table a{color:#006067}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev7-method-filter{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 3px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev7-method-filter h2{margin:0;font-size:16px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev8-method-purpose{margin:0}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev8-method-purpose>b{display:none}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev7-scope-buttons:not([hidden]){flex:1 1 100%}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev7-method-filter:has(.dev7-scope-buttons:not([hidden])){flex-wrap:wrap}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode]{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:5px 7px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode]>b{font-size:12px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-testid=fill-mode] .actions{margin:0}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-inputs h3{font-size:13px;font-weight:650}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-input-table th,.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-input-table td{padding:2px 4px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-fields input,.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-fields select{min-height:32px}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] [data-simple-local=zones_reference]{grid-column:1/-1}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev131-zone-note{font-size:11px;margin:4px 0}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .simple-calculate{bottom:8px}
+/* The one zone submit control is in the form heading (associated through
+   the HTML form attribute) rather than floating over editable table rows. */
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev7-method-filter{position:sticky;top:8px;z-index:3;background:white;padding:2px 0 4px;flex-wrap:wrap}
+.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev131-zone-calculate{position:static;width:auto;min-width:102px;min-height:34px;padding:5px 10px;margin:0;box-shadow:none}
+@media(min-width:1180px) and (max-width:1300px){
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-input-table .field input{min-height:29px;padding:3px 6px}
+ .dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-input-table th,.dev13-calculator .quick-workbench[data-dev131-zones=true] .dev13-zone-input-table td{padding:1px 3px}
+}

@@ -15,7 +15,7 @@ function ModelMark({group=false}:{group?:boolean}){
 }
 const dim=(d:number,D:number,B:number)=>d+' × '+D+' × '+B+' мм';
 const isGeneric=(r:ReferenceRow)=>r.source_level==='nominal'||r.source_level==='prior_reference'||r.manufacturer==='Базовое исполнение';
-export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing,onManual}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void;onManual?:(query:string)=>void}){
+export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,onBearing,onHousing,onManual,manual}:{catalog:Catalog|null|undefined;bearing:ReferenceRow|null;housing:ReferenceRow|null;disabled:boolean;onCad:(c:QuickCadChoice)=>void;onKit:(k:OEMKit)=>void;onBearing:(r:ReferenceRow)=>void;onHousing:(r:ReferenceRow)=>void;onManual?:(query:string)=>void;manual?:{bearingName:string;housingName:string;nodeLabel:string;bore:number|null;outer:number|null;width:number|null;widthKind:string}}){
  const [query,setQuery]=useState(''),[limit,setLimit]=useState(12),[expanded,setExpanded]=useState('');
  const entries=useMemo<Entry[]>(()=>{
   const open=openDgbbModels.map(dgbbReferenceRow);
@@ -34,7 +34,7 @@ export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,on
  function apply(e:Entry){if(e.cad)onCad(e.cad);else if(e.kit)onKit(e.kit);else if(e.row?.kind==='bearing')onBearing(e.row);else if(e.row)onHousing(e.row);setQuery('');setExpanded('');setLimit(12)}
  return <section className="quick-node-picker" data-testid="quick-node-picker">
  <label className="quick-node-search"><span>Узел / подшипник</span><input aria-label="Найти узел или подшипник" value={query} disabled={disabled} placeholder="SNL 520-617, UCP205, 6205…" onChange={e=>{setQuery(e.target.value);setExpanded('');setLimit(12)}}/></label>
- {onManual&&<button type="button" className="quick-text-link" data-testid="quick-manual-direct" disabled={disabled} onClick={()=>onManual(query.trim())}>Ввести по размерам</button>}
+ {onManual&&<button type="button" className="quick-text-link" data-testid="quick-manual-direct" disabled={disabled} onClick={()=>{onManual(query.trim());setQuery('');setExpanded('');setLimit(12)}}>Ввести по размерам</button>}
  {q&&groups.length===0&&<p className="notice" data-testid="quick-node-no-match-exact">Точного исполнения нет. Базовое обозначение без суффикса не заменяет закрытую или специальную модификацию. Укажите конструкцию и размеры по паспорту.</p>}
  {q&&<div className="quick-node-matches"><small>{groups.length?'Найдено: '+groups.length:'Не найдено. Проверьте обозначение или используйте ручной ввод.'}</small>{groups.slice(0,limit).map(([key,g])=>{
   const mounts=groupCadMounts(g.entries.flatMap(e=>e.cad?[e.cad]:[]));
@@ -52,9 +52,11 @@ export function QuickNodePicker({catalog,bearing,housing,disabled,onCad,onKit,on
    })}{other.map(e=><button type="button" className="reference-row" key={e.id} data-node-choice={e.id} data-node-has-cad={String(has3d(e))} disabled={disabled} onClick={()=>apply(e)}><span className="quick-model-heading"><b>{e.label}</b>{has3d(e)&&<ModelMark/>}</span><small>{e.note.replace(' · 3D','')}</small></button>)}</div>}
   </section>
  })}{groups.some(([,g])=>g.entries.some(e=>e.cad?.kind==='split'))&&<p className="muted" data-testid="quick-node-compatibility">Показаны точные каталожные сочетания. Подшипник должен совпадать по наружному диаметру, ширине, исполнению отверстия и посадке; вал и втулка должны соответствовать комплекту. Другие сочетания не подтверждены этим каталогом. Отдельный подшипник выбирается без прежнего корпуса.</p>}{groups.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+20)}>Ещё результаты</button>}</div>}
- {(bearing||housing)&&<div className="quick-node-current" data-testid="quick-node-current">
+ {(bearing||housing||manual?.bearingName||manual?.housingName)&&<div className="quick-node-current" data-testid="quick-node-current">
   {housing&&<div className="dev92-node-line" data-testid="dev92-housing-identity"><span>Корпус / узел</span><b>{housing.designation}</b>{housing.dimensions_mm.shaft_mm!=null&&<small>вал Ø{housing.dimensions_mm.shaft_mm} мм{housing.adapter?' · '+housing.adapter:''}</small>}</div>}
   {bearing&&<div className="dev92-node-line" data-testid="dev92-bearing-identity"><span>Подшипник</span><b>{bearing.designation}</b><small data-testid="dev92-bearing-dimensions">d {bearing.dimensions_mm.bore_mm??'—'} · D {bearing.dimensions_mm.outer_mm??'—'} · {bearing.width_kind==='B'||bearing.width_kind==='T'||bearing.width_kind==='H'?bearing.width_kind:'Ширина'} {bearing.dimensions_mm.width_mm??'—'} мм</small></div>}
+   {!housing&&manual?.housingName&&<div className="dev92-node-line" data-testid="dev131-manual-housing"><span>Корпус / узел · ручной ввод</span><b>{manual.housingName}</b><small>{manual.nodeLabel} · без подтверждённой комплектации</small></div>}
+  {!bearing&&manual?.bearingName&&<div className="dev92-node-line" data-testid="dev131-manual-bearing"><span>Подшипник · ручной ввод</span><b>{manual.bearingName}</b><small>d {manual.bore??'—'} · D {manual.outer??'—'} · {manual.widthKind} {manual.width??'—'} мм</small></div>}
  </div>}
  </section>
 }
