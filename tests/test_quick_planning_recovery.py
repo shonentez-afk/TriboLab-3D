@@ -207,3 +207,17 @@ def test_planning_preview_http_matches_stdio_and_preserves_state(tmp_path):
             assert request('/api/calculations')==(200,[])
         finally:
             server.shutdown();t.join(timeout=3)
+
+
+@pytest.mark.parametrize('field,value',[('construction','unknown'),('construction','sealed'),('serviceable','unknown'),('serviceable','no'),('route','unknown')])
+def test_restore_never_promotes_unconfirmed_maintenance_arithmetic(tmp_path,field,value):
+    s=DesktopService(tmp_path)
+    draft=draft_for(s)
+    draft['fitConditions'][field]=value
+    d=with_intents(s,draft)
+    row=save(s,d)
+    checks=preview(s,row,d)['checks']
+    for key in ('dose','interval'):
+        assert checks[key]['state']=='stale'
+        assert checks[key]['reason']=='incompatible_identity'
+        assert checks[key]['value'] is None

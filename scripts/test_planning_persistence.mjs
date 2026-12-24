@@ -79,3 +79,5 @@ test('intent and replay require exact current source; preview alone never activa
  assert.equal(verifiedPlanningReplay({...result,value:42},card,intent),false);
  assert.equal(verifiedPlanningReplay({...result,source_location:'other page'},card,intent),false);
 });
+
+import './test_service_applicability.mjs';

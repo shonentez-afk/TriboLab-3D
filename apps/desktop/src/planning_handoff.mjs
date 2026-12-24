@@ -14,9 +14,9 @@ export function makePlanFact(result,method,scope,context,identity){
  if(!rule||!result||result.method_id!==method.id||result.scope!=='formula_only'||result.status!=='arithmetic'||result.production_approved!==false||result.applicability_verified!==false||result.report_compatible!==false)return null;
  if(scope!=='bearing'||result.kind!==rule.kind||method.kind!==rule.kind||result.unit!==rule.unit||method.unit!==rule.unit||rule.basis&&result.basis!==rule.basis||!method.revision||result.basis!==method.basis)return null;
  if(typeof result.value!=='number'||!Number.isFinite(result.value)||result.value<=0)return null;
- if(!identity.bearing||!identity.grease||!['bare','split'].includes(identity.node)||identity.construction==='sealed'||identity.construction==='shielded'||identity.serviceable==='no'||identity.route==='other')return null;
+ if(!identity.bearing||!identity.grease||!['bare','split'].includes(identity.node)||identity.construction!=='open'||identity.serviceable!=='yes'||!['side','ring'].includes(identity.route))return null;
  if(identity.selectedConstruction==='sealed'||identity.selectedConstruction==='shielded')return null;
- if(rule.route&&identity.route!=='unknown'&&identity.route!==rule.route)return null;
+ if(rule.route&&identity.route!==rule.route)return null;
  return {mid:method.id,key:rule.key,name:method.name,revision:method.revision,value:result.value,unit:rule.unit,context};
 }
 export function usablePlanFact(fact,context,currentResult,method){

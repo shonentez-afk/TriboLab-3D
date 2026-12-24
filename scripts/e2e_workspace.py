@@ -250,6 +250,8 @@ def simple_calculator_acceptance(page,output):
         # from a numerical result or a bearing's dimensions.
         service=q.get_by_test_id('mechanic-service-check')
         service.get_by_label('Обслуживаемость для обслуживания').select_option('yes')
+        construction=service.get_by_label('Исполнение для обслуживания')
+        if construction.input_value()=='unknown':construction.select_option('open')
         if select.input_value() in ('Q-SKF-SIDE','Q-SKF-RING'):
             service.get_by_label('Путь подачи для обслуживания').select_option('ring' if select.input_value()=='Q-SKF-RING' else 'side')
         q.get_by_role('button',name='Рассчитать',exact=True).click()
@@ -366,10 +368,19 @@ def simple_calculator_acceptance(page,output):
     page.screenshot(path=str(output/'front-snl-sleeve.png'))
     pick_node('UCP205','JTEKT:P205:UCP205:direct:25',25,25,52,34.1,'','')
     expect(front.get_by_test_id('quick-node-current')).not_to_contain_text('JTEKT')
-    calc('8,866 г')
+    # A geometric formula remains available only as training arithmetic.
+    service=q.get_by_test_id('mechanic-service-check')
+    service.get_by_label('Обслуживаемость для обслуживания').select_option('yes')
+    service.get_by_label('Путь подачи для обслуживания').select_option('ring')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
+    expect(service.get_by_label('Путь подачи для обслуживания').locator('option[value=side]')).to_have_count(0)
     page.screenshot(path=str(output/'front-ucp205.png'))
     pick_node('UKP205','JTEKT:P205:UKP205:H2305X:20',20,25,52,24,'H2305X','')
-    calc('6,24 г')
+    service.get_by_label('Обслуживаемость для обслуживания').select_option('yes')
+    service.get_by_label('Путь подачи для обслуживания').select_option('side')
+    q.get_by_role('button',name='Рассчитать',exact=True).click()
+    expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
     page.screenshot(path=str(output/'front-ukp205.png'))
     gfront.locator('summary').first.click()
     gfront.get_by_role('button',name='Снять выбор смазки',exact=True).click()
@@ -3079,14 +3090,14 @@ def assert_flat_calculator_sections(q):
     # DEV11 additionally permits text-only provenance immediately beside a field.
     allowed=('[data-testid="quick-material"] [data-testid="quick-grease-selected"] '
              'details.material-source-details:is([data-testid="material-source-details"],[data-testid="material-source-section"]),'
-             'details[data-testid="mechanic-teaching-only"],'
+             'details[data-testid="mechanic-teaching-only"],details[data-testid="reference-applied"],'
              '[data-testid="source-chart-guide"] [data-testid="source-chart-card"] > '
              'details.source-chart-provenance[data-testid="source-chart-provenance"],'
              ':is([data-simple-input],[data-simple-local]) > details.dev110-field-help[data-testid="dev110-field-help"]')
     teaching=q.get_by_test_id('mechanic-teaching-only')
     assert teaching.count()<=1
     if teaching.count():
-        expect(teaching.locator('summary')).to_contain_text('не использовать как дозу')
+        expect(teaching.locator('summary')).to_contain_text('не использовать')
         expect(teaching.locator('input,select,textarea,button,[contenteditable="true"]')).to_have_count(0)
     expect(q.locator('details:not('+allowed+')')).to_have_count(0)
     # Strictly text only. A matching test id cannot exempt a calculation
@@ -3204,6 +3215,8 @@ def enter_legacy_qa(page):
 def confirm_fixture_service_route(q, route):
     # Synthetic test fixture, after all edits that revoke confirmation.
     service=q.get_by_test_id('mechanic-service-check')
+    construction=service.get_by_label('Исполнение для обслуживания',exact=True)
+    if construction.input_value()=='unknown':construction.select_option('open')
     service.get_by_label('Обслуживаемость для обслуживания',exact=True).select_option('yes')
     service.get_by_label('Путь подачи для обслуживания',exact=True).select_option(route)
 
@@ -4057,8 +4070,13 @@ def p2_normal_inventory(page,output):
             (output/'DEV751-formula-transport.json').write_text(json.dumps({'status':'success','method':mid,'attempts_on_disconnect':2,'attempts_on_http_error':1,'attempts_on_double_disconnect':2,'same_payload':True,'actual_returned_value':returned['value'],'unit':returned['unit']},indent=2),encoding='utf-8')
         shown=' '.join(q.get_by_test_id('simple-result-value').inner_text().split())
         u=units.get(expected['unit'],expected['unit'])
-        if METHODS[mid]['kind'] in ('relube_mass','relube_volume'):
-            assert shown=='Доза не назначена',(mid,shown)
+        kind=METHODS[mid]['kind']
+        needs=METHODS[mid].get('needs',[])
+        service_interval=kind=='relube_interval' and ('open_serviceable' in needs or mid in ('T-OEM-RELUBE','T-KOYO-INSERT','T-NSK-SELF-LUBE'))
+        initial_closed=kind=='initial_mass' and ('open_serviceable' in needs or mid in ('Q-FILL','Q-RENEW')) and ctx['construction'] in ('sealed','shielded')
+        if kind in ('relube_mass','relube_volume') or service_interval or initial_closed:
+            expect_label='Интервал не назначен' if service_interval else 'Заправка не назначена' if initial_closed else 'Доза не назначена'
+            assert shown==expect_label,(mid,shown)
             expect(q.get_by_test_id('mechanic-dose-blocked')).to_be_visible()
             teaching=q.get_by_test_id('mechanic-teaching-only')
             teaching.locator('summary').click()
@@ -8973,7 +8991,16 @@ def mechanic_clean_start(page,output,width,height):
     shot('06-tapered-separate-B-T','mechanic-manual-entry')
     manual.get_by_role('button',name='Свернуть',exact=True).click()
     pick('UCP205','JTEKT:P205:UCP205:direct:25')
+    expect(select).to_have_value('Q-OEM-RELUBE')
+    expect(route.locator('option[value=side]')).to_have_count(0)
+    expect(route.locator('option[value=ring]')).to_have_count(1)
+    expect(select.locator('option[value=Q-SKF-SIDE],option[value=Q-SKF-RING]')).to_have_count(0)
+    expect(q.get_by_test_id('dev12-koyo-dose')).to_be_visible()
+    field('value').fill('0.8')
     blocked('Не подтверждена обслуживаемость');shot('07-UCP205-unconfirmed')
+    construction.select_option('sealed')
+    served.select_option('yes');route.select_option('ring')
+    calc('0,8 г');shot('07-UCP205-OEM-confirmed')
     # Unknown housing + bearing are manual dimensions, never fabricated CAD/free volume.
     front.get_by_label('Найти узел или подшипник').fill('QA-HOUSING-UNKNOWN-712')
     expect(front.get_by_test_id('quick-node-no-match-exact')).to_be_visible()
@@ -9213,7 +9240,12 @@ def mechanic_clean_start(page,output,width,height):
     expect(q.get_by_test_id('simple-result-value').filter(has_text='41,4 г')).to_have_count(0)
     if q.get_by_test_id('simple-result-value').count():
         expect(q.get_by_test_id('simple-result-value')).to_have_text('Доза не назначена')
-    route.select_option('side');calc('41,4 г')
+    choose_calculator_method(select,'T-SKF')
+    calc('Интервал не назначен')
+    expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('Не указан подтверждённый путь подачи')
+    shot('DEV12-interval-unknown-route')
+    route.select_option('side')
+    choose_calculator_method(select,'Q-SKF-SIDE');calc('41,4 г')
     # Use A/B passports without laboratory or promotion into working material.
     task('replacement')
     ab=q.get_by_test_id('mechanic-grease-ab')

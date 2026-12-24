@@ -66,14 +66,20 @@ function exactResult(result,card){
   typeof card.revision==='string'&&!!card.revision&&result.source_url===card.source_url&&result.source_location===card.source_location&&
   record(result.input?.shared)&&record(result.input?.params);
 }
+function serviceIdentityMatches(mid,context){
+ const fit=context?.fitConditions,b=context?.selectedBearing;
+ return !!fit&&['bare','split'].includes(context.node)&&fit.construction==='open'&&fit.serviceable==='yes'&&['side','ring'].includes(fit.route)&&
+  !['sealed','shielded'].includes(b?.construction)&&!!(b?.designation||context.manualName)?.trim()&&!!context.greaseProfile?.name?.trim()&&
+  (mid!=='Q-SKF-SIDE'||fit.route==='side')&&(mid!=='Q-SKF-RING'||fit.route==='ring');
+}
 export function makePlanningIntent(key,result,card,context,origins,fingerprints){
- if(!exactResult(result,card)||sourceRules[card.id][0]!==key||!hex(fingerprints?.node_revision)||!hex(fingerprints?.grease_revision))return null;
+ if(!exactResult(result,card)||!serviceIdentityMatches(card.id,context)||sourceRules[card.id][0]!==key||!hex(fingerprints?.node_revision)||!hex(fingerprints?.grease_revision))return null;
  return structuredClone({mid:card.id,revision:card.revision,kind:result.kind,basis:result.basis,unit:result.unit,value:result.value,
   shared:result.input.shared,params:result.input.params,origins:origins??{},source_url:result.source_url,source_location:result.source_location,
   context,catalogue:fingerprints});
 }
 export function intentStillMatches(intent,context,request,origins,card){
- if(!intent||!request||!card||intent.mid!==card.id||!sourceRules[intent.mid])return false;
+ if(!intent||!request||!card||intent.mid!==card.id||!sourceRules[intent.mid]||!serviceIdentityMatches(intent.mid,context))return false;
  return same(intent.context,context)&&same(intent.shared,request.shared)&&same(intent.params,request.params)&&same(intent.origins,origins??{})&&
   ['revision','kind','basis','unit','source_url','source_location'].every(k=>intent[k]===card[k]);
 }
@@ -91,3 +97,4 @@ export function verifiedPlanningReplay(result,card,intent){
   ['kind','basis','unit','value','source_url','source_location'].every(k=>result[k]===intent[k])&&
   same(result.input,{shared:intent.shared,params:intent.params});
 }
+

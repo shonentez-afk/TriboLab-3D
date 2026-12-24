@@ -221,10 +221,10 @@ def check_planning_intent(intent,current):
     fit=context.fitConditions; bearing=context.selectedBearing; grease=context.greaseProfile
     if not (bearing.designation if bearing else context.manualName).strip() or grease is None or not grease.name.strip():
         return unavailable('missing','identity_incomplete')
-    if context.node not in ('bare','split') or fit.construction in ('sealed','shielded') or fit.serviceable=='no' or fit.route=='other' or (bearing and bearing.construction in ('sealed','shielded')):
+    if context.node not in ('bare','split') or fit.construction!='open' or fit.serviceable!='yes' or fit.route not in ('side','ring') or (bearing and bearing.construction in ('sealed','shielded')):
         return unavailable('stale','incompatible_identity')
     route={'Q-SKF-SIDE':'side','Q-SKF-RING':'ring'}.get(intent.mid)
-    if route and fit.route not in ('unknown',route):return unavailable('stale','route_conflict')
+    if route and fit.route!=route:return unavailable('stale','route_conflict')
     # Identical projection to the supported source cards in the quick UI;
     # parameters are not recovered from a dependent saved result.
     shared=planning_source_shared(intent.mid,context,spec)

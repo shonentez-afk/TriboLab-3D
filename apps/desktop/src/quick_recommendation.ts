@@ -4,6 +4,7 @@ import type {AssemblyFamily,Method,Param,ReferenceRow} from './types';
 import type {QuickNodeKind} from './quick_scene';
 import {fieldIssue,matchesOperation} from './calc_workspace';
 import {shownFillFields,generalFill} from './fill_scope';
+import {isDose,isServiceInterval} from './service_applicability.mjs';
 export type Construction='unknown'|'open'|'sealed'|'shielded';
 export type Route='unknown'|'side'|'ring'|'other';
 export type FitContext={node:QuickNodeKind;housing:AssemblyFamily;family:string;construction:Construction;serviceable:'unknown'|'yes'|'no';route:Route;metalCage:'unknown'|'yes'|'no';operation:string;housingRow:ReferenceRow|null;shared:Record<string,Param>;axialWidth?:number|null;local:Record<string,Param>};
@@ -16,6 +17,7 @@ export function assessMethod(m:Method,s:GuideSpec|undefined,c:FitContext):Fit{
  const scope=s.scope_info;
  if(c.operation&&!matchesOperation(m,c.operation))different.push('Другая операция: '+(m.kind||'справочная'));
  const needs=(x:string)=>m.needs.includes(x);
+ if(c.node==='insert'&&needs('open_serviceable')&&(isDose(m)||isServiceInterval(m)))different.push('Вставной узел: нужна методика точного изготовителя для штатной маслёнки.');
  const housed=['split','insert','multi','machine'].includes(c.node)||(c.node==='custom'&&c.housing!=='unknown'&&c.housing!=='bare');
  if(scope?.mounting==='housing_required'||scope?.mounting==='split_specific'){
   if(c.node==='bare')different.push('Нужен корпус; выбран отдельный подшипник.');

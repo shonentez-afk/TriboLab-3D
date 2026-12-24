@@ -1,0 +1,12 @@
+import type {Method,ReferenceRow} from './types';
+import type {FitContext} from './quick_recommendation';
+type ServiceFit=Pick<FitContext,'construction'|'serviceable'|'route'|'metalCage'>;
+type ServiceContext=Pick<FitContext,'construction'|'serviceable'|'route'|'node'|'family'>&{selectedConstruction?:string;fixedRoute:'ring'|null};
+export function fixedInsertRoute(node:string,housing:ReferenceRow|null,bearing:ReferenceRow|null,manualHousing?:string):'ring'|null;
+export function normalizeServiceFit<T extends ServiceFit>(fit:T,fixed:'ring'|null):T;
+export function isDose(method:Method|undefined):boolean;
+export function isServiceInterval(method:Method|undefined):boolean;
+export function serviceIssue(method:Method|undefined,c:ServiceContext):string;
+export function koyoUcp205(h:ReferenceRow|null,b:ReferenceRow|null):boolean;
+export const KOYO_205_SOURCE:string;
+export const KOYO_205_ORIGIN:string;
