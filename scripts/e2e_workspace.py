@@ -9253,6 +9253,13 @@ def mechanic_clean_start(page,output,width,height):
     calc('Интервал не назначен')
     expect(q.get_by_test_id('mechanic-dose-blocked')).to_contain_text('Не указан подтверждённый путь подачи')
     shot('DEV12-interval-unknown-route')
+    # The analysis pane must explain the same reason for an interval as for a
+    # dose, without revealing working graphs for unconfirmed service.
+    calculator_pane(page,'analysis')
+    expect(q.get_by_test_id('dev71-analysis-blocked')).to_contain_text('Интервал не назначен')
+    expect(q.get_by_test_id('dev71-analysis-blocked')).to_contain_text('Не указан подтверждённый путь подачи')
+    expect(q.get_by_test_id('working-sensitivity')).to_have_count(0)
+    calculator_pane(page,'calc')
     route.select_option('side')
     choose_calculator_method(select,'Q-SKF-SIDE');calc('41,4 г')
     # Use A/B passports without laboratory or promotion into working material.
