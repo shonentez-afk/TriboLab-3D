@@ -8326,6 +8326,9 @@ def engineer_4g_quick_scenario(page,output,width,height):
     evidence['assembly_unknown']=calculate('missing_input',note='все зоны')
     put('seal_right_volume',8)
     evidence['assembly_detailed']=calculate('arithmetic',540,'г')
+    expect(q.get_by_test_id('dev13-zone-inputs').locator('tbody tr')).to_have_count(5)
+    expect(q.get_by_test_id('dev13-zone-balance').locator('tbody tr')).to_have_count(5)
+    expect(q.get_by_test_id('dev13-zone-balance')).to_be_visible()
     balance=q.get_by_test_id('assembly-balance')
     expect(balance).to_have_attribute('data-balance-status','complete_balance')
     expect(balance.get_by_test_id('assembly-balance-zone')).to_have_count(5)
@@ -8839,6 +8842,12 @@ def mechanic_clean_start(page,output,width,height):
     expect(rows.first.locator('.picker-scope')).to_be_visible()
     expect(rows.first).to_have_attribute('data-method-id','Q-SKF-SIDE')
     expect(rows.first).to_have_attribute('data-fit','candidate')
+    passport=picker.get_by_test_id('dev13-method-passport')
+    expect(passport).to_be_visible()
+    expect(passport).to_contain_text('Q-SKF-SIDE')
+    rows.first.get_by_role('button',name=re.compile('^Паспорт ')).click()
+    expect(passport).to_contain_text('Q-SKF-SIDE')
+    expect(select).to_have_value('Q-SKF-SIDE')
     shared_conditions=picker.get_by_test_id('method-shared-conditions')
     expect(shared_conditions).to_have_attribute('data-route','side')
     expect(shared_conditions).to_have_attribute('data-serviceable','yes')
@@ -9199,7 +9208,7 @@ def mechanic_clean_start(page,output,width,height):
             const form=document.querySelector('[data-quick-pane="calc"] .simple-method').getBoundingClientRect();
             const geo=document.querySelector('[data-testid="dev77-geometry-column"]').getBoundingClientRect();
             const visual=document.querySelector('[data-quick-pane="calc"] .quick-visual').getBoundingClientRect();
-            return {left:Math.abs(geo.left-form.left)<2,below:geo.top>=form.bottom-1, beside:geo.right<=visual.left+1}
+            return {left:Math.abs(geo.left-document.querySelector('.dev8-task-context').getBoundingClientRect().left)<2,below:geo.top>=Math.max(form.bottom,visual.bottom)-1, fullWidth:Math.abs(geo.right-visual.right)<2}
         }""")
         assert all(geometry.values()),geometry
         shot('DEV77-geometry-column','dev77-geometry-column')

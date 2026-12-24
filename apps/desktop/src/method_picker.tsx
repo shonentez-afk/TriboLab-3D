@@ -1,7 +1,7 @@
 import {QuickSection} from './quick_sections';
 import {useEffect,useId,useMemo,useState} from 'react';
 import type {ReactNode} from 'react';
-import {kind} from './result_labels';
+import {kind,statuses} from './result_labels';
 import {assessMethod} from './quick_recommendation';
 import type {FitContext,Fit} from './quick_recommendation';
 import type {GuideSpec} from './method_guide';
@@ -25,6 +25,8 @@ export function MethodPicker({initialPurpose='',compact=false,methods,specs,acti
  const total=methods.filter(m=>!purpose||methodGroup(m.id)===purpose).length;
  const counts=Object.fromEntries(Object.keys(labels).map(k=>[k,rows.filter(r=>r.fit.state===k).length]));
  const visible=rows.filter(r=>group==='relevant'?['candidate','clarify'].includes(r.fit.state):r.fit.state===group);
+ const [previewId,setPreviewId]=useState('');
+ const preview=visible.slice(0,limit).find(r=>r.m.id===previewId)??visible.slice(0,limit)[0];
  const active=methods.find(m=>m.id===activeId),outside=!!active&&!visible.some(r=>r.m.id===activeId);
  const conditions={construction:context.construction,serviceable:context.serviceable,route:context.route,metalCage:context.metalCage};
  const selectGroup=(value:typeof group)=>{setGroup(value);setLimit(8)};
@@ -55,7 +57,8 @@ export function MethodPicker({initialPurpose='',compact=false,methods,specs,acti
  {(Object.entries(labels) as [Fit['state'],string][]).map(([k,v])=><button type="button" key={k} data-fit-count={k} data-fit-filter={k} aria-label={v+': '+counts[k]} title={v} aria-pressed={group===k} onClick={()=>selectGroup(k)}>{shortLabels[k]}: <b>{counts[k]}</b></button>)}</div>:<div className="picker-status"><div className="picker-counts">{Object.entries(labels).map(([k,v])=><span key={k} data-fit-count={k}>{v}: <b>{counts[k]}</b></span>)}</div>
  <label className="field"><span>Показать</span><select aria-label="Группа подбора" value={group} onChange={e=>selectGroup(e.target.value as typeof group)}><option value="relevant">Совпадают или требуют уточнения</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  <div className="actions">{resetButton}</div></div>}
- {compact?<div className="picker-list-head"><p data-testid="method-picker-filter-count" className="muted">Карточек в выбранной группе: {visible.length}</p>{resetButton}</div>:<p data-testid="method-picker-filter-count" className="muted">Карточек в выбранной группе: {visible.length}</p>}<div className="picker-results">{visible.slice(0,limit).map(({m,object,scope,fit})=><div key={m.id} data-testid="method-fit-row" data-method-id={m.id} data-object={object} data-purpose={methodGroup(m.id)} data-fit={fit.state} className="picker-row"><div><b>{m.name}</b>{compact&&<small className="picker-scope">{scope} · {m.id}</small>}<small>{labels[fit.state]}</small>{fit.reasons.length>0&&<small>{fit.reasons.join(' ')}</small>}{!compact&&fit.state==='candidate'&&<small>Остальные требования источника всё равно необходимо проверить.</small>}</div>{fit.state!=='blocked'&&<button type="button" onClick={()=>onChoose(m.id)}>Открыть</button>}</div>)}</div>
+ {compact?<div className="picker-list-head"><p data-testid="method-picker-filter-count" className="muted">Карточек в выбранной группе: {visible.length}</p>{resetButton}</div>:<p data-testid="method-picker-filter-count" className="muted">Карточек в выбранной группе: {visible.length}</p>}<div className={compact?"dev13-method-layout":undefined}><div className="picker-results">{visible.slice(0,limit).map(({m,object,scope,fit})=><div key={m.id} data-testid="method-fit-row" data-method-id={m.id} data-object={object} data-purpose={methodGroup(m.id)} data-fit={fit.state} className="picker-row"><div><b>{m.name}</b>{compact&&<small className="picker-scope">{scope} · {m.id}</small>}<small>{labels[fit.state]}</small>{fit.reasons.length>0&&<small>{fit.reasons.join(' ')}</small>}{!compact&&fit.state==='candidate'&&<small>Остальные требования источника всё равно необходимо проверить.</small>}</div><div className="dev13-picker-actions">{compact&&<button type="button" aria-label={'Паспорт '+m.name} aria-pressed={preview?.m.id===m.id} onClick={()=>setPreviewId(m.id)}>Паспорт</button>}{fit.state!=='blocked'&&<button type="button" onClick={()=>onChoose(m.id)}>Открыть</button>}</div></div>)}</div>
+ {compact&&preview&&<section className="dev13-method-passport" data-testid="dev13-method-passport" aria-label="Паспорт методики"><h3>Паспорт методики</h3><small>{preview.m.id} · {preview.scope}</small><h4>{preview.m.name}</h4><p className="dev13-passport-formula">{preview.m.formula}</p><p><b>Применимость:</b> {labels[preview.fit.state]}</p>{preview.fit.reasons.length>0&&<p>{preview.fit.reasons.join(' ')}</p>}<p><b>Проверка:</b> {statuses[preview.m.review]??preview.m.review}</p><p><b>Первоисточник:</b> {preview.m.source_location}</p>{preview.m.source_url&&<a href={preview.m.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{preview.m.source_evidence?.finding&&<p>{preview.m.source_evidence.finding}</p>}<p>{preview.m.source_evidence?.remaining}</p></section>}</div>
  {!visible.length&&<p className="muted" data-testid="method-filter-empty">{rows.length?'В выбранной группе нет карточек. Уточните условия или смените группу.':'Нет методик по заданным фильтрам и поиску.'}</p>}{visible.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+12)}>Показать ещё ({visible.length-limit})</button>}</fieldset>
  </QuickSection>
 }
